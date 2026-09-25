@@ -8,16 +8,19 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc --noEmit",
     "lint": "oxlint src",
-    "format:check": "oxfmt --check index.html concepts/index.html src test package.json"
+    "format:check": "oxfmt --check index.html concepts/index.html src test package.json tsconfig.json README.md"
   },
   "dependencies": {
     "gsap": "3.15.0",
     "three": "0.180.0"
   },
   "devDependencies": {
+    "@types/three": "0.180.0",
     "oxfmt": "0.70.0",
     "oxlint": "1.85.0",
+    "typescript": "7.0.2",
     "vite": "8.3.1"
   }
 }

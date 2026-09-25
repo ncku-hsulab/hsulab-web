@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0b0c0b" />
+    <meta name="theme-color" content="#0b0d0b" />
     <meta
       name="description"
-      content="HsuLab 實驗室網站首頁視覺提案：從影像、語言與跨域問題出發，探索更好的理解方式。"
+      content="HsuLab 研究實驗室，探索深度學習、電腦視覺、自然語言處理，以及健康與運動領域的跨域研究。"
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,7 +14,7 @@
       href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
-    <title>HsuLab — Beyond the Visible</title>
+    <title>HsuLab — 深度學習與跨域研究</title>
     <script>
       document.documentElement.classList.add("js");
     </script>
@@ -24,258 +24,242 @@
 
     <div class="loader" id="loader" role="status" aria-label="HsuLab 首頁載入動畫">
       <div class="loader__inner">
-        <span class="loader__index">HSULAB / 001</span>
-        <svg class="loader__line" viewBox="0 0 240 40" fill="none" aria-hidden="true">
+        <span class="loader__eyebrow">HSULAB · RESEARCH LABORATORY</span>
+        <svg class="loader__line" viewBox="0 0 260 48" fill="none" aria-hidden="true">
           <path
-            d="M2 20H80C96 20 96 4 112 4S128 36 144 36 160 20 176 20H238"
+            d="M2 24h77c13 0 19-18 30-18 14 0 14 36 28 36 13 0 18-18 31-18h90"
             stroke="currentColor"
-            stroke-width="3"
+            stroke-width="2"
             stroke-linecap="round"
           />
         </svg>
-        <strong>LOOK CLOSER.</strong>
-        <span class="loader__label">A NEW PERSPECTIVE IS FORMING</span>
-        <button type="button" class="loader__skip" id="skip-loader">略過動畫 ↗</button>
+        <strong>HsuLab</strong>
+        <span class="loader__caption">探索影像、語言與跨領域問題</span>
+        <button type="button" id="skip-loader">略過動畫</button>
       </div>
     </div>
 
-    <a class="brand" href="#top" aria-label="HsuLab，回到頁首"
-      ><span class="brand__mark" aria-hidden="true">H<span>·</span></span
-      ><span class="brand__name">HSULAB</span></a
-    >
-    <div class="floating-nav" id="floating-nav">
-      <button
-        class="floating-nav__toggle"
-        type="button"
-        id="menu-toggle"
-        aria-expanded="false"
-        aria-controls="floating-menu"
-        aria-label="開啟導覽選單"
-      >
-        <span class="floating-nav__toggle-label">MENU</span>
-        <svg viewBox="0 0 22 22" fill="none" aria-hidden="true">
-          <path
-            class="menu-line menu-line--top"
-            d="M3 7H19"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-          />
-          <path
-            class="menu-line menu-line--bottom"
-            d="M3 15H19"
-            stroke="currentColor"
-            stroke-width="1.8"
-            stroke-linecap="round"
-          />
-        </svg>
-      </button>
-      <nav class="floating-nav__panel" id="floating-menu" aria-label="網站導覽" hidden>
-        <span class="floating-nav__eyebrow">GO SOMEWHERE</span>
-        <a href="#top"><span>01</span>首頁 <i aria-hidden="true">↗</i></a>
-        <a href="#manifesto"><span>02</span>我們的視角 <i aria-hidden="true">↗</i></a>
-        <a href="#explore"><span>03</span>研究方向 <i aria-hidden="true">↗</i></a>
-        <a href="#collaborate"><span>04</span>跨域合作 <i aria-hidden="true">↗</i></a>
-        <a href="#closing"><span>05</span>關於 HsuLab <i aria-hidden="true">↗</i></a>
-        <p>THIS IS A VISUAL STUDY · 2026</p>
-      </nav>
-    </div>
-    <div class="menu-backdrop" id="menu-backdrop" hidden></div>
-
-    <div class="curtain" id="curtain" aria-hidden="true">
-      <div class="curtain__left"></div>
-      <div class="curtain__right"></div>
-      <span>HSULAB / NEXT PERSPECTIVE</span>
-    </div>
+    <header class="site-header" id="site-header">
+      <a class="brand" href="#top" aria-label="HsuLab，回到頁首">
+        <span class="brand__mark" aria-hidden="true">H</span><span class="brand__name">HSULAB</span>
+      </a>
+    </header>
 
     <main id="main-content" tabindex="-1">
-      <section class="hero-stage snap-scene" id="top" aria-labelledby="hero-title">
+      <section class="hero-stage" id="top" tabindex="-1" aria-labelledby="hero-title">
         <div class="hero-panel">
-          <div class="hero-panel__grain" aria-hidden="true"></div>
-          <div class="hero-panel__orbit" aria-hidden="true"><canvas id="hero-canvas"></canvas></div>
-          <div class="hero-panel__topline">
-            <span>INTELLIGENCE / HUMAN QUESTIONS</span><span>EST. IN CURIOSITY ↗</span>
+          <div class="hero-panel__copy">
+            <p class="hero-panel__eyebrow">
+              國立成功大學 <span aria-hidden="true">/</span>
+              <a href="https://computing.ncku.edu.tw/index.php?Lang=zh-tw">敏求智慧運算學院</a>
+            </p>
+            <h1 id="hero-title">HSU<span>LAB</span><b>.</b></h1>
+            <p class="hero-panel__lede">深度學習 × 跨域研究</p>
+            <a class="round-link" href="#manifesto" aria-label="探索研究方向"
+              ><span>EXPLORE RESEARCH</span><b aria-hidden="true">↘</b></a
+            >
           </div>
-          <div class="hero-panel__content">
-            <div class="hero-panel__copy">
-              <p class="hero-panel__kicker">
-                HsuLab · Research in motion <span aria-hidden="true">✳</span>
-              </p>
-              <h1 id="hero-title">
-                <span>BEYOND</span><span>THE <em>VISIBLE.</em></span>
-              </h1>
-              <p class="hero-panel__lede">
-                從影像、語言與真實世界的複雜訊號中，<br />尋找讓人重新理解世界的方式。
-              </p>
-              <a href="#manifesto" class="round-link" aria-label="向下探索我們的視角"
-                ><span>SCROLL TO EXPLORE</span><b aria-hidden="true">↘</b></a
-              >
+          <div class="hero-panel__visual">
+            <canvas id="hero-canvas" aria-hidden="true"></canvas>
+            <div class="particle-fallback" aria-hidden="true">
+              <span></span><span></span><span></span>
             </div>
-            <div class="hero-panel__object-label" aria-hidden="true">
-              <span>FIG. 001</span><span>FORM FOLLOWS QUESTIONS</span>
+            <div class="visual-caption">
+              <span id="visual-caption-label">電腦視覺</span><span>01 / 03</span>
             </div>
           </div>
-          <div class="hero-panel__bottomline">
-            <span>HSULAB / A STUDY IN POSSIBILITY</span><span>01 — 04</span
-            ><span>SCROLL DOWN ↓</span>
+          <div class="hero-panel__bottom">
+            <div class="visual-controls" aria-label="切換粒子研究主題">
+              <button type="button" class="is-active" aria-pressed="true" data-shape="0">
+                <span>01</span> 電腦視覺
+              </button>
+              <button type="button" aria-pressed="false" data-shape="1">
+                <span>02</span> 自然語言
+              </button>
+              <button type="button" aria-pressed="false" data-shape="2">
+                <span>03</span> 跨域研究
+              </button>
+            </div>
+            <span class="scroll-cue">向下閱讀 <span aria-hidden="true">↓</span></span>
           </div>
         </div>
       </section>
 
       <section
-        class="manifesto snap-scene"
+        class="manifesto full-section"
         id="manifesto"
         tabindex="-1"
         aria-labelledby="manifesto-title"
       >
-        <div class="scene-index"><span>01 / THE PERSPECTIVE</span><span>一切從問題開始</span></div>
-        <div class="manifesto__main">
-          <p class="manifesto__small">
-            WE BELIEVE THE NEXT DISCOVERY<br />STARTS WITH A DIFFERENT QUESTION.
-          </p>
-          <h2 id="manifesto-title">看見，<br /><span>不只眼前。</span></h2>
-          <div class="manifesto__aside">
-            <span class="asterisk" aria-hidden="true">✳</span>
-            <p>
-              我們在資料與人的經驗之間工作。讓計算不只是辨識模式，也成為跨越領域、提出更好問題的起點。
-            </p>
+        <div class="section-meta"><span>01 / 研究概覽</span><span>HSULAB</span></div>
+        <div class="manifesto__layout">
+          <div class="manifesto__content">
+            <h2 id="manifesto-title" class="reveal-heading">
+              <span>影像。語言。</span><span>跨域研究。</span>
+            </h2>
+            <p>研究電腦視覺、自然語言處理，並與健康及運動領域合作。</p>
           </div>
         </div>
-        <div class="manifesto__foot">
-          <span>QUESTIONS BEFORE ANSWERS.</span
-          ><a href="#explore" class="animated-link"
-            >探索研究方向 <span aria-hidden="true">↗</span></a
-          >
-        </div>
+        <a class="section-next" href="#explore">接著看研究方向 <span aria-hidden="true">↘</span></a>
       </section>
 
       <section
-        class="explore snap-scene"
+        class="explore full-section"
         id="explore"
         tabindex="-1"
         aria-labelledby="explore-title"
       >
-        <div class="scene-index"><span>02 / THE FIELDS</span><span>研究方向</span></div>
+        <div class="section-meta"><span>02 / 研究方向</span><span>FIELDS OF RESEARCH</span></div>
         <div class="explore__layout">
-          <div class="explore__visual" aria-hidden="true">
-            <div class="explore__ring explore__ring--one"></div>
-            <div class="explore__ring explore__ring--two"></div>
-            <div class="explore__core"><span id="field-word">PERCEIVE</span></div>
-            <span class="explore__coordinate">RESEARCH / IN PROGRESS</span>
+          <div class="explore__intro">
+            <h2 id="explore-title" class="reveal-heading">
+              <span>研究方向</span>
+            </h2>
           </div>
-          <div class="explore__content">
-            <p class="section-kicker">NO SINGLE WAY OF SEEING</p>
-            <h2 id="explore-title">不同問題，<br />需要不同視角<span>.</span></h2>
-            <div class="accordion" id="research-accordion">
-              <div class="accordion__item is-open">
-                <h3>
-                  <button
-                    type="button"
-                    aria-expanded="true"
-                    aria-controls="field-vision"
-                    data-word="PERCEIVE"
-                  >
-                    <span class="accordion__num">01</span><span>影像與感知</span
-                    ><i aria-hidden="true">−</i>
-                  </button>
-                </h3>
-                <div class="accordion__body" id="field-vision">
-                  <div>
-                    <p>從影像中辨認結構、動作與脈絡，探索電腦視覺可以如何幫助理解真實世界。</p>
+          <div class="accordion" id="research-accordion">
+            <div class="accordion__item is-open">
+              <h3>
+                <button type="button" aria-expanded="true" aria-controls="field-vision">
+                  <span class="accordion__num">01</span><span>電腦視覺</span
+                  ><i aria-hidden="true">−</i>
+                </button>
+              </h3>
+              <div class="accordion__body" id="field-vision" aria-hidden="false">
+                <div class="accordion__inner">
+                  <div class="accordion__content">
+                    <p>
+                      分析影像與影片中的結構、動作及時間脈絡，研究視覺模型在醫學影像與運動場景中的應用。
+                    </p>
                     <span>COMPUTER VISION / DEEP LEARNING</span>
                   </div>
                 </div>
               </div>
-              <div class="accordion__item">
-                <h3>
-                  <button
-                    type="button"
-                    aria-expanded="false"
-                    aria-controls="field-language"
-                    data-word="INTERPRET"
-                  >
-                    <span class="accordion__num">02</span><span>語言與知識</span
-                    ><i aria-hidden="true">+</i>
-                  </button>
-                </h3>
-                <div class="accordion__body" id="field-language" hidden>
-                  <div>
-                    <p>讓語言不只被處理，也能成為理解知識、連結問題與對話的橋樑。</p>
-                    <span>NLP / KNOWLEDGE</span>
+            </div>
+            <div class="accordion__item">
+              <h3>
+                <button type="button" aria-expanded="false" aria-controls="field-language">
+                  <span class="accordion__num">02</span><span>自然語言處理</span
+                  ><i aria-hidden="true">+</i>
+                </button>
+              </h3>
+              <div class="accordion__body" id="field-language" aria-hidden="true" inert>
+                <div class="accordion__inner">
+                  <div class="accordion__content">
+                    <p>
+                      探索文字中的實體、關係與知識，支持生醫文獻分析、資訊擷取及研究資料的理解。
+                    </p>
+                    <span>NLP / BIOMEDICAL TEXT MINING</span>
                   </div>
                 </div>
               </div>
-              <div class="accordion__item">
-                <h3>
-                  <button
-                    type="button"
-                    aria-expanded="false"
-                    aria-controls="field-cross"
-                    data-word="CONNECT"
-                  >
-                    <span class="accordion__num">03</span><span>跨域協作</span
-                    ><i aria-hidden="true">+</i>
-                  </button>
-                </h3>
-                <div class="accordion__body" id="field-cross" hidden>
-                  <div>
-                    <p>讓不同專業帶著自己的問題相遇，將方法放回健康、運動與其他真實情境檢驗。</p>
-                    <span>INTERDISCIPLINARY RESEARCH</span>
+            </div>
+            <div class="accordion__item">
+              <h3>
+                <button type="button" aria-expanded="false" aria-controls="field-cross">
+                  <span class="accordion__num">03</span><span>跨領域合作</span
+                  ><i aria-hidden="true">+</i>
+                </button>
+              </h3>
+              <div class="accordion__body" id="field-cross" aria-hidden="true" inert>
+                <div class="accordion__inner">
+                  <div class="accordion__content">
+                    <p>
+                      與健康、運動等領域的研究者共同定義問題，讓模型與資料分析回到實際場景中接受檢驗。
+                    </p>
+                    <span>HEALTH / SPORTS / COLLABORATION</span>
                   </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
-        <div class="explore__foot">CLICK TO EXPLORE <span aria-hidden="true">↗</span></div>
       </section>
 
-      <section
-        class="collaborate snap-scene"
-        id="collaborate"
-        tabindex="-1"
-        aria-labelledby="collaborate-title"
-      >
-        <div class="collaborate__mesh" aria-hidden="true">
-          <span></span><span></span><span></span><span></span><span></span>
-        </div>
-        <div class="scene-index"><span>03 / THE CONNECTION</span><span>走出單一領域</span></div>
-        <div class="collaborate__center">
-          <p>THE BEST WORK DOESN'T HAPPEN IN SILOS.</p>
-          <h2 id="collaborate-title">BETTER<br /><em>TOGETHER.</em></h2>
-          <div class="collaborate__desc">
-            <span>✳</span>
-            <p>
-              讓研究方法與領域經驗彼此碰撞。對我們來說，合作不是附加項目，而是發現新的問題、驗證新的可能的方式。
-            </p>
+      <section class="news editorial-section" id="news" tabindex="-1" aria-labelledby="news-title">
+        <div class="section-meta"><span>03 / 實驗室動態</span><span>NEWS</span></div>
+        <div class="editorial-heading"><h2 id="news-title">最新消息</h2></div>
+        <div class="empty-news">
+          <span class="empty-news__symbol" aria-hidden="true">○</span>
+          <div>
+            <h3>消息尚未上架</h3>
           </div>
         </div>
-        <div class="collaborate__ticker" aria-hidden="true">
-          <div>QUESTION / EXPLORE / CONNECT / QUESTION / EXPLORE / CONNECT /&nbsp;</div>
-        </div>
       </section>
 
       <section
-        class="closing snap-scene"
-        id="closing"
+        class="publications editorial-section"
+        id="publications"
         tabindex="-1"
-        aria-labelledby="closing-title"
+        aria-labelledby="publications-title"
       >
-        <div class="scene-index"><span>04 / WHAT'S NEXT</span><span>從這裡開始</span></div>
-        <div class="closing__main">
-          <p>HSULAB / AN OPEN INVITATION</p>
-          <h2 id="closing-title">THE NEXT<br />QUESTION<br /><em>STARTS HERE.</em></h2>
-          <a class="closing__back animated-link" href="#top"
-            >重新探索 <span aria-hidden="true">↗</span></a
-          >
-        </div>
-        <footer>
-          <span>HSULAB © 2026</span
-          ><span>THIS PAGE IS A DESIGN PROTOTYPE. CONTENT IS PROVISIONAL.</span
-          ><a href="#top">BACK TO TOP ↑</a>
-        </footer>
+        <div class="section-meta"><span>04 / 研究成果</span><span>SELECTED PUBLICATIONS</span></div>
+        <div class="editorial-heading"><h2 id="publications-title">近期發表</h2></div>
+        <ol class="publication-list">
+          <li>
+            <article class="publication" data-doi="10.1038/s42003-025-07926-y">
+              <span class="publication__year">2025</span>
+              <div>
+                <p class="publication__type">JOURNAL PAPER / COMMUNICATIONS BIOLOGY</p>
+                <h3>
+                  StainAI: quantitative mapping of stained microglia and insights into brain-wide
+                  neuroinflammation and therapeutic effects in cardiac arrest
+                </h3>
+                <p class="publication__authors">Hsu, C.-H., Hsu, Y.-Y., et al.</p>
+              </div>
+              <a
+                href="https://doi.org/10.1038/s42003-025-07926-y"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="開啟 StainAI 論文 DOI"
+                >DOI <span aria-hidden="true">↗</span></a
+              >
+            </article>
+          </li>
+          <li>
+            <article class="publication" data-doi="10.1007/978-981-96-2064-7_21">
+              <span class="publication__year">2025</span>
+              <div>
+                <p class="publication__type">CONFERENCE PAPER / MULTIMEDIA MODELLING</p>
+                <h3>Real-Time Action Detection in Volleyball Matches Using DETR Architecture</h3>
+                <p class="publication__authors">Shih, M.-J. &amp; Hsu, Y.-Y.</p>
+              </div>
+              <a
+                href="https://doi.org/10.1007/978-981-96-2064-7_21"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="開啟排球動作偵測論文 DOI"
+                >DOI <span aria-hidden="true">↗</span></a
+              >
+            </article>
+          </li>
+          <li>
+            <article class="publication" data-doi="10.1093/database/baae069">
+              <span class="publication__year">2024</span>
+              <div>
+                <p class="publication__type">JOURNAL PAPER / DATABASE</p>
+                <h3>
+                  The overview of the BioRED (Biomedical Relation Extraction Dataset) track at
+                  BioCreative VIII
+                </h3>
+                <p class="publication__authors">Islamaj, R., Lai, P.-T., Wei, C.-H., et al.</p>
+              </div>
+              <a
+                href="https://doi.org/10.1093/database/baae069"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="開啟 BioRED 論文 DOI"
+                >DOI <span aria-hidden="true">↗</span></a
+              >
+            </article>
+          </li>
+        </ol>
       </section>
+
+      <footer class="site-footer" id="closing">
+        <span class="site-footer__brand">HSULAB<span>.</span></span>
+        <a href="#top">回到頁首 ↑</a><small>© HsuLab · Homepage concept</small>
+      </footer>
     </main>
-    <script type="module" src="/src/experience.js"></script>
+    <script type="module" src="/src/experience.ts"></script>
   </body>
 </html>

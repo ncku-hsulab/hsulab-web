@@ -1,6 +1,6 @@
 # HsuLab 首頁視覺原型
 
-這是一款新的單頁、純前端首頁視覺方向，不是正式網站；尚未串接後端、登入、論文、成員或真實研究成果。文案、字樣與 3D 物件都是提案素材，並非正式品牌或 logo。
+這是純前端的首頁視覺／design token 探索，不是正式網站。尚未串接後端、登入或成員資料。初版視覺已保存在 Git commit `6b139ca`。
 
 ```sh
 mise install
@@ -10,12 +10,15 @@ npm run dev
 
 開啟 Vite 顯示的網址。先前五款在開發伺服器的 `/concepts/` 封存，現在預設顯示新版首頁；正式打包只包含新版。
 
-新版包含全螢幕段落、首屏隨捲動內縮與下圓角、Three.js 持續運動的 3D 物件、GSAP 跨章節動效、初訪 SVG path 載入動畫、浮動選單、Accordion、雙片 curtain 轉場與文字連結動效。小螢幕和 `prefers-reduced-motion` 保留自然捲動，WebGL 不可用時顯示 CSS 備援。首頁文案是第一個 HTML 回應的一部分，關閉 JavaScript 仍能閱讀。
+目前展示第一版的黑／米白／鼠尾草綠／螢光綠視覺語彙與全螢幕段落，並用 GSAP／Three.js 做首頁收縮、載入、文字揭露、動態 shader 背景與三種 3D 粒子形態。首頁內容直接順序呈現，不另設選單；Logo 隨所在段落調整底色。互動程式使用嚴格型別的 TypeScript，無 `any`。小螢幕和 `prefers-reduced-motion` 保留自然捲動，WebGL 不可用時顯示 CSS 備援。
 
-參考來源：[Dayos](https://www.dayos.com/) 的大字與立體視覺節奏；[Great UI Floating Menu](https://www.great-ui.com/components/floating-menu)、[Accordion](https://www.great-ui.com/components/accordion)、[Curtain Page Transition](https://www.great-ui.com/components/curtain-page-transition)、[Animated Path](https://www.great-ui.com/components/animated-path) 與 [Animated Link](https://www.great-ui.com/components/animated-link) 的互動模式。原件使用 React、Motion／Next；這個現有 Vite 原型以語意化 HTML、CSS 和 GSAP 改作，並非直接安裝那些 React 元件。畫面與程式碼未複製 Dayos 內容或素材。
+近期發表採用提供的真實論文資料作靜態版型展示；DOI 連結已核對。消息沒有資料就顯示空狀態。正式網站的 DOI 匯入、後端管理與資料關聯尚未實作。
+
+手風琴與文字揭露參考 [Great UI Accordion](https://www.great-ui.com/components/accordion) 及 Typography/TextReveal 的互動方式；現有 Vite 原型以語意化 HTML、CSS 和 GSAP 改作，並非直接安裝 React 元件。
 
 ```sh
 npm test
+npm run typecheck
 npm run lint
 npm run format:check
 npm run build
