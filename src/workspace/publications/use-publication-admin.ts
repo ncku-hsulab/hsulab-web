@@ -1,0 +1,481 @@
+import { useBlocker } from "@tanstack/react-router";
+import { useRef, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import {
+  changePublication,
+  confirmPublicationDoi,
+  getAdminPublication,
+  getAdminPublications,
+  getDoiMetadata,
+  getPublicationMembers,
+  previewPublicationBody,
+} from "../../publication-admin.functions";
+import { useConfirm } from "../confirm";
+
+export type Item = Extract<
+  Awaited<ReturnType<typeof getAdminPublication>>,
+  { state: "ready" }
+>["item"];
+export type Author = { memberId: string | null; externalName: string | null };
+export type Status = "all" | "DRAFT" | "PUBLISHED";
+export const typeLabels = {
+  JOURNAL_ARTICLE: "期刊論文",
+  CONFERENCE_PAPER: "會議論文",
+  RESEARCH: "研究方向",
+  RESEARCH_UPDATE: "研究近況",
+  PROJECT: "專案／計畫",
+} as const;
+export type PublicationType = keyof typeof typeLabels;
+export type FilterType = PublicationType | "all";
+type DoiPaper = Extract<Awaited<ReturnType<typeof getDoiMetadata>>, { state: "ready" }>["paper"];
+
+export const messages: Record<string, string> = {
+  FORBIDDEN: "登入或管理權限已失效。請先保存未儲存的資料，再重新登入。",
+  INVALID:
+    "請檢查必填欄位、正文長度、DOI 與作者資料；網址須為完整 HTTP(S) 網址，進度只接受純文字。",
+  CONFLICT: "這筆資料已變更。請重新開啟後再操作。",
+  DUPLICATE_DOI: "這個 DOI 已存在。",
+  NOT_FOUND: "Crossref 查不到這個 DOI；請檢查字串，或保留手動輸入。",
+  RATE_LIMIT: "DOI 查詢太頻繁或來源暫時限流，請稍後再試。",
+  UNSUPPORTED: "來源資料不完整或不屬於目前支援的期刊／會議論文，請手動輸入。",
+  UNAVAILABLE: "目前無法完成操作，請稍後再試。",
+};
+
+function draftFrom(item: Item) {
+  return {
+    title: item.title,
+    venue: item.venue,
+    year: String(item.year),
+    type: item.type,
+    doi: item.doi ?? "",
+    summary: item.summary ?? "",
+    body: item.body ?? "",
+    progress: item.progress ?? "",
+    projectUrl: item.projectUrl ?? "",
+    authors: item.authors.map(({ memberId, externalName }) => ({ memberId, externalName })),
+  };
+}
+
+type Listing = Awaited<ReturnType<typeof getAdminPublications>>;
+type People = Awaited<ReturnType<typeof getPublicationMembers>>;
+
+/** Publication editor state: list filters, draft fields, authors, DOI lookup and publishing. */
+export function usePublicationAdmin(initial: Listing, people: People) {
+  const confirm = useConfirm();
+  const [listing, setListing] = useState(initial);
+  const [item, setItem] = useState<Item | null>(null);
+  const [mode, setMode] = useState<"list" | "create" | "edit">("list");
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState<Status>("all");
+  const [filterType, setFilterType] = useState<FilterType>("all");
+  const [applied, setApplied] = useState({
+    query: "",
+    status: "all" as Status,
+    type: "all" as FilterType,
+  });
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ text: string; tone: "error" | "info" } | null>(null);
+  const fail = (text: string) => setNotice({ text, tone: "error" });
+  const succeed = (text: string) => {
+    setNotice(null);
+    toast.success(text);
+  };
+  const [title, setTitle] = useState("");
+  const [venue, setVenue] = useState("");
+  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [type, setType] = useState<PublicationType>("JOURNAL_ARTICLE");
+  const [summary, setSummary] = useState("");
+  const [body, setBody] = useState("");
+  const [progress, setProgress] = useState("");
+  const [projectUrl, setProjectUrl] = useState("");
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [previewHtml, setPreviewHtml] = useState("");
+  const [doi, setDoi] = useState("");
+  const [doiPaper, setDoiPaper] = useState<DoiPaper | null>(null);
+  const [authors, setAuthors] = useState<Author[]>([{ memberId: null, externalName: "" }]);
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewDraft, setPreviewDraft] = useState("");
+  const requestNumber = useRef(0);
+  const members = people.state === "ready" ? people.members : [];
+  const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
+  const isPaper = type === "JOURNAL_ARTICLE" || type === "CONFERENCE_PAPER";
+  const readOnly = busy || item?.status === "PUBLISHED";
+  const current = { title, venue, year, type, doi, summary, body, progress, projectUrl, authors };
+  const previewVisible = showPreview && previewDraft === JSON.stringify(current) && !sourceOpen;
+  const dirty =
+    sourceOpen ||
+    (mode === "create"
+      ? Boolean(
+          title ||
+          venue ||
+          doi ||
+          summary ||
+          body ||
+          progress ||
+          projectUrl ||
+          authors.some((author) => author.memberId || author.externalName),
+        )
+      : item !== null && JSON.stringify(current) !== JSON.stringify(draftFrom(item)));
+
+  useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: dirty });
+
+  async function confirmLeave() {
+    return (
+      !dirty ||
+      (await confirm("尚有未儲存的資料，確定離開？", {
+        title: "離開此成果",
+        confirmLabel: "放棄變更並離開",
+        cancelLabel: "繼續編輯",
+        destructive: true,
+      }))
+    );
+  }
+
+  async function loadFirst(next: { query: string; status: Status; type: FilterType }) {
+    const request = ++requestNumber.current;
+    setApplied(next);
+    setLoading(true);
+    setNotice(null);
+    try {
+      const result = await getAdminPublications({ data: { ...next, cursor: null } });
+      if (request === requestNumber.current) setListing(result);
+    } catch {
+      if (request === requestNumber.current)
+        setListing({ state: "UNAVAILABLE", items: [], nextCursor: null });
+    } finally {
+      if (request === requestNumber.current) setLoading(false);
+    }
+  }
+
+  async function loadMore() {
+    if (listing.state !== "ready" || !listing.nextCursor || loading) return;
+    const request = ++requestNumber.current;
+    setLoading(true);
+    setNotice(null);
+    try {
+      const result = await getAdminPublications({
+        data: { ...applied, cursor: listing.nextCursor },
+      });
+      if (request !== requestNumber.current) return;
+      if (result.state === "FORBIDDEN") return setListing(result);
+      if (result.state !== "ready") throw new Error("Publication list unavailable");
+      setListing((previous) =>
+        previous.state === "ready"
+          ? { ...result, items: [...previous.items, ...result.items] }
+          : result,
+      );
+    } catch {
+      if (request === requestNumber.current) fail("無法載入更多發表物，請再試一次。");
+    } finally {
+      if (request === requestNumber.current) setLoading(false);
+    }
+  }
+
+  async function refresh() {
+    const request = ++requestNumber.current;
+    const result = await getAdminPublications({ data: { ...applied, cursor: null } });
+    if (request !== requestNumber.current || result.state !== "ready")
+      throw new Error("Publication list unavailable");
+    setListing(result);
+  }
+
+  async function select(id: string): Promise<boolean> {
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await getAdminPublication({ data: { id } });
+      if (result.state !== "ready") {
+        fail(result.state === "not-found" ? "這筆發表物已不存在。" : messages[result.state]);
+        if (result.state === "FORBIDDEN")
+          setListing({ state: "FORBIDDEN", items: [], nextCursor: null });
+        return false;
+      }
+      const draft = draftFrom(result.item);
+      setItem(result.item);
+      setTitle(draft.title);
+      setVenue(draft.venue);
+      setYear(draft.year);
+      setType(draft.type);
+      setDoi(draft.doi);
+      setSummary(draft.summary);
+      setBody(draft.body);
+      setProgress(draft.progress);
+      setProjectUrl(draft.projectUrl);
+      setSourceOpen(false);
+      setDoiPaper(null);
+      setAuthors(draft.authors);
+      setShowPreview(false);
+      setMode("edit");
+      return true;
+    } catch {
+      fail(messages.UNAVAILABLE);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function create() {
+    if (!(await confirmLeave())) return;
+    setItem(null);
+    setTitle("");
+    setVenue("");
+    setYear(String(new Date().getFullYear()));
+    const nextType = filterType === "all" ? "JOURNAL_ARTICLE" : filterType;
+    setType(nextType);
+    setSummary("");
+    setBody("");
+    setProgress("");
+    setProjectUrl("");
+    setSourceOpen(false);
+    setDoi("");
+    setDoiPaper(null);
+    setAuthors(
+      nextType === "JOURNAL_ARTICLE" || nextType === "CONFERENCE_PAPER"
+        ? [{ memberId: null, externalName: "" }]
+        : [],
+    );
+    setNotice(null);
+    setShowPreview(false);
+    setMode("create");
+  }
+
+  function updateAuthor(index: number, next: Author) {
+    setAuthors((previous) =>
+      previous.map((author, position) => (position === index ? next : author)),
+    );
+  }
+
+  function moveAuthor(index: number, direction: -1 | 1) {
+    const target = index + direction;
+    if (target < 0 || target >= authors.length) return;
+    setAuthors((previous) => {
+      const next = [...previous];
+      [next[index], next[target]] = [next[target]!, next[index]!];
+      return next;
+    });
+  }
+
+  async function lookupDoi() {
+    setBusy(true);
+    setDoiPaper(null);
+    setNotice(null);
+    try {
+      const result = await getDoiMetadata({ data: { doi: doi.trim() } });
+      if (result.state !== "ready") return fail(messages[result.state]);
+      setDoiPaper(result.paper);
+    } catch {
+      fail(messages.INVALID);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyDoi() {
+    if (!item || dirty || !doiPaper || doiPaper.doi !== item.doi) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await confirmPublicationDoi({ data: { id: item.id, version: item.version } });
+      if (!result.ok) return fail(messages[result.error]);
+      await refresh();
+      if (await select(item.id)) succeed("DOI 已核對，公開頁現在可以顯示連結。");
+    } catch {
+      fail(messages.UNAVAILABLE);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (sourceOpen) return fail("請先套用或取消 HTML 來源編輯。 ");
+    setBusy(true);
+    setNotice(null);
+    let committed = false;
+    try {
+      const fields = {
+        title,
+        venue,
+        year: Number(year),
+        type,
+        doi: doi.trim() || null,
+        authors,
+        summary: summary.trim() || null,
+        body: body || null,
+        progress: progress.trim() || null,
+        projectUrl: projectUrl.trim() || null,
+      };
+      const result = item
+        ? await changePublication({
+            data: { action: "update", id: item.id, version: item.version, ...fields },
+          })
+        : await changePublication({ data: { action: "create", ...fields } });
+      if (!result.ok) return fail(messages[result.error]);
+      committed = true;
+      await refresh();
+      if (await select(result.item.id)) succeed(item ? "草稿已儲存。" : "草稿已建立。");
+    } catch {
+      fail(
+        committed
+          ? "已儲存，但清單更新失敗；請重新整理。"
+          : "無法確認儲存結果；請先重新整理再重試。",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function changeStatus(action: "publish" | "unpublish") {
+    if (!item || dirty) return;
+    if (
+      !(await confirm(
+        action === "publish" ? "確定發布？發表物會立即出現在公開網站。" : "確定下架？",
+        action === "publish"
+          ? { title: "發布成果", confirmLabel: "發布" }
+          : { title: "下架成果", confirmLabel: "下架", destructive: true },
+      ))
+    )
+      return;
+    setBusy(true);
+    setNotice(null);
+    let committed = false;
+    try {
+      const result = await changePublication({
+        data: { action, id: item.id, version: item.version },
+      });
+      if (!result.ok) return fail(messages[result.error]);
+      committed = true;
+      await refresh();
+      if (await select(item.id))
+        succeed(action === "publish" ? "已發布，公開網站現在可見。" : "已下架。");
+    } catch {
+      fail(
+        committed
+          ? "狀態已變更，但清單更新失敗；請重新整理。"
+          : "無法確認操作結果；請先重新整理再重試。",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function preview() {
+    if (previewVisible) return setShowPreview(false);
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await previewPublicationBody({ data: { body: body || null } });
+      if (!result.ok) return fail(messages[result.error]);
+      setPreviewHtml(result.html);
+      setPreviewDraft(JSON.stringify(current));
+      setShowPreview(true);
+    } catch {
+      fail(messages.UNAVAILABLE);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function applyDoiSuggestion() {
+    if (!doiPaper) return;
+    if (
+      dirty &&
+      !(await confirm("這會覆蓋目前尚未儲存的標題、期刊、年份與作者，確定填入？", {
+        title: "填入 Crossref 資料",
+        confirmLabel: "填入",
+      }))
+    )
+      return;
+    setTitle(doiPaper.title);
+    setVenue(doiPaper.venue);
+    setYear(String(doiPaper.year));
+    setType(doiPaper.type);
+    setDoi(doiPaper.doi);
+    setAuthors(doiPaper.authors.map((name) => ({ memberId: null, externalName: name })));
+    setDoiPaper(null);
+    setNotice({ text: "已填入建議；請重新關聯實驗室成員並儲存草稿。", tone: "info" });
+  }
+
+  async function backToList() {
+    if (busy) return;
+    if (await confirmLeave()) {
+      setMode("list");
+      setItem(null);
+      setSourceOpen(false);
+      setNotice(null);
+    }
+  }
+
+  async function openItem(id: string) {
+    if (await confirmLeave()) await select(id);
+  }
+
+  function changeType(next: PublicationType) {
+    setType(next);
+    if (next !== "JOURNAL_ARTICLE" && next !== "CONFERENCE_PAPER") {
+      setAuthors((previous) => previous.filter((author) => author.memberId || author.externalName));
+    }
+  }
+
+  return {
+    listing,
+    item,
+    mode,
+    people,
+    members,
+    memberNames,
+    isPaper,
+    readOnly,
+    dirty,
+    busy,
+    loading,
+    notice,
+    filters: { query, setQuery, status, setStatus, filterType, setFilterType, applied },
+    fields: {
+      title,
+      setTitle,
+      venue,
+      setVenue,
+      year,
+      setYear,
+      type,
+      changeType,
+      summary,
+      setSummary,
+      body,
+      setBody,
+      progress,
+      setProgress,
+      projectUrl,
+      setProjectUrl,
+      sourceOpen,
+      setSourceOpen,
+      doi,
+      setDoi,
+      doiPaper,
+      setDoiPaper,
+      authors,
+      setAuthors,
+    },
+    preview: { visible: previewVisible, html: previewHtml, close: () => setShowPreview(false) },
+    actions: {
+      loadFirst,
+      loadMore,
+      openItem,
+      create,
+      backToList,
+      save,
+      changeStatus,
+      preview,
+      lookupDoi,
+      verifyDoi,
+      applyDoiSuggestion,
+      updateAuthor,
+      moveAuthor,
+    },
+  };
+}
+
+export type PublicationAdmin = ReturnType<typeof usePublicationAdmin>;
