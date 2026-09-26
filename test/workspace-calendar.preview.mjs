@@ -1,5 +1,7 @@
 // Local visual/keyboard smoke harness. No auth bypass or database writes.
 // Run: mise exec -- node test/workspace-calendar.preview.mjs
+import { fileURLToPath } from "node:url";
+import tailwindcss from "@tailwindcss/vite";
 import { createServer } from "vite";
 
 const server = await createServer({
@@ -7,20 +9,38 @@ const server = await createServer({
   cacheDir: "node_modules/.vite-calendar-preview",
   optimizeDeps: {
     noDiscovery: true,
-    include: ["react", "react-dom/client", "react/jsx-runtime", "react/jsx-dev-runtime"],
+    include: [
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+      "radix-ui",
+      "lucide-react",
+      "motion/react",
+      "sonner",
+      "clsx",
+      "tailwind-merge",
+      "class-variance-authority",
+    ],
   },
+  resolve: { alias: { "@": fileURLToPath(new URL("../src", import.meta.url)) } },
   server: { host: "127.0.0.1", port: 5189, strictPort: true },
   plugins: [
+    tailwindcss(),
     {
       name: "calendar-preview-fixture",
       enforce: "pre",
       resolveId(source, importer) {
-        if (source === "./booking.functions" && importer?.endsWith("/workspace-calendar.tsx"))
+        if (
+          source === "../../booking.functions" &&
+          importer?.endsWith("/workspace/calendar/use-calendar.ts")
+        )
           return "\0calendar-fixture";
       },
       load(id) {
         if (id === "\0calendar-entry")
-          return `import React from 'react';import {createRoot} from 'react-dom/client';import {WorkspaceCalendar} from '/src/workspace-calendar.tsx';createRoot(document.getElementById('root')).render(React.createElement(WorkspaceCalendar));`;
+          return `import React from 'react';import {createRoot} from 'react-dom/client';import '/src/workspace/admin.css';import {WorkspaceCalendar} from '/src/workspace/calendar/workspace-calendar.tsx';createRoot(document.getElementById('root')).render(React.createElement(WorkspaceCalendar));`;
         if (id !== "\0calendar-fixture") return;
         return `
         import { freeBookingRanges } from '/src/booking-availability.ts';
