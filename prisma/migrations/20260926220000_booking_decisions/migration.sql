@@ -1,0 +1,4 @@
+ALTER TYPE "BookingStatus" ADD VALUE 'WITHDRAWN';
+ALTER TYPE "BookingStatus" ADD VALUE 'DECLINED';
+ALTER TYPE "BookingNotificationKind" ADD VALUE 'WITHDRAWN';
+ALTER TYPE "BookingNotificationKind" ADD VALUE 'DECLINED';

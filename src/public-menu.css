@@ -1,0 +1,203 @@
+/* Great UI FloatingMenu adaptation; attribution and license in public-menu.tsx. */
+.public-menu {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #171915;
+  font:
+    500 14px/1.5 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  pointer-events: auto;
+}
+.public-menu--home {
+  position: fixed;
+  top: 20px;
+  right: 4.2vw;
+  z-index: 55;
+}
+.site-header[data-public-menu-ready="true"] .site-nav {
+  display: none;
+}
+.public-menu__trigger,
+.public-menu__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 56px;
+  border: 1px solid #d9ded2;
+  border-radius: 28px;
+  padding: 8px 12px 8px 22px;
+  background: #fbfcf5;
+  color: #171915;
+}
+.public-menu__trigger {
+  width: clamp(210px, 23vw, 320px);
+  box-shadow: 0 4px 18px #101a1012;
+}
+.public-menu__toggle,
+.public-menu__top button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  border: 0;
+  border-radius: 24px;
+  padding: 8px 14px;
+  min-height: 40px;
+  background: #e8eddf;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.public-menu__toggle i {
+  font-style: normal;
+}
+.public-menu__account {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 18px;
+  border: 1px solid #ccd6bf;
+  border-radius: 28px;
+  background: #e4ecd9;
+  color: #24371e;
+  text-decoration: none;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.public-menu__account-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #567647;
+}
+.public-menu__account:hover {
+  background: #d1dfbf;
+}
+.public-menu__dialog {
+  position: fixed;
+  inset: 20px 4.2vw auto auto;
+  margin: 0;
+  padding: 14px;
+  width: min(400px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #d9ded2;
+  border-radius: 32px;
+  background: #ecefe5;
+  color: #171915;
+  box-shadow: 0 24px 90px #0b160e33;
+  font:
+    500 14px/1.5 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  z-index: 160;
+  opacity: 0;
+  transform: translateY(-12px) scale(0.97);
+  transform-origin: top right;
+  transition:
+    opacity 220ms ease,
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.public-menu__dialog[data-enter] {
+  opacity: 1;
+  transform: none;
+}
+.public-menu__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 159;
+  background: #101c1347;
+}
+.public-menu__dialog .public-menu__links {
+  display: grid;
+  gap: 2px;
+  padding: 22px 8px;
+}
+.public-menu__links a {
+  display: grid;
+  grid-template-columns: 22px 1fr 20px;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px;
+  border-radius: 12px;
+  color: inherit;
+  text-decoration: none;
+  font-size: clamp(20px, 4vw, 26px);
+  font-weight: 650;
+  transition:
+    background 180ms ease,
+    transform 180ms ease;
+}
+.public-menu__links :is(small, b) {
+  color: #5b6e50;
+  font-size: 12px;
+  font-weight: 500;
+}
+.public-menu__links a:is(:hover, :focus-visible, [aria-current="page"]) {
+  background: #dce5d1;
+}
+.public-menu__links a:hover {
+  transform: translateX(4px);
+}
+.public-menu__secondary {
+  display: grid;
+  padding: 14px 16px 2px;
+  border-top: 1px solid #cbd5c2;
+}
+.public-menu__secondary a {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  color: inherit;
+  text-decoration: none;
+}
+.public-menu__secondary a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.public-menu :focus-visible,
+.public-menu__dialog :focus-visible {
+  outline: 2px solid #426334;
+  outline-offset: 3px;
+}
+.public-menu__fallback {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+@media (max-width: 640px) {
+  .public-menu--home {
+    top: 18px;
+    right: 16px;
+  }
+  .public-menu--home .public-menu__trigger {
+    width: auto;
+    padding-left: 12px;
+  }
+  .public-menu--home .public-menu__trigger > span:first-child {
+    display: none;
+  }
+  .public-menu__dialog {
+    inset: 16px 16px auto auto;
+    max-height: calc(100dvh - 32px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .public-menu__dialog {
+    transition: none;
+  }
+  .public-menu__links a {
+    transition: none;
+  }
+  .public-menu__links a:hover {
+    transform: none;
+  }
+}

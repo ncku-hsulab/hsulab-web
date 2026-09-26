@@ -1,0 +1,59 @@
+/* Paired curtains from Great UI; attribution and license in route-transition.tsx. */
+.route-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 140;
+  overflow: hidden;
+  pointer-events: none;
+  animation: route-curtain-failsafe 6s step-end forwards;
+}
+.route-curtain[hidden] {
+  display: none;
+}
+.route-curtain__panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.5%;
+  background: #c7d1bd;
+}
+.route-curtain__panel--first {
+  left: 0;
+  --curtain-offset: -100%;
+}
+.route-curtain__panel--second {
+  right: 0;
+  --curtain-offset: 100%;
+}
+.route-curtain[data-phase="entering"] .route-curtain__panel {
+  animation: route-curtain-enter 280ms cubic-bezier(0.76, 0, 0.24, 1) both;
+}
+.route-curtain[data-phase="exiting"] .route-curtain__panel {
+  animation: route-curtain-exit 280ms cubic-bezier(0.76, 0, 0.24, 1) both;
+}
+@keyframes route-curtain-enter {
+  from {
+    transform: translateX(var(--curtain-offset));
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes route-curtain-exit {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--curtain-offset));
+  }
+}
+@keyframes route-curtain-failsafe {
+  to {
+    visibility: hidden;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-curtain {
+    display: none;
+  }
+}

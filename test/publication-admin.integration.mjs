@@ -1,0 +1,413 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { after, test } from "node:test";
+import {
+  applyPublicationChange,
+  listAdminPublications,
+  lookupPublicationDoi,
+  PublicationError,
+  readAdminPublication,
+  renderPublicationPreview,
+  verifyPublicationDoi,
+} from "../src/publication-admin.functions.ts";
+import { websiteDb } from "../src/db.server.ts";
+
+// Run with: node --import tsx --test test/publication-admin.integration.mjs
+const db = websiteDb();
+const adminId = randomUUID();
+const authorId = randomUUID();
+const publicationIds = [];
+const actor = {
+  state: "authenticated",
+  issuer: "https://publication-test.invalid",
+  subject: randomUUID(),
+  roles: ["admin"],
+  member: { id: adminId, displayName: "Publication test admin", title: null },
+};
+
+after(async () => {
+  try {
+    await db.contentAudit.deleteMany({
+      where: { kind: "publication", contentId: { in: publicationIds } },
+    });
+    await db.publication.deleteMany({ where: { id: { in: publicationIds } } });
+    await db.member.deleteMany({ where: { id: { in: [authorId, adminId] } } });
+  } finally {
+    await db.$disconnect();
+  }
+});
+
+function rejected(code) {
+  return (error) => error instanceof PublicationError && error.code === code;
+}
+
+test("publication drafts preserve author order, permission, version, and audit", async () => {
+  await db.member.createMany({
+    data: [
+      {
+        id: adminId,
+        displayName: "Publication test admin",
+        centralIssuer: actor.issuer,
+        centralSubject: actor.subject,
+      },
+      { id: authorId, displayName: "Lab author" },
+    ],
+  });
+  const input = {
+    action: "create",
+    title: "Publication without DOI",
+    venue: "Test Conference",
+    year: 2025,
+    type: "CONFERENCE_PAPER",
+    doi: null,
+    authors: [
+      { memberId: null, externalName: "External researcher" },
+      { memberId: authorId, externalName: null },
+    ],
+  };
+  await assert.rejects(
+    applyPublicationChange({ ...actor, roles: ["member"] }, input),
+    rejected("FORBIDDEN"),
+  );
+  await assert.rejects(listAdminPublications(null), rejected("FORBIDDEN"));
+  await assert.rejects(listAdminPublications({ state: "unavailable" }), rejected("UNAVAILABLE"));
+  await assert.rejects(readAdminPublication(null, { id: authorId }), rejected("FORBIDDEN"));
+  await assert.rejects(
+    applyPublicationChange(actor, { ...input, status: "PUBLISHED" }),
+    rejected("INVALID"),
+  );
+  await assert.rejects(
+    applyPublicationChange(actor, {
+      ...input,
+      authors: [{ memberId: authorId, externalName: "Wrong" }],
+    }),
+    rejected("INVALID"),
+  );
+  await assert.rejects(
+    applyPublicationChange(actor, {
+      ...input,
+      authors: [{ memberId: randomUUID(), externalName: null }],
+    }),
+    rejected("INVALID"),
+  );
+  const created = await applyPublicationChange(actor, input);
+  publicationIds.push(created.id);
+  assert.equal(created.version, 1);
+  const draft = await readAdminPublication(actor, { id: created.id });
+  assert.deepEqual(
+    draft.authors.map((author) => author.displayName),
+    ["External researcher", "Lab author"],
+  );
+  assert.equal(draft.doi, null);
+  assert.ok(
+    (await listAdminPublications(actor, { query: "Test Conference" })).items.some(
+      (row) => row.id === created.id,
+    ),
+  );
+
+  const updated = await applyPublicationChange(actor, {
+    ...input,
+    action: "update",
+    id: created.id,
+    version: 1,
+    authors: [...input.authors].reverse(),
+  });
+  assert.equal(updated.version, 2);
+  assert.deepEqual(
+    (await readAdminPublication(actor, { id: created.id })).authors.map(
+      (author) => author.displayName,
+    ),
+    ["Lab author", "External researcher"],
+  );
+  await assert.rejects(
+    applyPublicationChange(actor, { ...input, action: "update", id: created.id, version: 1 }),
+    rejected("CONFLICT"),
+  );
+  const published = await applyPublicationChange(actor, {
+    action: "publish",
+    id: created.id,
+    version: 2,
+  });
+  assert.equal(published.version, 3);
+  assert.equal(
+    (await db.publication.findUniqueOrThrow({ where: { id: created.id } })).status,
+    "PUBLISHED",
+  );
+  await assert.rejects(
+    applyPublicationChange(actor, { ...input, action: "update", id: created.id, version: 3 }),
+    rejected("CONFLICT"),
+  );
+  await applyPublicationChange(actor, { action: "unpublish", id: created.id, version: 3 });
+  const audit = await db.contentAudit.findMany({
+    where: { kind: "publication", contentId: created.id },
+    orderBy: { version: "asc" },
+  });
+  assert.deepEqual(
+    audit.map((event) => [event.action, event.version]),
+    [
+      ["create", 1],
+      ["update", 2],
+      ["publish", 3],
+      ["unpublish", 4],
+    ],
+  );
+  assert.ok(audit.every((event) => event.actorMemberId === adminId));
+
+  const uppercase = await applyPublicationChange(actor, {
+    ...input,
+    title: "DOI case test",
+    doi: `10.1234/CASE-${randomUUID()}`,
+  });
+  publicationIds.push(uppercase.id);
+  const normalized = (await readAdminPublication(actor, { id: uppercase.id })).doi;
+  assert.equal(normalized, normalized.toLowerCase());
+  await assert.rejects(
+    applyPublicationChange(actor, {
+      ...input,
+      title: "Duplicate DOI",
+      doi: normalized.toUpperCase(),
+    }),
+    rejected("DUPLICATE_DOI"),
+  );
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async (url) => {
+    requests++;
+    assert.match(String(url), /^https:\/\/api\.crossref\.org\/works\//);
+    return Response.json({
+      message: {
+        DOI: normalized,
+        type: "journal-article",
+        title: ["Crossref publication"],
+        "container-title": ["Research Journal"],
+        issued: { "date-parts": [[2025]] },
+        author: [{ given: "Lab", family: "Researcher" }],
+      },
+    });
+  };
+  try {
+    await assert.rejects(
+      lookupPublicationDoi({ ...actor, roles: ["member"] }, { doi: normalized }),
+      rejected("FORBIDDEN"),
+    );
+    const metadata = await lookupPublicationDoi(actor, { doi: normalized.toUpperCase() });
+    assert.equal(metadata.title, "Crossref publication");
+    assert.deepEqual(metadata.authors, ["Lab Researcher"]);
+    const verified = await verifyPublicationDoi(actor, { id: uppercase.id, version: 1 });
+    assert.equal(verified.version, 2);
+    assert.equal(requests, 1, "confirmation should reuse the DOI lookup cache");
+    assert.equal((await readAdminPublication(actor, { id: uppercase.id })).doiVerified, true);
+    await assert.rejects(
+      verifyPublicationDoi(actor, { id: uppercase.id, version: 1 }),
+      rejected("CONFLICT"),
+    );
+    const revised = await applyPublicationChange(actor, {
+      ...input,
+      action: "update",
+      id: uppercase.id,
+      version: 2,
+      title: "Edited after DOI verification",
+      doi: normalized,
+    });
+    assert.equal(revised.version, 3);
+    assert.equal((await readAdminPublication(actor, { id: uppercase.id })).doiVerified, false);
+    assert.equal((await verifyPublicationDoi(actor, { id: uppercase.id, version: 3 })).version, 4);
+    const changedDoi = await applyPublicationChange(actor, {
+      ...input,
+      action: "update",
+      id: uppercase.id,
+      version: 4,
+      doi: `10.1234/changed-${randomUUID()}`,
+    });
+    assert.equal(changedDoi.version, 5);
+    assert.equal((await readAdminPublication(actor, { id: uppercase.id })).doiVerified, false);
+    await assert.rejects(
+      verifyPublicationDoi(actor, { id: uppercase.id, version: 5 }),
+      (error) => error?.code === "RATE_LIMIT",
+    );
+    assert.equal((await readAdminPublication(actor, { id: uppercase.id })).doiVerified, false);
+    assert.equal(
+      await db.contentAudit.count({
+        where: { kind: "publication", contentId: uppercase.id, action: "verify-doi" },
+      }),
+      2,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("publication search keeps paging beyond the first batch", async () => {
+  const prefix = `page-${randomUUID()}`;
+  const rows = Array.from({ length: 53 }, (_, index) => ({
+    id: randomUUID(),
+    title: `${prefix}-${index}`,
+    venue: "Paging test",
+    year: 2025,
+    type: "CONFERENCE_PAPER",
+    updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+  }));
+  publicationIds.push(...rows.map((row) => row.id));
+  await db.publication.createMany({ data: rows });
+  const seen = [];
+  let cursor = null;
+  do {
+    const page = await listAdminPublications(actor, { query: prefix, cursor });
+    seen.push(...page.items.map((item) => item.id));
+    cursor = page.nextCursor;
+  } while (cursor);
+  assert.equal(seen.length, rows.length);
+  assert.equal(new Set(seen).size, rows.length);
+});
+
+test("research and projects validate rich content, URLs, filters, and publication versions", async () => {
+  const prefix = `research-${randomUUID()}`;
+  const input = {
+    action: "create",
+    title: prefix,
+    venue: "",
+    year: 2026,
+    type: "RESEARCH",
+    doi: null,
+    authors: [],
+    summary: `Summary ${prefix}`,
+    body: '<h2>Research</h2><p onclick="alert(1)">Safe <strong>content</strong><script>alert(1)</script><a href="javascript:alert(1)">unsafe link</a></p>',
+    progress: "資料整理中",
+    projectUrl: "https://example.org/research",
+  };
+  assert.throws(() => renderPublicationPreview(null, { body: input.body }), rejected("FORBIDDEN"));
+  assert.throws(
+    () => renderPublicationPreview({ ...actor, roles: ["member"] }, { body: input.body }),
+    rejected("FORBIDDEN"),
+  );
+  assert.throws(
+    () => renderPublicationPreview(actor, { body: "<script>alert(1)</script>" }),
+    rejected("INVALID"),
+  );
+  const preview = renderPublicationPreview(actor, { body: input.body });
+  assert.match(preview, /<strong>content<\/strong>/);
+  assert.doesNotMatch(preview, /onclick|script|javascript:/i);
+  assert.equal(renderPublicationPreview(actor, { body: null }), "");
+  await assert.rejects(applyPublicationChange(null, input), rejected("FORBIDDEN"));
+  await assert.rejects(
+    applyPublicationChange({ ...actor, member: null }, input),
+    rejected("FORBIDDEN"),
+  );
+  await assert.rejects(
+    applyPublicationChange({ state: "unavailable" }, input),
+    rejected("UNAVAILABLE"),
+  );
+  for (const url of [
+    "javascript:alert(1)",
+    "data:text/html,hello",
+    "//example.org",
+    "https://user:secret@example.org",
+    "not a url",
+  ]) {
+    await assert.rejects(
+      applyPublicationChange(actor, { ...input, projectUrl: url }),
+      rejected("INVALID"),
+    );
+  }
+  for (const invalid of [
+    { progress: "<img src=x onerror=alert(1)>" },
+    { progress: "bad\u0000text" },
+    { body: "x".repeat(80_001) },
+    { body: `<p>${"x".repeat(20_001)}</p>` },
+    { body: "<script>alert(1)</script>" },
+    { summary: "x".repeat(2001) },
+    { type: "UNKNOWN" },
+    { type: "JOURNAL_ARTICLE" },
+    { type: "CONFERENCE_PAPER", venue: "Conference", authors: [] },
+  ]) {
+    await assert.rejects(
+      applyPublicationChange(actor, { ...input, ...invalid }),
+      rejected("INVALID"),
+    );
+  }
+  const created = [];
+  for (const type of ["RESEARCH", "RESEARCH_UPDATE", "PROJECT"]) {
+    const row = await applyPublicationChange(actor, { ...input, type });
+    publicationIds.push(row.id);
+    created.push(row);
+    const draft = await readAdminPublication(actor, { id: row.id });
+    assert.equal(draft.type, type);
+    assert.equal(draft.summary, input.summary);
+    assert.equal(draft.progress, input.progress);
+    assert.equal(draft.projectUrl, input.projectUrl);
+    assert.match(draft.body, /<strong>content<\/strong>/);
+    assert.doesNotMatch(draft.body, /onclick|script|javascript:/i);
+    assert.deepEqual(draft.authors, []);
+    const stored = await db.publication.findUniqueOrThrow({ where: { id: row.id } });
+    assert.equal(stored.body, draft.body, "sanitization must happen before storage");
+    const filtered = await listAdminPublications(actor, { query: prefix, type });
+    assert.deepEqual(
+      filtered.items.map((item) => item.id),
+      [row.id],
+    );
+  }
+  const row = created[0];
+  const revised = await applyPublicationChange(actor, {
+    ...input,
+    action: "update",
+    id: row.id,
+    version: 1,
+    progress: `progress-${prefix}`,
+    body: "<p>Updated</p>",
+  });
+  assert.equal(revised.version, 2);
+  assert.equal(
+    (await listAdminPublications(actor, { query: `progress-${prefix}` })).items[0].id,
+    row.id,
+  );
+  assert.equal(
+    (await listAdminPublications(actor, { query: `Summary ${prefix}` })).items.length,
+    3,
+  );
+  await assert.rejects(
+    applyPublicationChange(actor, { ...input, action: "update", id: row.id, version: 1 }),
+    rejected("CONFLICT"),
+  );
+  await assert.rejects(
+    applyPublicationChange(actor, { action: "publish", id: row.id, version: 1 }),
+    rejected("CONFLICT"),
+  );
+  const published = await applyPublicationChange(actor, { action: "publish", ...revised });
+  assert.equal(published.version, 3);
+  assert.deepEqual(
+    (
+      await listAdminPublications(actor, { query: prefix, type: "RESEARCH", status: "PUBLISHED" })
+    ).items.map((item) => item.id),
+    [row.id],
+  );
+  assert.equal(
+    (await listAdminPublications(actor, { query: prefix, type: "RESEARCH", status: "DRAFT" })).items
+      .length,
+    0,
+  );
+  await assert.rejects(
+    applyPublicationChange(actor, { ...input, action: "update", ...published }),
+    rejected("CONFLICT"),
+  );
+  const unpublished = await applyPublicationChange(actor, { action: "unpublish", ...published });
+  await applyPublicationChange(actor, {
+    ...input,
+    action: "update",
+    ...unpublished,
+    summary: null,
+    body: "<p></p>",
+    progress: null,
+    projectUrl: null,
+  });
+  const cleared = await readAdminPublication(actor, { id: row.id });
+  assert.deepEqual(
+    [cleared.summary, cleared.body, cleared.progress, cleared.projectUrl],
+    [null, null, null, null],
+  );
+  assert.equal(cleared.version, 5);
+  assert.deepEqual(
+    cleared.history.map((entry) => entry.action),
+    ["update", "unpublish", "publish", "update", "create"],
+  );
+  await assert.rejects(listAdminPublications(actor, { type: "UNKNOWN" }), rejected("INVALID"));
+});

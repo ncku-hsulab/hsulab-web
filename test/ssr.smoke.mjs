@@ -1,0 +1,340 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { config } from "dotenv";
+import pg from "pg";
+
+config({ path: ".env.local" });
+
+async function startPreview(env = {}) {
+  const server = spawn(
+    process.execPath,
+    ["node_modules/vite/bin/vite.js", "preview", "--host", "127.0.0.1", "--port", "0"],
+    { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } },
+  );
+  const origin = await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Preview server did not start")), 10_000);
+    server.stdout.on("data", (chunk) => {
+      const match = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/);
+      if (match) {
+        clearTimeout(timeout);
+        resolve(match[0]);
+      }
+    });
+    server.on("exit", (code) => reject(new Error(`Preview exited with ${code}`)));
+  });
+  return { server, origin };
+}
+
+const { server, origin } = await startPreview();
+try {
+  for (const headers of [
+    { Origin: "https://attacker.example" },
+    { Origin: origin, "Sec-Fetch-Site": "cross-site" },
+    {},
+  ]) {
+    const response = await fetch(origin + "/_serverFn/not-a-real-function", {
+      method: "POST",
+      headers,
+      body: "{}",
+    });
+    assert.equal(response.status, 403, "server functions must reject cross-site or unproven POSTs");
+    assert.equal(await response.text(), "Forbidden");
+  }
+  for (const [path, title, content] of [
+    ["/", "HsuLab — 深度學習與跨域研究", "10.1038/s42003-025-07926-y"],
+    ["/news", "最新消息 — HsuLab", "消息尚未上架"],
+    ["/publications", "出版品與成果 — HsuLab", "10.1007/978-981-96-2064-7_21"],
+    ["/research", "研究方向 — HsuLab", "自然語言處理"],
+    ["/blogs", "部落格 — HsuLab", "文章尚未上架"],
+    ["/members", "成員 — HsuLab", "公開成員資料尚未上架"],
+  ]) {
+    const response = await fetch(origin + path);
+    const html = await response.text();
+    assert.equal(response.status, 200, path);
+    assert.match(html, /<html lang="zh-Hant">/);
+    assert.ok(html.includes(`<title>${title}</title>`), `${path}: title`);
+    assert.match(html, /name="description"/);
+    assert.match(html, /property="og:title"/);
+    assert.ok(
+      html.includes(`rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}${path}"`),
+      `${path}: canonical`,
+    );
+    assert.ok(
+      html.includes(`property="og:url" content="${process.env.WEBSITE_PUBLIC_ORIGIN}${path}"`),
+      `${path}: og:url`,
+    );
+    assert.match(html, /<h1[\s>]/);
+    assert.ok(html.includes(content), `${path}: content`);
+    for (const href of ["/research", "/publications", "/news", "/blogs", "/members"]) {
+      assert.ok(html.includes(`href="${href}"`), `${path}: missing ${href} navigation`);
+    }
+    assert.equal(
+      (html.match(/href="\/auth\/login\?returnTo=%2Fworkspace"/g) ?? []).length,
+      1,
+      `${path}: public header should expose one login link`,
+    );
+    if (path === "/research") assert.match(html, /跨領域合作/);
+    if (path === "/") {
+      const organizationJsonLd = [
+        ...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
+      ];
+      assert.equal(organizationJsonLd.length, 1);
+      const organization = JSON.parse(organizationJsonLd[0][1]);
+      assert.equal(organization["@type"], "Organization");
+      assert.equal(organization.name, "HsuLab");
+      assert.equal(organization.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/`);
+    } else {
+      assert.doesNotMatch(html, /"@type":"Organization"/);
+    }
+    if (path === "/blogs" || path === "/members") assert.doesNotMatch(html, /<article\b/);
+  }
+  const searchHtml = await (await fetch(origin + "/search?q=StainAI")).text();
+  assert.match(searchHtml, /<title>搜尋 — HsuLab<\/title>/);
+  assert.match(searchHtml, /name="robots" content="noindex, follow"/);
+  assert.match(searchHtml, /StainAI/);
+  assert.doesNotMatch(searchHtml, /rel="canonical"/);
+  for (const path of ["/news?q=StainAI", "/blogs?page=2"]) {
+    const html = await (await fetch(origin + path)).text();
+    assert.match(html, /name="robots" content="noindex, follow"/, path);
+  }
+  const sitemapResponse = await fetch(origin + "/sitemap.xml");
+  const sitemap = await sitemapResponse.text();
+  assert.equal(sitemapResponse.status, 200);
+  assert.match(sitemapResponse.headers.get("content-type") ?? "", /application\/xml/);
+  assert.ok(sitemap.includes(`<loc>${process.env.WEBSITE_PUBLIC_ORIGIN}/</loc>`));
+  assert.doesNotMatch(sitemap, /\/workspace|\/auth\//);
+  const robotsResponse = await fetch(origin + "/robots.txt");
+  const robots = await robotsResponse.text();
+  assert.equal(robotsResponse.status, 200);
+  assert.ok(robots.includes(`Sitemap: ${process.env.WEBSITE_PUBLIC_ORIGIN}/sitemap.xml`));
+  assert.match(robots, /Disallow: \/workspace/);
+  const missingResponse = await fetch(origin + "/missing");
+  assert.equal(missingResponse.status, 404);
+  assert.doesNotMatch(await missingResponse.text(), /rel="canonical"/);
+  const privateCalendarResponse = await fetch(origin + `/booking-ics/${randomUUID()}`);
+  assert.equal(privateCalendarResponse.status, 403);
+  assert.equal(privateCalendarResponse.headers.get("cache-control"), "private, no-store");
+  for (const path of [
+    "/workspace",
+    "/workspace/profile",
+    "/workspace/content",
+    "/workspace/publications",
+    "/workspace/members",
+  ]) {
+    const response = await fetch(origin + path, { redirect: "manual" });
+    assert.equal(response.status, 307, `${path}: guest redirect`);
+    assert.equal(response.headers.get("cache-control"), "private, no-store");
+    assert.equal(
+      response.headers.get("location"),
+      `/auth/login?returnTo=${encodeURIComponent(path)}`,
+    );
+  }
+  for (const path of ["/blogs/not-published", "/news/not-published", "/pages/not-published"])
+    assert.equal((await fetch(origin + path)).status, 404, path);
+  const homeHtml = await (await fetch(origin + "/")).text();
+  const publicationHtml = await (await fetch(origin + "/publications")).text();
+  for (const doi of [
+    "10.1038/s42003-025-07926-y",
+    "10.1007/978-981-96-2064-7_21",
+    "10.1093/database/baae069",
+  ]) {
+    const encodedLink = `href="https://doi.org/${encodeURIComponent(doi)}"`;
+    assert.ok(homeHtml.includes(encodedLink), `homepage: verified DOI ${doi}`);
+    assert.ok(publicationHtml.includes(encodedLink), `publications: verified DOI ${doi}`);
+  }
+  assert.equal((publicationHtml.match(/href="https:\/\/doi\.org\//g) ?? []).length, 3);
+  assert.ok(
+    !/href="https:\/\/doi\.org\/10\.\d{4,9}\//.test(publicationHtml),
+    "DOI slash must be encoded",
+  );
+  assert.ok(!publicationHtml.includes("bae010"), "incorrect BioRED DOI must not appear");
+  assert.match(publicationHtml, /Chao-Hsiung Hsu, Yi-Yu Hsu, Be-Ming Chang/);
+  assert.match(publicationHtml, /Karin Verspoor, Zhiyong Lu/);
+  assert.match(publicationHtml, /<span class="publication__year">2024<\/span>/);
+  const articles = [
+    ...publicationHtml.matchAll(/<article class="publication">([\s\S]*?)<\/article>/g),
+  ];
+  assert.equal(articles.length, 3);
+  const volleyball = articles.find((article) => article[1].includes("Real-Time Action Detection"));
+  assert.match(volleyball?.[1] ?? "", /<span class="publication__year">2025<\/span>/);
+  assert.match(volleyball?.[1] ?? "", /CONFERENCE PAPER/);
+
+  const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  const id = randomUUID();
+  const blogId = randomUUID();
+  const paperId = randomUUID();
+  const paperAuthorId = randomUUID();
+  const memberId = randomUUID();
+  const slug = `html-escape-${id}`;
+  const blogSlug = `jsonld-${blogId}`;
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "News" ("id", "slug", "title", "body", "status", "publishedAt", "updatedAt")
+       VALUES ($1, $2, $3, $4, 'DRAFT', '2099-01-01', NOW())`,
+      [id, slug, '<img src=x onerror="alert(1)">', "Local SSR test"],
+    );
+    assert.equal((await fetch(origin + `/news/${slug}`)).status, 404);
+    assert.ok(!(await (await fetch(origin + "/sitemap.xml")).text()).includes(slug));
+    await db.query(`UPDATE "News" SET "status" = 'PUBLISHED' WHERE "id" = $1`, [id]);
+    assert.ok((await (await fetch(origin + "/sitemap.xml")).text()).includes(`/news/${slug}`));
+    const updatedHome = await (await fetch(origin + "/")).text();
+    assert.ok(updatedHome.includes(`href="/news/${slug}"`));
+    assert.ok(updatedHome.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+    assert.ok(!updatedHome.includes('<img src=x onerror="alert(1)">'));
+    const detailResponse = await fetch(origin + `/news/${slug}`);
+    const detailHtml = await detailResponse.text();
+    assert.equal(detailResponse.status, 200);
+    assert.ok(
+      detailHtml.includes(
+        `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/news/${slug}"`,
+      ),
+    );
+    assert.ok(
+      detailHtml.includes(
+        `property="og:url" content="${process.env.WEBSITE_PUBLIC_ORIGIN}/news/${slug}"`,
+      ),
+    );
+    assert.ok(detailHtml.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
+    assert.ok(!detailHtml.includes('<img src=x onerror="alert(1)">'));
+    await db.query(`UPDATE "News" SET "bodyFormat" = 'RICH_HTML', "body" = $2 WHERE "id" = $1`, [
+      id,
+      '<h2>Research update</h2><p><strong>Published</strong> <a href="javascript:alert(1)">bad link</a> <a href="/publications">papers</a><script>alert(1)</script></p>',
+    ]);
+    const richHtml = await (await fetch(origin + `/news/${slug}`)).text();
+    assert.match(richHtml, /<h2>Research update<\/h2>/);
+    assert.match(richHtml, /<strong>Published<\/strong>/);
+    assert.match(richHtml, /href="\/publications"/);
+    assert.doesNotMatch(richHtml, /href="javascript:|<script>alert\(1\)<\/script>/);
+    assert.match(richHtml, /Research update Published bad link papers/);
+    const blogTitle = '</script><img src=x onerror="alert(1)">';
+    await db.query(
+      `INSERT INTO "BlogPost" ("id", "slug", "title", "body", "status", "publishedAt", "updatedAt")
+       VALUES ($1, $2, $3, 'Public blog content', 'PUBLISHED', NOW(), NOW())`,
+      [blogId, blogSlug, blogTitle],
+    );
+    const blogHtml = await (await fetch(origin + `/blogs/${blogSlug}`)).text();
+    const blogJsonLd = [
+      ...blogHtml.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
+    ];
+    assert.equal(blogJsonLd.length, 1);
+    const blogData = JSON.parse(blogJsonLd[0][1]);
+    assert.equal(blogData["@type"], "BlogPosting");
+    assert.equal(blogData.headline, blogTitle);
+    assert.equal(blogData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/blogs/${blogSlug}`);
+    assert.ok(blogData.datePublished);
+    await db.query(`UPDATE "BlogPost" SET "status" = 'DRAFT' WHERE "id" = $1`, [blogId]);
+    const draftBlogResponse = await fetch(origin + `/blogs/${blogSlug}`);
+    assert.equal(draftBlogResponse.status, 404);
+    assert.doesNotMatch(await draftBlogResponse.text(), /"@type":"BlogPosting"/);
+    await db.query(
+      `INSERT INTO "Publication" ("id", "title", "venue", "year", "type", "status", "publishedAt", "updatedAt")
+       VALUES ($1, $2, 'Test Conference', 2025, 'CONFERENCE_PAPER', 'PUBLISHED', NOW(), NOW())`,
+      [paperId, `No DOI test ${paperId}`],
+    );
+    await db.query(
+      `INSERT INTO "PublicationAuthor" ("id", "publicationId", "position", "externalName")
+       VALUES ($1, $2, 1, 'External Author')`,
+      [paperAuthorId, paperId],
+    );
+    const withoutDoi = await (await fetch(origin + "/publications")).text();
+    const noDoiArticle = [
+      ...withoutDoi.matchAll(/<article class="publication">([\s\S]*?)<\/article>/g),
+    ].find((match) => match[1].includes(paperId));
+    assert.ok(noDoiArticle, "published conference paper without DOI must be visible");
+    assert.doesNotMatch(noDoiArticle[1], /href="https:\/\/doi\.org\//);
+    const memberName = `Visibility test ${memberId}`;
+    const memberBio = 'Researcher </script><img src=x onerror="alert(1)">';
+    await db.query(
+      `INSERT INTO "Member" ("id", "displayName", "bio", "isListed", "updatedAt") VALUES ($1, $2, $3, false, NOW())`,
+      [memberId, memberName, memberBio],
+    );
+    assert.ok(!(await (await fetch(origin + "/members")).text()).includes(memberName));
+    assert.equal((await fetch(origin + `/members/${memberId}`)).status, 404);
+    assert.ok(
+      !(await (await fetch(origin + "/sitemap.xml")).text()).includes(`/members/${memberId}`),
+    );
+    await db.query(`UPDATE "Member" SET "isListed" = true WHERE "id" = $1`, [memberId]);
+    const membersHtml = await (await fetch(origin + "/members")).text();
+    assert.ok(membersHtml.includes(memberName));
+    assert.ok(membersHtml.includes(`href="/members/${memberId}"`));
+    const memberResponse = await fetch(origin + `/members/${memberId}`);
+    const memberHtml = await memberResponse.text();
+    assert.equal(memberResponse.status, 200);
+    assert.ok(memberHtml.includes(`<title>${memberName} — HsuLab</title>`));
+    assert.ok(
+      memberHtml.includes(
+        `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/members/${memberId}"`,
+      ),
+    );
+    const memberJsonLd = [
+      ...memberHtml.matchAll(
+        /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
+      ),
+    ];
+    assert.equal(memberJsonLd.length, 1);
+    const memberData = JSON.parse(memberJsonLd[0][1]);
+    assert.equal(memberData["@type"], "Person");
+    assert.equal(memberData.name, memberName);
+    assert.equal(memberData.description, memberBio);
+    assert.equal(memberData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/members/${memberId}`);
+    assert.ok(
+      (await (await fetch(origin + "/sitemap.xml")).text()).includes(`/members/${memberId}`),
+    );
+    await db.query(`UPDATE "Member" SET "isListed" = false WHERE "id" = $1`, [memberId]);
+    const hiddenMemberResponse = await fetch(origin + `/members/${memberId}`);
+    assert.equal(hiddenMemberResponse.status, 404);
+    assert.doesNotMatch(await hiddenMemberResponse.text(), /"@type":"Person"/);
+  } finally {
+    try {
+      await db.query('DELETE FROM "News" WHERE "id" = $1', [id]);
+      await db.query('DELETE FROM "BlogPost" WHERE "id" = $1', [blogId]);
+      await db.query('DELETE FROM "PublicationAuthor" WHERE "id" = $1', [paperAuthorId]);
+      await db.query('DELETE FROM "Publication" WHERE "id" = $1', [paperId]);
+      await db.query('DELETE FROM "Member" WHERE "id" = $1', [memberId]);
+    } finally {
+      await db.end();
+    }
+  }
+} finally {
+  server.kill();
+}
+
+const outage = await startPreview({
+  DATABASE_URL: "postgresql://website_test:unreachable@127.0.0.1:55999/website_test",
+  WEBSITE_OIDC_ISSUER: "",
+});
+try {
+  const workspaceResponse = await fetch(outage.origin + "/workspace");
+  assert.equal(workspaceResponse.status, 200);
+  assert.equal(workspaceResponse.headers.get("cache-control"), "private, no-store");
+  for (const [path, unavailable, empty] of [
+    ["/", "消息資料暫時無法讀取", "消息尚未上架"],
+    ["/publications", "出版品資料暫時無法讀取", "出版品尚未上架"],
+    ["/blogs", "文章資料暫時無法讀取", "文章尚未上架"],
+    ["/news", "消息資料暫時無法讀取", "消息尚未上架"],
+    ["/members", "成員資料暫時無法讀取", "公開成員資料尚未上架"],
+  ]) {
+    const response = await fetch(outage.origin + path);
+    const html = await response.text();
+    assert.equal(response.status, 200, path);
+    assert.ok(html.includes(unavailable), `${path}: outage message`);
+    assert.ok(!html.includes(empty), `${path}: outage must not look empty`);
+    if (path === "/publications") assert.doesNotMatch(html, /href="https:\/\/doi\.org\//);
+  }
+  const detailResponse = await fetch(outage.origin + "/news/unavailable");
+  assert.equal(detailResponse.status, 500);
+  assert.ok((await detailResponse.text()).includes("消息資料暫時無法讀取"));
+  const memberResponse = await fetch(outage.origin + `/members/${randomUUID()}`);
+  assert.equal(memberResponse.status, 500);
+  assert.ok((await memberResponse.text()).includes("成員資料暫時無法讀取"));
+  const sitemapResponse = await fetch(outage.origin + "/sitemap.xml");
+  assert.equal(sitemapResponse.status, 503);
+  assert.equal(sitemapResponse.headers.get("cache-control"), "no-store");
+} finally {
+  outage.server.kill();
+}
+console.log(
+  "SSR smoke passed: CSRF, public pages, published/detail states, HTML escaping, DB outage, and 404",
+);

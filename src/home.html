@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- Existing homepage artwork; the public routes render its body on the server. -->
 <html lang="zh-Hant">
   <head>
     <meta charset="UTF-8" />
@@ -35,7 +36,6 @@
         </svg>
         <strong>HsuLab</strong>
         <span class="loader__caption">探索影像、語言與跨領域問題</span>
-        <button type="button" id="skip-loader">略過動畫</button>
       </div>
     </div>
 
@@ -43,6 +43,11 @@
       <a class="brand" href="#top" aria-label="HsuLab，回到頁首">
         <span class="brand__mark" aria-hidden="true">H</span><span class="brand__name">HSULAB</span>
       </a>
+      <nav class="site-nav" aria-label="公開網站導覽">
+        <a href="/research">研究方向</a><a href="/publications">出版品與成果</a
+        ><a href="/news">最新消息</a><a href="/blogs">部落格</a
+        ><a href="/members">成員</a><!--portal-link-->
+      </nav>
     </header>
 
     <main id="main-content" tabindex="-1">
@@ -173,17 +178,23 @@
             </div>
           </div>
         </div>
+        <a class="section-next" href="/research">查看研究方向 <span aria-hidden="true">↗</span></a>
       </section>
 
       <section class="news editorial-section" id="news" tabindex="-1" aria-labelledby="news-title">
         <div class="section-meta"><span>03 / 實驗室動態</span><span>NEWS</span></div>
         <div class="editorial-heading"><h2 id="news-title">最新消息</h2></div>
+        <!--latest-news-start-->
         <div class="empty-news">
           <span class="empty-news__symbol" aria-hidden="true">○</span>
           <div>
             <h3>消息尚未上架</h3>
           </div>
         </div>
+        <!--latest-news-end-->
+        <a class="section-archive-link" href="/news"
+          >查看最新消息 <span aria-hidden="true">↗</span></a
+        >
       </section>
 
       <section
@@ -193,8 +204,9 @@
         aria-labelledby="publications-title"
       >
         <div class="section-meta"><span>04 / 研究成果</span><span>SELECTED PUBLICATIONS</span></div>
-        <div class="editorial-heading"><h2 id="publications-title">近期發表</h2></div>
+        <div class="editorial-heading"><h2 id="publications-title">精選發表</h2></div>
         <ol class="publication-list">
+          <!--selected-publications-start-->
           <li>
             <article class="publication" data-doi="10.1038/s42003-025-07926-y">
               <span class="publication__year">2025</span>
@@ -207,7 +219,7 @@
                 <p class="publication__authors">Hsu, C.-H., Hsu, Y.-Y., et al.</p>
               </div>
               <a
-                href="https://doi.org/10.1038/s42003-025-07926-y"
+                href="https://doi.org/10.1038%2Fs42003-025-07926-y"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="開啟 StainAI 論文 DOI"
@@ -224,7 +236,7 @@
                 <p class="publication__authors">Shih, M.-J. &amp; Hsu, Y.-Y.</p>
               </div>
               <a
-                href="https://doi.org/10.1007/978-981-96-2064-7_21"
+                href="https://doi.org/10.1007%2F978-981-96-2064-7_21"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="開啟排球動作偵測論文 DOI"
@@ -244,7 +256,7 @@
                 <p class="publication__authors">Islamaj, R., Lai, P.-T., Wei, C.-H., et al.</p>
               </div>
               <a
-                href="https://doi.org/10.1093/database/baae069"
+                href="https://doi.org/10.1093%2Fdatabase%2Fbaae069"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="開啟 BioRED 論文 DOI"
@@ -252,12 +264,21 @@
               >
             </article>
           </li>
+          <!--selected-publications-end-->
         </ol>
+        <a class="section-archive-link" href="/publications"
+          >查看出版品與成果 <span aria-hidden="true">↗</span></a
+        >
       </section>
 
       <footer class="site-footer" id="closing">
         <span class="site-footer__brand">HSULAB<span>.</span></span>
-        <a href="#top">回到頁首 ↑</a><small>© HsuLab · Homepage concept</small>
+        <nav aria-label="頁尾導覽">
+          <a href="/research">研究方向</a><a href="/publications">出版品與成果</a
+          ><a href="/news">最新消息</a><a href="/blogs">部落格</a
+          ><a href="/members">成員</a><!--portal-link--><a href="#top">回到頁首 ↑</a>
+        </nav>
+        <small>© HsuLab</small>
       </footer>
     </main>
     <script type="module" src="/src/experience.ts"></script>

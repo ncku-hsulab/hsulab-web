@@ -1,0 +1,1 @@
+ALTER TABLE "MemberEvent" ADD COLUMN "title" VARCHAR(200);

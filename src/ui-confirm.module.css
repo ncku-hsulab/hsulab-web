@@ -1,0 +1,52 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: #15201766;
+  z-index: 400;
+  backdrop-filter: blur(3px);
+}
+.dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(440px, calc(100vw - 32px));
+  height: fit-content;
+  box-sizing: border-box;
+  padding: 28px;
+  z-index: 401;
+  border: 0;
+  border-radius: 20px;
+  background: #fbfcf8;
+  color: #233228;
+  box-shadow: 0 24px 100px #11221133;
+  font:
+    14px/1.7 system-ui,
+    sans-serif;
+}
+.heading {
+  font-size: 19px;
+  margin: 0 0 14px;
+}
+.actions {
+  display: flex;
+  justify-content: end;
+  gap: 10px;
+  margin-top: 26px;
+}
+.actions button {
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 20px;
+  background: #e8eddf;
+  color: #233228;
+  font: inherit;
+  cursor: pointer;
+}
+.actions button:last-child {
+  background: #273d2d;
+  color: white;
+}
+.actions button:focus-visible {
+  outline: 2px solid #587250;
+  outline-offset: 3px;
+}

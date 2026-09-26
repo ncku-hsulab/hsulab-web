@@ -1,0 +1,247 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum ContentBodyFormat {
+  PLAIN
+  RICH_HTML
+}
+
+enum PublicationType {
+  JOURNAL_ARTICLE
+  CONFERENCE_PAPER
+  RESEARCH
+  RESEARCH_UPDATE
+  PROJECT
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  WITHDRAWN
+  DECLINED
+  CANCELED
+}
+
+enum EventStatus {
+  CONFIRMED
+  CANCELED
+}
+
+enum BookingNotificationKind {
+  REQUESTED
+  CONFIRMED
+  WITHDRAWN
+  DECLINED
+  CANCELED
+}
+
+model Member {
+  id                String               @id @default(cuid())
+  displayName       String
+  title             String?
+  bio               String?              @db.Text
+  bioHtml           String?              @db.Text
+  publicEmail       String?
+  secondaryEmail    String?
+  websiteUrl        String?
+  researchInterests String?
+  office            String?
+  isListed          Boolean              @default(false)
+  version           Int                  @default(1)
+  // Set only after verifying the central OIDC issuer and subject; never link by email.
+  centralIssuer     String?
+  centralSubject    String?
+  authorships       PublicationAuthor[]
+  availability      MemberAvailability[]
+  requestedBookings Booking[]            @relation("BookingRequester")
+  receivedBookings  Booking[]            @relation("BookingRecipient")
+  events            MemberEvent[]
+  notifications     NotificationOutbox[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@unique([centralIssuer, centralSubject])
+}
+
+model Publication {
+  id            String              @id @default(cuid())
+  doi           String?             @unique
+  doiVerifiedAt DateTime?
+  title         String
+  type          PublicationType
+  year          Int
+  venue         String
+  summary       String?             @db.Text
+  body          String?             @db.Text
+  projectUrl    String?
+  progress      String?
+  status        ContentStatus       @default(DRAFT)
+  version       Int                 @default(1)
+  publishedAt   DateTime?
+  authors       PublicationAuthor[]
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([status, year])
+}
+
+model PublicationAuthor {
+  id            String      @id @default(cuid())
+  publicationId String
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  position      Int
+  memberId      String?
+  member        Member?     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  externalName  String?
+
+  @@unique([publicationId, position])
+}
+
+model BlogPost {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  body        String        @db.Text
+  bodyFormat  ContentBodyFormat @default(PLAIN)
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  publishedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model News {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  body        String        @db.Text
+  bodyFormat  ContentBodyFormat @default(PLAIN)
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  publishedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model CustomPage {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  title       String
+  visibility  PageVisibility @default(PUBLIC)
+  navigationLabel String?
+  showInNavigation Boolean @default(false)
+  body        String        @db.Text
+  bodyFormat  ContentBodyFormat @default(PLAIN)
+  status      ContentStatus @default(DRAFT)
+  version     Int           @default(1)
+  publishedAt DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+enum PageVisibility {
+  PUBLIC
+  INTERNAL
+}
+
+model ContentAudit {
+  id            String   @id @default(cuid())
+  kind          String   @db.VarChar(20)
+  contentId     String
+  action        String   @db.VarChar(20)
+  actorIssuer   String
+  actorSubject  String
+  actorMemberId String
+  version       Int
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([kind, contentId, createdAt])
+}
+
+model PageViewDaily {
+  day DateTime @db.Date
+  section String @db.VarChar(32)
+  views Int @default(1)
+  @@id([day, section])
+}
+
+model MemberAvailability {
+  id        String   @id @default(cuid())
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  startsAt  DateTime @db.Timestamptz(3)
+  endsAt    DateTime @db.Timestamptz(3)
+  timeZone  String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([memberId, startsAt, endsAt])
+}
+
+model Booking {
+  id            String               @id @default(cuid())
+  requestKey    String               @unique
+  requesterId   String
+  requester     Member               @relation("BookingRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  recipientId   String
+  recipient     Member               @relation("BookingRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
+  purpose       String               @db.VarChar(200)
+  location      String?              @db.VarChar(300)
+  startsAt      DateTime             @db.Timestamptz(3)
+  endsAt        DateTime             @db.Timestamptz(3)
+  timeZone      String
+  expiresAt     DateTime             @db.Timestamptz(3)
+  status        BookingStatus        @default(PENDING)
+  icsUid        String               @unique @default(uuid())
+  confirmedAt   DateTime?            @db.Timestamptz(3)
+  canceledAt    DateTime?            @db.Timestamptz(3)
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
+  events        MemberEvent[]
+  notifications NotificationOutbox[]
+
+  @@index([recipientId, status, startsAt])
+  @@index([requesterId, status, startsAt])
+}
+
+model MemberEvent {
+  id        String      @id @default(cuid())
+  memberId  String
+  member    Member      @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  bookingId String?
+  booking   Booking?    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  title     String?     @db.VarChar(200)
+  startsAt  DateTime    @db.Timestamptz(3)
+  endsAt    DateTime    @db.Timestamptz(3)
+  timeZone  String
+  status    EventStatus @default(CONFIRMED)
+  createdAt DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@unique([bookingId, memberId])
+  @@index([memberId, status, startsAt])
+}
+
+model NotificationOutbox {
+  id          String                  @id @default(cuid())
+  bookingId   String
+  booking     Booking                 @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  recipientId String
+  recipient   Member                  @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  kind        BookingNotificationKind
+  dedupeKey   String                  @unique
+  createdAt   DateTime                @default(now()) @db.Timestamptz(3)
+  sentAt      DateTime?               @db.Timestamptz(3)
+
+  @@index([sentAt, createdAt])
+}

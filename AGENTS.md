@@ -1,9 +1,9 @@
 # Website repository
 
-開始工作前讀取 `../portal-infra/devtools/AGENTS.shared.md` 的共用規則，再讀本 repo 的 `REQUIREMENTS.md`。此 repo 負責實驗室公開網站、成員、內容、行事曆與預約。
+開始工作前讀取 `../portal/devtools/AGENTS.shared.md` 的共用規則，再讀本 repo 的 `REQUIREMENTS.md`。此 repo 負責實驗室公開網站、成員、內容、行事曆與預約。涉及 UI、頁面或動效時，另讀 `design.md` 及 `../portal/devtools/UI_STACK.md`；前者記錄目前原型的設計基準及待確認事項，不等於已核定的完整品牌規範。
 
 - `.agents/skills` 與 `.codex/config.toml` 連向兄弟 repo 的同一份開發工具設定；維護共用來源，不建立另一份會漂移的副本。缺少兄弟 repo 時先依工作區說明恢復開發工具，不能影響網站正式部署。
-- 帳號、登入憑證、GitHub／Discord 綁定與角色授予由專案 A `portal-infra` 管理；網站以 OIDC 接入，以已驗證的 issuer／subject 關聯 Member。網站本身不再提供獨立 GitHub OAuth 帳號來源。
+- 帳號、登入憑證、GitHub／Discord 綁定與角色授予由專案 A `portal` 管理；網站以 OIDC 接入，以已驗證的 issuer／subject 關聯 Member。網站本身不再提供獨立 GitHub OAuth 帳號來源。
 - 網站保存自己的成員資料、作者排序、文章、研究、自訂頁與預約；透過版本化 API／事件交換必要資訊，不跨 repo 讀資料庫或 import 業務原始碼。
 - 遵守中央撤銷與離線授權期限，公開內容不依賴登入平台即時可用；管理權限過期時拒絕操作。
 - UI、GSAP、SEO、Tiptap、安全與預約流程依本 repo 規格執行；現階段為需求與架構規格，實作狀態須如實標示。

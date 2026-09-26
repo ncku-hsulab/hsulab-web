@@ -1,0 +1,518 @@
+import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { CrossrefError, crossrefPaper } from "./crossref.server";
+import { websiteDb } from "./db.server";
+import { currentIdentity } from "./identity.server";
+import { sanitizeRichHtml } from "./rich-content.server";
+
+const publicationType = z.enum([
+  "JOURNAL_ARTICLE",
+  "CONFERENCE_PAPER",
+  "RESEARCH",
+  "RESEARCH_UPDATE",
+  "PROJECT",
+]);
+const paperTypes = ["JOURNAL_ARTICLE", "CONFERENCE_PAPER"];
+const projectUrl = z
+  .string()
+  .trim()
+  .max(2048)
+  .url()
+  .refine((value) => {
+    const url = URL.parse(value);
+    return (
+      url !== null && ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
+    );
+  });
+const bodySchema = z.string().trim().max(80_000).nullable().default(null);
+
+function cleanBody(body: string | null): string | null {
+  if (!body || body === "<p></p>") return null;
+  try {
+    return sanitizeRichHtml(body).html;
+  } catch {
+    throw new PublicationError("INVALID");
+  }
+}
+
+const memberId = z
+  .string()
+  .min(8)
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/);
+const authorSchema = z
+  .strictObject({
+    memberId: memberId.nullable(),
+    externalName: z.string().trim().min(1).max(180).nullable(),
+  })
+  .refine((author) => Boolean(author.memberId) !== Boolean(author.externalName));
+const doiSchema = z
+  .string()
+  .trim()
+  .max(255)
+  .regex(/^10\.\d{4,9}\/\S+$/i)
+  .transform((value) => value.toLowerCase());
+const fields = {
+  title: z.string().trim().min(1).max(300),
+  venue: z.string().trim().max(300),
+  year: z.number().int().min(1800).max(2100),
+  type: publicationType,
+  doi: doiSchema.nullable(),
+  authors: z.array(authorSchema).max(100),
+  summary: z.string().trim().max(2000).nullable().default(null),
+  body: bodySchema,
+  progress: z
+    .string()
+    .trim()
+    .max(200)
+    // Reject HTML and control characters in this plain-text property.
+    // eslint-disable-next-line no-control-regex
+    .regex(/^[^<>\u0000-\u001f\u007f]*$/)
+    .nullable()
+    .default(null),
+  projectUrl: projectUrl.nullable().default(null),
+};
+const target = {
+  id: memberId,
+  version: z.number().int().min(1).max(2_147_483_646),
+};
+const changeSchema = z
+  .discriminatedUnion("action", [
+    z.strictObject({ action: z.literal("create"), ...fields }),
+    z.strictObject({ action: z.literal("update"), ...target, ...fields }),
+    z.strictObject({ action: z.literal("publish"), ...target }),
+    z.strictObject({ action: z.literal("unpublish"), ...target }),
+  ])
+  .refine(
+    (change) =>
+      !(change.action === "create" || change.action === "update") ||
+      !paperTypes.includes(change.type) ||
+      Boolean(change.venue && change.authors.length),
+  );
+const listSchema = z.strictObject({
+  query: z.string().trim().max(100).default(""),
+  status: z.enum(["all", "DRAFT", "PUBLISHED"]).default("all"),
+  type: publicationType.or(z.literal("all")).default("all"),
+  cursor: z.strictObject({ id: memberId, updatedAt: z.iso.datetime() }).nullable().default(null),
+});
+
+type Identity = Awaited<ReturnType<typeof currentIdentity>>;
+type Code =
+  | "FORBIDDEN"
+  | "INVALID"
+  | "CONFLICT"
+  | "DUPLICATE_DOI"
+  | "NOT_FOUND"
+  | "RATE_LIMIT"
+  | "UNSUPPORTED"
+  | "UNAVAILABLE";
+
+export class PublicationError extends Error {
+  constructor(public readonly code: Code) {
+    super(code);
+  }
+}
+
+function admin(identity: Identity) {
+  if (identity?.state === "unavailable") throw new PublicationError("UNAVAILABLE");
+  if (identity?.state !== "authenticated" || !identity.member || !identity.roles.includes("admin"))
+    throw new PublicationError("FORBIDDEN");
+  return {
+    actorIssuer: identity.issuer,
+    actorSubject: identity.subject,
+    actorMemberId: identity.member.id,
+  };
+}
+
+function validated<T>(schema: z.ZodType<T>, input: unknown): T {
+  const result = schema.safeParse(input);
+  if (!result.success) throw new PublicationError("INVALID");
+  return result.data;
+}
+
+function failure(error: unknown): Code {
+  if (error instanceof PublicationError) return error.code;
+  if (error instanceof CrossrefError) return error.code;
+  if (error && typeof error === "object" && "code" in error && error.code === "P2002")
+    return "DUPLICATE_DOI";
+  console.error("Website publication admin operation failed");
+  return "UNAVAILABLE";
+}
+
+function noStore(): void {
+  setResponseHeader("Cache-Control", "private, no-store");
+}
+
+export const listAdminPublications = createServerOnlyFn(
+  async (identity: Identity, input: unknown = {}) => {
+    admin(identity);
+    const { query, status, type, cursor } = validated(listSchema, input);
+    const items = await websiteDb().publication.findMany({
+      where: {
+        ...(status === "all" ? {} : { status }),
+        ...(type === "all" ? {} : { type }),
+        ...(query
+          ? {
+              OR: [
+                { title: { contains: query, mode: "insensitive" as const } },
+                { venue: { contains: query, mode: "insensitive" as const } },
+                { doi: { contains: query, mode: "insensitive" as const } },
+                { summary: { contains: query, mode: "insensitive" as const } },
+                { progress: { contains: query, mode: "insensitive" as const } },
+              ],
+            }
+          : {}),
+        ...(cursor
+          ? {
+              AND: [
+                {
+                  OR: [
+                    { updatedAt: { lt: new Date(cursor.updatedAt) } },
+                    { updatedAt: new Date(cursor.updatedAt), id: { lt: cursor.id } },
+                  ],
+                },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      take: 26,
+      select: {
+        id: true,
+        title: true,
+        venue: true,
+        year: true,
+        type: true,
+        doi: true,
+        progress: true,
+        status: true,
+        version: true,
+        updatedAt: true,
+      },
+    });
+    const page = items.slice(0, 25).map((item) => ({
+      ...item,
+      updatedAt: item.updatedAt.toISOString(),
+    }));
+    const last = page.at(-1);
+    return {
+      items: page,
+      nextCursor: items.length > 25 && last ? { id: last.id, updatedAt: last.updatedAt } : null,
+    };
+  },
+);
+
+export const readAdminPublication = createServerOnlyFn(
+  async (identity: Identity, input: unknown) => {
+    admin(identity);
+    const { id } = validated(z.strictObject({ id: memberId }), input);
+    const db = websiteDb();
+    const item = await db.publication.findUnique({
+      where: { id },
+      include: {
+        authors: {
+          orderBy: { position: "asc" },
+          select: {
+            memberId: true,
+            externalName: true,
+            member: { select: { displayName: true } },
+          },
+        },
+      },
+    });
+    if (!item) return null;
+    const history = await db.contentAudit.findMany({
+      where: { kind: "publication", contentId: id },
+      orderBy: { version: "desc" },
+      take: 20,
+      select: { action: true, version: true, actorMemberId: true, createdAt: true },
+    });
+    const authors = item.authors.map((author) => ({
+      memberId: author.memberId,
+      externalName: author.externalName,
+      displayName: author.member?.displayName ?? author.externalName ?? "",
+    }));
+    return {
+      id: item.id,
+      title: item.title,
+      venue: item.venue,
+      year: item.year,
+      type: item.type,
+      doi: item.doi,
+      summary: item.summary,
+      body: cleanBody(item.body),
+      progress: item.progress,
+      projectUrl: item.projectUrl,
+      doiVerified: item.doiVerifiedAt !== null,
+      status: item.status,
+      version: item.version,
+      authors,
+      history: history.map((entry) => ({
+        ...entry,
+        createdAt: entry.createdAt.toISOString(),
+      })),
+    };
+  },
+);
+
+export const listPublicationMembers = createServerOnlyFn(async (identity: Identity) => {
+  admin(identity);
+  return websiteDb().member.findMany({
+    orderBy: [{ displayName: "asc" }, { id: "asc" }],
+    select: { id: true, displayName: true },
+  });
+});
+
+export const lookupPublicationDoi = createServerOnlyFn(
+  async (identity: Identity, input: unknown) => {
+    admin(identity);
+    const { doi } = validated(z.strictObject({ doi: doiSchema }), input);
+    return crossrefPaper(doi);
+  },
+);
+
+export const verifyPublicationDoi = createServerOnlyFn(
+  async (identity: Identity, input: unknown) => {
+    const actor = admin(identity);
+    const { id, version } = validated(z.strictObject(target), input);
+    const db = websiteDb();
+    const item = await db.publication.findUnique({
+      where: { id },
+      select: { doi: true, version: true, doiVerifiedAt: true },
+    });
+    if (!item || item.version !== version || !item.doi) throw new PublicationError("CONFLICT");
+    if (item.doiVerifiedAt) return { id, version };
+    await crossrefPaper(item.doi);
+    return db.$transaction(async (tx) => {
+      const changed = await tx.publication.updateMany({
+        where: { id, version, doi: item.doi, doiVerifiedAt: null },
+        data: { doiVerifiedAt: new Date(), version: { increment: 1 } },
+      });
+      if (changed.count !== 1) throw new PublicationError("CONFLICT");
+      await tx.contentAudit.create({
+        data: {
+          ...actor,
+          kind: "publication",
+          contentId: id,
+          action: "verify-doi",
+          version: version + 1,
+        },
+      });
+      return { id, version: version + 1 };
+    });
+  },
+);
+
+export const applyPublicationChange = createServerOnlyFn(
+  async (identity: Identity, input: unknown) => {
+    const actor = admin(identity);
+    const change = validated(changeSchema, input);
+    try {
+      return await websiteDb().$transaction(async (tx) => {
+        if (change.action === "create" || change.action === "update") {
+          const details = {
+            summary: change.summary || null,
+            body: cleanBody(change.body),
+            progress: change.progress || null,
+            projectUrl: change.projectUrl,
+          };
+          const memberIds = change.authors.flatMap((author) =>
+            author.memberId ? [author.memberId] : [],
+          );
+          if (new Set(memberIds).size !== memberIds.length) throw new PublicationError("INVALID");
+          if ((await tx.member.count({ where: { id: { in: memberIds } } })) !== memberIds.length)
+            throw new PublicationError("INVALID");
+          const authors = change.authors.map((author, index) => ({
+            position: index + 1,
+            memberId: author.memberId,
+            externalName: author.externalName,
+          }));
+          if (change.action === "create") {
+            const row = await tx.publication.create({
+              data: {
+                ...details,
+                title: change.title,
+                venue: change.venue,
+                year: change.year,
+                type: change.type,
+                doi: change.doi,
+                authors: { create: authors },
+              },
+              select: { id: true },
+            });
+            await tx.contentAudit.create({
+              data: {
+                ...actor,
+                kind: "publication",
+                contentId: row.id,
+                action: "create",
+                version: 1,
+              },
+            });
+            return { id: row.id, version: 1 };
+          }
+          const result = await tx.publication.updateMany({
+            where: { id: change.id, version: change.version, status: "DRAFT" },
+            data: {
+              ...details,
+              title: change.title,
+              venue: change.venue,
+              year: change.year,
+              type: change.type,
+              doi: change.doi,
+              doiVerifiedAt: null,
+              version: { increment: 1 },
+            },
+          });
+          if (result.count !== 1) throw new PublicationError("CONFLICT");
+          await tx.publicationAuthor.deleteMany({ where: { publicationId: change.id } });
+          await tx.publicationAuthor.createMany({
+            data: authors.map((author) => ({ ...author, publicationId: change.id })),
+          });
+          await tx.contentAudit.create({
+            data: {
+              ...actor,
+              kind: "publication",
+              contentId: change.id,
+              action: "update",
+              version: change.version + 1,
+            },
+          });
+          return { id: change.id, version: change.version + 1 };
+        }
+        const result = await tx.publication.updateMany({
+          where: {
+            id: change.id,
+            version: change.version,
+            status: change.action === "publish" ? "DRAFT" : "PUBLISHED",
+            ...(change.action === "publish"
+              ? {
+                  OR: [
+                    { type: { in: ["RESEARCH", "RESEARCH_UPDATE", "PROJECT"] } },
+                    {
+                      type: { in: ["JOURNAL_ARTICLE", "CONFERENCE_PAPER"] },
+                      venue: { not: "" },
+                      authors: { some: {} },
+                    },
+                  ],
+                }
+              : {}),
+          },
+          data: {
+            status: change.action === "publish" ? "PUBLISHED" : "DRAFT",
+            publishedAt: change.action === "publish" ? new Date() : null,
+            version: { increment: 1 },
+          },
+        });
+        if (result.count !== 1) throw new PublicationError("CONFLICT");
+        await tx.contentAudit.create({
+          data: {
+            ...actor,
+            kind: "publication",
+            contentId: change.id,
+            action: change.action,
+            version: change.version + 1,
+          },
+        });
+        return { id: change.id, version: change.version + 1 };
+      });
+    } catch (error) {
+      throw new PublicationError(failure(error));
+    }
+  },
+);
+
+export const getAdminPublications = createServerFn({ method: "GET" })
+  .validator(listSchema)
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return {
+        state: "ready" as const,
+        ...(await listAdminPublications(await currentIdentity(), data)),
+      };
+    } catch (error) {
+      return { state: failure(error), items: [], nextCursor: null };
+    }
+  });
+
+export const getAdminPublication = createServerFn({ method: "GET" })
+  .validator(z.strictObject({ id: memberId }))
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      const item = await readAdminPublication(await currentIdentity(), data);
+      return item ? { state: "ready" as const, item } : { state: "not-found" as const };
+    } catch (error) {
+      return { state: failure(error) };
+    }
+  });
+
+export const getPublicationMembers = createServerFn({ method: "GET" }).handler(async () => {
+  noStore();
+  try {
+    return {
+      state: "ready" as const,
+      members: await listPublicationMembers(await currentIdentity()),
+    };
+  } catch (error) {
+    return { state: failure(error), members: [] };
+  }
+});
+
+export const changePublication = createServerFn({ method: "POST" })
+  .validator(changeSchema)
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return {
+        ok: true as const,
+        item: await applyPublicationChange(await currentIdentity(), data),
+      };
+    } catch (error) {
+      return { ok: false as const, error: failure(error) };
+    }
+  });
+
+export const renderPublicationPreview = createServerOnlyFn((identity: Identity, input: unknown) => {
+  admin(identity);
+  const { body } = validated(z.strictObject({ body: bodySchema }), input);
+  return cleanBody(body) ?? "";
+});
+
+export const previewPublicationBody = createServerFn({ method: "POST" })
+  .validator(z.strictObject({ body: bodySchema }))
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return { ok: true as const, html: renderPublicationPreview(await currentIdentity(), data) };
+    } catch (error) {
+      return { ok: false as const, error: failure(error) };
+    }
+  });
+
+export const getDoiMetadata = createServerFn({ method: "GET" })
+  .validator(z.strictObject({ doi: doiSchema }))
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return {
+        state: "ready" as const,
+        paper: await lookupPublicationDoi(await currentIdentity(), data),
+      };
+    } catch (error) {
+      return { state: failure(error) };
+    }
+  });
+
+export const confirmPublicationDoi = createServerFn({ method: "POST" })
+  .validator(z.strictObject(target))
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return { ok: true as const, item: await verifyPublicationDoi(await currentIdentity(), data) };
+    } catch (error) {
+      return { ok: false as const, error: failure(error) };
+    }
+  });
