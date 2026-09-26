@@ -91,8 +91,6 @@
   border-radius: 50%;
   background: #d1fa55;
 }
-.status-screen__meta,
-.status-screen__eyebrow,
 .status-screen__foot {
   font:
     500 12px/1.4 "IBM Plex Mono",
@@ -106,9 +104,6 @@
   align-self: center;
   width: min(1100px, 100%);
   padding: 6vh 0;
-}
-.status-screen__eyebrow {
-  margin: 0 0 18px;
 }
 .status-screen__code {
   margin: 0;

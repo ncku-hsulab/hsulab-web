@@ -32,9 +32,30 @@
   background: #fbfcf5;
   color: #171915;
 }
+.public-menu__slot {
+  position: relative;
+  display: inline-grid;
+}
+.public-menu__ghost {
+  visibility: hidden;
+}
 .public-menu__trigger {
-  width: clamp(210px, 23vw, 320px);
+  min-width: clamp(210px, 23vw, 300px);
+  white-space: nowrap;
   box-shadow: 0 4px 18px #101a1012;
+  font: inherit;
+  cursor: pointer;
+}
+.public-menu__slot > button.public-menu__trigger {
+  position: absolute;
+  inset: 0;
+}
+.public-menu__capsule {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
 }
 .public-menu__toggle,
 .public-menu__top button {
@@ -54,19 +75,27 @@
   font-style: normal;
 }
 .public-menu__account {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 48px;
+  gap: 12px;
+  margin: 12px 4px 2px;
+  min-height: 60px;
   padding: 10px 18px;
   border: 1px solid #ccd6bf;
-  border-radius: 28px;
+  border-radius: 20px;
   background: #e4ecd9;
   color: #24371e;
   text-decoration: none;
-  white-space: nowrap;
-  font-weight: 650;
+}
+.public-menu__account strong {
+  display: block;
+  font-weight: 700;
+}
+.public-menu__account small {
+  display: block;
+  color: #56684b;
+  font-size: 12px;
 }
 .public-menu__account-dot {
   width: 6px;
@@ -97,36 +126,7 @@
     "Noto Sans TC",
     sans-serif;
   z-index: 160;
-  opacity: 0;
-  transform: translateY(-12px) scale(0.97);
   transform-origin: top right;
-  transition:
-    opacity 220ms ease,
-    transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.public-menu__dialog[data-state="open"] {
-  opacity: 1;
-  transform: none;
-  animation: public-menu-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.public-menu__dialog[data-state="closed"] {
-  animation: public-menu-out 220ms ease forwards;
-}
-@keyframes public-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-12px) scale(0.97);
-  }
-}
-@keyframes public-menu-out {
-  from {
-    opacity: 1;
-    transform: none;
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-12px) scale(0.97);
-  }
 }
 .public-menu__backdrop {
   position: fixed;
@@ -198,11 +198,11 @@
     top: 18px;
     right: 16px;
   }
-  .public-menu--home .public-menu__trigger {
-    width: auto;
-    padding-left: 12px;
+  .public-menu__trigger {
+    min-width: 0;
+    padding-left: 8px;
   }
-  .public-menu--home .public-menu__trigger > span:first-child {
+  .public-menu__label {
     display: none;
   }
   .public-menu__dialog {
@@ -213,7 +213,6 @@
 @media (prefers-reduced-motion: reduce) {
   .public-menu__dialog {
     transition: none;
-    animation: none !important;
   }
   .public-menu__links a {
     transition: none;

@@ -19,7 +19,6 @@ export type StatusAction = {
 /** Full-viewport status page in the public homepage language (dark, display type, lime). */
 export function StatusScreen({
   code,
-  eyebrow,
   title,
   description,
   detail,
@@ -27,7 +26,6 @@ export function StatusScreen({
   children,
 }: {
   code: string;
-  eyebrow: string;
   title: string;
   description: ReactNode;
   /** Short technical line (mono) such as the path or reference. */
@@ -94,10 +92,8 @@ export function StatusScreen({
           </span>
           HSULAB
         </a>
-        <span className="status-screen__meta">STATUS / {code}</span>
       </header>
       <div className="status-screen__body">
-        <p className="status-screen__eyebrow status-screen__reveal">{eyebrow}</p>
         <p className="status-screen__code" aria-hidden="true">
           <PixelSwipeText wipeColor="#d1fa55" delay={120} className="status-screen__swipe">
             {code}

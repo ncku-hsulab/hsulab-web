@@ -15,8 +15,15 @@ type WebsiteSession = {
   issuer?: string;
   subject?: string;
   accessToken?: string;
+  /** Portal refresh token; lets the server renew the 5-minute identity window silently. */
+  refreshToken?: string;
+  /** End of the current verified window (at most 5 minutes after the last Portal check). */
   expiresAt?: number;
 };
+
+/** Browser cookie lifetime; renewal still re-checks Portal every 5 minutes. */
+const SESSION_COOKIE_SECONDS = 60 * 60 * 24 * 30;
+const VERIFIED_WINDOW_MS = 300_000;
 
 type Settings = {
   issuer: URL;
@@ -108,14 +115,63 @@ function websiteSession(config: Settings) {
   return useSession<WebsiteSession>({
     name: cookieName(config, "session"),
     password: config.sessionSecret,
+    maxAge: SESSION_COOKIE_SECONDS,
     cookie: {
       httpOnly: true,
       secure: config.origin.protocol === "https:",
       sameSite: "lax",
       path: "/",
-      maxAge: 300,
+      maxAge: SESSION_COOKIE_SECONDS,
     },
   });
+}
+
+type Session = Awaited<ReturnType<typeof websiteSession>>;
+// Concurrent requests carrying the same expired cookie share one Portal refresh.
+const renewals = new Map<string, Promise<oidc.TokenEndpointResponse>>();
+
+/**
+ * Renews an expired verified window with the stored refresh token. Portal re-checks the
+ * central session, account and app role on every refresh, so revocation still applies.
+ * Returns "renewed", "ended" (credential rejected; session cleared) or "unavailable".
+ */
+async function renewSession(
+  config: Settings,
+  session: Session,
+): Promise<"renewed" | "ended" | "unavailable"> {
+  const { refreshToken, subject } = session.data;
+  if (!refreshToken || !subject) return "ended";
+  let pending = renewals.get(refreshToken);
+  if (!pending) {
+    pending = (async () => oidc.refreshTokenGrant(await provider(config), refreshToken))();
+    renewals.set(refreshToken, pending);
+    void pending
+      .catch(() => undefined)
+      .finally(() => setTimeout(() => renewals.delete(refreshToken), 15_000));
+  }
+  let tokens: oidc.TokenEndpointResponse;
+  try {
+    tokens = await pending;
+  } catch (error) {
+    if (
+      error instanceof oidc.ResponseBodyError ||
+      isRejectedUserInfoCredential(error) ||
+      (error instanceof Error && /invalid_grant/.test(error.message))
+    ) {
+      await session.clear();
+      return "ended";
+    }
+    return "unavailable";
+  }
+  if (!tokens.access_token) return "unavailable";
+  const lifetime = Math.min((tokens.expires_in ?? 300) * 1000, VERIFIED_WINDOW_MS);
+  await session.update({
+    ...session.data,
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token ?? refreshToken,
+    expiresAt: Date.now() + lifetime,
+  });
+  return "renewed";
 }
 
 export function safeReturnPath(path: string | null): string {
@@ -181,7 +237,8 @@ export async function completeLogin(callbackUrl: URL): Promise<string> {
     issuer: config.issuer.origin,
     subject: claims.sub,
     accessToken: tokens.access_token,
-    expiresAt: Math.min(claims.exp * 1000, Date.now() + 300_000),
+    refreshToken: tokens.refresh_token,
+    expiresAt: Math.min(claims.exp * 1000, Date.now() + VERIFIED_WINDOW_MS),
   });
   return safeReturnPath(returnTo ?? null);
 }
@@ -203,15 +260,14 @@ export async function currentIdentity() {
   const config = settings();
   if (!getCookie(cookieName(config, "session"))) return null;
   const session = await websiteSession(config);
-  const { issuer, subject, accessToken, expiresAt } = session.data;
-  if (
-    issuer !== config.issuer.origin ||
-    !subject ||
-    !accessToken ||
-    !expiresAt ||
-    expiresAt <= Date.now()
-  )
-    return null;
+  if (session.data.issuer !== config.issuer.origin || !session.data.subject) return null;
+  if (!session.data.accessToken || !session.data.expiresAt || session.data.expiresAt <= Date.now()) {
+    const renewed = await renewSession(config, session);
+    if (renewed === "ended") return null;
+    if (renewed === "unavailable") return { state: "unavailable" as const };
+  }
+  const { issuer, subject, accessToken } = session.data;
+  if (!issuer || !subject || !accessToken) return null;
   let checked = verifiedUsers.get(accessToken);
   if (!checked || checked.until <= Date.now()) {
     let info: Awaited<ReturnType<typeof oidc.fetchUserInfo>>;
@@ -253,10 +309,12 @@ export async function hasWebsiteSession(): Promise<boolean> {
     const config = settings();
     if (!getCookie(cookieName(config, "session"))) return false;
     const session = await websiteSession(config);
+    // A renewable session counts as signed in; protected reads renew or reject it.
     return (
       session.data.issuer === config.issuer.origin &&
-      Boolean(session.data.subject && session.data.accessToken) &&
-      Boolean(session.data.expiresAt && session.data.expiresAt > Date.now())
+      Boolean(session.data.subject) &&
+      (Boolean(session.data.refreshToken) ||
+        Boolean(session.data.expiresAt && session.data.expiresAt > Date.now()))
     );
   } catch {
     return false;
@@ -268,7 +326,13 @@ export async function endSession(): Promise<void> {
   const config = settings();
   const session = await websiteSession(config);
   if (session.data.accessToken) verifiedUsers.delete(session.data.accessToken);
+  const { refreshToken } = session.data;
   await session.clear();
+  if (refreshToken)
+    // Best effort: Portal also rejects it once the central session ends.
+    await oidc
+      .tokenRevocation(await provider(config), refreshToken, { token_type_hint: "refresh_token" })
+      .catch(() => undefined);
 }
 
 const directorySchema = z.object({
@@ -286,8 +350,9 @@ const directorySchema = z.object({
 export async function fetchCentralAccounts(filter: { query: string } | { subject: string }) {
   const config = settings();
   const session = await websiteSession(config);
-  if (!session.data.accessToken || !session.data.expiresAt || session.data.expiresAt <= Date.now())
-    throw new Error("Expired session");
+  if (!session.data.accessToken || !session.data.expiresAt || session.data.expiresAt <= Date.now()) {
+    if ((await renewSession(config, session)) !== "renewed") throw new Error("Expired session");
+  }
   const url = new URL("/api/v1/member-directory", config.issuer);
   for (const [key, value] of Object.entries(filter)) url.searchParams.set(key, value);
   const response = await fetch(url, {

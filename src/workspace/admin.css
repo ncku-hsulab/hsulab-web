@@ -260,9 +260,12 @@
     background: var(--accent);
   }
   .rich-text .ProseMirror-selectednode {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
     border-radius: 6px;
+    background: color-mix(in oklab, var(--accent) 70%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 70%, transparent);
+  }
+  .rich-text.is-reordering > * {
+    will-change: transform;
   }
   .rich-text .is-empty::before {
     content: attr(data-placeholder);

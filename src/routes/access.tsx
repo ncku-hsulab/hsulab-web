@@ -25,7 +25,6 @@ function Access() {
     return (
       <StatusScreen
         code="503"
-        eyebrow="Sign-in unavailable"
         title="暫時無法驗證登入"
         description="登入服務暫時無法連線，請稍後再試；公開網站不受影響。"
         detail="ERR_AUTH_UNAVAILABLE · /workspace"
@@ -36,7 +35,6 @@ function Access() {
     return (
       <StatusScreen
         code="401"
-        eyebrow="Sign-in interrupted"
         title="登入沒有完成"
         description="登入流程已過期或被中斷（例如停留太久、重新整理或返回上一頁）。重新登入一次即可。"
         detail="ERR_AUTH_CALLBACK · /auth/callback"
@@ -46,7 +44,6 @@ function Access() {
   return (
     <StatusScreen
       code="403"
-      eyebrow="Access restricted"
       title="目前無法存取此頁面"
       description="你的單一入口帳號尚未綁定實驗室成員，或沒有這個頁面的權限。請聯絡網站管理員確認成員綁定與權限。"
       detail="ERR_ACCESS_FORBIDDEN · /workspace"

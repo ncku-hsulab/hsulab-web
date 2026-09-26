@@ -2,6 +2,9 @@ import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/r
 import { BubbleMenu } from "@tiptap/react/menus";
 import { DragHandle } from "@tiptap/extension-drag-handle-react";
 import { Placeholder } from "@tiptap/extensions";
+import { TextSelection } from "@tiptap/pm/state";
+import { offset } from "@floating-ui/dom";
+import { attachBlockReorder } from "./editor-block-reorder";
 import type { Node as PmNode } from "@tiptap/pm/model";
 import {
   Bold,
@@ -38,6 +41,7 @@ import type { ContentEditorProps } from "./content-editor";
 import { createEditorExtensions, type HtmlBlockEdit } from "./tiptap-extensions";
 import { prepareEditorHtml, sanitizeEditorHtml } from "./tiptap-html";
 import { isAllowedContentHref } from "./content-links";
+import { HtmlCodeEditor } from "./html-code-editor";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -136,7 +140,7 @@ export default function BlockEditor({
   const [activeIndex, setActiveIndex] = useState(0);
   const [hovered, setHovered] = useState<HoveredBlock>(null);
   const [blockMenu, setBlockMenu] = useState<HoveredBlock>(null);
-  const sourceInput = useRef<HTMLTextAreaElement>(null);
+  const [sourcePane, setSourcePane] = useState<"code" | "preview">("code");
   const linkInput = useRef<HTMLInputElement>(null);
   const menuId = useId();
   const reducedMotion = useReducedMotion();
@@ -172,7 +176,7 @@ export default function BlockEditor({
           setActiveIndex((index) => (index + step + count) % count);
           return true;
         }
-        if (event.key === "Enter" && count) {
+        if ((event.key === "Enter" || event.key === "Tab") && count) {
           menu.querySelector<HTMLElement>("[data-active]")?.click();
           return true;
         }
@@ -201,6 +205,7 @@ export default function BlockEditor({
           : null;
       return {
         slash,
+        focused: editor.isFocused,
         bold: editor.isActive("bold"),
         italic: editor.isActive("italic"),
         underline: editor.isActive("underline"),
@@ -225,6 +230,16 @@ export default function BlockEditor({
   useEffect(() => {
     if (initial.error) onSourceModeChange(true);
   }, [initial.error, onSourceModeChange]);
+  const reorder = useRef<ReturnType<typeof attachBlockReorder> | null>(null);
+  useEffect(() => {
+    if (!editor || disabled) return;
+    const attached = attachBlockReorder(editor);
+    reorder.current = attached;
+    return () => {
+      attached.destroy();
+      reorder.current = null;
+    };
+  }, [editor, disabled]);
 
   const slashKey = state?.slash ? `${state.slash.from}:${state.slash.to}:${state.slash.query}` : "";
   const [menuSession, setMenuSession] = useState("");
@@ -255,8 +270,9 @@ export default function BlockEditor({
     );
   if (!editor || !state) return <EditorSkeleton />;
 
-  const slashActive = Boolean(state.slash && slashKey !== dismissedSlash);
-  const showInsert = !disabled && !source && !link && (insertOpen || slashActive);
+  // A typed "/" opens the menu only while the editor has focus (clicking away closes it).
+  const slashActive = Boolean(state.slash && state.focused && slashKey !== dismissedSlash);
+  let showInsert = !disabled && !source && !link && (insertOpen || slashActive);
   const range = state.slash ?? {
     from: editor.state.selection.from,
     to: editor.state.selection.from,
@@ -455,6 +471,9 @@ export default function BlockEditor({
       !state.slash?.query ||
       `${action.label} ${action.search}`.toLowerCase().includes(state.slash.query.toLowerCase()),
   );
+  // Like Notion, a query that matches nothing for a few characters closes the menu.
+  if (!insertOpen && visibleActions.length === 0 && (state.slash?.query.length ?? 0) >= 3)
+    showInsert = false;
   const runAction = (index: number) => {
     const action = visibleActions[index];
     if (!action) return;
@@ -539,9 +558,11 @@ export default function BlockEditor({
   }
 
   let safePreview = "";
+  let removedParts: string[] = [];
   if (source) {
     try {
       safePreview = sanitizeEditorHtml(source.html);
+      removedParts = removedMarkup(source.html, safePreview);
     } catch {
       /* Apply reports size errors without rendering unsafe HTML. */
     }
@@ -585,9 +606,15 @@ export default function BlockEditor({
         <DragHandle
           editor={editor}
           onNodeChange={({ node, pos }) => setHovered(node ? { node, pos } : null)}
+          onElementDragStart={() => reorder.current?.start()}
+          computePositionConfig={{
+            placement: "left-start",
+            strategy: "absolute",
+            middleware: [offset({ mainAxis: 10, crossAxis: 1 })],
+          }}
           className="pointer-coarse:hidden"
         >
-          <div className="flex items-center gap-0.5 pr-1.5">
+          <div className="flex items-center gap-0.5">
             <button
               type="button"
               aria-label="在下方新增區塊"
@@ -671,6 +698,7 @@ export default function BlockEditor({
           !source &&
           !link &&
           editor.isEditable &&
+          editor.state.selection instanceof TextSelection &&
           from !== to &&
           Boolean(editor.state.doc.textBetween(from, to).trim())
         }
@@ -788,54 +816,115 @@ export default function BlockEditor({
 
       <Dialog open={Boolean(source)} onOpenChange={(open) => !open && closeSource()}>
         <DialogContent
-          className="sm:max-w-2xl"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            sourceInput.current?.focus();
-          }}
+          className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+          onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={restoreFocus}
           onInteractOutside={(event) => event.preventDefault()}
         >
-          <DialogHeader>
+          <DialogHeader className="border-b border-border px-5 py-4 text-left">
             <DialogTitle>{source?.editing ? "編輯 HTML 區塊" : "插入 HTML 區塊"}</DialogTitle>
             <DialogDescription>
-              只套用到此區塊。腳本、嵌入、表單及不安全樣式會被移除；下方為清理後預覽。
+              只套用到這個區塊；腳本、事件屬性、嵌入、表單與不安全樣式會被移除，右側即為實際會顯示的結果。
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="html-block-source">HTML 原始碼</Label>
-            <Textarea
-              ref={sourceInput}
-              id="html-block-source"
-              value={source?.html ?? ""}
-              maxLength={80000}
-              rows={9}
-              className="max-h-[40dvh] font-mono text-[13px]"
-              onChange={(event) =>
-                setSource((current) => (current ? { ...current, html: event.target.value } : null))
-              }
-            />
+          <div className="flex gap-1 border-b border-border px-5 py-2 md:hidden" role="tablist">
+            {(["code", "preview"] as const).map((pane) => (
+              <button
+                key={pane}
+                type="button"
+                role="tab"
+                aria-selected={sourcePane === pane}
+                onClick={() => setSourcePane(pane)}
+                className="h-9 rounded-md px-3 text-sm text-muted-foreground aria-selected:bg-muted aria-selected:font-medium aria-selected:text-foreground"
+              >
+                {pane === "code" ? "原始碼" : "預覽"}
+              </button>
+            ))}
           </div>
-          <div className="grid gap-2">
-            <span className="text-xs font-medium text-muted-foreground">安全預覽</span>
-            <div
-              className="rich-text max-h-56 min-h-16 overflow-auto rounded-lg border border-dashed border-border bg-muted/40 p-4 text-sm"
+          <div className="grid min-h-0 flex-1 md:grid-cols-2">
+            <section
+              className={cn(
+                "flex min-h-[18rem] flex-col bg-[#1e1e1e] md:min-h-[26rem]",
+                sourcePane !== "code" && "max-md:hidden",
+              )}
+              aria-label="HTML 原始碼"
+            >
+              <div className="flex h-9 shrink-0 items-center gap-2 border-b border-black/40 bg-[#252526] px-3 text-[12px] text-[#cccccc]">
+                <span className="flex h-full items-center gap-2 border-t-2 border-[#d1fa55] bg-[#1e1e1e] px-3">
+                  <FileCode2 className="size-3.5 text-[#e37933]" />
+                  block.html
+                </span>
+                <span className="ml-auto hidden text-[11px] text-[#8b8b8b] sm:inline">
+                  HTML · UTF-8
+                </span>
+              </div>
+              <div className="min-h-0 flex-1">
+                {source && (
+                  <HtmlCodeEditor
+                    key={`${source.from}:${source.editing}`}
+                    value={source.html}
+                    label="HTML 原始碼"
+                    focusOnMount
+                    onChange={(html) =>
+                      setSource((current) => (current ? { ...current, html } : null))
+                    }
+                    onSubmit={applyHtml}
+                  />
+                )}
+              </div>
+            </section>
+            <section
+              className={cn(
+                "flex min-h-[18rem] flex-col bg-card md:min-h-[26rem] md:border-l md:border-border",
+                sourcePane !== "preview" && "max-md:hidden",
+              )}
               aria-label="安全 HTML 預覽"
-              dangerouslySetInnerHTML={{ __html: safePreview }}
-            />
+            >
+              <div className="flex h-9 shrink-0 items-center justify-between border-b border-border px-4 text-xs text-muted-foreground">
+                <span>安全預覽</span>
+                <span>清理後實際呈現</span>
+              </div>
+              <div className="min-h-0 flex-1 overflow-auto p-5">
+                {safePreview ? (
+                  <div className="rich-text text-sm" dangerouslySetInnerHTML={{ __html: safePreview }} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">輸入 HTML 後會在這裡顯示結果。</p>
+                )}
+              </div>
+              {removedParts.length > 0 && (
+                <div className="shrink-0 border-t border-border bg-warning-soft/60 px-4 py-3 text-xs text-warning">
+                  <p className="mb-1.5 font-medium">以下內容不會保留：</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {removedParts.map((part) => (
+                      <code key={part} className="rounded bg-card px-1.5 py-0.5 text-[11px] text-foreground">
+                        {part}
+                      </code>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
           </div>
           {error && (
-            <output role="alert" className="text-sm text-destructive">
+            <output role="alert" className="border-t border-border px-5 py-2.5 text-sm text-destructive">
               {error}
             </output>
           )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={closeSource}>
-              取消
-            </Button>
-            <Button type="button" disabled={disabled} onClick={applyHtml}>
-              套用區塊
-            </Button>
+          <DialogFooter className="items-center border-t border-border px-5 py-3 sm:justify-between">
+            <p className="hidden text-xs text-muted-foreground sm:block">
+              <kbd className="rounded border border-border px-1 font-mono">⌘/Ctrl</kbd>
+              {" + "}
+              <kbd className="rounded border border-border px-1 font-mono">Enter</kbd> 套用 ·{" "}
+              <kbd className="rounded border border-border px-1 font-mono">Esc</kbd> 取消
+            </p>
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={closeSource}>
+                取消
+              </Button>
+              <Button type="button" disabled={disabled} onClick={applyHtml}>
+                套用區塊
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -897,6 +986,21 @@ export default function BlockEditor({
       </Dialog>
     </div>
   );
+}
+
+/** Tag and attribute names present in the source but dropped by the sanitizer. */
+function removedMarkup(original: string, cleaned: string): string[] {
+  const names = (markup: string) => {
+    const doc = new DOMParser().parseFromString(`<body>${markup}</body>`, "text/html");
+    const found = new Set<string>();
+    for (const element of doc.body.querySelectorAll("*")) {
+      found.add(`<${element.tagName.toLowerCase()}>`);
+      for (const attribute of element.attributes) found.add(attribute.name.toLowerCase());
+    }
+    return found;
+  };
+  const kept = names(cleaned);
+  return [...names(original)].filter((name) => !kept.has(name)).slice(0, 12);
 }
 
 function ToolbarDivider() {

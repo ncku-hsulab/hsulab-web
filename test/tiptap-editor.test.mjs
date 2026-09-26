@@ -24,6 +24,11 @@ const globals = [
   "Node",
   "DocumentFragment",
   "DOMParser",
+  "Window",
+  "Document",
+  "Range",
+  "Selection",
+  "Text",
   "MutationObserver",
   "getComputedStyle",
   "requestAnimationFrame",
@@ -370,26 +375,30 @@ test("editor dialogs validate links and preserve source pause, cancel, apply and
           .click(),
       );
       const opened = document.querySelector('[role="dialog"]');
-      assert.ok(opened.querySelector("textarea"));
+      assert.ok(opened.querySelector(".cm-editor"), "code editor is mounted");
       assert.equal(pauses.at(-1), true);
       assert.equal(surface.getAttribute("contenteditable"), "false");
       assert.ok(
-        document.activeElement === opened.querySelector("textarea"),
-        "HTML input receives focus",
+        document.activeElement === opened.querySelector(".cm-content"),
+        "HTML code editor receives focus",
       );
       return opened;
     };
+    const { EditorView } = await import("@codemirror/view");
+    const setCode = (container, text) => {
+      const view = EditorView.findFromDOM(container.querySelector(".cm-editor"));
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+    };
     dialog = await openHtml();
     const beforeHtml = changes.length;
-    await settle(() => inputValue(dialog.querySelector("textarea"), "<p>Discard me</p>"));
+    await settle(() => setCode(dialog, "<p>Discard me</p>"));
     await settle(() => button(dialog, "取消").click());
     assert.equal(changes.length, beforeHtml, "HTML cancel never autosaves its buffer");
     assert.equal(pauses.at(-1), false);
     assert.ok(document.activeElement === surface, "HTML cancel restores focus");
     dialog = await openHtml();
-    await settle(() =>
-      inputValue(dialog.querySelector("textarea"), "<p>Safe block</p><script>alert(1)</script>"),
-    );
+    await settle(() => setCode(dialog, "<p>Safe block</p><script>alert(1)</script>"));
+    assert.match(dialog.textContent, /<script>/, "removed markup is listed before applying");
     await settle(() => button(dialog, "套用區塊").click());
     assert.equal(pauses.at(-1), false);
     assert.ok(document.activeElement === surface, "HTML apply restores focus");
