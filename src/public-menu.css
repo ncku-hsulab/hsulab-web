@@ -104,9 +104,29 @@
     opacity 220ms ease,
     transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.public-menu__dialog[data-enter] {
+.public-menu__dialog[data-state="open"] {
   opacity: 1;
   transform: none;
+  animation: public-menu-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.public-menu__dialog[data-state="closed"] {
+  animation: public-menu-out 220ms ease forwards;
+}
+@keyframes public-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+}
+@keyframes public-menu-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
 }
 .public-menu__backdrop {
   position: fixed;
@@ -193,6 +213,7 @@
 @media (prefers-reduced-motion: reduce) {
   .public-menu__dialog {
     transition: none;
+    animation: none !important;
   }
   .public-menu__links a {
     transition: none;

@@ -1,5 +1,5 @@
-import * as Ariakit from "@ariakit/react";
-import { motion, useReducedMotion } from "motion/react";
+import { Select } from "radix-ui";
+import { Check, ChevronDown } from "lucide-react";
 import type { AriaAttributes } from "react";
 import styles from "./ui-select.module.css";
 
@@ -14,6 +14,7 @@ type Props = Pick<AriaAttributes, "aria-label" | "aria-labelledby"> & {
   required?: boolean;
 };
 
+/** Styled select for the public site (search filters); the workspace uses shadcn Select. */
 export function UiSelect({
   value,
   onValueChange,
@@ -22,13 +23,14 @@ export function UiSelect({
   disabled,
   required,
   className,
+  id,
   ...label
 }: Props) {
-  const reduced = useReducedMotion();
   return (
-    <Ariakit.SelectProvider
+    <Select.Root
       value={value}
-      setValue={(next) => {
+      disabled={disabled}
+      onValueChange={(next) => {
         if (
           !disabled &&
           next !== value &&
@@ -38,40 +40,41 @@ export function UiSelect({
       }}
     >
       {name && <input type="hidden" name={name} value={value} disabled={disabled} />}
-      <Ariakit.Select
+      <Select.Trigger
         {...label}
-        disabled={disabled}
+        id={id}
         aria-required={required}
         className={`${styles.trigger} ${className ?? ""}`}
       >
         <span>{options.find((option) => option.value === value)?.label ?? "請選擇"}</span>
-        <Ariakit.SelectArrow />
-      </Ariakit.Select>
-      <Ariakit.SelectPopover
-        sameWidth
-        gutter={6}
-        unmountOnHide
-        className={styles.popover}
-        render={
-          <motion.div
-            initial={{ opacity: 0, y: reduced ? 0 : -5 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduced ? 0 : 0.16 }}
-          />
-        }
-      >
-        {options.map((option) => (
-          <Ariakit.SelectItem
-            key={option.value}
-            value={option.value}
-            disabled={option.disabled}
-            className={styles.option}
-          >
-            <span>{option.label}</span>
-            <Ariakit.SelectItemCheck />
-          </Ariakit.SelectItem>
-        ))}
-      </Ariakit.SelectPopover>
-    </Ariakit.SelectProvider>
+        <Select.Icon asChild>
+          <ChevronDown aria-hidden />
+        </Select.Icon>
+      </Select.Trigger>
+      <Select.Portal>
+        <Select.Content
+          position="popper"
+          sideOffset={6}
+          className={styles.popover}
+          style={{ width: "var(--radix-select-trigger-width)" }}
+        >
+          <Select.Viewport>
+            {options.map((option) => (
+              <Select.Item
+                key={option.value}
+                value={option.value}
+                disabled={option.disabled}
+                className={styles.option}
+              >
+                <Select.ItemText>{option.label}</Select.ItemText>
+                <Select.ItemIndicator>
+                  <Check size={14} aria-hidden />
+                </Select.ItemIndicator>
+              </Select.Item>
+            ))}
+          </Select.Viewport>
+        </Select.Content>
+      </Select.Portal>
+    </Select.Root>
   );
 }

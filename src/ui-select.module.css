@@ -22,7 +22,7 @@
 .trigger:hover {
   background: #f4f6ef;
 }
-.trigger[aria-expanded="true"] {
+.trigger[data-state="open"] {
   box-shadow: 0 0 0 3px #dce7d4;
 }
 .trigger:focus-visible {
@@ -38,14 +38,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.trigger > svg {
+.trigger > svg,
+.trigger > span + svg {
   flex-shrink: 0;
   width: 14px;
 }
 .popover {
   box-sizing: border-box;
   z-index: 250;
-  max-height: min(320px, var(--popover-available-height));
+  max-height: min(320px, var(--radix-select-content-available-height));
   overflow: auto;
   padding: 6px;
   border-radius: 13px;
@@ -69,10 +70,10 @@
   cursor: pointer;
   outline: none;
 }
-.option[data-active-item] {
+.option[data-highlighted] {
   background: #edf2e6;
 }
-.option[aria-selected="true"] {
+.option[data-state="checked"] {
   color: #244d2f;
   font-weight: 600;
 }

@@ -8,6 +8,10 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", {
   url: "https://example.org",
   pretendToBeVisual: true,
 });
+// jsdom has no layout engine; stub the geometry Radix Select touches when opening.
+dom.window.HTMLElement.prototype.scrollIntoView = () => {};
+dom.window.HTMLElement.prototype.hasPointerCapture = () => false;
+dom.window.HTMLElement.prototype.releasePointerCapture = () => {};
 dom.window.matchMedia = (media) => ({
   media,
   matches: false,
@@ -24,6 +28,14 @@ const globals = [
   "Element",
   "Node",
   "HTMLInputElement",
+  "HTMLFormElement",
+  "HTMLSelectElement",
+  "HTMLButtonElement",
+  "DocumentFragment",
+  "KeyboardEvent",
+  "PointerEvent",
+  "MouseEvent",
+  "DOMRect",
   "SVGElement",
   "Event",
   "CustomEvent",
@@ -62,7 +74,7 @@ const hooks = registerHooks({
   },
 });
 const { UiSelect } = await import("../src/ui-select.tsx");
-const { ConfirmationProvider, useConfirm } = await import("../src/ui-confirm.tsx");
+const { ConfirmationProvider, useConfirm } = await import("../src/workspace/confirm.tsx");
 hooks.deregister();
 const { act, createElement: h, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -111,7 +123,12 @@ test("select reports enabled changes and submits the controlled hidden value, no
   assert.equal(host.querySelector('input[name="visibility"]').type, "hidden");
   assert.equal(submitted(), "draft");
   assert.deepEqual(changes, []);
-  await click(host.querySelector('[role="combobox"]'));
+  // Radix opens from keyboard in jsdom (no pointer events).
+  await act(async () =>
+    host
+      .querySelector('[role="combobox"]')
+      .dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
+  );
   const option = (label) =>
     [...document.querySelectorAll('[role="option"]')].find((node) => node.textContent === label);
   const locked = option("Locked");
@@ -149,7 +166,7 @@ test("confirmation resolves cancel false without mutation and accept true exactl
     ["確認", true],
   ]) {
     await click(host.querySelector("button"));
-    const dialog = document.querySelector('[role="dialog"]');
+    const dialog = document.querySelector('[role="alertdialog"]');
     assert.ok(dialog);
     assert.match(dialog.textContent, /Delete this draft\?/);
     assert.equal(mutations, 0, "opening a confirmation must not mutate");
@@ -158,8 +175,7 @@ test("confirmation resolves cancel false without mutation and accept true exactl
     );
     assert.equal(await pending, expected);
     assert.equal(mutations, expected ? 1 : 0);
-    // Ariakit defers unmount while the animated disclosure settles.
     await act(async () => new Promise((resolve) => setTimeout(resolve, 250)));
-    assert.equal(document.querySelector('[role="dialog"]') === null, true);
+    assert.equal(document.querySelector('[role="alertdialog"]') === null, true);
   }
 });
