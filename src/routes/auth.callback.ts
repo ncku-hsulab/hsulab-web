@@ -12,9 +12,9 @@ export const Route = createFileRoute("/auth/callback")({
             headers: { location: returnPath, "cache-control": "no-store" },
           });
         } catch {
-          return new Response("登入無法完成，請回到工作區重新嘗試。", {
-            status: 400,
-            headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+          return new Response(null, {
+            status: 303,
+            headers: { location: "/access?reason=login-failed", "cache-control": "no-store" },
           });
         }
       },

@@ -13,9 +13,9 @@ export const Route = createFileRoute("/auth/login")({
             headers: { location: destination.href, "cache-control": "no-store" },
           });
         } catch {
-          return new Response("登入服務暫時無法使用。", {
-            status: 503,
-            headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+          return new Response(null, {
+            status: 303,
+            headers: { location: "/access?reason=unavailable", "cache-control": "no-store" },
           });
         }
       },

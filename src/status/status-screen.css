@@ -1,0 +1,235 @@
+/* Status / error screen in the homepage language. Self-contained so it renders the same
+   on public pages (experience.css) and inside the workspace (Tailwind preflight). */
+.status-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow-y: auto;
+  padding: clamp(20px, 3.4vw, 44px) clamp(20px, 4.2vw, 60px);
+  background: #0b0d0b;
+  color: #ecebe5;
+  font-family: "DM Sans", "Noto Sans TC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+.status-screen *,
+.status-screen *::before,
+.status-screen *::after {
+  box-sizing: border-box;
+}
+.status-screen__glow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60vmax 42vmax at 78% 38%, #d1fa5514, transparent 60%),
+    radial-gradient(40vmax 34vmax at 12% 92%, #6f8f4a1c, transparent 70%);
+}
+/* Dot-matrix orb echoing the homepage particle sphere (CSS only, no WebGL). */
+.status-screen__orb {
+  position: fixed;
+  top: 50%;
+  right: -6vmin;
+  width: min(62vmin, 640px);
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(circle, #d1fa55 1.2px, transparent 1.6px) 0 0 / 14px 14px;
+  mask: radial-gradient(circle at 42% 40%, #000 0 22%, #0009 40%, transparent 70%);
+  opacity: 0.55;
+  animation: status-orb 38s linear infinite;
+}
+@keyframes status-orb {
+  to {
+    rotate: 360deg;
+  }
+}
+@media (max-width: 900px) {
+  .status-screen__orb {
+    display: none;
+  }
+}
+.status-screen__top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.status-screen__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: #ecebe5;
+  font:
+    800 20px/1 "Barlow Condensed",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: 0.06em;
+  text-decoration: none;
+}
+.status-screen__mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid #ecebe5;
+  border-radius: 50%;
+  font-size: 18px;
+}
+.status-screen__mark::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #d1fa55;
+}
+.status-screen__meta,
+.status-screen__eyebrow,
+.status-screen__foot {
+  font:
+    500 12px/1.4 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9aa093;
+}
+.status-screen__body {
+  position: relative;
+  align-self: center;
+  width: min(1100px, 100%);
+  padding: 6vh 0;
+}
+.status-screen__eyebrow {
+  margin: 0 0 18px;
+}
+.status-screen__code {
+  margin: 0;
+  line-height: 0.82;
+}
+.status-screen__swipe {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  padding-bottom: 0.06em;
+  color: #ecebe5;
+  font:
+    900 clamp(128px, 24vw, 340px) / 0.82 "Barlow Condensed",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: -0.02em;
+  user-select: none;
+}
+.status-screen__swipe b {
+  color: #d1fa55;
+}
+.status-screen__swipe canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.status-screen__title {
+  margin: clamp(22px, 3vw, 36px) 0 14px;
+  font:
+    700 clamp(28px, 3.4vw, 46px) / 1.2 "Noto Sans TC",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: 0.01em;
+  font-kerning: none;
+}
+.status-screen__lede {
+  max-width: 34em;
+  color: #b9beb2;
+  font-size: clamp(15px, 1.2vw, 17px);
+  line-height: 1.8;
+}
+.status-screen__lede p {
+  margin: 0;
+}
+.status-screen__extra {
+  margin-top: 18px;
+  color: #b9beb2;
+  font-size: 14px;
+}
+.status-screen__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 34px;
+}
+.status-screen__actions :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid #ecebe533;
+  border-radius: 999px;
+  background: transparent;
+  color: #ecebe5;
+  font:
+    600 14px/1 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    border-color 0.2s,
+    color 0.2s,
+    transform 0.2s;
+}
+.status-screen__actions :is(a, button):hover {
+  border-color: #ecebe5;
+  transform: translateY(-1px);
+}
+.status-screen__actions .is-primary {
+  border-color: #d1fa55;
+  background: #d1fa55;
+  color: #0b0d0b;
+}
+.status-screen__actions .is-primary:hover {
+  border-color: #e3ff86;
+  background: #e3ff86;
+}
+.status-screen :is(a, button):focus-visible {
+  outline: 3px solid #a2e235;
+  outline-offset: 4px;
+}
+.status-screen__foot {
+  position: relative;
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+}
+.status-screen__detail {
+  overflow-wrap: anywhere;
+  text-transform: none;
+  letter-spacing: 0.06em;
+}
+@media (max-width: 640px) {
+  .status-screen__actions :is(a, button) {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-screen__orb {
+    animation: none;
+  }
+  .status-screen__actions :is(a, button) {
+    transition: none;
+  }
+  .status-screen__actions :is(a, button):hover {
+    transform: none;
+  }
+}
