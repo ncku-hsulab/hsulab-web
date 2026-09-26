@@ -254,7 +254,7 @@ test("empty draft mounts the real React editor without waiting for a transaction
   }
 });
 
-test("Ariakit editor dialogs validate links and preserve source pause, cancel, apply and focus", async () => {
+test("editor dialogs validate links and preserve source pause, cancel, apply and focus", async () => {
   const { registerHooks } = await import("node:module");
   const hooks = registerHooks({
     load(url, context, nextLoad) {
@@ -326,7 +326,7 @@ test("Ariakit editor dialogs validate links and preserve source pause, cancel, a
     const toolbar = host.querySelector('[aria-label="編輯工具"]');
     await settle(() => button(toolbar, "連結").click());
     let dialog = document.querySelector('[role="dialog"]');
-    assert.ok(dialog, "Ariakit link dialog opens");
+    assert.ok(dialog, "link dialog opens");
     assert.equal(dialog.tagName, "DIV", "no native dialog");
     let input = dialog.querySelector("input");
     assert.ok(document.activeElement === input, `link focus: ${document.activeElement?.tagName}`);
@@ -363,9 +363,11 @@ test("Ariakit editor dialogs validate links and preserve source pause, cancel, a
     assert.doesNotMatch(changes.at(-1), /<a\b/);
 
     const openHtml = async () => {
-      await settle(() => button(toolbar, "＋ 區塊").click());
+      await settle(() => button(toolbar, "插入").click());
       await settle(() =>
-        button(host.querySelector('[aria-label="插入區塊"]'), "HTML 區塊").click(),
+        [...host.querySelectorAll('[aria-label="插入區塊"] [role="menuitem"]')]
+          .find((item) => item.textContent.startsWith("HTML 區塊"))
+          .click(),
       );
       const opened = document.querySelector('[role="dialog"]');
       assert.ok(opened.querySelector("textarea"));

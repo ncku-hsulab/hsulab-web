@@ -8,7 +8,14 @@ export type ContentEditorProps = {
 };
 const BlockEditor = lazy(() => import("./block-editor"));
 export function ContentEditor(props: ContentEditorProps) {
-  const loading = <output>編輯器載入中…</output>;
+  const loading = (
+    <output className="grid gap-3" aria-label="編輯器載入中">
+      <span className="h-10 animate-pulse rounded-lg bg-muted" />
+      <span className="h-4 w-3/4 animate-pulse rounded bg-muted" />
+      <span className="h-4 w-2/3 animate-pulse rounded bg-muted" />
+      <span className="sr-only">編輯器載入中…</span>
+    </output>
+  );
   return (
     <ClientOnly fallback={loading}>
       <Suspense fallback={loading}>
