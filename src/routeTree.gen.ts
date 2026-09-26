@@ -30,12 +30,13 @@ import { Route as MembersIdRouteImport } from './routes/members.$id'
 import { Route as NewsIndexRouteImport } from './routes/news.index'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as PagesSlugRouteImport } from './routes/pages.$slug'
-import { Route as WorkspaceCalendarRouteImport } from './routes/workspace_.calendar'
-import { Route as WorkspaceContentRouteImport } from './routes/workspace_.content'
-import { Route as WorkspaceMembersRouteImport } from './routes/workspace_.members'
-import { Route as WorkspaceProfileRouteImport } from './routes/workspace_.profile'
-import { Route as WorkspacePublicationsRouteImport } from './routes/workspace_.publications'
-import { Route as WorkspaceSystemRouteImport } from './routes/workspace_.system'
+import { Route as WorkspaceIndexRouteImport } from './routes/workspace.index'
+import { Route as WorkspaceCalendarRouteImport } from './routes/workspace.calendar'
+import { Route as WorkspaceContentRouteImport } from './routes/workspace.content'
+import { Route as WorkspaceMembersRouteImport } from './routes/workspace.members'
+import { Route as WorkspaceProfileRouteImport } from './routes/workspace.profile'
+import { Route as WorkspacePublicationsRouteImport } from './routes/workspace.publications'
+import { Route as WorkspaceSystemRouteImport } from './routes/workspace.system'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -142,35 +143,40 @@ const PagesSlugRoute = PagesSlugRouteImport.update({
   path: '/pages/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkspaceIndexRoute = WorkspaceIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => WorkspaceRoute,
+} as any)
 const WorkspaceCalendarRoute = WorkspaceCalendarRouteImport.update({
-  id: '/workspace_/calendar',
-  path: '/workspace/calendar',
-  getParentRoute: () => rootRouteImport,
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => WorkspaceRoute,
 } as any)
 const WorkspaceContentRoute = WorkspaceContentRouteImport.update({
-  id: '/workspace_/content',
-  path: '/workspace/content',
-  getParentRoute: () => rootRouteImport,
+  id: '/content',
+  path: '/content',
+  getParentRoute: () => WorkspaceRoute,
 } as any)
 const WorkspaceMembersRoute = WorkspaceMembersRouteImport.update({
-  id: '/workspace_/members',
-  path: '/workspace/members',
-  getParentRoute: () => rootRouteImport,
+  id: '/members',
+  path: '/members',
+  getParentRoute: () => WorkspaceRoute,
 } as any)
 const WorkspaceProfileRoute = WorkspaceProfileRouteImport.update({
-  id: '/workspace_/profile',
-  path: '/workspace/profile',
-  getParentRoute: () => rootRouteImport,
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => WorkspaceRoute,
 } as any)
 const WorkspacePublicationsRoute = WorkspacePublicationsRouteImport.update({
-  id: '/workspace_/publications',
-  path: '/workspace/publications',
-  getParentRoute: () => rootRouteImport,
+  id: '/publications',
+  path: '/publications',
+  getParentRoute: () => WorkspaceRoute,
 } as any)
 const WorkspaceSystemRoute = WorkspaceSystemRouteImport.update({
-  id: '/workspace_/system',
-  path: '/workspace/system',
-  getParentRoute: () => rootRouteImport,
+  id: '/system',
+  path: '/system',
+  getParentRoute: () => WorkspaceRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -184,7 +190,7 @@ export interface FileRoutesByFullPath {
   '/robots.txt': typeof RobotsDottxtRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/workspace': typeof WorkspaceRoute
+  '/workspace': typeof WorkspaceRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
@@ -201,6 +207,7 @@ export interface FileRoutesByFullPath {
   '/workspace/system': typeof WorkspaceSystemRoute
   '/blogs/': typeof BlogsIndexRoute
   '/news/': typeof NewsIndexRoute
+  '/workspace/': typeof WorkspaceIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -211,7 +218,6 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/workspace': typeof WorkspaceRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
@@ -228,6 +234,7 @@ export interface FileRoutesByTo {
   '/workspace/system': typeof WorkspaceSystemRoute
   '/blogs': typeof BlogsIndexRoute
   '/news': typeof NewsIndexRoute
+  '/workspace': typeof WorkspaceIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -241,7 +248,7 @@ export interface FileRoutesById {
   '/robots.txt': typeof RobotsDottxtRoute
   '/search': typeof SearchRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/workspace': typeof WorkspaceRoute
+  '/workspace': typeof WorkspaceRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
@@ -250,14 +257,15 @@ export interface FileRoutesById {
   '/members/$id': typeof MembersIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/pages/$slug': typeof PagesSlugRoute
-  '/workspace_/calendar': typeof WorkspaceCalendarRoute
-  '/workspace_/content': typeof WorkspaceContentRoute
-  '/workspace_/members': typeof WorkspaceMembersRoute
-  '/workspace_/profile': typeof WorkspaceProfileRoute
-  '/workspace_/publications': typeof WorkspacePublicationsRoute
-  '/workspace_/system': typeof WorkspaceSystemRoute
+  '/workspace/calendar': typeof WorkspaceCalendarRoute
+  '/workspace/content': typeof WorkspaceContentRoute
+  '/workspace/members': typeof WorkspaceMembersRoute
+  '/workspace/profile': typeof WorkspaceProfileRoute
+  '/workspace/publications': typeof WorkspacePublicationsRoute
+  '/workspace/system': typeof WorkspaceSystemRoute
   '/blogs/': typeof BlogsIndexRoute
   '/news/': typeof NewsIndexRoute
+  '/workspace/': typeof WorkspaceIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -289,6 +297,7 @@ export interface FileRouteTypes {
     | '/workspace/system'
     | '/blogs/'
     | '/news/'
+    | '/workspace/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -299,7 +308,6 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/search'
     | '/sitemap.xml'
-    | '/workspace'
     | '/auth/callback'
     | '/auth/login'
     | '/auth/logout'
@@ -316,6 +324,7 @@ export interface FileRouteTypes {
     | '/workspace/system'
     | '/blogs'
     | '/news'
+    | '/workspace'
   id:
     | '__root__'
     | '/'
@@ -337,14 +346,15 @@ export interface FileRouteTypes {
     | '/members/$id'
     | '/news/$slug'
     | '/pages/$slug'
-    | '/workspace_/calendar'
-    | '/workspace_/content'
-    | '/workspace_/members'
-    | '/workspace_/profile'
-    | '/workspace_/publications'
-    | '/workspace_/system'
+    | '/workspace/calendar'
+    | '/workspace/content'
+    | '/workspace/members'
+    | '/workspace/profile'
+    | '/workspace/publications'
+    | '/workspace/system'
     | '/blogs/'
     | '/news/'
+    | '/workspace/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -358,18 +368,12 @@ export interface RootRouteChildren {
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SearchRoute: typeof SearchRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  WorkspaceRoute: typeof WorkspaceRoute
+  WorkspaceRoute: typeof WorkspaceRouteWithChildren
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
   BookingIcsBookingIdRoute: typeof BookingIcsBookingIdRoute
   PagesSlugRoute: typeof PagesSlugRoute
-  WorkspaceCalendarRoute: typeof WorkspaceCalendarRoute
-  WorkspaceContentRoute: typeof WorkspaceContentRoute
-  WorkspaceMembersRoute: typeof WorkspaceMembersRoute
-  WorkspaceProfileRoute: typeof WorkspaceProfileRoute
-  WorkspacePublicationsRoute: typeof WorkspacePublicationsRoute
-  WorkspaceSystemRoute: typeof WorkspaceSystemRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -521,47 +525,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PagesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/workspace_/calendar': {
-      id: '/workspace_/calendar'
-      path: '/workspace/calendar'
+    '/workspace/': {
+      id: '/workspace/'
+      path: '/'
+      fullPath: '/workspace/'
+      preLoaderRoute: typeof WorkspaceIndexRouteImport
+      parentRoute: typeof WorkspaceRoute
+    }
+    '/workspace/calendar': {
+      id: '/workspace/calendar'
+      path: '/calendar'
       fullPath: '/workspace/calendar'
       preLoaderRoute: typeof WorkspaceCalendarRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
-    '/workspace_/content': {
-      id: '/workspace_/content'
-      path: '/workspace/content'
+    '/workspace/content': {
+      id: '/workspace/content'
+      path: '/content'
       fullPath: '/workspace/content'
       preLoaderRoute: typeof WorkspaceContentRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
-    '/workspace_/members': {
-      id: '/workspace_/members'
-      path: '/workspace/members'
+    '/workspace/members': {
+      id: '/workspace/members'
+      path: '/members'
       fullPath: '/workspace/members'
       preLoaderRoute: typeof WorkspaceMembersRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
-    '/workspace_/profile': {
-      id: '/workspace_/profile'
-      path: '/workspace/profile'
+    '/workspace/profile': {
+      id: '/workspace/profile'
+      path: '/profile'
       fullPath: '/workspace/profile'
       preLoaderRoute: typeof WorkspaceProfileRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
-    '/workspace_/publications': {
-      id: '/workspace_/publications'
-      path: '/workspace/publications'
+    '/workspace/publications': {
+      id: '/workspace/publications'
+      path: '/publications'
       fullPath: '/workspace/publications'
       preLoaderRoute: typeof WorkspacePublicationsRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
-    '/workspace_/system': {
-      id: '/workspace_/system'
-      path: '/workspace/system'
+    '/workspace/system': {
+      id: '/workspace/system'
+      path: '/system'
       fullPath: '/workspace/system'
       preLoaderRoute: typeof WorkspaceSystemRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof WorkspaceRoute
     }
   }
 }
@@ -601,6 +612,30 @@ const NewsRouteChildren: NewsRouteChildren = {
 
 const NewsRouteWithChildren = NewsRoute._addFileChildren(NewsRouteChildren)
 
+interface WorkspaceRouteChildren {
+  WorkspaceCalendarRoute: typeof WorkspaceCalendarRoute
+  WorkspaceContentRoute: typeof WorkspaceContentRoute
+  WorkspaceMembersRoute: typeof WorkspaceMembersRoute
+  WorkspaceProfileRoute: typeof WorkspaceProfileRoute
+  WorkspacePublicationsRoute: typeof WorkspacePublicationsRoute
+  WorkspaceSystemRoute: typeof WorkspaceSystemRoute
+  WorkspaceIndexRoute: typeof WorkspaceIndexRoute
+}
+
+const WorkspaceRouteChildren: WorkspaceRouteChildren = {
+  WorkspaceCalendarRoute: WorkspaceCalendarRoute,
+  WorkspaceContentRoute: WorkspaceContentRoute,
+  WorkspaceMembersRoute: WorkspaceMembersRoute,
+  WorkspaceProfileRoute: WorkspaceProfileRoute,
+  WorkspacePublicationsRoute: WorkspacePublicationsRoute,
+  WorkspaceSystemRoute: WorkspaceSystemRoute,
+  WorkspaceIndexRoute: WorkspaceIndexRoute,
+}
+
+const WorkspaceRouteWithChildren = WorkspaceRoute._addFileChildren(
+  WorkspaceRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccessRoute: AccessRoute,
@@ -612,18 +647,12 @@ const rootRouteChildren: RootRouteChildren = {
   RobotsDottxtRoute: RobotsDottxtRoute,
   SearchRoute: SearchRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  WorkspaceRoute: WorkspaceRoute,
+  WorkspaceRoute: WorkspaceRouteWithChildren,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,
   BookingIcsBookingIdRoute: BookingIcsBookingIdRoute,
   PagesSlugRoute: PagesSlugRoute,
-  WorkspaceCalendarRoute: WorkspaceCalendarRoute,
-  WorkspaceContentRoute: WorkspaceContentRoute,
-  WorkspaceMembersRoute: WorkspaceMembersRoute,
-  WorkspaceProfileRoute: WorkspaceProfileRoute,
-  WorkspacePublicationsRoute: WorkspacePublicationsRoute,
-  WorkspaceSystemRoute: WorkspaceSystemRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

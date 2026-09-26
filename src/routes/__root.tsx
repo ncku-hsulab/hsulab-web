@@ -5,12 +5,13 @@ import { getPublicOrigin } from "../public-origin.functions";
 import { jsonLd } from "../structured-data";
 import { PageViewTracker } from "../page-view-tracker";
 import { SiteNavigation } from "../site-navigation";
-import { ConfirmationProvider } from "../ui-confirm";
 
 export const Route = createRootRoute({
   loader: () => getPublicOrigin(),
   head: ({ loaderData, matches }) => {
     const pathname = matches.at(-1)?.pathname;
+    // The workspace ships its own Tailwind stylesheet; public CSS would override its layers.
+    const inWorkspace = /^\/workspace(?:\/|$)/.test(pathname ?? "");
     const publicPath =
       matches.length > 1 &&
       pathname &&
@@ -33,8 +34,12 @@ export const Route = createRootRoute({
           rel: "stylesheet",
           href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap",
         },
-        { rel: "stylesheet", href: homeCss },
-        { rel: "stylesheet", href: publicCss },
+        ...(inWorkspace
+          ? []
+          : [
+              { rel: "stylesheet", href: homeCss },
+              { rel: "stylesheet", href: publicCss },
+            ]),
         ...(canonical ? [{ rel: "canonical", href: canonical }] : []),
       ],
       scripts:
@@ -63,9 +68,7 @@ function Root() {
         <HeadContent />
       </head>
       <body>
-        <ConfirmationProvider>
-          <Outlet />
-        </ConfirmationProvider>
+        <Outlet />
         <SiteNavigation />
         <PageViewTracker />
         <Scripts />
