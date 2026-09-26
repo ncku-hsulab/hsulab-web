@@ -5,6 +5,7 @@ import { requireWorkspaceAccess } from "../workspace-access";
 import { actionLabels, kindLabels } from "../workspace/audit-labels";
 import { EmptyState, Page, PageHeader, SectionCard } from "../workspace/shell/page";
 import { Button } from "@/components/ui/button";
+import { formatTaipei } from "../workspace/format-date";
 
 const layout = getRouteApi("/workspace");
 
@@ -101,7 +102,7 @@ function System() {
                     dateTime={event.createdAt}
                     className="shrink-0 text-xs text-muted-foreground tabular-nums"
                   >
-                    {new Date(event.createdAt).toLocaleString("zh-TW", { timeZone: "Asia/Taipei" })}
+                    {formatTaipei(event.createdAt)}
                   </time>
                 </li>
               ))}

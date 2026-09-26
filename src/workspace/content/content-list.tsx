@@ -15,6 +15,7 @@ import {
   type ContentStudio,
   type StatusFilter,
 } from "./use-content-studio";
+import { formatTaipei } from "../format-date";
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "全部" },
@@ -176,9 +177,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                         dateTime={entry.updatedAt}
                         className="row-start-2 text-right text-[13px] text-muted-foreground tabular-nums md:row-start-auto md:text-left"
                       >
-                        {new Date(entry.updatedAt).toLocaleDateString("zh-TW", {
-                          timeZone: "Asia/Taipei",
-                        })}
+                        {formatTaipei(entry.updatedAt, "date")}
                       </time>
                       <ChevronRight className="hidden size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 md:block" />
                     </button>

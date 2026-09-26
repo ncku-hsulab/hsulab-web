@@ -37,6 +37,7 @@ import { ContentEditor } from "../../content-editor";
 import { Notice, Page, SectionCard } from "../shell/page";
 import { StatusBadge } from "../status-badge";
 import { typeLabels, type PublicationAdmin, type PublicationType } from "./use-publication-admin";
+import { formatTaipei } from "../format-date";
 
 function Field({
   label,
@@ -297,9 +298,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                           dateTime={event.createdAt}
                           className="block text-xs text-muted-foreground"
                         >
-                          {new Date(event.createdAt).toLocaleString("zh-TW", {
-                            timeZone: "Asia/Taipei",
-                          })}
+                          {formatTaipei(event.createdAt)}
                           （台灣時間）
                         </time>
                       </li>

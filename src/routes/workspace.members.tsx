@@ -1,4 +1,4 @@
-import { createFileRoute, redirect } from "@tanstack/react-router";
+import { createFileRoute, getRouteApi, redirect } from "@tanstack/react-router";
 import {
   ArrowLeft,
   ChevronRight,
@@ -45,6 +45,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { formatTaipei } from "../workspace/format-date";
 
 export const Route = createFileRoute("/workspace/members")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/members", "admin"),
@@ -77,9 +78,13 @@ const historyNames: Record<string, string> = {
   unlink: "解除綁定",
 };
 
+const layout = getRouteApi("/workspace");
+
 function MembersPage() {
   const { listing } = Route.useLoaderData();
-  const admin = useMemberAdmin(listing);
+  const { identity } = layout.useLoaderData();
+  const selfId = identity?.state === "authenticated" ? (identity.member?.id ?? null) : null;
+  const admin = useMemberAdmin(listing, selfId);
   if (admin.listing.state === "FORBIDDEN")
     return (
       <Page width="narrow">
@@ -395,9 +400,7 @@ function MemberEditor({ admin }: { admin: MemberAdmin }) {
                           dateTime={event.createdAt}
                           className="block text-xs text-muted-foreground"
                         >
-                          {new Date(event.createdAt).toLocaleString("zh-TW", {
-                            timeZone: "Asia/Taipei",
-                          })}
+                          {formatTaipei(event.createdAt)}
                           （台灣時間）
                         </time>
                       </li>

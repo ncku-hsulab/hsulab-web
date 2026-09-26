@@ -1,9 +1,15 @@
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
+import { DragHandle } from "@tiptap/extension-drag-handle-react";
+import { Placeholder } from "@tiptap/extensions";
+import type { Node as PmNode } from "@tiptap/pm/model";
 import {
   Bold,
+  ChevronDown,
   Code,
+  Copy,
   FileCode2,
+  GripVertical,
   Heading2,
   Heading3,
   Heading4,
@@ -20,12 +26,14 @@ import {
   SquareCode,
   Strikethrough,
   Table,
+  Trash2,
   Underline,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { ContentEditorProps } from "./content-editor";
 import { createEditorExtensions, type HtmlBlockEdit } from "./tiptap-extensions";
 import { prepareEditorHtml, sanitizeEditorHtml } from "./tiptap-html";
@@ -35,6 +43,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -53,6 +68,52 @@ type BlockAction = {
   icon: LucideIcon;
   run: () => void;
 };
+type HoveredBlock = { node: PmNode; pos: number } | null;
+
+const blockTypes: { label: string; icon: LucideIcon; apply: (editor: Editor) => void }[] = [
+  { label: "內文", icon: Pilcrow, apply: (editor) => editor.chain().focus().setParagraph().run() },
+  {
+    label: "標題 2",
+    icon: Heading2,
+    apply: (editor) => editor.chain().focus().setHeading({ level: 2 }).run(),
+  },
+  {
+    label: "標題 3",
+    icon: Heading3,
+    apply: (editor) => editor.chain().focus().setHeading({ level: 3 }).run(),
+  },
+  {
+    label: "標題 4",
+    icon: Heading4,
+    apply: (editor) => editor.chain().focus().setHeading({ level: 4 }).run(),
+  },
+  {
+    label: "項目清單",
+    icon: List,
+    apply: (editor) => editor.chain().focus().toggleBulletList().run(),
+  },
+  {
+    label: "編號清單",
+    icon: ListOrdered,
+    apply: (editor) => editor.chain().focus().toggleOrderedList().run(),
+  },
+  {
+    label: "待辦清單",
+    icon: ListChecks,
+    apply: (editor) => editor.chain().focus().toggleTaskList().run(),
+  },
+  {
+    label: "引用",
+    icon: Quote,
+    apply: (editor) => editor.chain().focus().toggleBlockquote().run(),
+  },
+  {
+    label: "程式碼",
+    icon: SquareCode,
+    apply: (editor) => editor.chain().focus().toggleCodeBlock().run(),
+  },
+];
+const styleTypes = [...blockTypes.slice(0, 4), blockTypes[8]!];
 
 export default function BlockEditor({
   value,
@@ -72,15 +133,25 @@ export default function BlockEditor({
   const [error, setError] = useState("");
   const [insertOpen, setInsertOpen] = useState(false);
   const [dismissedSlash, setDismissedSlash] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [hovered, setHovered] = useState<HoveredBlock>(null);
+  const [blockMenu, setBlockMenu] = useState<HoveredBlock>(null);
   const sourceInput = useRef<HTMLTextAreaElement>(null);
   const linkInput = useRef<HTMLInputElement>(null);
+  const menuId = useId();
   const reducedMotion = useReducedMotion();
-  const menu = useRef<HTMLDivElement>(null);
   const editor = useEditor({
-    extensions: createEditorExtensions(({ position, html }: HtmlBlockEdit) => {
-      setSource({ html, from: position, to: position + 1, editing: true });
-      onSourceModeChange(true);
-    }),
+    extensions: [
+      ...createEditorExtensions(({ position, html }: HtmlBlockEdit) => {
+        setSource({ html, from: position, to: position + 1, editing: true });
+        onSourceModeChange(true);
+      }),
+      Placeholder.configure({
+        showOnlyCurrent: true,
+        placeholder: ({ node }) =>
+          node.type.name === "heading" ? "標題" : "輸入內容，或按「/」插入區塊",
+      }),
+    ],
     content: initial.html,
     // ContentEditor mounts this component only inside ClientOnly. Seed useEditorState
     // with the live editor; a null initial snapshot otherwise waits for a transaction.
@@ -89,9 +160,24 @@ export default function BlockEditor({
     editorProps: {
       attributes: { "aria-labelledby": "content-body-label", class: "rich-text" },
       transformPastedHTML: prepareEditorHtml,
+      // While the slash menu is open, the caret stays in the editor (Notion-style):
+      // arrows move the highlight, Enter inserts, Escape dismisses.
       handleKeyDown: (_view, event) => {
-        if (event.key === "ArrowDown" && menu.current) {
-          menu.current.querySelector<HTMLButtonElement>("button")?.focus();
+        // The handler is created once, so it reads the rendered menu instead of React state.
+        const menu = document.querySelector<HTMLElement>(`[data-insert-menu="${menuId}"]`);
+        if (!menu) return false;
+        const count = menu.querySelectorAll("[data-index]").length;
+        if ((event.key === "ArrowDown" || event.key === "ArrowUp") && count) {
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          setActiveIndex((index) => (index + step + count) % count);
+          return true;
+        }
+        if (event.key === "Enter" && count) {
+          menu.querySelector<HTMLElement>("[data-active]")?.click();
+          return true;
+        }
+        if (event.key === "Escape") {
+          menu.querySelector<HTMLElement>("[data-cancel]")?.click();
           return true;
         }
         return false;
@@ -121,11 +207,12 @@ export default function BlockEditor({
         strike: editor.isActive("strike"),
         code: editor.isActive("code"),
         link: editor.isActive("link"),
-        h2: editor.isActive("heading", { level: 2 }),
-        h3: editor.isActive("heading", { level: 3 }),
         bullet: editor.isActive("bulletList"),
         ordered: editor.isActive("orderedList"),
+        task: editor.isActive("taskList"),
         quote: editor.isActive("blockquote"),
+        codeBlock: editor.isActive("codeBlock"),
+        heading: [2, 3, 4].find((level) => editor.isActive("heading", { level })),
         table: editor.isActive("table"),
         undo: editor.can().undo(),
         redo: editor.can().redo(),
@@ -138,6 +225,15 @@ export default function BlockEditor({
   useEffect(() => {
     if (initial.error) onSourceModeChange(true);
   }, [initial.error, onSourceModeChange]);
+
+  const slashKey = state?.slash ? `${state.slash.from}:${state.slash.to}:${state.slash.query}` : "";
+  const [menuSession, setMenuSession] = useState("");
+  const session = `${slashKey}|${insertOpen}`;
+  // Reset the highlight when the query or the way the menu was opened changes.
+  if (session !== menuSession) {
+    setMenuSession(session);
+    setActiveIndex(0);
+  }
 
   if (initial.error)
     return (
@@ -159,7 +255,6 @@ export default function BlockEditor({
     );
   if (!editor || !state) return <EditorSkeleton />;
 
-  const slashKey = state.slash ? `${state.slash.from}:${state.slash.to}:${state.slash.query}` : "";
   const slashActive = Boolean(state.slash && slashKey !== dismissedSlash);
   const showInsert = !disabled && !source && !link && (insertOpen || slashActive);
   const range = state.slash ?? {
@@ -236,11 +331,45 @@ export default function BlockEditor({
     else chain.unsetLink().run();
     closeLink();
   }
+  /** Notion-style "+": open an empty line under the hovered block and start a slash query. */
+  function addBelow(block: HoveredBlock) {
+    if (!editor || !block) return;
+    const at = block.pos + block.node.nodeSize;
+    editor
+      .chain()
+      .insertContentAt(at, { type: "paragraph", content: [{ type: "text", text: "/" }] })
+      .setTextSelection(at + 2)
+      .focus()
+      .run();
+    setDismissedSlash("");
+  }
+  function convertBlock(block: HoveredBlock, apply: (editor: Editor) => void) {
+    if (!editor || !block) return;
+    editor.commands.setTextSelection(Math.min(block.pos + 1, editor.state.doc.content.size));
+    apply(editor);
+  }
+  function duplicateBlock(block: HoveredBlock) {
+    if (!editor || !block) return;
+    editor
+      .chain()
+      .insertContentAt(block.pos + block.node.nodeSize, block.node.toJSON())
+      .focus()
+      .run();
+  }
+  function deleteBlock(block: HoveredBlock) {
+    if (!editor || !block) return;
+    editor
+      .chain()
+      .deleteRange({ from: block.pos, to: block.pos + block.node.nodeSize })
+      .focus()
+      .run();
+  }
+
   const blockActions: BlockAction[] = [
     {
-      label: "段落",
-      hint: "一般文字",
-      search: "paragraph text",
+      label: "內文",
+      hint: "一般段落文字",
+      search: "paragraph text 段落",
       icon: Pilcrow,
       run: () => editor.chain().focus().deleteRange(range).setParagraph().run(),
     },
@@ -260,14 +389,14 @@ export default function BlockEditor({
     {
       label: "項目清單",
       hint: "無序的重點",
-      search: "bullet list",
+      search: "bullet list ul",
       icon: List,
       run: () => editor.chain().focus().deleteRange(range).toggleBulletList().run(),
     },
     {
       label: "編號清單",
       hint: "有順序的步驟",
-      search: "ordered list",
+      search: "ordered list ol number",
       icon: ListOrdered,
       run: () => editor.chain().focus().deleteRange(range).toggleOrderedList().run(),
     },
@@ -281,28 +410,28 @@ export default function BlockEditor({
     {
       label: "引用",
       hint: "引述或重點段落",
-      search: "quote",
+      search: "quote blockquote",
       icon: Quote,
       run: () => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
     },
     {
       label: "程式碼",
       hint: "程式碼區塊",
-      search: "code",
+      search: "code pre",
       icon: SquareCode,
       run: () => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
     },
     {
       label: "分隔線",
       hint: "段落之間的分隔",
-      search: "divider rule hr",
+      search: "divider rule hr line",
       icon: Minus,
       run: () => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
     },
     {
       label: "表格",
       hint: "3 × 3 含標題列",
-      search: "table",
+      search: "table grid",
       icon: Table,
       run: () =>
         editor
@@ -326,6 +455,13 @@ export default function BlockEditor({
       !state.slash?.query ||
       `${action.label} ${action.search}`.toLowerCase().includes(state.slash.query.toLowerCase()),
   );
+  const runAction = (index: number) => {
+    const action = visibleActions[index];
+    if (!action) return;
+    action.run();
+    finishInsert();
+  };
+
   const formats = [
     {
       label: "粗體",
@@ -358,19 +494,7 @@ export default function BlockEditor({
       run: () => editor.chain().focus().toggleCode().run(),
     },
   ];
-  const blocks = [
-    {
-      label: "標題 2",
-      icon: Heading2,
-      active: state.h2,
-      run: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
-    },
-    {
-      label: "標題 3",
-      icon: Heading3,
-      active: state.h3,
-      run: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
-    },
+  const lists = [
     {
       label: "項目清單",
       icon: List,
@@ -384,26 +508,33 @@ export default function BlockEditor({
       run: () => editor.chain().focus().toggleOrderedList().run(),
     },
     {
+      label: "待辦清單",
+      icon: ListChecks,
+      active: state.task,
+      run: () => editor.chain().focus().toggleTaskList().run(),
+    },
+    {
       label: "引用",
       icon: Quote,
       active: state.quote,
       run: () => editor.chain().focus().toggleBlockquote().run(),
     },
   ];
+  const currentType = state.heading ? `標題 ${state.heading}` : state.codeBlock ? "程式碼" : "內文";
 
-  // Anchor the slash menu under the caret; the toolbar button opens it under the toolbar.
-  let menuPosition: { top: number; left: number } | null = null;
-  const root = editor.view.dom.closest("[data-editor-root]");
-  if (showInsert && slashActive && !insertOpen && root && state.slash) {
+  // Slash menus float at the caret (flipping above it near the viewport bottom);
+  // the dock's "插入" opens the same menu above the bottom toolbar.
+  let menuStyle: CSSProperties | null = null;
+  if (showInsert && slashActive && !insertOpen && state.slash) {
     try {
       const caret = editor.view.coordsAtPos(state.slash.to);
-      const box = root.getBoundingClientRect();
-      menuPosition = {
-        top: caret.bottom - box.top + 6,
-        left: Math.max(0, Math.min(caret.left - box.left, box.width - 288)),
+      const below = window.innerHeight - caret.bottom > 340;
+      menuStyle = {
+        left: Math.max(8, Math.min(caret.left, window.innerWidth - 296)),
+        ...(below ? { top: caret.bottom + 8 } : { bottom: window.innerHeight - caret.top + 8 }),
       };
     } catch {
-      menuPosition = null;
+      menuStyle = null;
     }
   }
 
@@ -419,56 +550,142 @@ export default function BlockEditor({
     event.preventDefault();
     editor.view.dom.focus();
   };
+  const menu = showInsert ? (
+    <InsertMenu
+      menuId={menuId}
+      actions={visibleActions}
+      activeIndex={activeIndex}
+      onHover={setActiveIndex}
+      reduced={Boolean(reducedMotion)}
+      onRun={runAction}
+      onCancel={() => {
+        finishInsert();
+        editor.commands.focus();
+      }}
+      empty={visibleActions.length === 0}
+      style={menuStyle ?? undefined}
+      className={menuStyle ? "fixed" : "absolute bottom-full left-0 mb-2"}
+    />
+  ) : null;
+
   return (
     <div
-      data-editor-root=""
-      className="relative flex min-w-0 flex-col"
+      className="relative flex min-h-(--editor-min-height,14rem) min-w-0 flex-col"
       data-readonly={disabled ? "true" : undefined}
     >
+      {error && !source && !link && (
+        <output
+          role="alert"
+          className="mb-3 rounded-lg bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
+        >
+          {error}
+        </output>
+      )}
       {!disabled && (
-        <div className="sticky top-(--editor-toolbar-top,0px) z-10 -mx-1 mb-4 grid gap-1.5 bg-gradient-to-b from-(--editor-canvas,var(--card)) from-80% to-transparent px-1 pt-1 pb-2">
-          <div
-            className="flex items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-card p-1 shadow-soft [scrollbar-width:none]"
-            role="toolbar"
-            aria-label="編輯工具"
-          >
+        <DragHandle
+          editor={editor}
+          onNodeChange={({ node, pos }) => setHovered(node ? { node, pos } : null)}
+          className="pointer-coarse:hidden"
+        >
+          <div className="flex items-center gap-0.5 pr-1.5">
             <button
               type="button"
-              aria-expanded={Boolean(showInsert)}
-              aria-haspopup="menu"
+              aria-label="在下方新增區塊"
+              title="在下方新增區塊"
               onMouseDown={(event) => event.preventDefault()}
-              onClick={() => setInsertOpen(!insertOpen)}
-              className="flex h-8 shrink-0 items-center gap-1 rounded-md bg-primary px-2.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              onClick={() => addBelow(hovered)}
+              className="grid size-6 place-items-center rounded text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
             >
               <Plus className="size-4" />
-              插入
             </button>
-            <ToolbarDivider />
-            {blocks.map((item) => (
-              <ToolButton key={item.label} {...item} />
-            ))}
-            <ToolbarDivider />
-            {formats.map((item) => (
-              <ToolButton key={item.label} {...item} />
-            ))}
-            <ToolButton label="連結" icon={Link2} active={state.link} run={openLink} />
-            <ToolbarDivider />
-            <ToolButton
-              label="復原"
-              icon={Undo2}
-              disabled={!state.undo}
-              run={() => editor.chain().focus().undo().run()}
-            />
-            <ToolButton
-              label="重做"
-              icon={Redo2}
-              disabled={!state.redo}
-              run={() => editor.chain().focus().redo().run()}
-            />
+            <Popover open={Boolean(blockMenu)} onOpenChange={(open) => !open && setBlockMenu(null)}>
+              <PopoverAnchor asChild>
+                <button
+                  type="button"
+                  aria-label="拖曳移動，或點選開啟區塊選單"
+                  title="拖曳移動 · 點選開啟選單"
+                  onClick={() => setBlockMenu(hovered)}
+                  className="grid h-6 w-5 cursor-grab place-items-center rounded text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing"
+                >
+                  <GripVertical className="size-4" />
+                </button>
+              </PopoverAnchor>
+              <PopoverContent
+                side="left"
+                align="start"
+                className="w-56 p-1.5"
+                onCloseAutoFocus={(event) => event.preventDefault()}
+              >
+                <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium text-muted-foreground">
+                  轉換為
+                </p>
+                <div className="grid grid-cols-3 gap-1">
+                  {blockTypes.map((type) => {
+                    const Icon = type.icon;
+                    return (
+                      <button
+                        key={type.label}
+                        type="button"
+                        onClick={() => {
+                          convertBlock(blockMenu, type.apply);
+                          setBlockMenu(null);
+                        }}
+                        className="flex flex-col items-center gap-1 rounded-md py-2 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
+                      >
+                        <Icon className="size-4" />
+                        {type.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="my-1.5 h-px bg-border" />
+                <MenuRow
+                  icon={Copy}
+                  label="複製區塊"
+                  onClick={() => {
+                    duplicateBlock(blockMenu);
+                    setBlockMenu(null);
+                  }}
+                />
+                <MenuRow
+                  icon={Trash2}
+                  label="刪除區塊"
+                  destructive
+                  onClick={() => {
+                    deleteBlock(blockMenu);
+                    setBlockMenu(null);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
           </div>
+        </DragHandle>
+      )}
+      <EditorContent editor={editor} className="min-w-0 pb-4" />
+      <BubbleMenu
+        editor={editor}
+        className="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-float"
+        options={{ placement: "top", offset: 8 }}
+        shouldShow={({ editor, from, to }) =>
+          !disabled &&
+          !source &&
+          !link &&
+          editor.isEditable &&
+          from !== to &&
+          Boolean(editor.state.doc.textBetween(from, to).trim())
+        }
+      >
+        {formats.map((item) => (
+          <ToolButton key={item.label} {...item} />
+        ))}
+        <ToolButton label="連結" icon={Link2} active={state.link} run={openLink} />
+      </BubbleMenu>
+
+      {!disabled && (
+        <div className="pointer-events-none sticky bottom-(--editor-dock-offset,1rem) z-20 mt-auto grid grid-cols-[minmax(0,1fr)] pt-6 justify-items-center gap-2">
           {state.table && (
             <div
-              className="flex items-center gap-1 overflow-x-auto rounded-lg border border-border bg-card p-1 text-[13px] shadow-soft"
+              className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-border bg-popover p-1 text-[13px] shadow-float"
               role="toolbar"
               aria-label="表格工具"
             >
@@ -495,63 +712,79 @@ export default function BlockEditor({
               ))}
             </div>
           )}
-          {showInsert && !menuPosition && (
-            <InsertMenu
-              menuRef={menu}
-              actions={visibleActions}
-              reduced={Boolean(reducedMotion)}
-              onDone={finishInsert}
-              onEscape={() => {
-                finishInsert();
-                editor.commands.focus();
-              }}
-              className="absolute top-12 left-1"
-            />
-          )}
+          <div className="pointer-events-auto relative max-w-full">
+            {!menuStyle && menu}
+            <div
+              className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-2xl border border-border bg-popover/95 p-1.5 shadow-float backdrop-blur [scrollbar-width:none]"
+              role="toolbar"
+              aria-label="編輯工具"
+            >
+              <button
+                type="button"
+                aria-expanded={showInsert}
+                aria-haspopup="menu"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => setInsertOpen(!insertOpen)}
+                className="flex h-9 shrink-0 items-center gap-1 rounded-xl bg-primary px-3 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90 pointer-coarse:h-10"
+              >
+                <Plus className="size-4" />
+                插入
+              </button>
+              <ToolbarDivider />
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  onMouseDown={(event) => event.preventDefault()}
+                  className="flex h-9 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[13px] text-foreground/80 hover:bg-muted data-[state=open]:bg-muted pointer-coarse:h-10"
+                  aria-label={`段落樣式：${currentType}`}
+                >
+                  {currentType}
+                  <ChevronDown className="size-3.5 opacity-60" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  side="top"
+                  align="start"
+                  sideOffset={10}
+                  className="w-40"
+                  onCloseAutoFocus={(event) => event.preventDefault()}
+                >
+                  {styleTypes.map((type) => {
+                    const Icon = type.icon;
+                    return (
+                      <DropdownMenuItem key={type.label} onSelect={() => type.apply(editor)}>
+                        <Icon />
+                        {type.label}
+                      </DropdownMenuItem>
+                    );
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <ToolbarDivider />
+              {formats.map((item) => (
+                <ToolButton key={item.label} {...item} />
+              ))}
+              <ToolButton label="連結" icon={Link2} active={state.link} run={openLink} />
+              <ToolbarDivider />
+              {lists.map((item) => (
+                <ToolButton key={item.label} {...item} />
+              ))}
+              <ToolbarDivider />
+              <ToolButton
+                label="復原"
+                icon={Undo2}
+                disabled={!state.undo}
+                run={() => editor.chain().focus().undo().run()}
+              />
+              <ToolButton
+                label="重做"
+                icon={Redo2}
+                disabled={!state.redo}
+                run={() => editor.chain().focus().redo().run()}
+              />
+            </div>
+          </div>
         </div>
       )}
-      {error && !source && !link && (
-        <output
-          role="alert"
-          className="mb-3 rounded-lg bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive"
-        >
-          {error}
-        </output>
-      )}
-      <EditorContent editor={editor} className="min-w-0" />
-      {showInsert && menuPosition && (
-        <InsertMenu
-          menuRef={menu}
-          actions={visibleActions}
-          reduced={Boolean(reducedMotion)}
-          onDone={finishInsert}
-          onEscape={() => {
-            finishInsert();
-            editor.commands.focus();
-          }}
-          className="absolute"
-          style={menuPosition}
-          empty={visibleActions.length === 0}
-        />
-      )}
-      <BubbleMenu
-        editor={editor}
-        className="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-float"
-        options={{ placement: "top", offset: 8 }}
-        shouldShow={({ editor, from, to }) =>
-          !disabled &&
-          !source &&
-          !link &&
-          editor.isEditable &&
-          from !== to &&
-          Boolean(editor.state.doc.textBetween(from, to).trim())
-        }
-      >
-        {formats.map((item) => (
-          <ToolButton key={item.label} {...item} />
-        ))}
-        <ToolButton label="連結" icon={Link2} active={state.link} run={openLink} />
-      </BubbleMenu>
+      {menuStyle && menu && createPortal(menu, document.body)}
 
       <Dialog open={Boolean(source)} onOpenChange={(open) => !open && closeSource()}>
         <DialogContent
@@ -691,7 +924,7 @@ function ToolButton({
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={run}
-      className="grid size-8 shrink-0 place-items-center rounded-md text-foreground/75 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+      className="grid size-9 shrink-0 place-items-center rounded-lg text-foreground/70 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:size-10"
     >
       <Icon className="size-4" aria-hidden />
       <span className="sr-only">{label}</span>
@@ -699,72 +932,99 @@ function ToolButton({
   );
 }
 
+function MenuRow({
+  icon: Icon,
+  label,
+  onClick,
+  destructive,
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+  destructive?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left text-[13px] hover:bg-muted",
+        destructive && "text-destructive hover:bg-destructive/10",
+      )}
+    >
+      <Icon className="size-4" />
+      {label}
+    </button>
+  );
+}
+
 function InsertMenu({
-  menuRef,
+  menuId,
   actions,
+  activeIndex,
+  onHover,
   reduced,
-  onDone,
-  onEscape,
+  onRun,
+  onCancel,
   className,
   style,
   empty,
 }: {
-  menuRef: React.RefObject<HTMLDivElement | null>;
+  menuId: string;
   actions: BlockAction[];
+  activeIndex: number;
+  onHover: (index: number) => void;
   reduced: boolean;
-  onDone: () => void;
-  onEscape: () => void;
+  onRun: (index: number) => void;
+  onCancel: () => void;
   className?: string;
-  style?: React.CSSProperties;
+  style?: CSSProperties;
   empty?: boolean;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    list.current
+      ?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [activeIndex]);
   return (
     <motion.div
-      ref={menuRef}
+      ref={list}
       role="menu"
       tabIndex={-1}
       aria-label="插入區塊"
-      initial={reduced ? false : { opacity: 0, y: -4, scale: 0.98 }}
+      data-insert-menu={menuId}
+      initial={reduced ? false : { opacity: 0, y: 4, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
       style={style}
       className={cn(
-        "z-20 max-h-80 w-72 origin-top-left overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-float",
+        "z-50 max-h-80 w-72 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-float",
         className,
       )}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
           event.preventDefault();
-          onEscape();
-        }
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          event.preventDefault();
-          const buttons = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
-          const next =
-            (buttons.indexOf(document.activeElement as HTMLButtonElement) +
-              (event.key === "ArrowDown" ? 1 : -1) +
-              buttons.length) %
-            buttons.length;
-          buttons[next]?.focus();
+          onCancel();
         }
       }}
     >
       <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium text-muted-foreground">
-        {empty ? "沒有符合的區塊" : "插入區塊 · 也可輸入 / 搜尋"}
+        {empty ? "沒有符合的區塊" : "插入區塊 · ↑↓ 選擇，Enter 確認"}
       </p>
-      {actions.map((action) => {
+      {actions.map((action, index) => {
         const Icon = action.icon;
         return (
           <button
             key={action.label}
             type="button"
             role="menuitem"
+            data-index={index}
+            data-active={index === activeIndex ? "" : undefined}
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => {
-              action.run();
-              onDone();
-            }}
-            className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none hover:bg-muted focus-visible:bg-muted"
+            onMouseEnter={() => onHover(index)}
+            onClick={() => onRun(index)}
+            className="flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left outline-none data-[active]:bg-muted"
           >
             <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-card">
               <Icon className="size-4 text-muted-foreground" aria-hidden />
@@ -779,7 +1039,9 @@ function InsertMenu({
       <button
         type="button"
         role="menuitem"
-        onClick={onDone}
+        data-cancel=""
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={onCancel}
         className="mt-1 w-full rounded-lg px-2 py-1.5 text-left text-xs text-muted-foreground hover:bg-muted"
       >
         取消
@@ -791,9 +1053,9 @@ function InsertMenu({
 function EditorSkeleton(): ReactNode {
   return (
     <output className="grid gap-3" aria-label="編輯器載入中">
-      <span className="h-10 rounded-lg bg-muted" />
       <span className="h-4 w-3/4 rounded bg-muted" />
       <span className="h-4 w-2/3 rounded bg-muted" />
+      <span className="h-4 w-1/2 rounded bg-muted" />
       <span className="sr-only">編輯器載入中…</span>
     </output>
   );

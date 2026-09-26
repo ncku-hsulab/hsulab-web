@@ -15,6 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { EmptyState, Page } from "../workspace/shell/page";
 import { actionLabels, kindLabels } from "../workspace/audit-labels";
+import { formatTaipei, taipeiParts } from "../workspace/format-date";
 
 const layout = getRouteApi("/workspace");
 
@@ -23,14 +24,7 @@ export const Route = createFileRoute("/workspace/")({
   component: WorkspaceHome,
 });
 
-const taipei = { timeZone: "Asia/Taipei" } as const;
-
-function greeting() {
-  const hour = Number(
-    new Intl.DateTimeFormat("en-GB", { ...taipei, hour: "numeric", hour12: false }).format(
-      new Date(),
-    ),
-  );
+function greeting(hour: number) {
   return hour < 5
     ? "夜深了"
     : hour < 11
@@ -66,12 +60,8 @@ function WorkspaceHome() {
       </Page>
     );
 
-  const today = new Date().toLocaleDateString("zh-TW", {
-    ...taipei,
-    month: "long",
-    day: "numeric",
-    weekday: "long",
-  });
+  const now = new Date();
+  const today = formatTaipei(now, "monthDay");
 
   return (
     <Page>
@@ -79,7 +69,7 @@ function WorkspaceHome() {
         <div>
           <p className="text-sm text-muted-foreground">{today}</p>
           <h1 className="mt-1 text-[26px] font-semibold tracking-tight lg:text-[30px]">
-            {greeting()}
+            {greeting(taipeiParts(now).hour)}
             {name ? `，${name}` : ""}
           </h1>
         </div>
@@ -122,7 +112,7 @@ function WorkspaceHome() {
         )}
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_320px]">
         <div className="grid content-start gap-8">
           <section aria-labelledby="home-personal">
             <h2 id="home-personal" className="mb-3 text-sm font-semibold text-muted-foreground">
@@ -209,13 +199,7 @@ function WorkspaceHome() {
                       dateTime={event.createdAt}
                       className="shrink-0 text-xs text-muted-foreground tabular-nums"
                     >
-                      {new Date(event.createdAt).toLocaleString("zh-TW", {
-                        ...taipei,
-                        month: "numeric",
-                        day: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
+                      {formatTaipei(event.createdAt, "short")}
                     </time>
                   </li>
                 ))}
@@ -240,22 +224,18 @@ function WorkspaceHome() {
             {summary.events.length ? (
               <ol className="grid gap-2">
                 {summary.events.map((event) => {
-                  const start = new Date(event.startsAt);
+                  const start = taipeiParts(event.startsAt);
                   return (
                     <li key={event.id}>
                       <a
                         href="/workspace/calendar"
-                        aria-label={`${event.title || "已確認預約"}，${start.toLocaleString("zh-TW", { ...taipei, dateStyle: "medium", timeStyle: "short" })}`}
+                        aria-label={`${event.title || "已確認預約"}，${formatTaipei(event.startsAt)}`}
                         className="flex items-center gap-3.5 rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/25 hover:bg-accent/40"
                       >
                         <span className="grid w-12 shrink-0 place-items-center rounded-lg bg-muted py-1.5 leading-none">
-                          <span className="text-[11px] text-muted-foreground">
-                            {start.toLocaleDateString("zh-TW", { ...taipei, month: "short" })}
-                          </span>
+                          <span className="text-[11px] text-muted-foreground">{start.month}月</span>
                           <span className="mt-1 text-lg font-semibold tabular-nums">
-                            {start
-                              .toLocaleDateString("zh-TW", { ...taipei, day: "numeric" })
-                              .replace("日", "")}
+                            {start.day}
                           </span>
                         </span>
                         <span className="min-w-0">
@@ -263,12 +243,7 @@ function WorkspaceHome() {
                             {event.title || "已確認預約"}
                           </span>
                           <span className="text-xs text-muted-foreground tabular-nums">
-                            {start.toLocaleString("zh-TW", {
-                              ...taipei,
-                              weekday: "short",
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
+                            {formatTaipei(event.startsAt, "weekdayTime")}
                           </span>
                         </span>
                       </a>

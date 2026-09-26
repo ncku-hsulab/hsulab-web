@@ -49,6 +49,7 @@ import { Notice } from "../shell/page";
 import { useFocusMode } from "../shell/workspace-shell";
 import { StatusBadge } from "../status-badge";
 import { kindNames, kindPaths, type ContentStudio, type SaveState } from "./use-content-studio";
+import { formatTaipei } from "../format-date";
 
 const actionNames: Record<string, string> = {
   create: "建立草稿",
@@ -70,8 +71,9 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
 
   useEffect(() => {
     try {
+      const saved = localStorage.getItem(panelKey);
       // eslint-disable-next-line react/set-state-in-effect -- restore preference after hydration
-      setPanelOpen(localStorage.getItem(panelKey) !== "closed");
+      setPanelOpen(saved ? saved === "open" : window.matchMedia("(min-width: 1280px)").matches);
     } catch {
       /* Optional preference. */
     }
@@ -96,10 +98,10 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       aria-label={`編輯${kindNames[kind]}`}
       data-kind={kind}
       onSubmit={(event) => void actions.save(event)}
-      className="flex min-h-dvh flex-col bg-card lg:bg-background"
+      className="flex min-h-dvh flex-col bg-card"
     >
       {/* Top bar */}
-      <div className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-card/95 px-2 backdrop-blur-md sm:px-4 lg:h-16">
+      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/70 bg-card/90 px-2 backdrop-blur-md sm:px-4 lg:h-16">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -167,9 +169,9 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
           panelOpen ? "lg:grid-cols-[minmax(0,1fr)_340px]" : "lg:grid-cols-[minmax(0,1fr)_0px]",
         )}
       >
-        {/* Writing canvas */}
-        <div className="min-w-0 lg:p-6">
-          <div className="mx-auto min-h-full max-w-[820px] bg-card px-4 py-6 sm:px-10 sm:py-10 lg:rounded-2xl lg:border lg:border-border lg:px-14 lg:shadow-soft [--editor-canvas:var(--card)] [--editor-toolbar-top:3.5rem] lg:[--editor-toolbar-top:4rem]">
+        {/* Writing canvas: a plain page, like Notion — the column carries no frame. */}
+        <div className="min-w-0">
+          <div className="mx-auto w-full max-w-[760px] px-5 pt-8 pb-6 sm:px-12 sm:pt-14 lg:px-16 [--editor-min-height:calc(100dvh-26rem)]">
             {notice && (
               <Notice tone={notice.tone} className="mb-5">
                 {notice.text}
@@ -194,20 +196,43 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                   fields.setTitle(event.target.value.replace(/\n/g, " "));
                   studio.clearNotice();
                 }}
-                onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  // Enter moves into the body, as in Notion.
+                  document.querySelector<HTMLElement>(".tiptap")?.focus();
+                }}
                 placeholder={placeholder}
                 required
                 maxLength={180}
                 disabled={locked}
-                className="w-full resize-none bg-transparent text-[28px] leading-tight font-semibold tracking-tight outline-none [field-sizing:content] placeholder:text-muted-foreground/50 disabled:opacity-100 sm:text-[34px]"
+                className="w-full resize-none bg-transparent text-[30px] leading-[1.2] font-bold tracking-tight outline-none [field-sizing:content] placeholder:text-muted-foreground/40 disabled:opacity-100 sm:text-[40px]"
               />
             </label>
-            <p className="mt-2 mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
-              <StatusBadge status={item?.status ?? "DRAFT"} />
-              <span className="font-mono text-xs">
-                /{kindPaths[kind]}/{fields.slug || "…"}
-              </span>
-            </p>
+            <dl className="mt-4 mb-8 grid gap-1 border-b border-border pb-6 text-[13px]">
+              <PropertyRow label="狀態">
+                <StatusBadge status={item?.status ?? "DRAFT"} />
+              </PropertyRow>
+              <PropertyRow label="網址">
+                <button
+                  type="button"
+                  onClick={() => (desktop ? setPanelOpen(true) : setSheetOpen(true))}
+                  className="-mx-1.5 block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  /{kindPaths[kind]}/{fields.slug || "設定網址代稱…"}
+                </button>
+              </PropertyRow>
+              {kind === "page" && (
+                <PropertyRow label="閱讀權限">
+                  <span>{fields.visibility === "INTERNAL" ? "內部成員" : "公開"}</span>
+                </PropertyRow>
+              )}
+              {item && (
+                <PropertyRow label="版本">
+                  <span className="text-muted-foreground tabular-nums">v{item.version}</span>
+                </PropertyRow>
+              )}
+            </dl>
             <span id="content-body-label" className="sr-only">
               正文
             </span>
@@ -228,7 +253,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
         <aside
           id="content-settings-panel"
           aria-label={`${kindNames[kind]}設定`}
-          className="hidden overflow-clip border-l border-border bg-card lg:block"
+          className="hidden overflow-clip border-l border-border bg-background/60 lg:block"
           inert={!panelOpen}
         >
           <AnimatePresence initial={false}>
@@ -388,6 +413,15 @@ function SaveIndicator({ state, version }: { state: SaveState; version?: number 
         <span className="hidden text-muted-foreground sm:inline">· 版本 {version}</span>
       )}
     </output>
+  );
+}
+
+function PropertyRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid min-h-8 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="m-0 min-w-0">{children}</dd>
+    </div>
   );
 }
 
@@ -554,11 +588,7 @@ function EditorSettings({ studio }: { studio: ContentStudio }) {
                       dateTime={event.createdAt}
                       className="block text-xs text-muted-foreground"
                     >
-                      {new Date(event.createdAt).toLocaleString("zh-TW", {
-                        timeZone: "Asia/Taipei",
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })}
+                      {formatTaipei(event.createdAt)}
                       （台灣時間）
                     </time>
                   </li>

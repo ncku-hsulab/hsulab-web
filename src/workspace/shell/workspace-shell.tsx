@@ -198,7 +198,10 @@ export function WorkspaceShell({
             tabIndex={-1}
             className={cn(
               "min-w-0 flex-1 outline-none lg:pb-0",
-              !focused && "pb-[calc(4.5rem+env(safe-area-inset-bottom))]",
+              // Editor docks float above the mobile tab bar unless the editor hides it.
+              focused
+                ? "[--editor-dock-offset:max(0.75rem,env(safe-area-inset-bottom))]"
+                : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] [--editor-dock-offset:calc(5rem+env(safe-area-inset-bottom))] lg:[--editor-dock-offset:1rem]",
             )}
           >
             <motion.div

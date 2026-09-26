@@ -28,7 +28,7 @@ const leaveOptions = {
 };
 
 /** Member directory state: list, profile draft, listing flag and account binding. */
-export function useMemberAdmin(initial: MemberListing) {
+export function useMemberAdmin(initial: MemberListing, selfMemberId: string | null) {
   const confirm = useConfirm();
   const [listing, setListing] = useState(initial);
   const [item, setItem] = useState<MemberItem | null>(null);
@@ -230,10 +230,18 @@ export function useMemberAdmin(initial: MemberListing) {
     if (!item || dirty || busy || accountBusy) return;
     if (
       !(await confirm(
-        subject ? "確定將所選帳號綁定至這位成員？" : "確定解除此成員的帳號綁定？",
+        subject
+          ? "確定將所選帳號綁定至這位成員？"
+          : item.id === selfMemberId
+            ? "這是你自己目前登入使用的成員檔案。解除後你會立刻失去網站後台的存取權，只能請其他管理員重新綁定。確定要解除？"
+            : "確定解除此成員的帳號綁定？對方將無法再登入網站後台。",
         subject
           ? { title: "綁定帳號", confirmLabel: "綁定" }
-          : { title: "解除綁定", confirmLabel: "解除綁定", destructive: true },
+          : {
+              title: item.id === selfMemberId ? "解除你自己的帳號綁定" : "解除綁定",
+              confirmLabel: item.id === selfMemberId ? "仍要解除並登出後台" : "解除綁定",
+              destructive: true,
+            },
       ))
     )
       return;

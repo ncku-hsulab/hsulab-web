@@ -253,6 +253,9 @@
     min-height: 12rem;
     outline: none;
   }
+  .rich-text.tiptap :is(p, h1, h2, h3, h4, blockquote, pre, ul, ol, table, hr) {
+    scroll-margin-bottom: 6rem;
+  }
   .rich-text .selectedCell {
     background: var(--accent);
   }
@@ -261,13 +264,22 @@
     outline-offset: 2px;
     border-radius: 6px;
   }
-  .rich-text .is-editor-empty:first-child::before,
-  .rich-text p.is-empty:first-child:last-child::before {
+  .rich-text .is-empty::before {
     content: attr(data-placeholder);
     float: left;
     height: 0;
     pointer-events: none;
-    color: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+    color: color-mix(in oklab, var(--muted-foreground) 65%, transparent);
+  }
+  .rich-text.tiptap > * {
+    /* Leave room for Notion-style block handles; avoids hover gaps between blocks. */
+    position: relative;
+  }
+  .ProseMirror-dropcursor,
+  .prosemirror-dropcursor-block {
+    background: var(--ring) !important;
+    height: 3px !important;
+    border-radius: 2px;
   }
   .rich-text .tiptap-html-block {
     margin: 1.2em 0;
