@@ -9,7 +9,10 @@
     "strict": true,
     "noImplicitAny": true,
     "noEmit": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "paths": {
+      "@/*": ["./src/*"]
+    }
   },
   "include": ["src", "prisma/seed.ts", "prisma7.config.ts", "vite.config.ts"]
 }
