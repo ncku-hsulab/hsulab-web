@@ -207,6 +207,74 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
               </div>
             </SectionCard>
 
+            <SectionCard
+              title="英文版本"
+              description="英文網站使用；沒填的欄位顯示原文。標題本來就是英文時可以留空。"
+            >
+              <div className="grid gap-5" lang="en">
+                <Field label="English title" htmlFor="publication-title-en">
+                  <Input
+                    id="publication-title-en"
+                    value={fields.english.titleEn}
+                    onChange={(event) =>
+                      fields.setEnglish((previous) => ({
+                        ...previous,
+                        titleEn: event.target.value,
+                      }))
+                    }
+                    maxLength={300}
+                    disabled={readOnly}
+                  />
+                </Field>
+                <Field label={isPaper ? "Abstract" : "Summary"} htmlFor="publication-summary-en">
+                  <Textarea
+                    id="publication-summary-en"
+                    value={fields.english.summaryEn}
+                    onChange={(event) =>
+                      fields.setEnglish((previous) => ({
+                        ...previous,
+                        summaryEn: event.target.value,
+                      }))
+                    }
+                    maxLength={2000}
+                    rows={3}
+                    disabled={readOnly}
+                  />
+                </Field>
+                {(!isPaper || fields.progress) && (
+                  <Field label="Status" htmlFor="publication-progress-en">
+                    <Input
+                      id="publication-progress-en"
+                      value={fields.english.progressEn}
+                      onChange={(event) =>
+                        fields.setEnglish((previous) => ({
+                          ...previous,
+                          progressEn: event.target.value,
+                        }))
+                      }
+                      maxLength={200}
+                      disabled={readOnly}
+                    />
+                  </Field>
+                )}
+                <div className="grid gap-1.5">
+                  <span id="publication-body-en-label" className="text-sm font-medium">
+                    Content
+                  </span>
+                  <ContentEditor
+                    key={`${item?.id ?? "new"}:${item?.version ?? 0}:en`}
+                    value={fields.english.bodyEn}
+                    onChange={(bodyEn) =>
+                      fields.setEnglish((previous) => ({ ...previous, bodyEn }))
+                    }
+                    disabled={readOnly}
+                    onSourceModeChange={fields.setSourceOpen}
+                    labelledBy="publication-body-en-label"
+                  />
+                </div>
+              </div>
+            </SectionCard>
+
             {(isPaper || fields.venue || fields.doi) && <PaperSource admin={admin} />}
             <Authors admin={admin} />
           </div>

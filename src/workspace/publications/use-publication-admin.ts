@@ -53,6 +53,24 @@ function draftFrom(item: Item) {
     progress: item.progress ?? "",
     projectUrl: item.projectUrl ?? "",
     authors: item.authors.map(({ memberId, externalName }) => ({ memberId, externalName })),
+    english: englishFrom(item),
+  };
+}
+
+/** Optional English title, summary, body and status; empty shows the original. */
+export type PublicationEnglish = {
+  titleEn: string;
+  summaryEn: string;
+  bodyEn: string;
+  progressEn: string;
+};
+const emptyEnglish: PublicationEnglish = { titleEn: "", summaryEn: "", bodyEn: "", progressEn: "" };
+function englishFrom(item: Item): PublicationEnglish {
+  return {
+    titleEn: item.titleEn ?? "",
+    summaryEn: item.summaryEn ?? "",
+    bodyEn: item.bodyEn ?? "",
+    progressEn: item.progressEn ?? "",
   };
 }
 
@@ -88,6 +106,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   const [summary, setSummary] = useState("");
   const [body, setBody] = useState("");
   const [progress, setProgress] = useState("");
+  const [english, setEnglish] = useState<PublicationEnglish>(emptyEnglish);
   const [projectUrl, setProjectUrl] = useState("");
   const [sourceOpen, setSourceOpen] = useState(false);
   const [previewHtml, setPreviewHtml] = useState("");
@@ -101,7 +120,19 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
   const isPaper = type === "JOURNAL_ARTICLE" || type === "CONFERENCE_PAPER";
   const readOnly = busy || item?.status === "PUBLISHED";
-  const current = { title, venue, year, type, doi, summary, body, progress, projectUrl, authors };
+  const current = {
+    title,
+    venue,
+    year,
+    type,
+    doi,
+    summary,
+    body,
+    progress,
+    projectUrl,
+    authors,
+    english,
+  };
   const previewVisible = showPreview && previewDraft === JSON.stringify(current) && !sourceOpen;
   const dirty =
     sourceOpen ||
@@ -114,6 +145,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
           body ||
           progress ||
           projectUrl ||
+          Object.values(english).some(Boolean) ||
           authors.some((author) => author.memberId || author.externalName),
         )
       : item !== null && JSON.stringify(current) !== JSON.stringify(draftFrom(item)));
@@ -201,6 +233,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       setSummary(draft.summary);
       setBody(draft.body);
       setProgress(draft.progress);
+      setEnglish(draft.english);
       setProjectUrl(draft.projectUrl);
       setSourceOpen(false);
       setDoiPaper(null);
@@ -227,6 +260,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     setSummary("");
     setBody("");
     setProgress("");
+    setEnglish(emptyEnglish);
     setProjectUrl("");
     setSourceOpen(false);
     setDoi("");
@@ -306,6 +340,10 @@ export function usePublicationAdmin(initial: Listing, people: People) {
         body: body || null,
         progress: progress.trim() || null,
         projectUrl: projectUrl.trim() || null,
+        titleEn: english.titleEn.trim() || null,
+        summaryEn: english.summaryEn.trim() || null,
+        bodyEn: english.bodyEn && english.bodyEn !== "<p></p>" ? english.bodyEn : null,
+        progressEn: english.progressEn.trim() || null,
       };
       const result = item
         ? await changePublication({
@@ -448,6 +486,8 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       setBody,
       progress,
       setProgress,
+      english,
+      setEnglish,
       projectUrl,
       setProjectUrl,
       sourceOpen,

@@ -5,6 +5,7 @@ import {
   BookOpenText,
   FileText,
   IdCard,
+  Languages,
   Loader2,
   UserRoundX,
 } from "lucide-react";
@@ -18,6 +19,7 @@ import { useConfirm } from "../workspace/confirm";
 import { SectionWorkspace } from "../workspace/shell/section-workspace";
 import { EmptyState, ErrorState, Notice, Page } from "../workspace/shell/page";
 import {
+  EnglishProfileFields,
   MemberWorks,
   ProfileContactFields,
   ProfilePreview,
@@ -227,6 +229,29 @@ function ProfileForm({ initial }: { initial: Item }) {
                   onSourceModeChange={setSourceOpen}
                 />
               </>
+            ),
+          },
+          {
+            id: "english",
+            label: "英文版本",
+            icon: Languages,
+            meta: draft.displayNameEn || draft.bioHtmlEn ? "已填" : undefined,
+            description: "英文網站使用的內容；沒填的欄位會顯示中文。",
+            content: (
+              <EnglishProfileFields
+                draft={draft}
+                onChange={setDraft}
+                disabled={busy}
+                bioEditor={
+                  <ContentEditor
+                    key={`${item.id}:${item.version}:en`}
+                    value={draft.bioHtmlEn}
+                    onChange={(bioHtmlEn) => setDraft((previous) => ({ ...previous, bioHtmlEn }))}
+                    disabled={busy}
+                    onSourceModeChange={setSourceOpen}
+                  />
+                }
+              />
             ),
           },
           {

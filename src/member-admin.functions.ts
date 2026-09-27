@@ -5,6 +5,15 @@ import { websiteDb } from "./db.server";
 import { currentIdentity } from "./identity.server";
 import { sanitizeRichHtml } from "./rich-content.server";
 
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value || null));
+
 const contactFields = {
   bioHtml: z.string().max(80_000).nullable().optional(),
   publicEmail: z.string().trim().email().max(254).nullable().optional(),
@@ -32,6 +41,12 @@ const contactFields = {
     .optional(),
   researchInterests: z.string().trim().max(2000).nullable().optional(),
   office: z.string().trim().max(200).nullable().optional(),
+  // English versions; empty means "show the Chinese value".
+  displayNameEn: optionalText(180),
+  titleEn: optionalText(160),
+  bioHtmlEn: z.string().max(80_000).nullable().optional(),
+  researchInterestsEn: optionalText(2000),
+  officeEn: optionalText(200),
 };
 
 const profileSelect = {
@@ -45,6 +60,11 @@ const profileSelect = {
   websiteUrl: true,
   researchInterests: true,
   office: true,
+  displayNameEn: true,
+  titleEn: true,
+  bioHtmlEn: true,
+  researchInterestsEn: true,
+  officeEn: true,
   isListed: true,
   version: true,
 } as const;
@@ -60,33 +80,41 @@ export const normalizeMemberProfile = createServerOnlyFn((input: unknown) => {
     }),
     input,
   );
-  const { bioHtml, ...rest } = change;
-  if (bioHtml === undefined) return rest;
-  if (bioHtml === null || !bioHtml.trim()) return { ...rest, bioHtml: null, bio: null };
+  const { bioHtml, bioHtmlEn, ...rest } = change;
+  return {
+    ...rest,
+    ...(bioHtml === undefined ? {} : richBio(bioHtml, "bioHtml", "bio")),
+    ...(bioHtmlEn === undefined ? {} : richBio(bioHtmlEn, "bioHtmlEn", "bioEn")),
+  };
+});
+
+/** Sanitised biography HTML plus its plain-text copy for search and summaries. */
+function richBio<H extends string, T extends string>(html: string | null, htmlKey: H, textKey: T) {
+  const empty = { [htmlKey]: null, [textKey]: null } as Record<H | T, string | null>;
+  if (html === null || !html.trim()) return empty;
   try {
     // The marker lets the shared sanitizer validate an empty editor document too.
     const marker = "member-profile";
     const prefix = `<p>${marker}</p>`;
-    const content = sanitizeRichHtml(prefix + bioHtml);
+    const content = sanitizeRichHtml(prefix + html);
     const text = content.text.slice(marker.length).trim();
     return {
-      ...rest,
-      bioHtml: text ? content.html.slice(prefix.length) : null,
-      bio: text.slice(0, 4000) || null,
-    };
+      [htmlKey]: text ? content.html.slice(prefix.length) : null,
+      [textKey]: text.slice(0, 4000) || null,
+    } as Record<H | T, string | null>;
   } catch {
     throw new MemberError("INVALID");
   }
-});
+}
 
-export const memberWorks = createServerOnlyFn(async (memberId: string) => {
+export const memberWorks = createServerOnlyFn(async (memberId: string, locale?: "zh" | "en") => {
   const db = websiteDb();
   const [publications, posts] = await Promise.all([
     db.publication.findMany({
       where: { status: "PUBLISHED", authors: { some: { memberId } } },
       orderBy: [{ year: "desc" }, { id: "desc" }],
       take: 30,
-      select: { id: true, title: true, year: true, venue: true },
+      select: { id: true, title: true, titleEn: true, year: true, venue: true },
     }),
     db.post.findMany({
       where: { kind: "BLOG", status: "PUBLISHED", authors: { some: { memberId } } },
@@ -95,7 +123,23 @@ export const memberWorks = createServerOnlyFn(async (memberId: string) => {
       select: { id: true, slug: true, title: true, locale: true },
     }),
   ]);
-  return { publications, posts };
+  const wanted = locale === "en" ? "EN" : "ZH";
+  return {
+    publications: publications.map(({ titleEn, ...publication }) => ({
+      ...publication,
+      title: locale === "en" && titleEn ? titleEn : publication.title,
+    })),
+    // One entry per story, in the requested language when that version exists.
+    posts: locale
+      ? [
+          ...new Map(
+            [...posts]
+              .sort((a, b) => Number(a.locale === wanted) - Number(b.locale === wanted))
+              .map((post) => [post.slug, post]),
+          ).values(),
+        ]
+      : posts,
+  };
 });
 
 const idSchema = z
@@ -265,6 +309,11 @@ export const readAdminMember = createServerOnlyFn(async (identity: Identity, inp
     websiteUrl: member.websiteUrl,
     researchInterests: member.researchInterests,
     office: member.office,
+    displayNameEn: member.displayNameEn,
+    titleEn: member.titleEn,
+    bioHtmlEn: member.bioHtmlEn,
+    researchInterestsEn: member.researchInterestsEn,
+    officeEn: member.officeEn,
     ...(await memberWorks(id)),
     isListed: member.isListed,
     version: member.version,

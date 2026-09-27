@@ -68,7 +68,8 @@ function MemberError() {
 
 function MemberDetail() {
   const member = Route.useLoaderData();
-  const { t, path } = useI18n();
+  const { t, path, locale, format } = useI18n();
+  const bioLang = member.bioLocale === "en" ? "en" : "zh-Hant";
   return (
     <PublicLayout current="members">
       <a className="public-detail__back" href={path("/members")}>
@@ -78,14 +79,20 @@ function MemberDetail() {
         <div className="inner-meta">{t.members.detailMeta}</div>
         <h1>{member.displayName}</h1>
         {member.title && <p className="inner-intro">{member.title}</p>}
+        {member.bioLocale !== locale && (member.bioHtml || member.bio) && (
+          <p className="inner-intro" role="note">
+            {format(t.site.onlyIn, { language: t.site.languageName[member.bioLocale] })}
+          </p>
+        )}
         {member.bioHtml ? (
           <div
+            lang={bioLang}
             className="public-detail__body"
             dangerouslySetInnerHTML={{ __html: member.bioHtml }}
           />
         ) : (
           member.bio && (
-            <div className="public-detail__body">
+            <div lang={bioLang} className="public-detail__body">
               {bodyParagraphs(member.bio).map((paragraph, index) => (
                 <p key={index}>{paragraph}</p>
               ))}

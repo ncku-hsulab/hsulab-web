@@ -89,7 +89,10 @@ export const listPublicPosts = createServerOnlyFn(async (input: unknown) => {
           }
         : {}),
     },
-    orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+    // A series reads in its own order; everything else newest first.
+    orderBy: series
+      ? [{ seriesPosition: { sort: "asc", nulls: "last" } }, { publishedAt: "asc" }, { id: "asc" }]
+      : [{ publishedAt: "desc" }, { id: "desc" }],
     take: 2000,
     select: {
       id: true,
@@ -208,7 +211,9 @@ export const readPublicPost = createServerOnlyFn(
         publications: {
           where: { publication: { status: ContentStatus.PUBLISHED } },
           select: {
-            publication: { select: { id: true, title: true, year: true, venue: true, type: true } },
+            publication: {
+              select: { id: true, title: true, titleEn: true, year: true, venue: true, type: true },
+            },
           },
         },
       },
@@ -263,7 +268,10 @@ export const readPublicPost = createServerOnlyFn(
             })),
           }
         : null,
-      publications: post.publications.map((entry) => entry.publication),
+      publications: post.publications.map(({ publication: { titleEn, ...publication } }) => ({
+        ...publication,
+        title: localized(input.locale, publication.title, titleEn),
+      })),
     };
   },
 );
@@ -308,3 +316,126 @@ export const readLatestNews = createServerOnlyFn(async (locale: SiteLocale, take
       publishedAt: item.publishedAt?.toISOString(),
     }));
 });
+
+/** Every series that has a published post, with its size and most recent update. */
+export const listPublicSeries = createServerOnlyFn(async (locale: SiteLocale) => {
+  const rows = await websiteDb().postSeries.findMany({
+    where: { posts: { some: { status: ContentStatus.PUBLISHED } } },
+    select: {
+      slug: true,
+      titleZh: true,
+      titleEn: true,
+      descriptionZh: true,
+      descriptionEn: true,
+      posts: {
+        where: { status: ContentStatus.PUBLISHED },
+        orderBy: [{ seriesPosition: { sort: "asc", nulls: "last" } }, { publishedAt: "asc" }],
+        select: { slug: true, kind: true, locale: true, title: true, publishedAt: true },
+      },
+    },
+  });
+  return rows
+    .map((row) => {
+      const posts = preferLocale(row.posts, locale);
+      const latest = posts.reduce<Date | null>(
+        (value, post) =>
+          post.publishedAt && (!value || post.publishedAt > value) ? post.publishedAt : value,
+        null,
+      );
+      return {
+        slug: row.slug,
+        title: localized(locale, row.titleZh, row.titleEn),
+        description: localized(locale, row.descriptionZh ?? "", row.descriptionEn),
+        count: posts.length,
+        latestAt: latest?.toISOString() ?? null,
+        preview: posts.slice(0, 3).map((post) => post.title),
+      };
+    })
+    .sort((a, b) => (b.latestAt ?? "").localeCompare(a.latestAt ?? ""));
+});
+
+/** One series in reading order, across blog and news. */
+export const readPublicSeries = createServerOnlyFn(async (slug: string, locale: SiteLocale) => {
+  const row = await websiteDb().postSeries.findUnique({
+    where: { slug },
+    select: {
+      slug: true,
+      titleZh: true,
+      titleEn: true,
+      descriptionZh: true,
+      descriptionEn: true,
+      posts: {
+        where: { status: ContentStatus.PUBLISHED },
+        orderBy: [{ seriesPosition: { sort: "asc", nulls: "last" } }, { publishedAt: "asc" }],
+        select: {
+          id: true,
+          slug: true,
+          kind: true,
+          locale: true,
+          title: true,
+          summary: true,
+          body: true,
+          bodyFormat: true,
+          publishedAt: true,
+          seriesPosition: true,
+          authors: authorSelect,
+        },
+      },
+    },
+  });
+  if (!row) return null;
+  const posts = preferLocale(row.posts, locale);
+  if (!posts.length) return null;
+  let origin: string | null = null;
+  try {
+    origin = publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN);
+  } catch {
+    // Local previews render without a configured public origin.
+  }
+  return {
+    origin,
+    slug: row.slug,
+    title: localized(locale, row.titleZh, row.titleEn),
+    description: localized(locale, row.descriptionZh ?? "", row.descriptionEn),
+    posts: posts.map((post, index) => {
+      const text =
+        post.bodyFormat === "RICH_HTML"
+          ? sanitizeRichHtml(post.body).text
+          : bodyParagraphs(post.body).join(" ");
+      return {
+        id: post.id,
+        slug: post.slug,
+        kind: post.kind === PostKind.NEWS ? ("news" as const) : ("blog" as const),
+        locale: toLocale(post.locale),
+        number: post.seriesPosition ?? index + 1,
+        title: post.title,
+        summary: post.summary || detailDescription(post.title, text),
+        publishedAt: post.publishedAt?.toISOString() ?? null,
+        authors: authorList(post.authors),
+      };
+    }),
+  };
+});
+
+export const getPublicSeriesList = createServerFn({ method: "GET" })
+  .validator(z.object({ locale: localeSchema }))
+  .handler(async ({ data }) => {
+    try {
+      return { state: "ready" as const, items: await listPublicSeries(data.locale) };
+    } catch {
+      console.error("Website public series list read failed");
+      return { state: "unavailable" as const, items: [] };
+    }
+  });
+
+export const getPublicSeries = createServerFn({ method: "GET" })
+  .validator(z.object({ slug: z.string().min(1).max(80), locale: localeSchema }))
+  .handler(async ({ data }) => {
+    try {
+      const series = await readPublicSeries(data.slug, data.locale);
+      return series ? { state: "ready" as const, series } : { state: "not-found" as const };
+    } catch {
+      console.error("Website public series read failed");
+      return { state: "unavailable" as const };
+    }
+  });

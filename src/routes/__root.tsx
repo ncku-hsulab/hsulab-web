@@ -18,7 +18,9 @@ export const Route = createRootRoute({
     const publicPath =
       matches.length > 1 &&
       pathname &&
-      /^\/(?:zh|en)(?:\/(?:research|publications|news|blogs|members))?\/?$/.test(pathname)
+      /^\/(?:zh|en)(?:\/(?:research|publications|news|blogs|blogs\/series|members))?\/?$/.test(
+        pathname,
+      )
         ? pathname.replace(/\/$/, "")
         : null;
     const canonical = loaderData && publicPath ? `${loaderData}${publicPath}` : null;

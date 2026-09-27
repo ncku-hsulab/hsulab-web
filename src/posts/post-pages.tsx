@@ -66,28 +66,26 @@ export function PostListPage({
   result: Awaited<ReturnType<typeof getPublicPosts>>;
   filters: PostFilters;
 }) {
-  const { t, format, path } = useI18n();
-  const base = path(sections[kind]);
-  const filtered = Boolean(filters.category || filters.series || filters.tag || filters.q);
-  const title = kind === "blog" ? t.nav.blogs : t.nav.news;
+  const { t, path } = useI18n();
   return (
     <PublicLayout current={kind === "blog" ? "blogs" : "news"}>
       <div className="inner-meta">{kind === "blog" ? t.posts.blogMeta : t.posts.newsMeta}</div>
-      <h1>{title}</h1>
+      <div className="post-heading">
+        <h1>{kind === "blog" ? t.nav.blogs : t.nav.news}</h1>
+        {result.state === "ready" && result.series.length > 0 && (
+          <a className="post-heading__series" href={path("/blogs/series")}>
+            {t.posts.browseSeries}
+            <span aria-hidden="true">→</span>
+          </a>
+        )}
+      </div>
       {result.state === "unavailable" ? (
         <output className="inner-empty">
           <span aria-hidden="true">!</span>
           <p>{t.posts.unavailable}</p>
         </output>
       ) : (
-        <ListBody
-          kind={kind}
-          result={result}
-          filters={filters}
-          base={base}
-          filtered={filtered}
-          countLabel={format(t.posts.count, { n: result.total })}
-        />
+        <ListBody kind={kind} result={result} filters={filters} />
       )}
     </PublicLayout>
   );
@@ -97,34 +95,29 @@ function ListBody({
   kind,
   result,
   filters,
-  base,
-  filtered,
-  countLabel,
 }: {
   kind: Kind;
-  result: Listing & { state: "ready" };
+  result: Listing;
   filters: PostFilters;
-  base: string;
-  filtered: boolean;
-  countLabel: string;
 }) {
   const { t, format, path } = useI18n();
-  const keep = { q: filters.q };
+  const base = path(sections[kind]);
+  const filtered = Boolean(filters.category || filters.tag || filters.q);
   return (
     <>
-      <div className="post-filters">
+      <div className="post-toolbar">
         {result.categories.length > 0 && (
-          <nav className="post-chips" aria-label={t.posts.categories}>
+          <nav className="post-toolbar__chips" aria-label={t.posts.categories}>
             <a
-              href={listHref(base, keep)}
-              aria-current={!filters.category && !filters.series ? "true" : undefined}
+              href={listHref(base, { q: filters.q })}
+              aria-current={!filters.category && !filters.tag ? "true" : undefined}
             >
               {t.posts.all}
             </a>
             {result.categories.map((category) => (
               <a
                 key={category.slug}
-                href={listHref(base, { ...keep, category: category.slug })}
+                href={listHref(base, { q: filters.q, category: category.slug })}
                 aria-current={filters.category === category.slug ? "true" : undefined}
               >
                 {category.name}
@@ -132,27 +125,12 @@ function ListBody({
             ))}
           </nav>
         )}
-        {result.series.length > 0 && (
-          <nav className="post-chips post-chips--series" aria-label={t.posts.series}>
-            <span className="post-chips__label">{t.posts.series}</span>
-            {result.series.map((series) => (
-              <a
-                key={series.slug}
-                href={listHref(base, { ...keep, series: series.slug })}
-                aria-current={filters.series === series.slug ? "true" : undefined}
-              >
-                {series.title}
-              </a>
-            ))}
-          </nav>
-        )}
-        <search>
-          <form className="post-search" action={base} method="get">
+        <search className="post-toolbar__search">
+          <form action={base} method="get">
             <label htmlFor={`post-search-${kind}`} className="sr-only">
               {t.search.label}
             </label>
             {filters.category && <input type="hidden" name="category" value={filters.category} />}
-            {filters.series && <input type="hidden" name="series" value={filters.series} />}
             {filters.tag && <input type="hidden" name="tag" value={filters.tag} />}
             <input
               id={`post-search-${kind}`}
@@ -162,25 +140,35 @@ function ListBody({
               maxLength={80}
               placeholder={t.search.placeholder}
             />
-            <button type="submit">{t.search.submit}</button>
+            <button type="submit" aria-label={t.search.submit}>
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <circle
+                  cx="8.5"
+                  cy="8.5"
+                  r="5.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                />
+                <path
+                  d="m13 13 4 4"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
           </form>
         </search>
       </div>
 
-      {(filters.tag || filtered) && (
+      {(filters.tag || filters.q) && (
         <p className="post-filter-state">
-          <span>{countLabel}</span>
           {filters.tag && <span className="post-tag">#{filters.tag}</span>}
+          {filters.q && <span>“{filters.q}”</span>}
+          <span>{format(t.posts.count, { n: result.total })}</span>
           <a href={base}>{t.posts.clearFilters}</a>
         </p>
-      )}
-
-      {result.activeSeries && (
-        <header className="post-series-head">
-          <span className="inner-meta">{t.posts.series}</span>
-          <h2>{result.activeSeries.title}</h2>
-          {result.activeSeries.description && <p>{result.activeSeries.description}</p>}
-        </header>
       )}
 
       {result.items.length === 0 ? (
@@ -199,42 +187,42 @@ function ListBody({
                   {post.publishedAt && (
                     <time dateTime={post.publishedAt}>{post.publishedAt.slice(0, 10)}</time>
                   )}
-                  <LanguageBadge locale={post.locale} />
                 </div>
                 <div className="post-row__main">
-                  {(post.category || post.series) && (
-                    <p className="post-row__kicker">
-                      {post.category && (
-                        <a href={listHref(base, { category: post.category.slug })}>
-                          {post.category.name}
-                        </a>
-                      )}
-                      {post.series && (
-                        <a href={listHref(base, { series: post.series.slug })}>
-                          {post.series.title}
-                          {post.series.position
-                            ? ` · ${format(t.posts.seriesPart, { n: post.series.position })}`
-                            : ""}
-                        </a>
-                      )}
-                    </p>
-                  )}
+                  <p className="post-row__kicker">
+                    {post.category && (
+                      <a href={listHref(base, { category: post.category.slug })}>
+                        {post.category.name}
+                      </a>
+                    )}
+                    {post.series && (
+                      <a href={path(`/blogs/series/${encodeURIComponent(post.series.slug)}`)}>
+                        {post.series.title}
+                        {post.series.position
+                          ? ` · ${format(t.posts.seriesPart, { n: post.series.position })}`
+                          : ""}
+                      </a>
+                    )}
+                    <LanguageBadge locale={post.locale} />
+                  </p>
                   <h2>
                     <a href={path(`${sections[kind]}/${encodeURIComponent(post.slug)}`)}>
                       {post.title}
                     </a>
                   </h2>
                   <p className="post-row__summary">{post.summary}</p>
-                  <Byline authors={post.authors} />
-                  {post.tags.length > 0 && (
-                    <ul className="post-tags" aria-label={t.posts.tags}>
-                      {post.tags.map((tag) => (
-                        <li key={tag}>
-                          <a href={listHref(base, { tag })}>#{tag}</a>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <div className="post-row__foot">
+                    <Byline authors={post.authors} />
+                    {post.tags.length > 0 && (
+                      <ul className="post-tags" aria-label={t.posts.tags}>
+                        {post.tags.map((tag) => (
+                          <li key={tag}>
+                            <a href={listHref(base, { tag })}>#{tag}</a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
               </article>
             </li>
@@ -297,7 +285,7 @@ export function PostDetailPage({ kind, post }: { kind: Kind; post: Post }) {
           <Byline authors={post.authors} />
           {post.series && (
             <p className="post-detail__series-pill">
-              <a href={`${base}?series=${encodeURIComponent(post.series.slug)}`}>
+              <a href={path(`/blogs/series/${encodeURIComponent(post.series.slug)}`)}>
                 {post.series.title}
               </a>
               {seriesIndex >= 0 && (

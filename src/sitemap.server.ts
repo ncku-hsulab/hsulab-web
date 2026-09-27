@@ -10,7 +10,15 @@ export type SitemapEntry = {
   alternates?: { hrefLang: string; path: string }[];
 };
 
-const staticPaths = ["", "/research", "/publications", "/news", "/blogs", "/members"];
+const staticPaths = [
+  "",
+  "/research",
+  "/publications",
+  "/news",
+  "/blogs",
+  "/blogs/series",
+  "/members",
+];
 const languages = ["zh", "en"] as const;
 
 export function publicSiteOrigin(value: string | undefined): string {
@@ -64,7 +72,7 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
       orderBy: { slug: "asc" },
       take: 50_001,
     });
-  const [news, blogs, pages, members] = await Promise.all([
+  const [news, blogs, pages, members, series] = await Promise.all([
     posts("NEWS"),
     posts("BLOG"),
     db.customPage.findMany({ ...query, where: { ...query.where, visibility: "PUBLIC" } }),
@@ -73,6 +81,11 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
       select: { id: true },
       orderBy: { id: "asc" },
       take: 50_001,
+    }),
+    db.postSeries.findMany({
+      where: { posts: { some: { status: ContentStatus.PUBLISHED } } },
+      select: { slug: true },
+      orderBy: { slug: "asc" },
     }),
   ]);
   // Interface pages exist in both languages; a post only in the languages it was written in.
@@ -106,5 +119,6 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
       updatedAt,
     })),
     ...members.flatMap(({ id }) => bilingual(`/members/${encodeURIComponent(id)}`)),
+    ...series.flatMap(({ slug }) => bilingual(`/blogs/series/${encodeURIComponent(slug)}`)),
   ];
 }

@@ -14,10 +14,17 @@ export const contactKeys = [
   "office",
 ] as const;
 type ContactKey = (typeof contactKeys)[number];
-export type ProfileDraft = { bioHtml: string } & Record<ContactKey, string>;
+/** Optional English versions; empty values fall back to Chinese on the English site. */
+export const englishKeys = ["displayNameEn", "titleEn", "researchInterestsEn", "officeEn"] as const;
+type EnglishKey = (typeof englishKeys)[number];
+export type ProfileDraft = { bioHtml: string; bioHtmlEn: string } & Record<
+  ContactKey | EnglishKey,
+  string
+>;
 
 export function profileDraft(
-  item?: { bio: string | null; bioHtml: string | null } & Record<ContactKey, string | null>,
+  item?: { bio: string | null; bioHtml: string | null } & Record<ContactKey, string | null> &
+    Partial<Record<EnglishKey | "bioHtmlEn", string | null>>,
 ): ProfileDraft {
   const escape = (text: string) =>
     text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
@@ -28,6 +35,11 @@ export function profileDraft(
     websiteUrl: item?.websiteUrl ?? "",
     researchInterests: item?.researchInterests ?? "",
     office: item?.office ?? "",
+    bioHtmlEn: item?.bioHtmlEn ?? "",
+    displayNameEn: item?.displayNameEn ?? "",
+    titleEn: item?.titleEn ?? "",
+    researchInterestsEn: item?.researchInterestsEn ?? "",
+    officeEn: item?.officeEn ?? "",
   };
 }
 
@@ -39,7 +51,86 @@ export function profilePayload(draft: ProfileDraft, original: ProfileDraft) {
     websiteUrl: draft.websiteUrl.trim() || null,
     researchInterests: draft.researchInterests.trim() || null,
     office: draft.office.trim() || null,
+    ...(draft.bioHtmlEn !== original.bioHtmlEn ? { bioHtmlEn: draft.bioHtmlEn || null } : {}),
+    displayNameEn: draft.displayNameEn.trim() || null,
+    titleEn: draft.titleEn.trim() || null,
+    researchInterestsEn: draft.researchInterestsEn.trim() || null,
+    officeEn: draft.officeEn.trim() || null,
   };
+}
+
+const englishFields: Record<
+  EnglishKey,
+  { label: string; maxLength: number; placeholder?: string }
+> = {
+  displayNameEn: { label: "English name", maxLength: 180, placeholder: "e.g. Yi-Yu Hsu" },
+  titleEn: { label: "Title", maxLength: 160, placeholder: "e.g. PhD student" },
+  researchInterestsEn: { label: "Research interests", maxLength: 2000 },
+  officeEn: { label: "Office", maxLength: 200 },
+};
+
+/** English profile fields; the biography editor is passed in so each page keeps its own. */
+export function EnglishProfileFields({
+  draft,
+  onChange,
+  disabled,
+  idPrefix = "profile",
+  bioEditor,
+  bioLabelId = "content-body-label",
+}: {
+  draft: ProfileDraft;
+  onChange: (draft: ProfileDraft) => void;
+  disabled: boolean;
+  idPrefix?: string;
+  bioEditor: ReactNode;
+  bioLabelId?: string;
+}) {
+  return (
+    <div className="grid gap-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {englishKeys.map((key) => {
+          const field = englishFields[key];
+          const id = `${idPrefix}-${key}`;
+          return (
+            <div
+              key={key}
+              lang="en"
+              className={
+                key === "researchInterestsEn" ? "grid gap-1.5 sm:col-span-2" : "grid gap-1.5"
+              }
+            >
+              <Label htmlFor={id}>{field.label}</Label>
+              {key === "researchInterestsEn" ? (
+                <Textarea
+                  id={id}
+                  rows={2}
+                  maxLength={field.maxLength}
+                  value={draft[key]}
+                  disabled={disabled}
+                  onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
+                />
+              ) : (
+                <Input
+                  id={id}
+                  maxLength={field.maxLength}
+                  value={draft[key]}
+                  disabled={disabled}
+                  placeholder={field.placeholder}
+                  onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="grid gap-1.5" lang="en">
+        <span id={bioLabelId} className="text-sm font-medium">
+          Biography
+        </span>
+        {bioEditor}
+      </div>
+    </div>
+  );
 }
 
 const contactFields: Record<

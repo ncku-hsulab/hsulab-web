@@ -6,7 +6,7 @@ import { useI18n } from "../../i18n/use-i18n";
 import { langOf } from "../../posts/post-route";
 
 export const Route = createFileRoute("/$lang/members/")({
-  loader: () => getMembers(),
+  loader: ({ params }) => getMembers({ data: { locale: langOf(params.lang) } }),
   head: ({ params }) => {
     const t = messages[langOf(params.lang)];
     const title = `${t.nav.members} — HsuLab`;

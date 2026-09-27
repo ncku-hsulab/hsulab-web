@@ -5,6 +5,8 @@ export type ContentEditorProps = {
   onChange: (html: string) => void;
   disabled: boolean;
   onSourceModeChange: (open: boolean) => void;
+  /** Id of the element naming this editor; pages with two editors pass their own. */
+  labelledBy?: string;
 };
 const BlockEditor = lazy(() => import("./block-editor"));
 export function ContentEditor(props: ContentEditorProps) {

@@ -72,6 +72,18 @@ const fields = {
     .nullable()
     .default(null),
   projectUrl: projectUrl.nullable().default(null),
+  // Optional English versions; the original is shown when empty.
+  titleEn: z.string().trim().max(300).nullable().default(null),
+  summaryEn: z.string().trim().max(2000).nullable().default(null),
+  bodyEn: bodySchema,
+  progressEn: z
+    .string()
+    .trim()
+    .max(200)
+    // eslint-disable-next-line no-control-regex
+    .regex(/^[^<>\u0000-\u001f\u007f]*$/)
+    .nullable()
+    .default(null),
 };
 const target = {
   id: memberId,
@@ -244,6 +256,10 @@ export const readAdminPublication = createServerOnlyFn(
       body: cleanBody(item.body),
       progress: item.progress,
       projectUrl: item.projectUrl,
+      titleEn: item.titleEn,
+      summaryEn: item.summaryEn,
+      bodyEn: cleanBody(item.bodyEn),
+      progressEn: item.progressEn,
       doiVerified: item.doiVerifiedAt !== null,
       status: item.status,
       version: item.version,
@@ -316,6 +332,10 @@ export const applyPublicationChange = createServerOnlyFn(
             body: cleanBody(change.body),
             progress: change.progress || null,
             projectUrl: change.projectUrl,
+            titleEn: change.titleEn || null,
+            summaryEn: change.summaryEn || null,
+            bodyEn: cleanBody(change.bodyEn),
+            progressEn: change.progressEn || null,
           };
           const memberIds = change.authors.flatMap((author) =>
             author.memberId ? [author.memberId] : [],

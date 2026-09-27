@@ -28,6 +28,7 @@ import {
 import { Segmented } from "../workspace/segmented";
 import {
   MemberWorks,
+  EnglishProfileFields,
   ProfileContactFields,
   ProfilePreview,
 } from "../workspace/profile/profile-parts";
@@ -356,6 +357,27 @@ function MemberEditor({ admin }: { admin: MemberAdmin }) {
                   請先套用或取消 HTML 編輯，再儲存。
                 </Notice>
               )}
+            </SectionCard>
+            <SectionCard title="英文版本" description="英文網站使用的內容；沒填的欄位會顯示中文。">
+              <EnglishProfileFields
+                idPrefix="member"
+                draft={fields.draft}
+                onChange={fields.setDraft}
+                disabled={busy || account.busy}
+                bioLabelId="member-bio-en-label"
+                bioEditor={
+                  <ContentEditor
+                    key={item ? `${item.id}:${item.version}:en` : "new:en"}
+                    value={fields.draft.bioHtmlEn}
+                    onChange={(bioHtmlEn) =>
+                      fields.setDraft((previous) => ({ ...previous, bioHtmlEn }))
+                    }
+                    disabled={busy || account.busy}
+                    onSourceModeChange={fields.setSourceOpen}
+                    labelledBy="member-bio-en-label"
+                  />
+                }
+              />
             </SectionCard>
             <SectionCard title="聯絡與研究資訊" description="只填寫成員願意公開的資訊。">
               <ProfileContactFields

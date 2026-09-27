@@ -67,6 +67,13 @@ model Member {
   websiteUrl        String?
   researchInterests String?
   office            String?
+  // Optional English versions; the Chinese value is shown when empty.
+  displayNameEn       String?
+  titleEn             String?
+  bioEn               String?              @db.Text
+  bioHtmlEn           String?              @db.Text
+  researchInterestsEn String?
+  officeEn            String?
   isListed          Boolean              @default(false)
   version           Int                  @default(1)
   // Set only after verifying the central OIDC issuer and subject; never link by email.
@@ -97,6 +104,11 @@ model Publication {
   body          String?             @db.Text
   projectUrl    String?
   progress      String?
+  // Optional English versions; the original is shown when empty.
+  titleEn       String?
+  summaryEn     String?             @db.Text
+  bodyEn        String?             @db.Text
+  progressEn    String?
   status        ContentStatus       @default(DRAFT)
   version       Int                 @default(1)
   publishedAt   DateTime?

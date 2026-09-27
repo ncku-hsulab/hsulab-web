@@ -1,0 +1,270 @@
+/* Publications and outputs: a year-grouped academic list, not cards. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.output-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -12px 0 48px;
+}
+.output-filter button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 14px 0 16px;
+  border: 1px solid #c9ccc1;
+  border-radius: 999px;
+  background: transparent;
+  color: #2f382b;
+  font:
+    500 14px/1 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+.output-filter button span {
+  color: #7a8672;
+  font:
+    500 11px "IBM Plex Mono",
+    monospace;
+}
+.output-filter button:hover {
+  border-color: #171915;
+}
+.output-filter button[aria-pressed="true"] {
+  border-color: #171915;
+  background: #171915;
+  color: #f4f5ec;
+}
+.output-filter button[aria-pressed="true"] span {
+  color: #b9c2b0;
+}
+
+.output-year {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 0 40px;
+  border-top: 1px solid #171915;
+}
+.output-year__label {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  margin: 0;
+  padding: 26px 0;
+  font:
+    800 clamp(44px, 5vw, 64px)/0.9 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: -0.01em;
+  color: #171915;
+}
+.output-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.output-item {
+  padding: 30px 0 32px;
+  scroll-margin-top: 24px;
+}
+.output-item + .output-item {
+  border-top: 1px solid #c9ccc1;
+}
+.output-item:target {
+  box-shadow: inset 3px 0 #b5d64a;
+  padding-left: 18px;
+}
+.output-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 12px;
+  color: #5f6f55;
+  font:
+    500 12px/1.4 "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  letter-spacing: 0.02em;
+}
+.output-type {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #dfe3d4;
+  color: #2f3b27;
+  font-weight: 600;
+}
+.output-item__title {
+  max-width: 62ch;
+  margin: 0 0 12px;
+  font:
+    650 clamp(19px, 1.9vw, 24px)/1.4 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.output-authors {
+  margin: 0;
+  color: #52604d;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.output-authors strong {
+  color: #171915;
+  font-weight: 650;
+}
+.output-authors a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: #b7c0ab;
+  text-underline-offset: 3px;
+}
+.output-authors button {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 999px;
+  background: #e3e6d8;
+  color: #465d3b;
+  font:
+    500 13px "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  cursor: pointer;
+}
+.output-progress {
+  display: flex;
+  gap: 10px;
+  margin: 10px 0 0;
+  color: #3f4a3b;
+  font-size: 14px;
+}
+.output-progress span {
+  color: #7a8672;
+  font:
+    500 12px/1.9 "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+}
+.output-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.output-actions a,
+.output-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #c9ccc1;
+  border-radius: 999px;
+  background: transparent;
+  color: #171915;
+  font:
+    600 13px/1 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+.output-actions a:first-child {
+  border-color: #b5d64a;
+  background: #d1fa55;
+}
+.output-actions a:hover,
+.output-actions button:hover {
+  border-color: #171915;
+}
+.output-actions__chevron {
+  transition: transform 0.2s ease;
+}
+.output-actions button[aria-expanded="true"] .output-actions__chevron {
+  transform: rotate(180deg);
+}
+.output-details {
+  max-width: 68ch;
+  margin-top: 18px;
+  color: #3f4a3b;
+  line-height: 1.8;
+}
+.output-details .public-detail__body {
+  margin-top: 12px;
+  padding-top: 0;
+  border-top: 0;
+  font-size: 15px;
+}
+.output-related {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 16px;
+  margin: 18px 0 0;
+  font-size: 14px;
+}
+.output-related__label {
+  color: #7a8672;
+  font:
+    500 11px "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  letter-spacing: 0.06em;
+}
+.output-related a {
+  color: #465d3b;
+  text-decoration: none;
+}
+.output-related a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .output-filter {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: -20px -6vw 32px;
+    padding: 0 6vw 4px;
+    scrollbar-width: none;
+  }
+  .output-filter::-webkit-scrollbar {
+    display: none;
+  }
+  .output-filter button {
+    flex: none;
+  }
+  .output-year {
+    grid-template-columns: 1fr;
+  }
+  .output-year__label {
+    position: static;
+    padding: 18px 0 0;
+    font-size: 40px;
+  }
+  .output-item {
+    padding: 22px 0 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .output-actions__chevron {
+    transition: none;
+  }
+}

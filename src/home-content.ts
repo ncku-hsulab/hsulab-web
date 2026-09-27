@@ -54,6 +54,19 @@ function localizedSkeleton(locale: SiteLocale): string {
   );
 }
 
+/** First three authors, lab members in bold, then "and N more". */
+function authorLine(authors: { name: string; labMember: boolean }[], t: Messages): string {
+  const shown = authors
+    .slice(0, 3)
+    .map((author) =>
+      author.labMember ? `<strong>${escapeHtml(author.name)}</strong>` : escapeHtml(author.name),
+    )
+    .join(", ");
+  return authors.length > 3
+    ? `${shown} ${escapeHtml(format(t.publications.moreAuthors, { n: authors.length - 3 }))}`
+    : shown;
+}
+
 function emptyNews(message: string): string {
   return `<div class="empty-news"><span class="empty-news__symbol" aria-hidden="true">○</span><div><h3>${escapeHtml(message)}</h3></div></div>`;
 }
@@ -86,7 +99,7 @@ export function renderHomeContent({ news, publications }: HomeData, locale: Site
                   : null;
               // Type labels stay in English capitals on the homepage in both languages (design).
               const typeLabel = messages.en.publications.types[item.type].toUpperCase();
-              return `<li><article class="publication"><span class="publication__year">${item.year}</span><div><p class="publication__type">${escapeHtml(typeLabel)} / ${escapeHtml(item.venue)}</p><h3>${escapeHtml(item.title)}</h3><p class="publication__authors">${escapeHtml(item.authors.join(", "))}</p></div>${href ? `<a href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(format(t.home.openDoi, { title: item.title }))}">DOI <span aria-hidden="true">↗</span></a>` : ""}</article></li>`;
+              return `<li><article class="publication"><span class="publication__year">${item.year}</span><div><p class="publication__type">${escapeHtml(typeLabel)} / ${escapeHtml(item.venue)}</p><h3>${escapeHtml(item.title)}</h3><p class="publication__authors">${authorLine(item.authors, t)}</p></div>${href ? `<a href="${href}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(format(t.home.openDoi, { title: item.title }))}">DOI <span aria-hidden="true">↗</span></a>` : ""}</article></li>`;
             })
             .join("");
   return localizedSkeleton(locale)

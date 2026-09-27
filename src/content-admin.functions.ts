@@ -404,6 +404,9 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
   const change: Change = validated(changeSchema, input);
   const db = websiteDb();
   const kind: Kind = change.kind;
+  // `/blogs/series` is the series index, so no blog post may take that address.
+  if ("slug" in change && kind === "blog" && change.slug === "series")
+    throw new ContentError("INVALID");
   try {
     return await db.$transaction(async (tx) => {
       if (change.action === "create") {

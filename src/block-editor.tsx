@@ -136,6 +136,7 @@ export default function BlockEditor({
   onChange,
   disabled,
   onSourceModeChange,
+  labelledBy = "content-body-label",
 }: ContentEditorProps) {
   const [initial] = useState(() => {
     try {
@@ -178,7 +179,7 @@ export default function BlockEditor({
     immediatelyRender: true,
     editable: !disabled && !initial.error,
     editorProps: {
-      attributes: { "aria-labelledby": "content-body-label", class: "rich-text" },
+      attributes: { "aria-labelledby": labelledBy, class: "rich-text" },
       transformPastedHTML: prepareEditorHtml,
       // While the slash menu is open, the caret stays in the editor (Notion-style):
       // arrows move the highlight, Enter inserts, Escape dismisses.

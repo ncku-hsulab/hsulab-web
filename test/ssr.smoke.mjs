@@ -205,16 +205,19 @@ try {
     "DOI slash must be encoded",
   );
   assert.ok(!publicationHtml.includes("bae010"), "incorrect BioRED DOI must not appear");
-  assert.match(publicationHtml, /Chao-Hsiung Hsu, Yi-Yu Hsu, Be-Ming Chang/);
-  assert.match(publicationHtml, /Karin Verspoor, Zhiyong Lu/);
-  assert.match(publicationHtml, /<span class="publication__year">2024<\/span>/);
-  const articles = [
-    ...publicationHtml.matchAll(/<article class="publication">([\s\S]*?)<\/article>/g),
-  ];
-  assert.equal(articles.length, 3);
-  const volleyball = articles.find((article) => article[1].includes("Real-Time Action Detection"));
-  assert.match(volleyball?.[1] ?? "", /<span class="publication__year">2025<\/span>/);
-  assert.match(volleyball?.[1] ?? "", /會議論文/);
+  // Lists show the first three authors and "+N more"; the full list ships for expansion.
+  for (const name of ["Chao-Hsiung Hsu", "Yi-Yu Hsu", "Be-Ming Chang"])
+    assert.ok(publicationHtml.includes(`${name}</span>`), `publications: author ${name}`);
+  assert.ok(publicationHtml.includes("等 11 位"), "publications: collapsed author count");
+  assert.ok(publicationHtml.includes("Karin Verspoor"), "publications: full author list available");
+  assert.match(publicationHtml, /class="output-year__label">2024<\/h2>/);
+  const years = [
+    ...publicationHtml.matchAll(/<section class="output-year"[\s\S]*?<\/section>/g),
+  ].map((match) => match[0]);
+  assert.equal((publicationHtml.match(/<li class="output-item"/g) ?? []).length, 3);
+  const volleyballYear = years.find((year) => year.includes("Real-Time Action Detection"));
+  assert.match(volleyballYear ?? "", /class="output-year__label">2025<\/h2>/);
+  assert.match(volleyballYear ?? "", /會議論文/);
   assert.match(homeHtml, /CONFERENCE PAPER/);
 
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
