@@ -5,6 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
+import { MemberAvatar } from "../member-avatar";
 
 export const contactKeys = [
   "publicEmail",
@@ -314,14 +316,67 @@ const allowedTags = [
   "a",
 ];
 
+/** Who is being edited: photo, name, title and directory status. */
+export function ProfileHero({
+  memberId,
+  name,
+  title,
+  hasPhoto,
+  listed,
+  extra,
+}: {
+  memberId?: string | null;
+  name: string;
+  title: string;
+  hasPhoto?: boolean;
+  listed?: boolean;
+  extra?: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-soft lg:flex-col lg:items-start lg:gap-3 lg:p-4">
+      <MemberAvatar
+        memberId={memberId}
+        name={name}
+        hasPhoto={hasPhoto}
+        className="size-14 text-lg lg:size-16 lg:text-xl"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">{name || "未填姓名"}</p>
+        <p className="truncate text-[13px] text-muted-foreground">{title || "未填職稱"}</p>
+        {listed !== undefined && (
+          <span
+            className={cn(
+              "mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
+              listed ? "bg-success-soft text-success" : "bg-muted text-muted-foreground",
+            )}
+          >
+            <span
+              className={cn(
+                "size-1.5 rounded-full",
+                listed ? "bg-success" : "bg-muted-foreground/50",
+              )}
+            />
+            {listed ? "顯示於公開名錄" : "未顯示於公開名錄"}
+          </span>
+        )}
+      </div>
+      {extra}
+    </div>
+  );
+}
+
 export function ProfilePreview({
   displayName,
   title,
   draft,
+  memberId,
+  hasPhoto,
 }: {
   displayName: string;
   title: string;
   draft: ProfileDraft;
+  memberId?: string | null;
+  hasPhoto?: boolean;
 }) {
   const [html, setHtml] = useState("");
   useEffect(() => {
@@ -338,16 +393,19 @@ export function ProfilePreview({
   return (
     <section
       aria-label="個人頁預覽"
-      className="overflow-hidden rounded-xl border border-border bg-card shadow-soft"
+      className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft"
     >
       <div className="border-b border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground">
         個人頁預覽
       </div>
       <div className="p-5">
         <div className="flex items-center gap-3">
-          <span className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-lg font-semibold text-primary-foreground">
-            {(displayName || "?").slice(0, 1).toUpperCase()}
-          </span>
+          <MemberAvatar
+            memberId={memberId}
+            name={displayName}
+            hasPhoto={hasPhoto}
+            className="size-12 text-lg"
+          />
           <div className="min-w-0">
             <h2 className="truncate text-lg font-semibold">{displayName || "未填姓名"}</h2>
             {title && <p className="truncate text-sm text-muted-foreground">{title}</p>}

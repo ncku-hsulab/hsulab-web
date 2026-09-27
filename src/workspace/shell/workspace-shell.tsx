@@ -1,5 +1,12 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowUpRight, Ellipsis, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import {
+  ArrowUpRight,
+  Ellipsis,
+  Globe2,
+  LogOut,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { portalUrl } from "@/portal-link";
@@ -117,6 +124,13 @@ export function WorkspaceShell({
                 </span>
               )}
             </Link>
+            {!collapsed && (
+              <CollapseButton
+                collapsed={collapsed}
+                onToggle={toggleCollapsed}
+                className="ml-auto"
+              />
+            )}
           </div>
 
           <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-4" aria-label="主要導覽">
@@ -149,30 +163,19 @@ export function WorkspaceShell({
             ))}
           </nav>
 
-          <div className="grid gap-1 border-t border-sidebar-border p-3">
-            <SidebarAction
-              collapsed={collapsed}
-              label="回到網站首頁"
-              icon={<ArrowUpRight className="size-4" />}
-              href="/"
-            />
-            <AccountMenu user={user} collapsed={collapsed} side="right" />
-            <button
-              type="button"
-              onClick={toggleCollapsed}
+          <div className="grid gap-2 p-3">
+            <SiteCard collapsed={collapsed} />
+            <div
               className={cn(
-                "flex h-9 items-center gap-3 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
-                collapsed && "justify-center px-0",
+                "flex items-center gap-1 border-t border-sidebar-border pt-2",
+                collapsed && "flex-col",
               )}
-              aria-label={collapsed ? "展開側欄" : "收合側欄"}
             >
-              {collapsed ? (
-                <PanelLeftOpen className="size-4" />
-              ) : (
-                <PanelLeftClose className="size-4" />
-              )}
-              {!collapsed && <span>收合側欄</span>}
-            </button>
+              <div className="min-w-0 flex-1">
+                <AccountMenu user={user} collapsed={collapsed} side="right" />
+              </div>
+              {collapsed && <CollapseButton collapsed={collapsed} onToggle={toggleCollapsed} />}
+            </div>
           </div>
         </aside>
 
@@ -258,10 +261,8 @@ export function WorkspaceShell({
                   </ul>
                 </div>
               ))}
-              <div className="mt-5 grid gap-1.5 border-t border-border px-2 pt-4">
-                <a href="/" className="flex min-h-11 items-center justify-between text-sm">
-                  回到網站首頁 <ArrowUpRight className="size-4 text-muted-foreground" />
-                </a>
+              <div className="mt-5 grid gap-1.5 px-1">
+                <SiteCard collapsed={false} />
                 {portalUrl && (
                   <a
                     href={portalUrl}
@@ -355,35 +356,72 @@ function SidebarLink({
   );
 }
 
-function SidebarAction({
-  collapsed,
-  label,
-  icon,
-  href,
-}: {
-  collapsed: boolean;
-  label: string;
-  icon: ReactNode;
-  href: string;
-}) {
-  const link = (
+/** The way back to the public site, shown as a small preview card of it. */
+function SiteCard({ collapsed }: { collapsed: boolean }) {
+  if (collapsed)
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <a
+            href="/zh"
+            aria-label="查看公開網站"
+            className="mx-auto grid size-9 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:-translate-y-px"
+          >
+            <Globe2 className="size-4" />
+          </a>
+        </TooltipTrigger>
+        <TooltipContent side="right">查看公開網站</TooltipContent>
+      </Tooltip>
+    );
+  return (
     <a
-      href={href}
-      className={cn(
-        "flex h-9 items-center gap-3 rounded-md px-2.5 text-[13px] text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
-        collapsed && "justify-center px-0",
-      )}
-      aria-label={collapsed ? label : undefined}
+      href="/zh"
+      className="group relative flex items-center gap-3 overflow-hidden rounded-2xl bg-primary p-3 text-primary-foreground transition-transform hover:-translate-y-px active:scale-[0.99]"
     >
-      {icon}
-      {!collapsed && <span>{label}</span>}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-0 opacity-[0.1] [background-image:linear-gradient(currentColor_1px,transparent_1px),linear-gradient(90deg,currentColor_1px,transparent_1px)] [background-size:14px_14px] [mask-image:linear-gradient(90deg,transparent_40%,#000)]"
+      />
+      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-primary-foreground/12 ring-1 ring-primary-foreground/20">
+        <Globe2 className="size-4" />
+      </span>
+      <span className="relative min-w-0 flex-1 leading-tight">
+        <span className="block text-[13px] font-semibold">查看公開網站</span>
+        <span className="flex items-center gap-1.5 text-[11px] text-primary-foreground/70">
+          <span className="size-1.5 rounded-full bg-marker" aria-hidden />
+          HsuLab 首頁
+        </span>
+      </span>
+      <ArrowUpRight className="relative size-4 opacity-70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
     </a>
   );
-  if (!collapsed) return link;
+}
+
+function CollapseButton({
+  collapsed,
+  onToggle,
+  className,
+}: {
+  collapsed: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">{label}</TooltipContent>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          onClick={onToggle}
+          className={cn(
+            "grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
+            className,
+          )}
+          aria-label={collapsed ? "展開側欄" : "收合側欄"}
+        >
+          {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="right">{collapsed ? "展開側欄" : "收合側欄"}</TooltipContent>
     </Tooltip>
   );
 }
@@ -403,8 +441,8 @@ function AccountMenu({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          "flex items-center gap-2.5 rounded-md text-left transition-colors hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent",
-          collapsed ? "size-9 justify-center" : "h-11 px-2",
+          "flex w-full items-center gap-2.5 rounded-xl text-left transition-colors hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent",
+          collapsed ? "mx-auto size-9 justify-center" : "h-11 px-2",
           side === "bottom" && "size-10 hover:bg-muted",
         )}
         aria-label={`帳號選單：${name}`}

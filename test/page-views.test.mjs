@@ -20,7 +20,7 @@ const stubs = {
   "@tanstack/react-start": `export function createServerFn() { let schema; return { validator(value) { schema = value; return this; }, handler(fn) { return (args) => fn({data: schema ? schema.parse(args?.data) : undefined}); } }; }`,
   "@tanstack/react-start/server": `${stateSource} export function getRequestIP(options) { if(options.xForwardedFor !== false) throw Error('Forwarded IPs must stay disabled'); return state.ip; } export function setResponseHeader(name,value) { state.headers[name]=value; }`,
   "./identity.server": `${stateSource} export async function currentIdentity() { return state.identity; }`,
-  "./db.server": `${stateSource} export function websiteDb() { return { pageViewDaily: { async upsert() { state.writes++; if(state.fail) throw Error('database unavailable'); if(state.wait) await state.wait; }, async groupBy() { state.reads++; return [{section:'/',_sum:{views:4}}]; } } }; }`,
+  "./db.server": `${stateSource} export function websiteDb() { return { pageViewDaily: { async upsert() { state.writes++; if(state.fail) throw Error('database unavailable'); if(state.wait) await state.wait; }, async groupBy(query) { state.reads++; return query.by[0] === 'day' ? [{day:new Date('2026-09-01T00:00:00Z'),_sum:{views:4}}] : [{section:'/',_sum:{views:4}}]; } } }; }`,
 };
 const hooks = registerHooks({
   resolve(specifier, context, next) {
@@ -106,11 +106,14 @@ test("aggregate reads remain limited to authenticated linked administrators", as
     { state: "authenticated", member: null, roles: ["admin"] },
   ]) {
     state.identity = identity;
-    assert.deepEqual(await getPageViews(), []);
+    assert.deepEqual(await getPageViews(), { sections: [], daily: [] });
   }
   assert.equal(state.reads, 0);
   state.identity = { state: "authenticated", member: { id: "admin" }, roles: ["admin"] };
-  assert.deepEqual(await getPageViews(), [{ section: "/", _sum: { views: 4 } }]);
-  assert.equal(state.reads, 1);
+  assert.deepEqual(await getPageViews(), {
+    sections: [{ section: "/", views: 4 }],
+    daily: [{ day: "2026-09-01", views: 4 }],
+  });
+  assert.equal(state.reads, 2);
   assert.equal(state.headers["Cache-Control"], "private, no-store");
 });

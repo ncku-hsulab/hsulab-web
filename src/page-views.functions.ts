@@ -61,12 +61,28 @@ export const getPageViews = createServerFn({ method: "GET" }).handler(async () =
   setResponseHeader("Cache-Control", "private, no-store");
   const identity = await currentIdentity();
   if (identity?.state !== "authenticated" || !identity.member || !identity.roles.includes("admin"))
-    return [];
+    return { sections: [], daily: [] };
   const since = new Date(Date.now() - 30 * 86400000);
-  return websiteDb().pageViewDaily.groupBy({
-    by: ["section"],
-    where: { day: { gte: since } },
-    _sum: { views: true },
-    orderBy: { _sum: { views: "desc" } },
-  });
+  const db = websiteDb();
+  const [sections, days] = await Promise.all([
+    db.pageViewDaily.groupBy({
+      by: ["section"],
+      where: { day: { gte: since } },
+      _sum: { views: true },
+      orderBy: { _sum: { views: "desc" } },
+    }),
+    db.pageViewDaily.groupBy({
+      by: ["day"],
+      where: { day: { gte: since } },
+      _sum: { views: true },
+      orderBy: { day: "asc" },
+    }),
+  ]);
+  return {
+    sections: sections.map((row) => ({ section: row.section, views: row._sum.views ?? 0 })),
+    daily: days.map((row) => ({
+      day: row.day.toISOString().slice(0, 10),
+      views: row._sum.views ?? 0,
+    })),
+  };
 });

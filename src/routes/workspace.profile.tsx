@@ -24,6 +24,7 @@ import {
   EnglishProfileFields,
   MemberWorks,
   ProfileContactFields,
+  ProfileHero,
   ProfilePreview,
   profileDraft,
   profilePayload,
@@ -176,14 +177,32 @@ function ProfileForm({ initial }: { initial: Item }) {
             </Button>
           </>
         }
-        preview={<ProfilePreview displayName={displayName} title={title} draft={draft} />}
+        hero={
+          <ProfileHero
+            memberId={item.id}
+            name={displayName}
+            title={title}
+            hasPhoto={Boolean(item.avatarUpdatedAt)}
+            listed={item.isListed}
+          />
+        }
+        preview={
+          <ProfilePreview
+            displayName={displayName}
+            title={title}
+            draft={draft}
+            memberId={item.id}
+            hasPhoto={Boolean(item.avatarUpdatedAt)}
+          />
+        }
         previewTitle="個人頁預覽"
         sections={[
           {
             id: "basics",
+            group: "個人資料",
             label: "基本資料",
             icon: IdCard,
-            description: "是否列在公開名錄由網站管理員設定；這裡不會變更單一入口帳號。",
+            description: "姓名與職稱；是否列在公開名錄由網站管理員設定。",
             content: (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-1.5">
@@ -215,9 +234,10 @@ function ProfileForm({ initial }: { initial: Item }) {
           },
           {
             id: "photos",
+            group: "個人資料",
             label: "照片",
             icon: Camera,
-            description: "大頭照用於名錄與作者頭像，形象照用於個人檔案頁；上傳後立即生效。",
+            description: "大頭照用於名錄與作者頭像，形象照用於個人頁；上傳後立即生效。",
             content: (
               <PhotoEditor
                 memberId={item.id}
@@ -229,6 +249,7 @@ function ProfileForm({ initial }: { initial: Item }) {
           },
           {
             id: "bio",
+            group: "內容",
             label: "個人介紹",
             icon: FileText,
             description: "顯示在公開個人頁的主要內容。",
@@ -249,6 +270,7 @@ function ProfileForm({ initial }: { initial: Item }) {
           },
           {
             id: "english",
+            group: "內容",
             label: "英文版本",
             icon: Languages,
             meta: draft.displayNameEn || draft.bioHtmlEn ? "已填" : undefined,
@@ -272,13 +294,15 @@ function ProfileForm({ initial }: { initial: Item }) {
           },
           {
             id: "contact",
+            group: "內容",
             label: "聯絡與研究",
             icon: AtSign,
-            description: "這些欄位用於公開個人頁，請只填寫願意公開的資訊。",
+            description: "只填寫願意公開的聯絡方式與研究資訊。",
             content: <ProfileContactFields draft={draft} onChange={setDraft} disabled={busy} />,
           },
           {
             id: "works",
+            group: "公開頁",
             label: "公開成果",
             icon: BookOpenText,
             meta: String(item.publications.length + item.posts.length),

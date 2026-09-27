@@ -262,11 +262,16 @@ export const listAdminMembers = createServerOnlyFn(
         isListed: true,
         version: true,
         updatedAt: true,
+        avatarUpdatedAt: true,
+        centralSubject: true,
       },
     });
-    const items = rows
-      .slice(0, 25)
-      .map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }));
+    const items = rows.slice(0, 25).map(({ centralSubject, avatarUpdatedAt, ...row }) => ({
+      ...row,
+      updatedAt: row.updatedAt.toISOString(),
+      avatarUpdatedAt: avatarUpdatedAt?.toISOString() ?? null,
+      accountLinked: Boolean(centralSubject),
+    }));
     const last = items.at(-1);
     return {
       items,

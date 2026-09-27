@@ -459,3 +459,15 @@
     transform: translateX(300%);
   }
 }
+
+/* Workspace charts: bars grow from their baseline once on load. */
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes rise {
+  from {
+    transform: scaleY(0);
+  }
+}

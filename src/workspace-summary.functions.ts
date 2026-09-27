@@ -40,10 +40,49 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
       ? db.contentAudit.findMany({
           orderBy: { createdAt: "desc" },
           take: 20,
-          select: { id: true, kind: true, action: true, createdAt: true, actorMemberId: true },
+          select: {
+            id: true,
+            kind: true,
+            action: true,
+            createdAt: true,
+            actorMemberId: true,
+            contentId: true,
+          },
         })
       : Promise.resolve([]),
   ]);
+  // Name the actor and the item so the activity reads as "who did what to which".
+  const ids = (kinds: string[]) => [
+    ...new Set(history.filter((e) => kinds.includes(e.kind)).map((e) => e.contentId)),
+  ];
+  const [posts, pagesById, publications, people] = history.length
+    ? await Promise.all([
+        db.post.findMany({
+          where: { id: { in: ids(["blog", "news"]) } },
+          select: { id: true, title: true },
+        }),
+        db.customPage.findMany({
+          where: { id: { in: ids(["page"]) } },
+          select: { id: true, title: true },
+        }),
+        db.publication.findMany({
+          where: { id: { in: ids(["publication"]) } },
+          select: { id: true, title: true },
+        }),
+        db.member.findMany({
+          where: {
+            id: { in: [...new Set([...ids(["member"]), ...history.map((e) => e.actorMemberId)])] },
+          },
+          select: { id: true, displayName: true },
+        }),
+      ])
+    : [[], [], [], []];
+  const titles = new Map<string, string>([
+    ...posts.map((row) => [row.id, row.title] as const),
+    ...pagesById.map((row) => [row.id, row.title] as const),
+    ...publications.map((row) => [row.id, row.title] as const),
+  ]);
+  const names = new Map(people.map((row) => [row.id, row.displayName] as const));
   return {
     identity,
     configured,
@@ -54,7 +93,12 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
       drafts: drafts.reduce((a, b) => a + b, 0),
       members,
       events: events.map((e) => ({ ...e, startsAt: e.startsAt.toISOString() })),
-      history: history.map((e) => ({ ...e, createdAt: e.createdAt.toISOString() })),
+      history: history.map(({ contentId, actorMemberId, ...e }) => ({
+        ...e,
+        createdAt: e.createdAt.toISOString(),
+        target: (e.kind === "member" ? names.get(contentId) : titles.get(contentId)) ?? null,
+        actor: names.get(actorMemberId) ?? null,
+      })),
     },
   };
 });
