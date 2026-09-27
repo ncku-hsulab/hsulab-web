@@ -3,7 +3,7 @@ import { z } from "zod";
 import { websiteDb } from "./db.server";
 import { siteLocales, type SiteLocale } from "./i18n/locales";
 import { ContentStatus, Locale, PostKind } from "./generated/prisma/enums.js";
-import { sanitizeRichHtml } from "./rich-content.server";
+import { anchorHeadings, sanitizeRichHtml } from "./rich-content.server";
 import { bodyParagraphs, detailDescription } from "./public-detail.functions";
 import { publicSiteOrigin } from "./sitemap.server";
 
@@ -229,7 +229,17 @@ export const readPublicPost = createServerOnlyFn(
         )
       : [];
     const rich = post.bodyFormat === "RICH_HTML" ? sanitizeRichHtml(post.body) : null;
+    const anchored = rich ? anchorHeadings(rich.html) : null;
     const text = rich?.text ?? post.body;
+    // About 400 Chinese characters or 220 English words a minute.
+    const readingMinutes = Math.max(
+      1,
+      Math.round(
+        post.locale === Locale.EN
+          ? text.split(/\s+/).filter(Boolean).length / 220
+          : Array.from(text.replace(/\s/g, "")).length / 400,
+      ),
+    );
     let origin: string | null = null;
     try {
       origin = publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN);
@@ -244,7 +254,9 @@ export const readPublicPost = createServerOnlyFn(
       title: post.title,
       summary: post.summary,
       description: post.summary || detailDescription(post.title, text),
-      body: rich?.html ?? post.body,
+      body: anchored?.html ?? post.body,
+      outline: anchored?.outline ?? [],
+      readingMinutes,
       bodyFormat: post.bodyFormat,
       publishedAt: post.publishedAt?.toISOString() ?? null,
       updatedAt: post.updatedAt.toISOString(),
@@ -417,14 +429,28 @@ export const readPublicSeries = createServerOnlyFn(async (slug: string, locale: 
   };
 });
 
+/** Blog categories with published posts, for the tabs shared by the blog and series pages. */
+export const listBlogCategories = createServerOnlyFn(async (locale: SiteLocale) => {
+  const rows = await websiteDb().postCategory.findMany({
+    where: { posts: { some: { kind: PostKind.BLOG, status: ContentStatus.PUBLISHED } } },
+    orderBy: [{ position: "asc" }, { nameZh: "asc" }],
+    select: { slug: true, nameZh: true, nameEn: true },
+  });
+  return rows.map((row) => ({ slug: row.slug, name: localized(locale, row.nameZh, row.nameEn) }));
+});
+
 export const getPublicSeriesList = createServerFn({ method: "GET" })
   .validator(z.object({ locale: localeSchema }))
   .handler(async ({ data }) => {
     try {
-      return { state: "ready" as const, items: await listPublicSeries(data.locale) };
+      const [items, categories] = await Promise.all([
+        listPublicSeries(data.locale),
+        listBlogCategories(data.locale),
+      ]);
+      return { state: "ready" as const, items, categories };
     } catch {
       console.error("Website public series list read failed");
-      return { state: "unavailable" as const, items: [] };
+      return { state: "unavailable" as const, items: [], categories: [] };
     }
   });
 

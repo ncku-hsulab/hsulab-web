@@ -26,6 +26,7 @@ import {
   Link2,
   List,
   ListChecks,
+  ListTree,
   ListOrdered,
   Minus,
   Pilcrow,
@@ -208,6 +209,40 @@ export default function BlockEditor({
       if (editor.isEditable && !initial.error) onChange(editor.getHTML());
     },
   });
+  // Headings in document order, for the toolbar outline.
+  const outline =
+    useEditorState({
+      editor,
+      selector: ({ editor }) => {
+        if (!editor) return [];
+        const headings: { pos: number; level: number; text: string }[] = [];
+        editor.state.doc.descendants((node, pos) => {
+          if (node.type.name === "heading" && node.textContent.trim())
+            headings.push({
+              pos,
+              level: Number(node.attrs.level) || 2,
+              text: Array.from(node.textContent.trim()).slice(0, 80).join(""),
+            });
+          return node.type.name !== "heading";
+        });
+        return headings;
+      },
+      equalityFn: (a, b) => JSON.stringify(a) === JSON.stringify(b),
+    }) ?? [];
+  const jumpToHeading = (pos: number) => {
+    setDockTab(null);
+    editor
+      .chain()
+      .focus()
+      .setTextSelection(pos + 1)
+      .run();
+    const element = editor.view.nodeDOM(pos);
+    if (element instanceof HTMLElement)
+      element.scrollIntoView({
+        block: "center",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      });
+  };
   const state = useEditorState({
     editor,
     selector: ({ editor }) => {
@@ -907,6 +942,38 @@ export default function BlockEditor({
                 icon: List,
                 active: lists.some((item) => item.active),
                 menu: panelFor("list", "清單與引用"),
+                divider: true,
+              },
+              {
+                id: "outline",
+                label: "大綱",
+                icon: ListTree,
+                disabled: outline.length === 0,
+                menu: (
+                  <div className="grid max-h-[min(60vh,420px)] gap-0.5 overflow-y-auto p-1.5">
+                    <p className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">
+                      大綱 · {outline.length} 個標題
+                    </p>
+                    {outline.map((heading) => (
+                      <button
+                        key={heading.pos}
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => jumpToHeading(heading.pos)}
+                        className={cn(
+                          "flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-left text-sm hover:bg-muted pointer-coarse:min-h-11",
+                          heading.level >= 3 && "pl-6 text-muted-foreground",
+                          heading.level >= 4 && "pl-9",
+                        )}
+                      >
+                        <span className="w-5 shrink-0 font-mono text-[11px] text-muted-foreground">
+                          H{heading.level}
+                        </span>
+                        <span className="truncate">{heading.text}</span>
+                      </button>
+                    ))}
+                  </div>
+                ),
                 divider: true,
               },
               {

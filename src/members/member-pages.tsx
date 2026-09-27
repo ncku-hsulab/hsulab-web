@@ -8,7 +8,7 @@ type Listing = Awaited<ReturnType<typeof getMembers>>;
 type Member = Extract<Awaited<ReturnType<typeof getPublicMember>>, { state: "ready" }>["member"];
 
 /** Initials stand in for a portrait: no photo is invented for anyone. */
-function initials(name: string) {
+export function initials(name: string) {
   const words = name
     .trim()
     .split(/[\s-]+/)
@@ -18,7 +18,7 @@ function initials(name: string) {
   return (words[0]![0]! + (words.length > 1 ? words.at(-1)![0]! : "")).toUpperCase();
 }
 
-function Monogram({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+export function Monogram({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
   return (
     <span className={`monogram monogram--${size}`} aria-hidden="true">
       {initials(name)}

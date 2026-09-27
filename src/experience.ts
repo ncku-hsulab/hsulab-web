@@ -219,6 +219,8 @@ export function mountHomeExperience(root: HTMLElement): () => void {
                   duration: 0.8,
                   stagger: 0.16,
                   ease: "power3.out",
+                  // The mask is only for the reveal; left on, it clips descenders (g, y).
+                  clearProps: "clipPath,transform",
                 },
               ),
           });

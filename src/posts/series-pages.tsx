@@ -1,6 +1,7 @@
 import { useI18n } from "../i18n/use-i18n";
 import type { getPublicSeries, getPublicSeriesList } from "../public-posts.functions";
 import { PublicLayout } from "../public-layout";
+import { BlogTabs } from "./blog-tabs";
 
 type SeriesList = Awaited<ReturnType<typeof getPublicSeriesList>>;
 type Series = Extract<Awaited<ReturnType<typeof getPublicSeries>>, { state: "ready" }>["series"];
@@ -13,12 +14,20 @@ export function SeriesIndexPage({ result }: { result: SeriesList }) {
   const { t, format, path } = useI18n();
   return (
     <PublicLayout current="blogs">
-      <a className="public-detail__back" href={path("/blogs")}>
-        {format(t.posts.back, { section: t.nav.blogs })}
-      </a>
-      <div className="inner-meta">{t.posts.seriesIndexMeta}</div>
-      <h1>{t.posts.seriesIndex}</h1>
-      <p className="series-index__lede">{t.posts.seriesIndexLede}</p>
+      <header className="blog-head">
+        <div className="inner-meta">{t.posts.blogMeta}</div>
+        <h1>{t.nav.blogs}</h1>
+        <p className="blog-head__count">{t.posts.seriesIndexLede}</p>
+      </header>
+      <BlogTabs
+        base={path("/blogs")}
+        categories={result.categories}
+        active="series"
+        showSeries
+        hrefFor={(category) =>
+          category ? `${path("/blogs")}?category=${encodeURIComponent(category)}` : path("/blogs")
+        }
+      />
       {result.state === "unavailable" ? (
         <output className="inner-empty">
           <span aria-hidden="true">!</span>
@@ -33,7 +42,7 @@ export function SeriesIndexPage({ result }: { result: SeriesList }) {
         <ul className="series-grid">
           {result.items.map((series) => (
             <li key={series.slug}>
-              <a className="series-card" href={path(seriesPath(series.slug))}>
+              <a className="series-card reveal" href={path(seriesPath(series.slug))}>
                 <span className="series-card__count">
                   <strong>{String(series.count).padStart(2, "0")}</strong>
                   {t.posts.parts}
@@ -70,10 +79,12 @@ export function SeriesPage({ series }: { series: Series }) {
     path(`${sections[post.kind]}/${encodeURIComponent(post.slug)}`);
   return (
     <PublicLayout current="blogs">
-      <a className="public-detail__back" href={path("/blogs/series")}>
-        {t.posts.allSeries}
-      </a>
       <header className="series-hero">
+        <nav className="article-crumbs" aria-label={t.nav.blogs}>
+          <a href={path("/blogs")}>{t.nav.blogs}</a>
+          <span aria-hidden="true">/</span>
+          <a href={path("/blogs/series")}>{t.posts.series}</a>
+        </nav>
         <p className="inner-meta">
           {t.posts.series} · {format(t.posts.count, { n: series.posts.length })}
         </p>

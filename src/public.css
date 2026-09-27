@@ -62,14 +62,42 @@
   background: #ecebe5;
   color: #171915;
 }
+/* Slim sticky header on inner pages; the page stays readable under it. */
 .inner-header {
-  min-height: 90px;
-  padding: 20px 4.2%;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: 64px;
+  padding: 10px 4.2%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  border-bottom: 1px solid #bfc2b7;
+  gap: 16px;
+  border-bottom: 1px solid #d3d6cb;
+  background: #ecebe5d9;
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+.inner-header .public-menu {
+  gap: 8px;
+}
+.inner-header .public-menu__trigger {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 4px 4px 16px;
+  box-shadow: none !important;
+}
+.inner-header .public-menu__toggle {
+  min-height: 34px;
+  padding: 6px 12px;
+}
+.inner-header .public-menu .language-switch {
+  min-height: 44px;
+  padding: 3px;
+  box-shadow: none;
+}
+.inner-header .public-menu .language-switch a {
+  min-width: 32px;
+  height: 36px;
 }
 .inner-brand,
 .inner-footer > a {
@@ -223,9 +251,12 @@
     justify-self: start;
   }
   .inner-header {
-    min-height: 76px;
-    gap: 12px;
-    padding: 14px 5%;
+    min-height: 60px;
+    gap: 8px;
+    padding: 8px 5%;
+  }
+  .inner-brand {
+    font-size: 23px;
   }
   .inner-header nav {
     display: grid;

@@ -26,3 +26,18 @@ test("rich content does not mistake browser-escaped URLs for internal links", ()
   assert.equal(isAllowedContentHref("/papers"), true);
   assert.equal(isAllowedContentHref("https://example.org/paper"), true);
 });
+
+test("headings get generated anchors and an outline; author ids never survive", async () => {
+  const { anchorHeadings, sanitizeRichHtml } = await import("../src/rich-content.server.ts");
+  const clean = sanitizeRichHtml(
+    '<h2 id="evil">Background</h2><p>x</p><h3>Data</h3><h4>skip</h4><h2>  </h2><h2>Results</h2>',
+  ).html;
+  const { html, outline } = anchorHeadings(clean);
+  assert.deepEqual(outline, [
+    { id: "section-1", text: "Background", level: 2 },
+    { id: "section-2", text: "Data", level: 3 },
+    { id: "section-3", text: "Results", level: 2 },
+  ]);
+  assert.doesNotMatch(html, /id="evil"/);
+  assert.match(html, /<h2 id="section-1">Background<\/h2>/);
+});

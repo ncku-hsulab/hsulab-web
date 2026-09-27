@@ -12,6 +12,12 @@
     sans-serif;
   letter-spacing: 0.02em;
 }
+.monogram--sm {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+  box-shadow: 0 0 0 2px #ecebe5;
+}
 .monogram--md {
   width: 56px;
   height: 56px;
@@ -267,6 +273,12 @@
   }
   .person-card {
     padding: 16px;
+  }
+  .monogram--sm {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+    box-shadow: 0 0 0 2px #ecebe5;
   }
   .monogram--md {
     width: 48px;

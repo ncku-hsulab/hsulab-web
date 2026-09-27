@@ -114,3 +114,30 @@ export function sanitizeRichHtml(input: string): { html: string; text: string } 
   if (!text || Array.from(text).length > 20_000) throw new Error("Invalid rich content length");
   return { html: container.innerHTML, text };
 }
+
+export type OutlineEntry = { id: string; text: string; level: 2 | 3 };
+
+/**
+ * Gives sanitised headings stable anchors (`section-1`, …) and returns the outline. Runs after
+ * sanitising, so ids come only from this function, never from author input.
+ */
+export function anchorHeadings(html: string): { html: string; outline: OutlineEntry[] } {
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  const outline: OutlineEntry[] = [];
+  let index = 0;
+  for (const heading of container.querySelectorAll("h1, h2, h3")) {
+    const text = heading.textContent?.replace(/\s+/g, " ").trim() ?? "";
+    if (!text) continue;
+    index += 1;
+    const id = `section-${index}`;
+    heading.setAttribute("id", id);
+    // h1 inside a post body acts as a top-level section under the page title.
+    outline.push({
+      id,
+      text: Array.from(text).slice(0, 120).join(""),
+      level: heading.tagName === "H3" ? 3 : 2,
+    });
+  }
+  return { html: container.innerHTML, outline };
+}

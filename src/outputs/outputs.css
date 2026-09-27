@@ -71,6 +71,7 @@
   color: #171915;
 }
 .output-items {
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -241,7 +242,7 @@
   .output-filter {
     flex-wrap: nowrap;
     overflow-x: auto;
-    margin: -20px -6vw 32px;
+    margin: 4px -6vw 20px;
     padding: 0 6vw 4px;
     scrollbar-width: none;
   }
@@ -252,15 +253,73 @@
     flex: none;
   }
   .output-year {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    border-top: 0;
   }
+  /* The year becomes a slim sticky label under the header. */
   .output-year__label {
-    position: static;
-    padding: 18px 0 0;
-    font-size: 40px;
+    position: sticky;
+    top: 60px;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 -6vw;
+    padding: 10px 6vw;
+    border-top: 1px solid #171915;
+    background: #ecebe5eb;
+    backdrop-filter: blur(10px);
+    font-size: 28px;
   }
   .output-item {
-    padding: 22px 0 26px;
+    padding: 18px 0 20px;
+  }
+  .output-item:target {
+    padding-left: 12px;
+  }
+  .output-item__meta {
+    flex-wrap: nowrap;
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 11px;
+  }
+  .output-item__meta > span:not(.output-type) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .output-type {
+    flex: none;
+  }
+  .output-item__title {
+    margin-bottom: 8px;
+    font-size: 18px;
+    line-height: 1.38;
+  }
+  .output-authors {
+    font-size: 14px;
+  }
+  .output-actions {
+    gap: 6px;
+    margin-top: 12px;
+  }
+  .output-actions a,
+  .output-actions button {
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+  .output-related {
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 100%;
+    gap: 4px;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #e4e5dd;
+    font-size: 13px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
