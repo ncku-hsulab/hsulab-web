@@ -81,10 +81,6 @@ export const normalizeMemberProfile = createServerOnlyFn((input: unknown) => {
 
 export const memberWorks = createServerOnlyFn(async (memberId: string) => {
   const db = websiteDb();
-  const created = await db.contentAudit.findMany({
-    where: { kind: "blog", action: "create", actorMemberId: memberId },
-    select: { contentId: true },
-  });
   const [publications, posts] = await Promise.all([
     db.publication.findMany({
       where: { status: "PUBLISHED", authors: { some: { memberId } } },
@@ -92,11 +88,11 @@ export const memberWorks = createServerOnlyFn(async (memberId: string) => {
       take: 30,
       select: { id: true, title: true, year: true, venue: true },
     }),
-    db.blogPost.findMany({
-      where: { status: "PUBLISHED", id: { in: created.map((entry) => entry.contentId) } },
+    db.post.findMany({
+      where: { kind: "BLOG", status: "PUBLISHED", authors: { some: { memberId } } },
       orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       take: 30,
-      select: { id: true, slug: true, title: true },
+      select: { id: true, slug: true, title: true, locale: true },
     }),
   ]);
   return { publications, posts };

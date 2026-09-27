@@ -379,3 +379,30 @@
   color: #f3f6ed;
   border-radius: 10px;
 }
+
+/* Articles and news linked to a publication or project. */
+.inner-page .publication__posts {
+  margin: 16px 0 4px;
+  padding: 12px 16px;
+  border-left: 2px solid #b5d64a;
+  background: #e4e5dd;
+}
+.inner-page .publication__posts p {
+  margin: 0 0 6px;
+  color: #647956;
+  font:
+    600 11px "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  letter-spacing: 0.06em;
+}
+.inner-page .publication__posts ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inner-page .publication__posts a {
+  color: #2f382b;
+}

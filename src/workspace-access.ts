@@ -7,10 +7,13 @@ export async function requireWorkspaceAccess(
 ) {
   const result = await getWorkspaceAccess({ data: level });
   if (result === "allowed") return;
+  // Route `headers()` do not apply to redirects, so private caching is set here.
+  const headers = { "Cache-Control": "private, no-store" };
   if (result === "login")
     throw redirect({
       href: `/auth/login?returnTo=${encodeURIComponent(returnTo)}`,
       reloadDocument: true,
+      headers,
     });
-  throw redirect({ to: "/access", search: { reason: result } });
+  throw redirect({ to: "/access", search: { reason: result }, headers });
 }

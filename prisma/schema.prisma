@@ -17,6 +17,16 @@ enum ContentBodyFormat {
   RICH_HTML
 }
 
+enum PostKind {
+  BLOG
+  NEWS
+}
+
+enum Locale {
+  ZH
+  EN
+}
+
 enum PublicationType {
   JOURNAL_ARTICLE
   CONFERENCE_PAPER
@@ -63,6 +73,7 @@ model Member {
   centralIssuer     String?
   centralSubject    String?
   authorships       PublicationAuthor[]
+  postAuthorships   PostAuthor[]
   availability      MemberAvailability[]
   requestedBookings Booking[]            @relation("BookingRequester")
   receivedBookings  Booking[]            @relation("BookingRecipient")
@@ -90,6 +101,7 @@ model Publication {
   version       Int                 @default(1)
   publishedAt   DateTime?
   authors       PublicationAuthor[]
+  posts         PostPublication[]
   createdAt     DateTime            @default(now())
   updatedAt     DateTime            @updatedAt
 
@@ -108,30 +120,88 @@ model PublicationAuthor {
   @@unique([publicationId, position])
 }
 
-model BlogPost {
-  id          String        @id @default(cuid())
-  slug        String        @unique
-  title       String
-  body        String        @db.Text
-  bodyFormat  ContentBodyFormat @default(PLAIN)
-  status      ContentStatus @default(DRAFT)
-  version     Int           @default(1)
-  publishedAt DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+// Blog posts and news share one table. Translations share a slug and differ by locale.
+model Post {
+  id             String            @id @default(cuid())
+  kind           PostKind
+  locale         Locale            @default(ZH)
+  slug           String
+  title          String
+  summary        String?           @db.Text
+  body           String            @db.Text
+  bodyFormat     ContentBodyFormat @default(PLAIN)
+  status         ContentStatus     @default(DRAFT)
+  version        Int               @default(1)
+  publishedAt    DateTime?
+  categoryId     String?
+  category       PostCategory?     @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  seriesId       String?
+  series         PostSeries?       @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  seriesPosition Int?
+  authors        PostAuthor[]
+  tags           PostTag[]
+  publications   PostPublication[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  @@unique([kind, slug, locale])
+  @@index([kind, status, publishedAt])
+  @@index([seriesId, seriesPosition])
 }
 
-model News {
-  id          String        @id @default(cuid())
-  slug        String        @unique
-  title       String
-  body        String        @db.Text
-  bodyFormat  ContentBodyFormat @default(PLAIN)
-  status      ContentStatus @default(DRAFT)
-  version     Int           @default(1)
-  publishedAt DateTime?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+model PostCategory {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  nameZh    String
+  nameEn    String?
+  position  Int      @default(0)
+  posts     Post[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model PostSeries {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  titleZh       String
+  titleEn       String?
+  descriptionZh String?  @db.Text
+  descriptionEn String?  @db.Text
+  posts         Post[]
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model PostAuthor {
+  id           String  @id @default(cuid())
+  postId       String
+  post         Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  position     Int
+  memberId     String?
+  member       Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  externalName String?
+
+  @@unique([postId, position])
+  @@index([memberId])
+}
+
+model PostTag {
+  postId String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    String
+
+  @@id([postId, tag])
+  @@index([tag])
+}
+
+model PostPublication {
+  postId        String
+  post          Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  publicationId String
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@id([postId, publicationId])
+  @@index([publicationId])
 }
 
 model CustomPage {

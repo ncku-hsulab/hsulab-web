@@ -4,6 +4,8 @@ import { z } from "zod";
 import { websiteDb } from "./db.server";
 import { currentIdentity } from "./identity.server";
 import { sanitizeRichHtml } from "./rich-content.server";
+import { Locale, PostKind } from "./generated/prisma/enums.js";
+import type { Prisma } from "./generated/prisma/client.js";
 
 const kindSchema = z.enum(["news", "blog", "page"]);
 const bodyFormatSchema = z.enum(["PLAIN", "RICH_HTML"]);
@@ -12,8 +14,34 @@ const pageFields = {
   navigationLabel: z.string().trim().max(60).nullable().optional(),
   showInNavigation: z.boolean().optional(),
 };
+const idSchema = z
+  .string()
+  .min(8)
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/);
+const localeSchema = z.enum(["zh", "en"]);
+// Blog and news only; ignored for custom pages.
+const postFields = {
+  locale: localeSchema.optional(),
+  summary: z.string().trim().max(400).nullable().optional(),
+  categoryId: idSchema.nullable().optional(),
+  seriesId: idSchema.nullable().optional(),
+  seriesPosition: z.number().int().min(1).max(999).nullable().optional(),
+  tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
+  authors: z
+    .array(
+      z.strictObject({
+        memberId: idSchema.nullable(),
+        externalName: z.string().trim().min(1).max(120).nullable(),
+      }),
+    )
+    .max(30)
+    .optional(),
+  publicationIds: z.array(idSchema).max(20).optional(),
+};
 const fields = {
   ...pageFields,
+  ...postFields,
   kind: kindSchema,
   slug: z
     .string()
@@ -26,11 +54,7 @@ const fields = {
 };
 const target = {
   kind: kindSchema,
-  id: z
-    .string()
-    .min(8)
-    .max(128)
-    .regex(/^[A-Za-z0-9_-]+$/),
+  id: idSchema,
   version: z.number().int().min(1).max(2_147_483_646),
 };
 const changeSchema = z.discriminatedUnion("action", [
@@ -43,8 +67,11 @@ const changeSchema = z.discriminatedUnion("action", [
     body: fields.body,
     bodyFormat: fields.bodyFormat,
     ...pageFields,
+    ...postFields,
   }),
   z.strictObject({ action: z.literal("publish"), ...target }),
+  // Starts a draft in the other language with the same slug and organisation.
+  z.strictObject({ action: z.literal("translate"), ...target }),
   z.strictObject({ action: z.literal("unpublish"), ...target }),
 ]);
 const readSchema = z.strictObject({ kind: kindSchema, id: target.id });
@@ -62,7 +89,17 @@ type Identity = Awaited<ReturnType<typeof currentIdentity>>;
 type Kind = z.infer<typeof kindSchema>;
 type Change = z.infer<typeof changeSchema>;
 type ListInput = z.infer<typeof listSchema>;
-type Code = "FORBIDDEN" | "INVALID" | "CONFLICT" | "DUPLICATE_SLUG" | "UNAVAILABLE";
+type Code =
+  | "FORBIDDEN"
+  | "INVALID"
+  | "CONFLICT"
+  | "DUPLICATE_SLUG"
+  | "TRANSLATION_EXISTS"
+  | "UNAVAILABLE";
+type PostKindName = Exclude<Kind, "page">;
+const postKinds = { blog: PostKind.BLOG, news: PostKind.NEWS } as const;
+const locales = { zh: Locale.ZH, en: Locale.EN } as const;
+const localeName = (value: Locale): "zh" | "en" => (value === Locale.EN ? "en" : "zh");
 
 export class ContentError extends Error {
   constructor(public readonly code: Code) {
@@ -103,6 +140,9 @@ function failure(error: unknown) {
   if (error instanceof ContentError) return error.code;
   if (error && typeof error === "object" && "code" in error && error.code === "P2002")
     return "DUPLICATE_SLUG" as const;
+  // Unknown category, series, member or publication reference.
+  if (error && typeof error === "object" && "code" in error && error.code === "P2003")
+    return "INVALID" as const;
   console.error("Website content admin operation failed");
   return "UNAVAILABLE" as const;
 }
@@ -121,6 +161,72 @@ function beforeCursor(kind: Kind, cursor: NonNullable<ListInput["cursor"]>) {
   return {
     OR: [{ updatedAt: { lt: updatedAt } }, { updatedAt, id: { lt: cursor.id } }],
   };
+}
+
+type PostOrganisation = {
+  summary?: string | null;
+  categoryId?: string | null;
+  seriesId?: string | null;
+  seriesPosition?: number | null;
+  tags?: string[];
+  authors?: { memberId: string | null; externalName: string | null }[];
+  publicationIds?: string[];
+};
+
+function uniqueTags(tags: string[]) {
+  const seen = new Set<string>();
+  return tags.filter((tag) => {
+    const key = tag.toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Scalar organisation fields, only those present in the change. */
+function postScalars(change: PostOrganisation) {
+  if ((change.seriesPosition ?? null) !== null && change.seriesId === null)
+    throw new ContentError("INVALID");
+  return {
+    ...(change.summary === undefined ? {} : { summary: change.summary || null }),
+    ...(change.categoryId === undefined ? {} : { categoryId: change.categoryId }),
+    ...(change.seriesId === undefined ? {} : { seriesId: change.seriesId }),
+    ...(change.seriesPosition === undefined
+      ? {}
+      : { seriesPosition: change.seriesId === null ? null : change.seriesPosition }),
+  };
+}
+
+/** Replaces authors, tags and related publications that are present in the change. */
+async function writePostRelations(
+  tx: Prisma.TransactionClient,
+  postId: string,
+  change: PostOrganisation,
+) {
+  if (change.authors) {
+    if (
+      change.authors.some((author) => (author.memberId === null) === (author.externalName === null))
+    )
+      throw new ContentError("INVALID");
+    await tx.postAuthor.deleteMany({ where: { postId } });
+    if (change.authors.length)
+      await tx.postAuthor.createMany({
+        data: change.authors.map((author, index) => ({ postId, position: index + 1, ...author })),
+      });
+  }
+  if (change.tags) {
+    await tx.postTag.deleteMany({ where: { postId } });
+    const tags = uniqueTags(change.tags);
+    if (tags.length) await tx.postTag.createMany({ data: tags.map((tag) => ({ postId, tag })) });
+  }
+  if (change.publicationIds) {
+    await tx.postPublication.deleteMany({ where: { postId } });
+    const ids = [...new Set(change.publicationIds)];
+    if (ids.length)
+      await tx.postPublication.createMany({
+        data: ids.map((publicationId) => ({ postId, publicationId })),
+      });
+  }
 }
 
 export const listAdminContent = createServerOnlyFn(
@@ -149,21 +255,26 @@ export const listAdminContent = createServerOnlyFn(
       ...(cursor ? { AND: [beforeCursor(entryKind, cursor)] } : {}),
     });
     const orderBy = [{ updatedAt: "desc" as const }, { id: "desc" as const }];
+    const posts = (postKind: PostKindName) =>
+      kind === "all" || kind === postKind
+        ? db.post.findMany({
+            where: { kind: postKinds[postKind], ...whereFor(postKind) },
+            select: { ...select, locale: true },
+            orderBy,
+            take: pageSize + 1,
+          })
+        : Promise.resolve([]);
     const [news, blogs, pages] = await Promise.all([
-      kind === "all" || kind === "news"
-        ? db.news.findMany({ where: whereFor("news"), select, orderBy, take: pageSize + 1 })
-        : Promise.resolve([]),
-      kind === "all" || kind === "blog"
-        ? db.blogPost.findMany({ where: whereFor("blog"), select, orderBy, take: pageSize + 1 })
-        : Promise.resolve([]),
+      posts("news"),
+      posts("blog"),
       kind === "all" || kind === "page"
         ? db.customPage.findMany({ where: whereFor("page"), select, orderBy, take: pageSize + 1 })
         : Promise.resolve([]),
     ]);
     const rows = [
-      ...news.map((item) => ({ ...item, kind: "news" as const })),
-      ...blogs.map((item) => ({ ...item, kind: "blog" as const })),
-      ...pages.map((item) => ({ ...item, kind: "page" as const })),
+      ...news.map((item) => ({ ...item, locale: localeName(item.locale), kind: "news" as const })),
+      ...blogs.map((item) => ({ ...item, locale: localeName(item.locale), kind: "blog" as const })),
+      ...pages.map((item) => ({ ...item, locale: null, kind: "page" as const })),
     ].sort(
       (a, b) =>
         b.updatedAt.getTime() - a.updatedAt.getTime() ||
@@ -205,13 +316,38 @@ export const readAdminContent = createServerOnlyFn(async (identity: Identity, in
           select: { ...select, visibility: true, navigationLabel: true, showInNavigation: true },
         })
       : null;
-  const item =
-    kind === "news"
-      ? await db.news.findUnique({ where: { id }, select })
-      : kind === "blog"
-        ? await db.blogPost.findUnique({ where: { id }, select })
-        : page;
+  const post =
+    kind === "page"
+      ? null
+      : await db.post.findFirst({
+          where: { id, kind: postKinds[kind] },
+          select: {
+            ...select,
+            locale: true,
+            summary: true,
+            categoryId: true,
+            seriesId: true,
+            seriesPosition: true,
+            authors: {
+              orderBy: { position: "asc" },
+              select: {
+                memberId: true,
+                externalName: true,
+                member: { select: { displayName: true } },
+              },
+            },
+            tags: { orderBy: { tag: "asc" }, select: { tag: true } },
+            publications: { select: { publicationId: true } },
+          },
+        });
+  const item = page ?? post;
   if (!item) return null;
+  const translations = post
+    ? await db.post.findMany({
+        where: { kind: postKinds[kind as PostKindName], slug: post.slug, id: { not: post.id } },
+        select: { id: true, locale: true, status: true },
+      })
+    : [];
   const events = await db.contentAudit.findMany({
     where: { kind, contentId: id },
     orderBy: { version: "desc" },
@@ -224,10 +360,34 @@ export const readAdminContent = createServerOnlyFn(async (identity: Identity, in
   });
   const names = new Map(members.map((member) => [member.id, member.displayName]));
   return {
-    ...item,
+    id: item.id,
+    slug: item.slug,
+    title: item.title,
+    body: item.body,
+    bodyFormat: item.bodyFormat,
+    status: item.status,
+    version: item.version,
     visibility: page?.visibility ?? "PUBLIC",
     navigationLabel: page?.navigationLabel ?? null,
     showInNavigation: page?.showInNavigation ?? false,
+    locale: post ? localeName(post.locale) : null,
+    summary: post?.summary ?? null,
+    categoryId: post?.categoryId ?? null,
+    seriesId: post?.seriesId ?? null,
+    seriesPosition: post?.seriesPosition ?? null,
+    tags: post?.tags.map((entry) => entry.tag) ?? [],
+    authors:
+      post?.authors.map((author) => ({
+        memberId: author.memberId,
+        externalName: author.externalName,
+        displayName: author.member?.displayName ?? author.externalName ?? "",
+      })) ?? [],
+    publicationIds: post?.publications.map((entry) => entry.publicationId) ?? [],
+    translations: translations.map((entry) => ({
+      id: entry.id,
+      locale: localeName(entry.locale),
+      status: entry.status,
+    })),
     kind,
     history: events.map((event) => ({
       id: event.id,
@@ -253,20 +413,33 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
           body: safeBody(change.bodyFormat, change.body),
           bodyFormat: change.bodyFormat,
         };
-        const row =
-          kind === "news"
-            ? await tx.news.create({ data, select: { id: true } })
-            : kind === "blog"
-              ? await tx.blogPost.create({ data, select: { id: true } })
-              : await tx.customPage.create({
-                  data: {
-                    ...data,
-                    visibility: change.visibility ?? "PUBLIC",
-                    navigationLabel: change.navigationLabel || null,
-                    showInNavigation: change.showInNavigation ?? false,
-                  },
-                  select: { id: true },
-                });
+        let row: { id: string };
+        if (kind === "page") {
+          row = await tx.customPage.create({
+            data: {
+              ...data,
+              visibility: change.visibility ?? "PUBLIC",
+              navigationLabel: change.navigationLabel || null,
+              showInNavigation: change.showInNavigation ?? false,
+            },
+            select: { id: true },
+          });
+        } else {
+          row = await tx.post.create({
+            data: {
+              ...data,
+              kind: postKinds[kind],
+              locale: locales[change.locale ?? "zh"],
+              ...postScalars(change),
+            },
+            select: { id: true },
+          });
+          // The writer is the default first author.
+          await writePostRelations(tx, row.id, {
+            ...change,
+            authors: change.authors ?? [{ memberId: actor.actorMemberId, externalName: null }],
+          });
+        }
         await tx.contentAudit.create({
           data: { ...actor, kind, contentId: row.id, action: "create", version: 1 },
         });
@@ -274,14 +447,51 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
       }
 
       const { id, version } = change;
+      if (change.action === "translate") {
+        if (kind === "page") throw new ContentError("INVALID");
+        const source = await tx.post.findFirst({
+          where: { id, kind: postKinds[kind], version },
+          include: { authors: { orderBy: { position: "asc" } }, tags: true, publications: true },
+        });
+        if (!source) throw new ContentError("CONFLICT");
+        const locale = source.locale === Locale.ZH ? Locale.EN : Locale.ZH;
+        const exists = await tx.post.findFirst({
+          where: { kind: source.kind, slug: source.slug, locale },
+          select: { id: true },
+        });
+        if (exists) throw new ContentError("TRANSLATION_EXISTS");
+        const row = await tx.post.create({
+          data: {
+            kind: source.kind,
+            locale,
+            slug: source.slug,
+            title: source.title,
+            summary: source.summary,
+            body: source.body,
+            bodyFormat: source.bodyFormat,
+            categoryId: source.categoryId,
+            seriesId: source.seriesId,
+            seriesPosition: source.seriesPosition,
+          },
+          select: { id: true },
+        });
+        await writePostRelations(tx, row.id, {
+          authors: source.authors.map(({ memberId, externalName }) => ({ memberId, externalName })),
+          tags: source.tags.map((entry) => entry.tag),
+          publicationIds: source.publications.map((entry) => entry.publicationId),
+        });
+        await tx.contentAudit.create({
+          data: { ...actor, kind, contentId: row.id, action: "create", version: 1 },
+        });
+        return { kind, id: row.id, version: 1 };
+      }
+
       if (change.action === "publish") {
         const select = { slug: true, title: true, body: true, bodyFormat: true } as const;
         const row =
-          kind === "news"
-            ? await tx.news.findUnique({ where: { id }, select })
-            : kind === "blog"
-              ? await tx.blogPost.findUnique({ where: { id }, select })
-              : await tx.customPage.findUnique({ where: { id }, select });
+          kind === "page"
+            ? await tx.customPage.findUnique({ where: { id }, select })
+            : await tx.post.findFirst({ where: { id, kind: postKinds[kind] }, select });
         if (!row) throw new ContentError("CONFLICT");
         validated(
           z.strictObject({
@@ -315,30 +525,38 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
               version: { increment: 1 },
             };
       const result =
-        kind === "news"
-          ? await tx.news.updateMany({ where, data })
-          : kind === "blog"
-            ? await tx.blogPost.updateMany({ where, data })
-            : await tx.customPage.updateMany({
-                where,
-                data: {
-                  ...data,
-                  ...(change.action === "update"
-                    ? {
-                        ...(change.visibility === undefined
-                          ? {}
-                          : { visibility: change.visibility }),
-                        ...(change.navigationLabel === undefined
-                          ? {}
-                          : { navigationLabel: change.navigationLabel || null }),
-                        ...(change.showInNavigation === undefined
-                          ? {}
-                          : { showInNavigation: change.showInNavigation }),
-                      }
-                    : {}),
-                },
-              });
+        kind === "page"
+          ? await tx.customPage.updateMany({
+              where,
+              data: {
+                ...data,
+                ...(change.action === "update"
+                  ? {
+                      ...(change.visibility === undefined ? {} : { visibility: change.visibility }),
+                      ...(change.navigationLabel === undefined
+                        ? {}
+                        : { navigationLabel: change.navigationLabel || null }),
+                      ...(change.showInNavigation === undefined
+                        ? {}
+                        : { showInNavigation: change.showInNavigation }),
+                    }
+                  : {}),
+              },
+            })
+          : await tx.post.updateMany({
+              where: { ...where, kind: postKinds[kind] },
+              data: {
+                ...data,
+                ...(change.action === "update"
+                  ? {
+                      ...(change.locale === undefined ? {} : { locale: locales[change.locale] }),
+                      ...postScalars(change),
+                    }
+                  : {}),
+              },
+            });
       if (result.count !== 1) throw new ContentError("CONFLICT");
+      if (change.action === "update" && kind !== "page") await writePostRelations(tx, id, change);
       await tx.contentAudit.create({
         data: { ...actor, kind, contentId: id, action: change.action, version: version + 1 },
       });

@@ -110,7 +110,7 @@ export function ProfileContactFields({
 
 type Works = {
   publications: { id: string; title: string; year: number; venue: string }[];
-  posts: { id: string; title: string; slug: string }[];
+  posts: { id: string; title: string; slug: string; locale: "ZH" | "EN" }[];
 };
 
 export function MemberWorks({ item }: { item: Works }) {
@@ -125,7 +125,8 @@ export function MemberWorks({ item }: { item: Works }) {
           node: (
             <Link
               reloadDocument
-              to="/publications"
+              to="/$lang/publications"
+              params={{ lang: "zh" }}
               hash={`publication-${work.id}`}
               className="hover:text-primary"
             >
@@ -144,8 +145,8 @@ export function MemberWorks({ item }: { item: Works }) {
           node: (
             <Link
               reloadDocument
-              to="/blogs/$slug"
-              params={{ slug: post.slug }}
+              to="/$lang/blogs/$slug"
+              params={{ lang: post.locale === "EN" ? "en" : "zh", slug: post.slug }}
               className="hover:text-primary"
             >
               {post.title}

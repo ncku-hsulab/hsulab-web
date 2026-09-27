@@ -5,6 +5,7 @@ import { websiteDb } from "./db.server";
 import { publicSiteOrigin } from "./sitemap.server";
 import { sanitizeRichHtml } from "./rich-content.server";
 import { memberWorks } from "./member-admin.functions";
+import { readLatestNews } from "./public-posts.functions";
 
 const memberIdSchema = z
   .string()
@@ -12,75 +13,86 @@ const memberIdSchema = z
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-export const getPublications = createServerFn({ method: "GET" }).handler(async () => {
-  try {
-    const rows = await websiteDb().publication.findMany({
-      where: { status: ContentStatus.PUBLISHED },
-      orderBy: [{ year: "desc" }, { title: "asc" }],
-      select: {
-        id: true,
-        doi: true,
-        doiVerifiedAt: true,
-        title: true,
-        type: true,
-        year: true,
-        venue: true,
-        summary: true,
-        body: true,
-        projectUrl: true,
-        progress: true,
-        authors: {
-          orderBy: { position: "asc" },
-          select: { externalName: true, member: { select: { displayName: true } } },
+export const getPublications = createServerFn({ method: "GET" })
+  .validator(z.object({ locale: z.enum(["zh", "en"]).catch("zh") }).catch({ locale: "zh" }))
+  .handler(async ({ data: { locale } }) => {
+    const wanted = locale === "en" ? "EN" : "ZH";
+    try {
+      const rows = await websiteDb().publication.findMany({
+        where: { status: ContentStatus.PUBLISHED },
+        orderBy: [{ year: "desc" }, { title: "asc" }],
+        select: {
+          id: true,
+          doi: true,
+          doiVerifiedAt: true,
+          title: true,
+          type: true,
+          year: true,
+          venue: true,
+          summary: true,
+          body: true,
+          projectUrl: true,
+          progress: true,
+          authors: {
+            orderBy: { position: "asc" },
+            select: { externalName: true, member: { select: { displayName: true } } },
+          },
+          posts: {
+            where: { post: { status: ContentStatus.PUBLISHED } },
+            select: { post: { select: { kind: true, slug: true, title: true, locale: true } } },
+          },
         },
-      },
-    });
-    return {
-      state: "ready" as const,
-      items: rows.map((row) => ({
-        id: row.id,
-        doi: row.doi,
-        doiVerified: row.doiVerifiedAt !== null,
-        title: row.title,
-        type: row.type,
-        year: row.year,
-        venue: row.venue,
-        summary: row.summary,
-        body: row.body ? sanitizeRichHtml(row.body).html : null,
-        projectUrl: row.projectUrl,
-        progress: row.progress,
-        authors: row.authors.map(
-          (author) => author.member?.displayName ?? author.externalName ?? "",
-        ),
-      })),
-    };
-  } catch {
-    console.error("Website publications database read failed");
-    return { state: "unavailable" as const, items: [] };
-  }
-});
+      });
+      return {
+        state: "ready" as const,
+        items: rows.map((row) => ({
+          id: row.id,
+          doi: row.doi,
+          doiVerified: row.doiVerifiedAt !== null,
+          title: row.title,
+          type: row.type,
+          year: row.year,
+          venue: row.venue,
+          summary: row.summary,
+          body: row.body ? sanitizeRichHtml(row.body).html : null,
+          projectUrl: row.projectUrl,
+          progress: row.progress,
+          authors: row.authors.map(
+            (author) => author.member?.displayName ?? author.externalName ?? "",
+          ),
+          // One link per story, in the page language when that version exists.
+          posts: [
+            ...new Map(
+              [...row.posts]
+                .sort((a, b) => Number(a.post.locale === wanted) - Number(b.post.locale === wanted))
+                .map(({ post }) => [
+                  `${post.kind}:${post.slug}`,
+                  {
+                    kind: post.kind === "NEWS" ? ("news" as const) : ("blog" as const),
+                    slug: post.slug,
+                    title: post.title,
+                  },
+                ]),
+            ).values(),
+          ],
+        })),
+      };
+    } catch {
+      console.error("Website publications database read failed");
+      return { state: "unavailable" as const, items: [] };
+    }
+  });
 
-export const getNews = createServerFn({ method: "GET" }).handler(async () => {
-  try {
-    const items = await websiteDb().news.findMany({
-      where: { status: ContentStatus.PUBLISHED },
-      orderBy: { publishedAt: "desc" },
-      take: 3,
-      select: { slug: true, title: true, publishedAt: true },
-    });
-    return {
-      state: "ready" as const,
-      items: items.map((item) => ({
-        slug: item.slug,
-        title: item.title,
-        publishedAt: item.publishedAt?.toISOString(),
-      })),
-    };
-  } catch {
-    console.error("Website news database read failed");
-    return { state: "unavailable" as const, items: [] };
-  }
-});
+export const getNews = createServerFn({ method: "GET" })
+  .validator(z.object({ locale: z.enum(["zh", "en"]).catch("zh") }).catch({ locale: "zh" }))
+  .handler(async ({ data }) => {
+    try {
+      return { state: "ready" as const, items: await readLatestNews(data.locale) };
+    } catch {
+      console.error("Website news database read failed");
+      return { state: "unavailable" as const, items: [] };
+    }
+  });
 
 export const getMembers = createServerFn({ method: "GET" }).handler(async () => {
   try {

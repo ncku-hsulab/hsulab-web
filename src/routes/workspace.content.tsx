@@ -7,12 +7,13 @@ import { ContentList } from "../workspace/content/content-list";
 import { useContentStudio, type ContentKind } from "../workspace/content/use-content-studio";
 
 export const Route = createFileRoute("/workspace/content")({
-  beforeLoad: ({ search }) =>
-    requireWorkspaceAccess(`/workspace/content?kind=${search.kind}`, "admin"),
-  validateSearch: (search: Record<string, unknown>): { kind: ContentKind } => ({
-    kind: search.kind === "news" || search.kind === "page" ? search.kind : "blog",
-  }),
-  loaderDeps: ({ search }) => ({ kind: search.kind }),
+  beforeLoad: ({ location }) => requireWorkspaceAccess(location.href, "admin"),
+  // Blog is the default; leaving it out of the URL avoids a normalising redirect.
+  validateSearch: (search: Record<string, unknown>): { kind?: ContentKind } =>
+    search.kind === "news" || search.kind === "page" || search.kind === "blog"
+      ? { kind: search.kind }
+      : {},
+  loaderDeps: ({ search }) => ({ kind: search.kind ?? "blog" }),
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "內容出版 — HsuLab 網站管理" }] }),
   loader: async ({ deps: { kind } }) => {
@@ -32,7 +33,7 @@ export const Route = createFileRoute("/workspace/content")({
 });
 
 function ContentRoute() {
-  const { kind } = Route.useSearch();
+  const kind = Route.useSearch().kind ?? "blog";
   return <ContentStudioPage key={kind} kind={kind} />;
 }
 

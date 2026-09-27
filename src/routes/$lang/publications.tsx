@@ -1,14 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getPublications } from "../public-content.functions";
-import { PublicLayout } from "../public-layout";
+import { getPublications } from "../../public-content.functions";
+import { PublicLayout } from "../../public-layout";
 import { useState } from "react";
-const names = {
-  JOURNAL_ARTICLE: "期刊論文",
-  CONFERENCE_PAPER: "會議論文",
-  RESEARCH: "研究",
-  RESEARCH_UPDATE: "研究進度",
-  PROJECT: "專案",
-};
+import { messages } from "../../i18n/messages";
+import { useI18n } from "../../i18n/use-i18n";
+import { langOf } from "../../posts/post-route";
 
 function doiHref(doi: string | null): string | null {
   if (!doi) return null;
@@ -16,42 +12,48 @@ function doiHref(doi: string | null): string | null {
   return /^10\.\d{4,9}\/\S+$/i.test(value) ? `https://doi.org/${encodeURIComponent(value)}` : null;
 }
 
-export const Route = createFileRoute("/publications")({
-  loader: () => getPublications(),
-  head: () => ({
-    meta: [
-      { title: "出版品與成果 — HsuLab" },
-      { name: "description", content: "瀏覽 HsuLab 已發布的出版品與成果。" },
-      { property: "og:title", content: "出版品與成果 — HsuLab" },
-      { property: "og:description", content: "瀏覽 HsuLab 已發布的出版品與 DOI 連結。" },
-      { property: "og:type", content: "website" },
-    ],
-  }),
+export const Route = createFileRoute("/$lang/publications")({
+  loader: ({ params }) => getPublications({ data: { locale: langOf(params.lang) } }),
+  head: ({ params }) => {
+    const t = messages[langOf(params.lang)];
+    const title = `${t.nav.publications} — HsuLab`;
+    return {
+      meta: [
+        { title },
+        { name: "description", content: t.meta.publicationsDescription },
+        { property: "og:title", content: title },
+        { property: "og:description", content: t.meta.publicationsDescription },
+        { property: "og:type", content: "website" },
+      ],
+    };
+  },
   component: Publications,
 });
 
 function Publications() {
   const result = Route.useLoaderData();
+  const { t, path } = useI18n();
+  const names = t.publications.types;
   const [category, setCategory] = useState("all");
 
   return (
     <PublicLayout current="publications">
-      <div className="inner-meta">研究成果 / SELECTED PUBLICATIONS</div>
-      <h1>出版品與成果</h1>
+      <div className="inner-meta">{t.publications.meta}</div>
+      <h1>{t.nav.publications}</h1>
       {result.state === "unavailable" ? (
         <output className="inner-empty">
           <span aria-hidden="true">!</span>
-          <p>出版品資料暫時無法讀取，請稍後再試。</p>
+          <p>{t.publications.unavailable}</p>
         </output>
       ) : result.items.length === 0 ? (
         <output className="inner-empty">
           <span aria-hidden="true">○</span>
-          <p>出版品尚未上架</p>
+          <p>{t.publications.empty}</p>
         </output>
       ) : (
         <>
-          <nav aria-label="成果類別" className="output-categories">
-            {Object.entries({ all: "全部", ...names }).map(([key, label]) => (
+          <nav aria-label={t.publications.categories} className="output-categories">
+            {Object.entries({ all: t.publications.all, ...names }).map(([key, label]) => (
               <button
                 key={key}
                 type="button"
@@ -81,21 +83,42 @@ function Publications() {
                         {publication.progress && <p>{publication.progress}</p>}
                         {publication.body && (
                           <details>
-                            <summary>閱讀內容</summary>
+                            <summary>{t.publications.readMore}</summary>
                             <div
                               className="public-detail__body"
                               dangerouslySetInnerHTML={{ __html: publication.body }}
                             />
                           </details>
                         )}
+                        {publication.posts.length > 0 && (
+                          <div className="publication__posts">
+                            <p>{t.publications.related}</p>
+                            <ul>
+                              {publication.posts.map((post) => (
+                                <li key={`${post.kind}:${post.slug}`}>
+                                  <a
+                                    href={path(
+                                      `/${post.kind === "news" ? "news" : "blogs"}/${encodeURIComponent(post.slug)}`,
+                                    )}
+                                  >
+                                    {post.title}
+                                  </a>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                         {publication.projectUrl && (
                           <a href={publication.projectUrl} rel="noopener noreferrer">
-                            專案網站 ↗
+                            {t.publications.projectSite}
                           </a>
                         )}
                       </div>
                       {href && (
-                        <a href={href} aria-label={`開啟 ${publication.title} DOI`}>
+                        <a
+                          href={href}
+                          aria-label={t.home.openDoi.replace("{title}", publication.title)}
+                        >
                           DOI <span aria-hidden="true">↗</span>
                         </a>
                       )}

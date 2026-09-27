@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, FileText, Loader2, Plus, Search } from "lucide-react";
+import { useState } from "react";
+import { ChevronRight, FileText, FolderTree, Loader2, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +17,8 @@ import {
   type StatusFilter,
 } from "./use-content-studio";
 import { formatTaipei } from "../format-date";
+import { usePostOptions } from "./post-settings";
+import { TaxonomyManager } from "./taxonomy-manager";
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "全部" },
@@ -32,6 +35,9 @@ const descriptions: Record<ContentKind, string> = {
 export function ContentList({ studio }: { studio: ContentStudio }) {
   const { kind, listing, items, filters, list, status, actions, notice } = studio;
   const filtered = filters.applied.status !== "all" || Boolean(filters.applied.query);
+  const isPost = kind !== "page";
+  const [taxonomyOpen, setTaxonomyOpen] = useState(false);
+  const postOptions = usePostOptions(isPost && taxonomyOpen);
 
   return (
     <Page className="max-lg:pb-24">
@@ -41,14 +47,22 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
         description={descriptions[kind]}
         actions={
           listing.state === "ready" && (
-            <Button
-              className="max-lg:hidden"
-              onClick={() => void actions.newDraft()}
-              disabled={status.busy || list.loading}
-            >
-              <Plus />
-              {createLabels[kind]}
-            </Button>
+            <>
+              {isPost && (
+                <Button variant="outline" onClick={() => setTaxonomyOpen(true)}>
+                  <FolderTree />
+                  <span className="max-sm:sr-only">分類與系列</span>
+                </Button>
+              )}
+              <Button
+                className="max-lg:hidden"
+                onClick={() => void actions.newDraft()}
+                disabled={status.busy || list.loading}
+              >
+                <Plus />
+                {createLabels[kind]}
+              </Button>
+            </>
           )
         }
       />
@@ -173,8 +187,15 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                         <span className="block truncate font-medium group-hover:text-primary">
                           {entry.title}
                         </span>
-                        <span className="mt-0.5 block truncate font-mono text-xs text-muted-foreground">
-                          /{kindPaths[kind]}/{entry.slug}
+                        <span className="mt-0.5 flex items-center gap-2 truncate font-mono text-xs text-muted-foreground">
+                          {entry.locale && (
+                            <span className="rounded border border-border px-1.5 py-px font-sans text-[11px] text-foreground/70">
+                              {entry.locale === "en" ? "EN" : "中文"}
+                            </span>
+                          )}
+                          <span className="truncate">
+                            /{entry.locale ?? "zh"}/{kindPaths[kind]}/{entry.slug}
+                          </span>
                         </span>
                       </span>
                       <span className="row-start-2 md:row-start-auto">
@@ -212,6 +233,14 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           label={createLabels[kind]}
           disabled={status.busy || list.loading}
           onClick={() => void actions.newDraft()}
+        />
+      )}
+      {isPost && (
+        <TaxonomyManager
+          open={taxonomyOpen}
+          onOpenChange={setTaxonomyOpen}
+          options={postOptions.options}
+          onChanged={postOptions.reload}
         />
       )}
     </Page>

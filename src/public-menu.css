@@ -242,3 +242,44 @@
     transform: none;
   }
 }
+
+/* Language toggle beside the menu capsule; scoped to win over generic header nav rules. */
+.public-menu .language-switch {
+  display: inline-flex;
+  flex: none;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  width: auto;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid #d9ded2;
+  border-radius: 999px;
+  background: #fbfcf5;
+  box-shadow: 0 4px 18px #101a1012;
+}
+.public-menu .language-switch a {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: #5b6e50;
+  font:
+    600 12px/1 "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+.public-menu .language-switch a:hover {
+  color: #171915;
+}
+.public-menu .language-switch a[aria-current="true"] {
+  background: #171915;
+  color: #f4f5ec;
+}

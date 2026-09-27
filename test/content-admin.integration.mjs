@@ -27,8 +27,8 @@ after(async () => {
   try {
     const contentIds = Object.values(ids).flat();
     await db.contentAudit.deleteMany({ where: { contentId: { in: contentIds } } });
-    await db.news.deleteMany({ where: { id: { in: ids.news } } });
-    await db.blogPost.deleteMany({ where: { id: { in: ids.blog } } });
+    await db.post.deleteMany({ where: { id: { in: [...ids.news, ...ids.blog] } } });
+    await db.postCategory.deleteMany({ where: { slug: { startsWith: "content-test-" } } });
     await db.customPage.deleteMany({ where: { id: { in: ids.page } } });
     await db.member.deleteMany({ where: { id: memberId } });
   } finally {
@@ -98,7 +98,7 @@ test("only a bound central admin can change content; writes are versioned and au
     ),
   );
   await assert.rejects(applyContentChange(actor, input), rejected("DUPLICATE_SLUG"));
-  assert.equal(await db.news.count({ where: { slug } }), 1);
+  assert.equal(await db.post.count({ where: { slug } }), 1);
 
   for (const kind of ["blog", "page"]) {
     const created = await applyContentChange(actor, { ...input, kind });
@@ -135,7 +135,7 @@ test("only a bound central admin can change content; writes are versioned and au
     ),
     rejected("FORBIDDEN"),
   );
-  assert.equal((await db.news.findUniqueOrThrow({ where: { id: news.id } })).status, "DRAFT");
+  assert.equal((await db.post.findUniqueOrThrow({ where: { id: news.id } })).status, "DRAFT");
 
   const published = await applyContentChange(actor, {
     action: "publish",
@@ -144,7 +144,7 @@ test("only a bound central admin can change content; writes are versioned and au
     version: 2,
   });
   assert.equal(published.version, 3);
-  assert.equal((await db.news.findUniqueOrThrow({ where: { id: news.id } })).status, "PUBLISHED");
+  assert.equal((await db.post.findUniqueOrThrow({ where: { id: news.id } })).status, "PUBLISHED");
   await assert.rejects(
     applyContentChange(actor, {
       action: "update",
@@ -168,7 +168,7 @@ test("only a bound central admin can change content; writes are versioned and au
     version: 3,
   });
   assert.equal(unpublished.version, 4);
-  const row = await db.news.findUniqueOrThrow({ where: { id: news.id } });
+  const row = await db.post.findUniqueOrThrow({ where: { id: news.id } });
   assert.equal(row.status, "DRAFT");
   assert.equal(row.publishedAt, null);
   const audit = await db.contentAudit.findMany({
@@ -260,8 +260,8 @@ test("content list searches and paginates across kinds without a silent 100-row 
   ids.blog.push(...blogs.map((row) => row.id));
   ids.page.push(...pages.map((row) => row.id));
   await Promise.all([
-    db.news.createMany({ data: news }),
-    db.blogPost.createMany({ data: blogs }),
+    db.post.createMany({ data: news.map((row) => ({ ...row, kind: "NEWS" })) }),
+    db.post.createMany({ data: blogs.map((row) => ({ ...row, kind: "BLOG" })) }),
     db.customPage.createMany({ data: pages }),
   ]);
 
@@ -288,4 +288,81 @@ test("content list searches and paginates across kinds without a silent 100-row 
   assert.equal(publishedNews.items.length, 20);
   assert.equal(publishedNews.nextCursor, null);
   await assert.rejects(listAdminContent(actor, { query: "x".repeat(101) }), rejected("INVALID"));
+});
+
+test("posts keep authors, organisation and one translation per language", async () => {
+  const category = await db.postCategory.create({
+    data: { slug: `content-test-${randomUUID().slice(0, 8)}`, nameZh: "測試分類" },
+  });
+  const created = await applyContentChange(actor, {
+    action: "create",
+    kind: "blog",
+    slug: `${slug}-organised`,
+    title: "Organised post",
+    body: "<p>Body</p>",
+    bodyFormat: "RICH_HTML",
+    categoryId: category.id,
+    tags: ["Vision", "vision", "sports"],
+  });
+  ids.blog.push(created.id);
+  let item = await readAdminContent(actor, { kind: "blog", id: created.id });
+  // The writer is the default author; tags are de-duplicated case-insensitively.
+  assert.deepEqual(
+    item.authors.map((author) => author.memberId),
+    [memberId],
+  );
+  assert.deepEqual(item.tags.sort(), ["Vision", "sports"].sort());
+  assert.equal(item.categoryId, category.id);
+  assert.equal(item.locale, "zh");
+
+  await assert.rejects(
+    applyContentChange(actor, {
+      action: "update",
+      kind: "blog",
+      id: created.id,
+      version: 1,
+      slug: item.slug,
+      title: item.title,
+      body: item.body,
+      bodyFormat: "RICH_HTML",
+      authors: [{ memberId, externalName: "Both" }],
+    }),
+    rejected("INVALID"),
+  );
+  await assert.rejects(
+    applyContentChange(actor, {
+      action: "update",
+      kind: "blog",
+      id: created.id,
+      version: 1,
+      slug: item.slug,
+      title: item.title,
+      body: item.body,
+      bodyFormat: "RICH_HTML",
+      categoryId: "missing-category-id",
+    }),
+    rejected("INVALID"),
+  );
+
+  const translation = await applyContentChange(actor, {
+    action: "translate",
+    kind: "blog",
+    id: created.id,
+    version: 1,
+  });
+  ids.blog.push(translation.id);
+  const english = await readAdminContent(actor, { kind: "blog", id: translation.id });
+  assert.equal(english.locale, "en");
+  assert.equal(english.slug, item.slug);
+  assert.equal(english.categoryId, category.id);
+  assert.equal(english.status, "DRAFT");
+  item = await readAdminContent(actor, { kind: "blog", id: created.id });
+  assert.deepEqual(
+    item.translations.map((entry) => entry.locale),
+    ["en"],
+  );
+  await assert.rejects(
+    applyContentChange(actor, { action: "translate", kind: "blog", id: created.id, version: 1 }),
+    rejected("TRANSLATION_EXISTS"),
+  );
 });

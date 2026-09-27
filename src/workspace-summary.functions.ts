@@ -24,8 +24,8 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
     }),
     canManage
       ? Promise.all([
-          db.blogPost.count({ where: { status: "DRAFT" } }),
-          db.news.count({ where: { status: "DRAFT" } }),
+          db.post.count({ where: { kind: "BLOG", status: "DRAFT" } }),
+          db.post.count({ where: { kind: "NEWS", status: "DRAFT" } }),
           db.customPage.count({ where: { status: "DRAFT" } }),
         ])
       : Promise.resolve([]),

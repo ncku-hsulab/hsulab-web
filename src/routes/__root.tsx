@@ -1,4 +1,5 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, Outlet, Scripts, useParams } from "@tanstack/react-router";
+import { htmlLang, isLocale, siteLocales, switchLocalePath } from "../i18n/locales";
 import homeCss from "../experience.css?url";
 import publicCss from "../public.css?url";
 import { getPublicOrigin } from "../public-origin.functions";
@@ -12,14 +13,32 @@ export const Route = createRootRoute({
     const pathname = matches.at(-1)?.pathname;
     // The workspace ships its own Tailwind stylesheet; public CSS would override its layers.
     const inWorkspace = /^\/workspace(?:\/|$)/.test(pathname ?? "");
+    // Section landing pages; detail pages declare their own canonical URL.
     const publicPath =
       matches.length > 1 &&
       pathname &&
-      /^\/(?:research|publications|news|blogs|members)?\/?$/.test(pathname)
-        ? pathname.replace(/\/$/, "") || "/"
+      /^\/(?:zh|en)(?:\/(?:research|publications|news|blogs|members))?\/?$/.test(pathname)
+        ? pathname.replace(/\/$/, "")
         : null;
-    const canonical =
-      loaderData && publicPath ? `${loaderData}${publicPath === "/" ? "/" : publicPath}` : null;
+    const canonical = loaderData && publicPath ? `${loaderData}${publicPath}` : null;
+    // Every public page exists in both languages (untranslated content falls back to the original).
+    const localized =
+      pathname && /^\/(?:zh|en)(?:\/|$)/.test(pathname) ? pathname.replace(/\/$/, "") : null;
+    const alternates =
+      loaderData && localized
+        ? [
+            ...siteLocales.map((locale) => ({
+              rel: "alternate",
+              hrefLang: htmlLang[locale],
+              href: `${loaderData}${switchLocalePath(localized, locale)}`,
+            })),
+            {
+              rel: "alternate",
+              hrefLang: "x-default",
+              href: `${loaderData}${switchLocalePath(localized, "zh")}`,
+            },
+          ]
+        : [];
     return {
       meta: [
         { charSet: "utf-8" },
@@ -41,9 +60,10 @@ export const Route = createRootRoute({
               { rel: "stylesheet", href: publicCss },
             ]),
         ...(canonical ? [{ rel: "canonical", href: canonical }] : []),
+        ...alternates,
       ],
       scripts:
-        canonical && publicPath === "/"
+        canonical && publicPath && /^\/(?:zh|en)$/.test(publicPath)
           ? [
               {
                 type: "application/ld+json",
@@ -62,8 +82,9 @@ export const Route = createRootRoute({
 });
 
 function Root() {
+  const { lang } = useParams({ strict: false }) as { lang?: string };
   return (
-    <html lang="zh-Hant">
+    <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"}>
       <head>
         <HeadContent />
       </head>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { messages } from "../src/i18n/messages.ts";
 
 test("homepage navigation and accordion targets exist", () => {
   const html = readFileSync(new URL("../src/home.html", import.meta.url), "utf8");
@@ -12,8 +13,15 @@ test("homepage navigation and accordion targets exist", () => {
   assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
   assert.match(html, /<canvas id="hero-canvas"/);
   assert.match(html, /<header[^>]*data-public-menu-ready="true"/);
-  assert.match(html, /國立成功大學/);
-  assert.match(html, /敏求智慧運算學院/);
+  assert.match(html, /\{\{home\.affiliation\}\}/);
+  assert.equal(messages.zh.home.affiliation, "國立成功大學");
+  assert.equal(messages.zh.home.college, "敏求智慧運算學院");
+  // Every interface token in the skeleton exists in both languages.
+  for (const [, key] of html.matchAll(/\{\{([\w.]+)\}\}/g))
+    for (const locale of ["zh", "en"]) {
+      const value = key.split(".").reduce((node, part) => node?.[part], messages[locale]);
+      assert.equal(typeof value, "string", `Missing ${locale} message: ${key}`);
+    }
   assert.doesNotMatch(html, /id="floating-nav"/);
   assert.equal([...html.matchAll(/class="accordion__body"/g)].length, 3);
 });

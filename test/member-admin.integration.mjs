@@ -36,7 +36,7 @@ after(async () => {
         ],
       },
     });
-    await db.blogPost.deleteMany({ where: { id: { in: blogIds } } });
+    await db.post.deleteMany({ where: { id: { in: blogIds } } });
     await db.publication.deleteMany({ where: { id: { in: publicationIds } } });
     await db.member.deleteMany({ where: { id: { in: createdIds } } });
     await db.member.deleteMany({ where: { id: adminId } });
@@ -250,40 +250,22 @@ test("rich profiles persist safely and aggregate only public authored work", asy
   const draft = randomUUID();
   const other = randomUUID();
   blogIds.push(visible, draft, other);
+  // Articles belong to a member through the author list, not through who created or edited them.
   for (const id of blogIds) {
-    await db.blogPost.create({
+    await db.post.create({
       data: {
         id,
+        kind: "BLOG",
         slug: `member-test-${id}`,
         title: `Article ${id}`,
         body: "Test",
         status: id === draft ? "DRAFT" : "PUBLISHED",
-      },
-    });
-    await db.contentAudit.create({
-      data: {
-        kind: "blog",
-        contentId: id,
-        action: "create",
-        actorIssuer: actor.issuer,
-        actorSubject: actor.subject,
-        actorMemberId: id === other ? createdIds[0] : adminId,
-        version: 1,
+        authors: {
+          create: [{ position: 1, memberId: id === other ? createdIds[0] : adminId }],
+        },
       },
     });
   }
-  // Editing someone else's article must not claim authorship.
-  await db.contentAudit.create({
-    data: {
-      kind: "blog",
-      contentId: other,
-      action: "update",
-      actorIssuer: actor.issuer,
-      actorSubject: actor.subject,
-      actorMemberId: adminId,
-      version: 2,
-    },
-  });
   assert.deepEqual(
     (await readOwnProfile(own)).posts.map((post) => post.id),
     [visible],

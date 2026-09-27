@@ -123,8 +123,8 @@ test("public search and sitemap exclude internal and draft pages despite navigat
     assert.equal(bodySearch.hasMore, false);
   }
   const paths = (await publishedSitemapEntries()).map((entry) => entry.path);
-  assert.ok(paths.includes(`/pages/${publicPage.slug}`));
-  for (const page of pages.slice(1)) assert.ok(!paths.includes(`/pages/${page.slug}`));
+  assert.ok(paths.includes(`/zh/pages/${publicPage.slug}`));
+  for (const page of pages.slice(1)) assert.ok(!paths.includes(`/zh/pages/${page.slug}`));
 });
 
 test("admin create/update persists visibility and navigation fields without weakening authorization", async () => {
@@ -187,7 +187,7 @@ test("admin create/update persists visibility and navigation fields without weak
   assert.deepEqual(await readPublishedPage(fields.slug, null), { state: "login" });
   assert.equal((await readPublishedPage(fields.slug, member)).item.body, fields.body);
   assert.ok(
-    !(await publishedSitemapEntries()).some((entry) => entry.path === `/pages/${fields.slug}`),
+    !(await publishedSitemapEntries()).some((entry) => entry.path === `/zh/pages/${fields.slug}`),
   );
   const search = await searchPublicContent({ q: fields.body, type: "page", page: 1 });
   assert.equal(search.state, "ready");

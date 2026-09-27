@@ -43,8 +43,8 @@ export const searchPublicContent = createServerOnlyFn(async (input: unknown) => 
   try {
     const [news, blogs, publications, pages] = await Promise.all([
       type === "all" || type === "news"
-        ? db.news.findMany({
-            where: { status: ContentStatus.PUBLISHED, ...whereText },
+        ? db.post.findMany({
+            where: { kind: "NEWS", status: ContentStatus.PUBLISHED, ...whereText },
             orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
             take,
             skip,
@@ -52,8 +52,8 @@ export const searchPublicContent = createServerOnlyFn(async (input: unknown) => 
           })
         : Promise.resolve([]),
       type === "all" || type === "blog"
-        ? db.blogPost.findMany({
-            where: { status: ContentStatus.PUBLISHED, ...whereText },
+        ? db.post.findMany({
+            where: { kind: "BLOG", status: ContentStatus.PUBLISHED, ...whereText },
             orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
             take,
             skip,

@@ -42,12 +42,12 @@ try {
     assert.equal(await response.text(), "Forbidden");
   }
   for (const [path, title, content] of [
-    ["/", "HsuLab — 深度學習與跨域研究", "10.1038/s42003-025-07926-y"],
-    ["/news", "最新消息 — HsuLab", "消息尚未上架"],
-    ["/publications", "出版品與成果 — HsuLab", "10.1007/978-981-96-2064-7_21"],
-    ["/research", "研究方向 — HsuLab", "自然語言處理"],
-    ["/blogs", "部落格 — HsuLab", "文章尚未上架"],
-    ["/members", "成員 — HsuLab", "公開成員資料尚未上架"],
+    ["/zh", "HsuLab — 深度學習與跨域研究", "10.1038/s42003-025-07926-y"],
+    ["/zh/news", "最新消息 — HsuLab", "消息尚未上架"],
+    ["/zh/publications", "出版品與成果 — HsuLab", "10.1007/978-981-96-2064-7_21"],
+    ["/zh/research", "研究方向 — HsuLab", "自然語言處理"],
+    ["/zh/blogs", "部落格 — HsuLab", "<h1>部落格</h1>"],
+    ["/zh/members", "成員 — HsuLab", "公開成員資料尚未上架"],
   ]) {
     const response = await fetch(origin + path);
     const html = await response.text();
@@ -66,12 +66,26 @@ try {
     );
     assert.match(html, /<h1[\s>]/);
     assert.ok(html.includes(content), `${path}: content`);
-    for (const href of ["/research", "/publications", "/news", "/blogs", "/members"]) {
+    for (const href of [
+      "/zh/research",
+      "/zh/publications",
+      "/zh/news",
+      "/zh/blogs",
+      "/zh/members",
+    ]) {
       assert.ok(html.includes(`href="${href}"`), `${path}: missing ${href} navigation`);
     }
     assert.equal((html.match(/href="\/login"/g) ?? []).length, 1, `${path}: public login link`);
-    if (path === "/research") assert.match(html, /跨領域合作/);
-    if (path === "/") {
+    assert.ok(
+      html
+        .toLowerCase()
+        .includes(
+          `hreflang="en" href="${process.env.WEBSITE_PUBLIC_ORIGIN}${path.replace(/^\/zh/, "/en")}"`.toLowerCase(),
+        ),
+      `${path}: English alternate`,
+    );
+    if (path === "/zh/research") assert.match(html, /跨領域合作/);
+    if (path === "/zh") {
       assert.match(html, /id="site-header" data-public-menu-ready="true"/);
       const organizationJsonLd = [
         ...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
@@ -80,18 +94,38 @@ try {
       const organization = JSON.parse(organizationJsonLd[0][1]);
       assert.equal(organization["@type"], "Organization");
       assert.equal(organization.name, "HsuLab");
-      assert.equal(organization.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/`);
+      assert.equal(organization.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/zh`);
     } else {
       assert.doesNotMatch(html, /"@type":"Organization"/);
     }
-    if (path === "/blogs" || path === "/members") assert.doesNotMatch(html, /<article\b/);
+    if (path === "/zh/members") assert.doesNotMatch(html, /<article\b/);
   }
-  const searchHtml = await (await fetch(origin + "/search?q=StainAI")).text();
+  // English interface, language negotiation and links from before language prefixes.
+  const english = await (await fetch(origin + "/en/research")).text();
+  assert.match(english, /<html lang="en">/);
+  assert.ok(english.includes("<title>Research — HsuLab</title>"));
+  assert.ok(english.includes('href="/en/publications"'));
+  const root = await fetch(origin + "/", {
+    redirect: "manual",
+    headers: { "Accept-Language": "en-US" },
+  });
+  assert.equal(root.status, 302);
+  assert.equal(new URL(root.headers.get("location"), origin).pathname, "/en");
+  const saved = await fetch(origin + "/", {
+    redirect: "manual",
+    headers: { "Accept-Language": "en-US", Cookie: "hsulab-lang=zh" },
+  });
+  assert.equal(new URL(saved.headers.get("location"), origin).pathname, "/zh");
+  const legacy = await fetch(origin + "/blogs?page=2", { redirect: "manual" });
+  assert.equal(legacy.status, 301);
+  const legacyTarget = new URL(legacy.headers.get("location"), origin);
+  assert.equal(legacyTarget.pathname + legacyTarget.search, "/zh/blogs?page=2");
+  const searchHtml = await (await fetch(origin + "/zh/search?q=StainAI")).text();
   assert.match(searchHtml, /<title>搜尋 — HsuLab<\/title>/);
   assert.match(searchHtml, /name="robots" content="noindex, follow"/);
   assert.match(searchHtml, /StainAI/);
   assert.doesNotMatch(searchHtml, /rel="canonical"/);
-  for (const path of ["/news?q=StainAI", "/blogs?page=2"]) {
+  for (const path of ["/zh/news?q=StainAI", "/zh/blogs?page=2"]) {
     const html = await (await fetch(origin + path)).text();
     assert.match(html, /name="robots" content="noindex, follow"/, path);
   }
@@ -99,7 +133,8 @@ try {
   const sitemap = await sitemapResponse.text();
   assert.equal(sitemapResponse.status, 200);
   assert.match(sitemapResponse.headers.get("content-type") ?? "", /application\/xml/);
-  assert.ok(sitemap.includes(`<loc>${process.env.WEBSITE_PUBLIC_ORIGIN}/</loc>`));
+  assert.ok(sitemap.includes(`<loc>${process.env.WEBSITE_PUBLIC_ORIGIN}/zh</loc>`));
+  assert.ok(sitemap.includes(`<loc>${process.env.WEBSITE_PUBLIC_ORIGIN}/en/research</loc>`));
   assert.doesNotMatch(sitemap, /\/workspace|\/auth\//);
   const robotsResponse = await fetch(origin + "/robots.txt");
   const robots = await robotsResponse.text();
@@ -127,10 +162,14 @@ try {
       `/auth/login?returnTo=${encodeURIComponent(path)}`,
     );
   }
-  for (const path of ["/blogs/not-published", "/news/not-published", "/pages/not-published"])
+  for (const path of [
+    "/zh/blogs/not-published",
+    "/en/news/not-published",
+    "/zh/pages/not-published",
+  ])
     assert.equal((await fetch(origin + path)).status, 404, path);
-  const homeHtml = await (await fetch(origin + "/")).text();
-  const publicationHtml = await (await fetch(origin + "/publications")).text();
+  const homeHtml = await (await fetch(origin + "/zh")).text();
+  const publicationHtml = await (await fetch(origin + "/zh/publications")).text();
   for (const doi of [
     "10.1038/s42003-025-07926-y",
     "10.1007/978-981-96-2064-7_21",
@@ -155,7 +194,8 @@ try {
   assert.equal(articles.length, 3);
   const volleyball = articles.find((article) => article[1].includes("Real-Time Action Detection"));
   assert.match(volleyball?.[1] ?? "", /<span class="publication__year">2025<\/span>/);
-  assert.match(volleyball?.[1] ?? "", /CONFERENCE PAPER/);
+  assert.match(volleyball?.[1] ?? "", /會議論文/);
+  assert.match(homeHtml, /CONFERENCE PAPER/);
 
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   const id = randomUUID();

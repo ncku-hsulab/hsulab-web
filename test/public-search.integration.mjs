@@ -13,8 +13,8 @@ const pageIds = [randomUUID(), randomUUID()];
 
 after(async () => {
   try {
-    await db.news.deleteMany({ where: { id: { in: newsIds } } });
-    await db.blogPost.deleteMany({ where: { id: blogId } });
+    await db.post.deleteMany({ where: { id: { in: newsIds } } });
+    await db.post.deleteMany({ where: { id: blogId } });
     await db.publication.deleteMany({ where: { id: paperId } });
     await db.customPage.deleteMany({ where: { id: { in: pageIds } } });
   } finally {
@@ -23,9 +23,10 @@ after(async () => {
 });
 
 test("public search excludes drafts, pages safely, and treats wildcard characters literally", async () => {
-  await db.news.createMany({
+  await db.post.createMany({
     data: newsIds.map((id, index) => ({
       id,
+      kind: "NEWS",
       slug: `search-${token}-${index}`,
       title: index === 0 ? `%${token}` : index === 1 ? `_${token}` : `${token} ${index}`,
       body: index === 2 ? `body-only-${token}` : "Search test",
@@ -33,9 +34,10 @@ test("public search excludes drafts, pages safely, and treats wildcard character
       publishedAt: index === 24 ? null : new Date(2026, 8, 26, 0, 0, index),
     })),
   });
-  await db.blogPost.create({
+  await db.post.create({
     data: {
       id: blogId,
+      kind: "BLOG",
       slug: `search-${token}`,
       title: `${token} blog`,
       body: "Blog",
@@ -99,7 +101,7 @@ test("public search excludes drafts, pages safely, and treats wildcard character
     [newsIds[2]],
   );
 
-  await db.news.update({ where: { id: newsIds[0] }, data: { status: "DRAFT" } });
+  await db.post.update({ where: { id: newsIds[0] }, data: { status: "DRAFT" } });
   assert.deepEqual(
     (await searchPublicContent({ q: `%${token}`, type: "news", page: 1 })).items,
     [],

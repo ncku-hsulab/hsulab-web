@@ -276,7 +276,7 @@ function WorkspaceHome() {
                 {summary.pages.map((page) => (
                   <li key={page.slug}>
                     <a
-                      href={`/pages/${page.slug}`}
+                      href={`/zh/pages/${page.slug}`}
                       className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5 text-sm hover:bg-accent/40"
                     >
                       <span className="truncate">{page.navigationLabel || page.title}</span>

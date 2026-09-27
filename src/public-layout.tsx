@@ -1,17 +1,19 @@
 import { type ReactNode } from "react";
+import { useI18n } from "./i18n/use-i18n";
 import { PublicMenu, publicSections } from "./public-menu";
 
 export function PublicLayout({
   children,
   current,
 }: Readonly<{ children: ReactNode; current?: (typeof publicSections)[number]["current"] }>) {
+  const { t, path } = useI18n();
   return (
     <div className="inner-page">
       <a className="skip-link" href="#main-content">
-        跳到主要內容
+        {t.site.skip}
       </a>
       <header className="inner-header">
-        <a className="inner-brand" href="/" aria-label="HsuLab，回到首頁">
+        <a className="inner-brand" href={path("/")} aria-label={t.site.homeLabel}>
           HSULAB<span>.</span>
         </a>
         <PublicMenu current={current} />
@@ -20,15 +22,15 @@ export function PublicLayout({
         {children}
       </main>
       <footer className="inner-footer">
-        <a href="/">
+        <a href={path("/")}>
           HSULAB<span>.</span>
         </a>
-        <nav aria-label="頁尾導覽">
+        <nav aria-label={t.site.footerNav}>
           {publicSections
             .filter(({ current }) => current !== "home")
-            .map(({ href, label }) => (
-              <a key={href} href={href}>
-                {label}
+            .map(({ href, current: page }) => (
+              <a key={href} href={path(href)}>
+                {t.nav[page]}
               </a>
             ))}
         </nav>

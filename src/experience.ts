@@ -38,7 +38,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       const playIntro = !reduceMotion.matches && !introPlayedInDocument;
       const heroCopy = [...root.querySelectorAll<HTMLElement>(".hero-panel__copy > *")];
       const shapeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-shape]")];
-      const shapeLabels = ["電腦視覺", "自然語言", "跨域研究"];
+      const shapeLabels = shapeButtons.map((button) => button.dataset.label ?? "");
       if (playIntro) gsap.set(heroCopy, { y: 22, opacity: 0 });
       let loaderTimeline: gsap.core.Timeline | undefined;
       let selectShape: (index: number) => void = () => {};

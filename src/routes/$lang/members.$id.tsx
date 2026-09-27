@@ -1,23 +1,27 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { bodyParagraphs, detailDescription } from "../public-detail.functions";
-import { getPublicMember } from "../public-content.functions";
-import { PublicLayout } from "../public-layout";
-import { jsonLd } from "../structured-data";
-import detailCss from "../public-detail.css?url";
+import { bodyParagraphs, detailDescription } from "../../public-detail.functions";
+import { getPublicMember } from "../../public-content.functions";
+import { PublicLayout } from "../../public-layout";
+import { messages } from "../../i18n/messages";
+import { useI18n } from "../../i18n/use-i18n";
+import { langOf } from "../../posts/post-route";
+import { jsonLd } from "../../structured-data";
+import detailCss from "../../public-detail.css?url";
 
-export const Route = createFileRoute("/members/$id")({
+export const Route = createFileRoute("/$lang/members/$id")({
   loader: async ({ params }) => {
     const result = await getPublicMember({ data: { id: params.id } });
     if (result.state === "not-found") throw notFound();
     if (result.state === "unavailable") throw new Error("Public member unavailable");
     return result.member;
   },
-  head: ({ loaderData }) => {
+  head: ({ loaderData, params }) => {
+    const t = messages[langOf(params.lang)];
     const member = loaderData;
-    const title = member ? `${member.displayName} — HsuLab` : "成員 — HsuLab";
+    const title = member ? `${member.displayName} — HsuLab` : `${t.nav.members} — HsuLab`;
     const description = member
       ? detailDescription(member.displayName, member.bio || member.title || "")
-      : "成員資料暫時無法讀取。";
+      : t.members.unavailable;
     return {
       meta: [
         { title },
@@ -49,23 +53,29 @@ export const Route = createFileRoute("/members/$id")({
         : [],
     };
   },
-  errorComponent: () => (
-    <PublicLayout current="members">
-      <output>成員資料暫時無法讀取，請稍後再試。</output>
-    </PublicLayout>
-  ),
+  errorComponent: MemberError,
   component: MemberDetail,
 });
 
-function MemberDetail() {
-  const member = Route.useLoaderData();
+function MemberError() {
+  const { t } = useI18n();
   return (
     <PublicLayout current="members">
-      <a className="public-detail__back" href="/members">
-        ← 成員
+      <output>{t.members.unavailable}</output>
+    </PublicLayout>
+  );
+}
+
+function MemberDetail() {
+  const member = Route.useLoaderData();
+  const { t, path } = useI18n();
+  return (
+    <PublicLayout current="members">
+      <a className="public-detail__back" href={path("/members")}>
+        {t.members.back}
       </a>
       <article className="public-detail">
-        <div className="inner-meta">MEMBER / HSULAB</div>
+        <div className="inner-meta">{t.members.detailMeta}</div>
         <h1>{member.displayName}</h1>
         {member.title && <p className="inner-intro">{member.title}</p>}
         {member.bioHtml ? (
@@ -84,7 +94,7 @@ function MemberDetail() {
         )}
         {(member.publicEmail || member.secondaryEmail || member.websiteUrl || member.office) && (
           <section>
-            <h2>聯絡方式</h2>
+            <h2>{t.members.contact}</h2>
             {member.publicEmail && (
               <p>
                 <a href={`mailto:${member.publicEmail}`}>{member.publicEmail}</a>
@@ -98,7 +108,7 @@ function MemberDetail() {
             {member.websiteUrl && (
               <p>
                 <a href={member.websiteUrl} rel="noopener noreferrer">
-                  個人網站 ↗
+                  {t.members.website}
                 </a>
               </p>
             )}
@@ -107,17 +117,17 @@ function MemberDetail() {
         )}
         {member.researchInterests && (
           <section>
-            <h2>研究興趣</h2>
+            <h2>{t.members.interests}</h2>
             <p>{member.researchInterests}</p>
           </section>
         )}
         {member.publications.length > 0 && (
           <section aria-labelledby="member-publications-title">
-            <h2 id="member-publications-title">相關發表</h2>
+            <h2 id="member-publications-title">{t.members.publications}</h2>
             <ol className="public-content-list">
               {member.publications.map((publication) => (
                 <li key={publication.id}>
-                  <a href={`/publications#publication-${encodeURIComponent(publication.id)}`}>
+                  <a href={path(`/publications#publication-${encodeURIComponent(publication.id)}`)}>
                     {publication.title}
                   </a>
                   <p>
@@ -130,11 +140,11 @@ function MemberDetail() {
         )}
         {member.posts.length > 0 && (
           <section aria-labelledby="member-posts-title">
-            <h2 id="member-posts-title">文章</h2>
+            <h2 id="member-posts-title">{t.members.posts}</h2>
             <ul className="public-content-list">
               {member.posts.map((post) => (
                 <li key={post.id}>
-                  <a href={`/blogs/${encodeURIComponent(post.slug)}`}>{post.title}</a>
+                  <a href={path(`/blogs/${encodeURIComponent(post.slug)}`)}>{post.title}</a>
                 </li>
               ))}
             </ul>

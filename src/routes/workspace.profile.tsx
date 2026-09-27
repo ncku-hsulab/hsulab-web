@@ -160,7 +160,7 @@ function ProfileForm({ initial }: { initial: Item }) {
           <>
             {item.isListed && (
               <Button type="button" variant="ghost" size="sm" asChild className="max-sm:hidden">
-                <a href={`/members/${item.id}`} target="_blank" rel="noreferrer">
+                <a href={`/zh/members/${item.id}`} target="_blank" rel="noreferrer">
                   公開頁
                   <ArrowUpRight />
                 </a>

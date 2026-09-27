@@ -8,7 +8,7 @@ import { sanitizeRichHtml } from "./rich-content.server";
 import { publicSiteOrigin } from "./sitemap.server";
 
 const detailInput = z.object({
-  kind: z.enum(["blog", "news", "page"]),
+  kind: z.literal("page"),
   slug: z.string().min(1).max(512),
 });
 
@@ -43,7 +43,6 @@ export const getPublicDetail = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     setResponseHeader("Cache-Control", "private, no-store");
     const where = { slug: data.slug, status: ContentStatus.PUBLISHED };
-    const select = { title: true, body: true, bodyFormat: true, publishedAt: true } as const;
 
     try {
       const db = websiteDb();
@@ -60,21 +59,14 @@ export const getPublicDetail = createServerFn({ method: "GET" })
             )
           : null;
       if (page && page.state !== "ready") return page;
-      const item =
-        data.kind === "blog"
-          ? await db.blogPost.findFirst({ where, select })
-          : data.kind === "news"
-            ? await db.news.findFirst({ where, select })
-            : page?.state === "ready"
-              ? page.item
-              : null;
+      const item = page?.state === "ready" ? page.item : null;
 
       if (!item) return { state: "not-found" as const };
       const rich = item.bodyFormat === "RICH_HTML" ? sanitizeRichHtml(item.body) : null;
       let canonicalUrl: string | null = null;
       try {
-        const section = data.kind === "blog" ? "blogs" : data.kind === "page" ? "pages" : "news";
-        canonicalUrl = `${publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN)}/${section}/${encodeURIComponent(data.slug)}`;
+        // Custom pages are written in Chinese; the Chinese URL is canonical.
+        canonicalUrl = `${publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN)}/zh/pages/${encodeURIComponent(data.slug)}`;
       } catch {
         // Content remains readable when the optional public-origin setting is absent locally.
       }

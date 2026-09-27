@@ -11,15 +11,17 @@ import { Dialog } from "radix-ui";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { getPublicAuthStatus } from "./public-auth.functions";
 import { getPublicPageLinks } from "./page-navigation.functions";
+import { useI18n } from "./i18n/use-i18n";
+import { LanguageSwitch } from "./language-switch";
 import "./public-menu.css";
 
 export const publicSections = [
-  { href: "/", label: "首頁", current: "home" },
-  { href: "/research", label: "研究方向", current: "research" },
-  { href: "/publications", label: "出版品與成果", current: "publications" },
-  { href: "/news", label: "最新消息", current: "news" },
-  { href: "/blogs", label: "部落格", current: "blogs" },
-  { href: "/members", label: "成員", current: "members" },
+  { href: "/", current: "home" },
+  { href: "/research", current: "research" },
+  { href: "/publications", current: "publications" },
+  { href: "/news", current: "news" },
+  { href: "/blogs", current: "blogs" },
+  { href: "/members", current: "members" },
 ] as const;
 
 const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 };
@@ -30,6 +32,7 @@ const closedShadow = "0 4px 18px #101a1012";
 const openShadow = "0 24px 90px #0b160e33";
 
 export function PublicMenu({ current }: { current?: (typeof publicSections)[number]["current"] }) {
+  const { t, path } = useI18n();
   const [open, setOpen] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [pages, setPages] = useState<Awaited<ReturnType<typeof getPublicPageLinks>>>([]);
@@ -65,9 +68,9 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
   const close = () => setOpen(false);
   const capsule = (
     <>
-      <span className="public-menu__label">探索 HsuLab</span>
+      <span className="public-menu__label">{t.nav.explore}</span>
       <span className="public-menu__toggle">
-        選單 <i aria-hidden="true">☰</i>
+        {t.nav.menu} <i aria-hidden="true">☰</i>
       </span>
     </>
   );
@@ -76,11 +79,11 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
   const liveCapsule = (
     <>
       <motion.span layoutId={title} className="public-menu__label">
-        <motion.span layout="position">探索 HsuLab</motion.span>
+        <motion.span layout="position">{t.nav.explore}</motion.span>
       </motion.span>
       <motion.span layoutId={toggle} className="public-menu__toggle" style={{ borderRadius: 24 }}>
         <motion.span layout="position" className="public-menu__toggle-text">
-          選單 <i aria-hidden="true">☰</i>
+          {t.nav.menu} <i aria-hidden="true">☰</i>
         </motion.span>
       </motion.span>
     </>
@@ -89,6 +92,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
   return (
     <MotionConfig reducedMotion="user" transition={morph}>
       <div className={`public-menu${current === "home" ? " public-menu--home" : ""}`}>
+        <LanguageSwitch />
         <span className="public-menu__slot">
           {/* Keeps the header layout stable while the capsule is morphed into the panel. */}
           <span className="public-menu__trigger public-menu__ghost" aria-hidden="true">
@@ -146,10 +150,10 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                       <div className="public-menu__top">
                         <Dialog.Title asChild>
                           <motion.span layoutId={title}>
-                            <motion.span layout="position">探索 HsuLab</motion.span>
+                            <motion.span layout="position">{t.nav.explore}</motion.span>
                           </motion.span>
                         </Dialog.Title>
-                        <Dialog.Close asChild aria-label="關閉選單">
+                        <Dialog.Close asChild aria-label={t.nav.closeMenu}>
                           <motion.button
                             layoutId={toggle}
                             type="button"
@@ -161,7 +165,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                               initial={{ opacity: 0 }}
                               animate={{ opacity: 1, transition: { delay: 0.1, duration: 0.18 } }}
                             >
-                              關閉 <span aria-hidden="true">×</span>
+                              {t.nav.close} <span aria-hidden="true">×</span>
                             </motion.span>
                           </motion.button>
                         </Dialog.Close>
@@ -174,23 +178,23 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                       >
                         <motion.nav
                           className="public-menu__links"
-                          aria-label="公開網站導覽"
+                          aria-label={t.site.siteNav}
                           initial="closed"
                           animate="open"
                           variants={{
                             open: { transition: { staggerChildren: 0.025, delayChildren: 0.1 } },
                           }}
                         >
-                          {publicSections.map(({ href, label, current: page }, index) => (
+                          {publicSections.map(({ href, current: page }, index) => (
                             <motion.a
                               key={href}
-                              href={href}
+                              href={path(href)}
                               aria-current={current === page ? "page" : undefined}
                               variants={item}
                               onClick={close}
                             >
                               <small aria-hidden="true">{String(index + 1).padStart(2, "0")}</small>
-                              <span>{label}</span>
+                              <span>{t.nav[page]}</span>
                               <b aria-hidden="true">↗</b>
                             </motion.a>
                           ))}
@@ -199,19 +203,19 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                           {pages.map((page) => (
                             <a
                               key={page.slug}
-                              href={`/pages/${encodeURIComponent(page.slug)}`}
+                              href={path(`/pages/${encodeURIComponent(page.slug)}`)}
                               onClick={close}
                             >
                               {page.navigationLabel || page.title}
                               <span aria-hidden="true">↗</span>
                             </a>
                           ))}
-                          <a href="/search" onClick={close}>
-                            搜尋網站 <span aria-hidden="true">↗</span>
+                          <a href={path("/search")} onClick={close}>
+                            {t.nav.search} <span aria-hidden="true">↗</span>
                           </a>
                         </div>
                         <div className="public-menu__foot">
-                          <span>{signedIn ? "已登入 HsuLab" : "實驗室成員"}</span>
+                          <span>{signedIn ? t.nav.signedIn : t.nav.labMember}</span>
                           <a
                             className="public-menu__cta"
                             href={signedIn ? "/workspace" : "/login"}
@@ -220,7 +224,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                             {signedIn && (
                               <span className="public-menu__cta-dot" aria-hidden="true" />
                             )}
-                            {signedIn ? "網站管理" : "登入"}
+                            {signedIn ? t.nav.workspace : t.nav.login}
                             <span aria-hidden="true">↗</span>
                           </a>
                         </div>
@@ -233,14 +237,14 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
           </AnimatePresence>
         </Dialog.Root>
         <noscript>
-          <nav className="public-menu__fallback" aria-label="公開網站導覽">
-            {publicSections.map(({ href, label }) => (
-              <a key={href} href={href}>
-                {label}
+          <nav className="public-menu__fallback" aria-label={t.site.siteNav}>
+            {publicSections.map(({ href, current: page }) => (
+              <a key={href} href={path(href)}>
+                {t.nav[page]}
               </a>
             ))}
-            <a href="/search">搜尋</a>
-            <a href="/login">登入</a>
+            <a href={path("/search")}>{t.nav.search}</a>
+            <a href="/login">{t.nav.login}</a>
           </nav>
         </noscript>
       </div>

@@ -3,7 +3,8 @@ import { ContentStatus } from "./generated/prisma/enums.js";
 
 export type SitemapEntry = { path: string; updatedAt?: Date };
 
-const staticPaths = ["/", "/research", "/publications", "/news", "/blogs", "/members"];
+const staticPaths = ["", "/research", "/publications", "/news", "/blogs", "/members"];
+const languages = ["zh", "en"] as const;
 
 export function publicSiteOrigin(value: string | undefined): string {
   if (!value) throw new Error("WEBSITE_PUBLIC_ORIGIN is required for the sitemap");
@@ -40,9 +41,16 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
     orderBy: { slug: "asc" as const },
     take: 50_001,
   };
+  const posts = (kind: "NEWS" | "BLOG") =>
+    db.post.findMany({
+      where: { status: ContentStatus.PUBLISHED, kind },
+      select: { slug: true, locale: true, updatedAt: true },
+      orderBy: { slug: "asc" },
+      take: 50_001,
+    });
   const [news, blogs, pages, members] = await Promise.all([
-    db.news.findMany(query),
-    db.blogPost.findMany(query),
+    posts("NEWS"),
+    posts("BLOG"),
     db.customPage.findMany({ ...query, where: { ...query.where, visibility: "PUBLIC" } }),
     db.member.findMany({
       where: { isListed: true },
@@ -51,22 +59,22 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
       take: 50_001,
     }),
   ]);
+  // Each post is listed once, at the language it was written in; interface pages in both.
+  const postPath =
+    (section: string) => (post: { slug: string; locale: string; updatedAt: Date }) => ({
+      path: `/${post.locale === "EN" ? "en" : "zh"}/${section}/${encodeURIComponent(post.slug)}`,
+      updatedAt: post.updatedAt,
+    });
   return [
-    ...staticPaths.map((path) => ({ path })),
-    ...news.map(({ slug, updatedAt }) => ({
-      path: `/news/${encodeURIComponent(slug)}`,
-      updatedAt,
-    })),
-    ...blogs.map(({ slug, updatedAt }) => ({
-      path: `/blogs/${encodeURIComponent(slug)}`,
-      updatedAt,
-    })),
+    ...languages.flatMap((lang) => staticPaths.map((path) => ({ path: `/${lang}${path}` }))),
+    ...news.map(postPath("news")),
+    ...blogs.map(postPath("blogs")),
     ...pages.map(({ slug, updatedAt }) => ({
-      path: `/pages/${encodeURIComponent(slug)}`,
+      path: `/zh/pages/${encodeURIComponent(slug)}`,
       updatedAt,
     })),
-    ...members.map(({ id }) => ({
-      path: `/members/${encodeURIComponent(id)}`,
-    })),
+    ...languages.flatMap((lang) =>
+      members.map(({ id }) => ({ path: `/${lang}/members/${encodeURIComponent(id)}` })),
+    ),
   ];
 }

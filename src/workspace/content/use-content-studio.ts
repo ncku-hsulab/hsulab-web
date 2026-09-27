@@ -17,6 +17,18 @@ export type ContentKind = ContentItem["kind"];
 export type ContentListing = Awaited<ReturnType<typeof getAdminContent>>;
 export type StatusFilter = "all" | "DRAFT" | "PUBLISHED";
 type ListFilters = { kind: ContentKind; status: StatusFilter; query: string };
+export type PostAuthorDraft = { memberId: string | null; externalName: string | null };
+export type PostLocale = "zh" | "en";
+type PostFields = {
+  locale: PostLocale;
+  summary: string;
+  categoryId: string | null;
+  seriesId: string | null;
+  seriesPosition: number | null;
+  tags: string[];
+  authors: PostAuthorDraft[];
+  publicationIds: string[];
+};
 type DraftFields = {
   slug: string;
   title: string;
@@ -24,7 +36,25 @@ type DraftFields = {
   visibility: "PUBLIC" | "INTERNAL";
   navigationLabel: string;
   showInNavigation: boolean;
+} & PostFields;
+const emptyPost: PostFields = {
+  locale: "zh",
+  summary: "",
+  categoryId: null,
+  seriesId: null,
+  seriesPosition: null,
+  tags: [],
+  authors: [],
+  publicationIds: [],
 };
+const samePost = (a: PostFields, b: PostFields) =>
+  a.locale === b.locale &&
+  a.summary === b.summary &&
+  a.categoryId === b.categoryId &&
+  a.seriesId === b.seriesId &&
+  a.seriesPosition === b.seriesPosition &&
+  JSON.stringify([a.tags, a.authors, a.publicationIds]) ===
+    JSON.stringify([b.tags, b.authors, b.publicationIds]);
 export type Notice = { text: string; tone: "error" | "info" } | null;
 
 export const kindNames: Record<ContentKind, string> = {
@@ -46,7 +76,8 @@ export const contentErrors: Record<string, string> = {
   FORBIDDEN: "登入或管理權限已失效。未儲存的文字仍在此頁；請先複製保存，再重新登入。",
   INVALID: "內容格式不符，請檢查網址代稱、標題和正文長度。",
   CONFLICT: "資料已被修改或狀態已變更。請重新選取後再操作。",
-  DUPLICATE_SLUG: "這個類別已有相同網址代稱，請換一個。",
+  DUPLICATE_SLUG: "同一語言已有相同網址代稱的內容，請換一個。",
+  TRANSLATION_EXISTS: "另一種語言的版本已經存在，請從語言欄開啟。",
   UNAVAILABLE: "暫時無法完成操作，請稍後再試。",
 };
 
@@ -70,6 +101,34 @@ function editorHtml(item: ContentItem): string {
     .join("");
 }
 
+/** Post organisation is only sent for blog and news; pages ignore it. */
+function toPayload(kind: ContentKind, draft: DraftFields) {
+  const {
+    locale,
+    summary,
+    categoryId,
+    seriesId,
+    seriesPosition,
+    tags,
+    authors,
+    publicationIds,
+    ...rest
+  } = draft;
+  return kind === "page"
+    ? rest
+    : {
+        ...rest,
+        locale,
+        summary: summary.trim() || null,
+        categoryId,
+        seriesId,
+        seriesPosition: seriesId ? seriesPosition : null,
+        tags,
+        authors: authors.filter((author) => author.memberId || author.externalName?.trim()),
+        publicationIds,
+      };
+}
+
 /**
  * Content studio state: list filters, the open draft, autosave with version checks,
  * leave guards, preview and publish transitions. UI components only render this.
@@ -91,6 +150,9 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const [visibility, setVisibility] = useState<"PUBLIC" | "INTERNAL">("PUBLIC");
   const [navigationLabel, setNavigationLabel] = useState("");
   const [showInNavigation, setShowInNavigation] = useState(false);
+  const [post, setPost] = useState<PostFields>(emptyPost);
+  const updatePost = (patch: Partial<PostFields>) =>
+    setPost((current) => ({ ...current, ...patch }));
   const [saved, setSaved] = useState<DraftFields | null>(null);
   const [autoSaving, setAutoSaving] = useState(false);
   const [autoError, setAutoError] = useState("");
@@ -115,7 +177,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       body !== saved.body ||
       visibility !== saved.visibility ||
       navigationLabel !== saved.navigationLabel ||
-      showInNavigation !== saved.showInNavigation);
+      showInNavigation !== saved.showInNavigation ||
+      !samePost(post, saved));
   const autoReady =
     slug.length <= 80 &&
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) &&
@@ -135,7 +198,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
           sourceOpen ||
           visibility !== "PUBLIC" ||
           navigationLabel ||
-          showInNavigation,
+          showInNavigation ||
+          !samePost(post, emptyPost),
         )
       : mode === "edit" && (dirty || sourceOpen || autoSaving);
   const items = listing.state === "ready" ? listing.items : [];
@@ -168,7 +232,15 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       !autoReady
     )
       return;
-    const draft: DraftFields = { slug, title, body, visibility, navigationLabel, showInNavigation };
+    const draft: DraftFields = {
+      slug,
+      title,
+      body,
+      visibility,
+      navigationLabel,
+      showInNavigation,
+      ...post,
+    };
     const timer = window.setTimeout(async () => {
       setAutoSaving(true);
       try {
@@ -178,7 +250,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
             kind: item.kind,
             id: item.id,
             version: item.version,
-            ...draft,
+            ...toPayload(item.kind, draft),
             bodyFormat: "RICH_HTML",
           },
         });
@@ -188,7 +260,14 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         }
         setItem((current) =>
           current?.id === item.id && current.kind === item.kind
-            ? { ...current, ...draft, bodyFormat: "RICH_HTML", version: result.item.version }
+            ? {
+                ...current,
+                slug: draft.slug,
+                title: draft.title,
+                body: draft.body,
+                bodyFormat: "RICH_HTML",
+                version: result.item.version,
+              }
             : current,
         );
         setSaved(draft);
@@ -209,6 +288,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     visibility,
     navigationLabel,
     showInNavigation,
+    post,
     sourceOpen,
     busy,
     autoSaving,
@@ -289,6 +369,20 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       setVisibility(result.item.visibility);
       setNavigationLabel(result.item.navigationLabel ?? "");
       setShowInNavigation(result.item.showInNavigation);
+      const loadedPost: PostFields = {
+        locale: result.item.locale ?? "zh",
+        summary: result.item.summary ?? "",
+        categoryId: result.item.categoryId,
+        seriesId: result.item.seriesId,
+        seriesPosition: result.item.seriesPosition,
+        tags: result.item.tags,
+        authors: result.item.authors.map(({ memberId, externalName }) => ({
+          memberId,
+          externalName,
+        })),
+        publicationIds: result.item.publicationIds,
+      };
+      setPost(loadedPost);
       setSaved({
         slug: result.item.slug,
         title: result.item.title,
@@ -296,6 +390,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         visibility: result.item.visibility,
         navigationLabel: result.item.navigationLabel ?? "",
         showInNavigation: result.item.showInNavigation,
+        ...loadedPost,
       });
       setAutoError("");
       setEditorRevision((current) => current + 1);
@@ -335,6 +430,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     setVisibility("PUBLIC");
     setNavigationLabel("");
     setShowInNavigation(false);
+    setPost(emptyPost);
     setSaved(null);
     setAutoError("");
     setMode("create");
@@ -365,27 +461,41 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
               kind: item.kind,
               id: item.id,
               version: item.version,
-              slug,
-              title,
-              body,
+              ...toPayload(kind, {
+                slug,
+                title,
+                body,
+                visibility,
+                navigationLabel,
+                showInNavigation,
+                ...post,
+              }),
               bodyFormat: "RICH_HTML",
-              visibility,
-              navigationLabel,
-              showInNavigation,
             },
           })
         : await changeAdminContent({
-            data: {
-              action: "create",
-              kind,
-              slug,
-              title,
-              body,
-              bodyFormat: "RICH_HTML",
-              visibility,
-              navigationLabel,
-              showInNavigation,
-            },
+            data: (() => {
+              const fields = toPayload(kind, {
+                slug,
+                title,
+                body,
+                visibility,
+                navigationLabel,
+                showInNavigation,
+                ...post,
+              });
+              // With no authors chosen, the server makes the writer the first author.
+              const { authors, ...rest } = fields as typeof fields & {
+                authors?: PostAuthorDraft[];
+              };
+              return {
+                action: "create" as const,
+                kind,
+                ...rest,
+                ...(authors?.length ? { authors } : {}),
+                bodyFormat: "RICH_HTML" as const,
+              };
+            })(),
           });
       if (!result.ok) {
         fail(contentErrors[result.error]);
@@ -440,6 +550,29 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
           ? "狀態已變更，但清單更新失敗；請重新整理。"
           : "無法確認操作結果；請先重新整理再重試。",
       );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Starts the other-language draft (same slug and organisation) and opens it. */
+  async function translate() {
+    if (!item || kind === "page" || dirty || sourceOpen) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await changeAdminContent({
+        data: { action: "translate", kind: item.kind, id: item.id, version: item.version },
+      });
+      if (!result.ok) {
+        fail(contentErrors[result.error]);
+        return;
+      }
+      await refresh();
+      if (await select(result.item.kind, result.item.id))
+        succeed("已建立另一種語言的草稿，內容先複製原文，請翻譯後再發布。");
+    } catch {
+      fail(contentErrors.UNAVAILABLE);
     } finally {
       setBusy(false);
     }
@@ -503,6 +636,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       setNavigationLabel,
       showInNavigation,
       setShowInNavigation,
+      post,
+      updatePost,
     },
     status: {
       busy,
@@ -523,7 +658,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       html: previewHtml,
       title: previewTitle,
     },
-    actions: { openItem, newDraft, backToList, save, changeStatus, preview },
+    actions: { openItem, newDraft, backToList, save, changeStatus, preview, translate },
   };
 }
 

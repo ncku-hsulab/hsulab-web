@@ -21,9 +21,9 @@
     </script>
   </head>
   <body>
-    <a class="skip-link" href="#main-content">跳到主要內容</a>
+    <a class="skip-link" href="#main-content">{{site.skip}}</a>
 
-    <div class="loader" id="loader" role="status" aria-label="HsuLab 載入中">
+    <div class="loader" id="loader" role="status" aria-label="{{home.loading}}">
       <span class="loader__mark" aria-hidden="true">
         <svg viewBox="0 0 88 88" fill="none">
           <circle cx="44" cy="44" r="42" stroke="currentColor" stroke-width="3.9" />
@@ -34,13 +34,14 @@
     </div>
 
     <header class="site-header" id="site-header" data-public-menu-ready="true">
-      <a class="brand" href="#top" aria-label="HsuLab，回到頁首">
+      <a class="brand" href="#top" aria-label="{{site.brandTop}}">
         <span class="brand__mark" aria-hidden="true">H</span><span class="brand__name">HSULAB</span>
       </a>
-      <nav class="site-nav" aria-label="公開網站導覽">
-        <a href="/research">研究方向</a><a href="/publications">出版品與成果</a
-        ><a href="/news">最新消息</a><a href="/blogs">部落格</a
-        ><a href="/members">成員</a><!--portal-link-->
+      <nav class="site-nav" aria-label="{{site.siteNav}}">
+        <a href="{{@/research}}">{{nav.research}}</a
+        ><a href="{{@/publications}}">{{nav.publications}}</a><a href="{{@/news}}">{{nav.news}}</a
+        ><a href="{{@/blogs}}">{{nav.blogs}}</a
+        ><a href="{{@/members}}">{{nav.members}}</a><!--portal-link-->
       </nav>
     </header>
 
@@ -49,12 +50,12 @@
         <div class="hero-panel">
           <div class="hero-panel__copy">
             <p class="hero-panel__eyebrow">
-              國立成功大學 <span aria-hidden="true">/</span>
-              <a href="https://computing.ncku.edu.tw/index.php?Lang=zh-tw">敏求智慧運算學院</a>
+              {{home.affiliation}} <span aria-hidden="true">/</span>
+              <a href="{{home.collegeHref}}">{{home.college}}</a>
             </p>
             <h1 id="hero-title">HSU<span>LAB</span><b>.</b></h1>
-            <p class="hero-panel__lede">深度學習 × 跨域研究</p>
-            <a class="round-link" href="#manifesto" aria-label="探索研究方向"
+            <p class="hero-panel__lede">{{home.lede}}</p>
+            <a class="round-link" href="#manifesto" aria-label="{{home.exploreLabel}}"
               ><span>EXPLORE RESEARCH</span><b aria-hidden="true">↘</b></a
             >
           </div>
@@ -64,23 +65,39 @@
               <span></span><span></span><span></span>
             </div>
             <div class="visual-caption">
-              <span id="visual-caption-label">電腦視覺</span
+              <span id="visual-caption-label">{{home.shapeVision}}</span
               ><span id="visual-caption-index">01 / 03</span>
             </div>
           </div>
           <div class="hero-panel__bottom">
-            <div class="visual-controls" aria-label="切換粒子研究主題">
-              <button type="button" class="is-active" aria-pressed="true" data-shape="0">
-                <span>01</span> 電腦視覺
+            <div class="visual-controls" aria-label="{{home.shapeControls}}">
+              <button
+                type="button"
+                class="is-active"
+                aria-pressed="true"
+                data-shape="0"
+                data-label="{{home.shapeVision}}"
+              >
+                <span>01</span> {{home.shapeVision}}
               </button>
-              <button type="button" aria-pressed="false" data-shape="1">
-                <span>02</span> 自然語言
+              <button
+                type="button"
+                aria-pressed="false"
+                data-shape="1"
+                data-label="{{home.shapeLanguage}}"
+              >
+                <span>02</span> {{home.shapeLanguage}}
               </button>
-              <button type="button" aria-pressed="false" data-shape="2">
-                <span>03</span> 跨域研究
+              <button
+                type="button"
+                aria-pressed="false"
+                data-shape="2"
+                data-label="{{home.shapeCross}}"
+              >
+                <span>03</span> {{home.shapeCross}}
               </button>
             </div>
-            <span class="scroll-cue">向下閱讀 <span aria-hidden="true">↓</span></span>
+            <span class="scroll-cue">{{home.scroll}} <span aria-hidden="true">↓</span></span>
           </div>
         </div>
       </section>
@@ -91,16 +108,18 @@
         tabindex="-1"
         aria-labelledby="manifesto-title"
       >
-        <div class="section-meta"><span>01 / 研究概覽</span><span>HSULAB</span></div>
+        <div class="section-meta"><span>{{home.overviewMeta}}</span><span>HSULAB</span></div>
         <div class="manifesto__layout">
           <div class="manifesto__content">
             <h2 id="manifesto-title" class="reveal-heading">
-              <span>影像。語言。</span><span>跨域研究。</span>
+              <span>{{home.overviewTitle1}}</span><span>{{home.overviewTitle2}}</span>
             </h2>
-            <p>研究電腦視覺、自然語言處理，並與健康及運動領域合作。</p>
+            <p>{{home.overviewText}}</p>
           </div>
         </div>
-        <a class="section-next" href="#explore">接著看研究方向 <span aria-hidden="true">↘</span></a>
+        <a class="section-next" href="#explore"
+          >{{home.overviewNext}} <span aria-hidden="true">↘</span></a
+        >
       </section>
 
       <section
@@ -109,27 +128,27 @@
         tabindex="-1"
         aria-labelledby="explore-title"
       >
-        <div class="section-meta"><span>02 / 研究方向</span><span>FIELDS OF RESEARCH</span></div>
+        <div class="section-meta">
+          <span>{{home.fieldsMeta}}</span><span>FIELDS OF RESEARCH</span>
+        </div>
         <div class="explore__layout">
           <div class="explore__intro">
             <h2 id="explore-title" class="reveal-heading">
-              <span>研究方向</span>
+              <span>{{home.fieldsTitle}}</span>
             </h2>
           </div>
           <div class="accordion" id="research-accordion">
             <div class="accordion__item is-open">
               <h3>
                 <button type="button" aria-expanded="true" aria-controls="field-vision">
-                  <span class="accordion__num">01</span><span>電腦視覺</span
+                  <span class="accordion__num">01</span><span>{{research.vision}}</span
                   ><i aria-hidden="true">−</i>
                 </button>
               </h3>
               <div class="accordion__body" id="field-vision" aria-hidden="false">
                 <div class="accordion__inner">
                   <div class="accordion__content">
-                    <p>
-                      分析影像與影片中的結構、動作及時間脈絡，研究視覺模型在醫學影像與運動場景中的應用。
-                    </p>
+                    <p>{{research.visionText}}</p>
                     <span>COMPUTER VISION / DEEP LEARNING</span>
                   </div>
                 </div>
@@ -138,16 +157,14 @@
             <div class="accordion__item">
               <h3>
                 <button type="button" aria-expanded="false" aria-controls="field-language">
-                  <span class="accordion__num">02</span><span>自然語言處理</span
+                  <span class="accordion__num">02</span><span>{{research.language}}</span
                   ><i aria-hidden="true">+</i>
                 </button>
               </h3>
               <div class="accordion__body" id="field-language" aria-hidden="true" inert>
                 <div class="accordion__inner">
                   <div class="accordion__content">
-                    <p>
-                      探索文字中的實體、關係與知識，支持生醫文獻分析、資訊擷取及研究資料的理解。
-                    </p>
+                    <p>{{research.languageText}}</p>
                     <span>NLP / BIOMEDICAL TEXT MINING</span>
                   </div>
                 </div>
@@ -156,16 +173,14 @@
             <div class="accordion__item">
               <h3>
                 <button type="button" aria-expanded="false" aria-controls="field-cross">
-                  <span class="accordion__num">03</span><span>跨領域合作</span
+                  <span class="accordion__num">03</span><span>{{research.cross}}</span
                   ><i aria-hidden="true">+</i>
                 </button>
               </h3>
               <div class="accordion__body" id="field-cross" aria-hidden="true" inert>
                 <div class="accordion__inner">
                   <div class="accordion__content">
-                    <p>
-                      與健康、運動等領域的研究者共同定義問題，讓模型與資料分析回到實際場景中接受檢驗。
-                    </p>
+                    <p>{{research.crossText}}</p>
                     <span>HEALTH / SPORTS / COLLABORATION</span>
                   </div>
                 </div>
@@ -173,22 +188,24 @@
             </div>
           </div>
         </div>
-        <a class="section-next" href="/research">查看研究方向 <span aria-hidden="true">↗</span></a>
+        <a class="section-next" href="{{@/research}}"
+          >{{home.fieldsMore}} <span aria-hidden="true">↗</span></a
+        >
       </section>
 
       <section class="news editorial-section" id="news" tabindex="-1" aria-labelledby="news-title">
-        <div class="section-meta"><span>03 / 實驗室動態</span><span>NEWS</span></div>
-        <div class="editorial-heading"><h2 id="news-title">最新消息</h2></div>
+        <div class="section-meta"><span>{{home.newsMeta}}</span><span>NEWS</span></div>
+        <div class="editorial-heading"><h2 id="news-title">{{home.newsTitle}}</h2></div>
         <!--latest-news-start-->
         <div class="empty-news">
           <span class="empty-news__symbol" aria-hidden="true">○</span>
           <div>
-            <h3>消息尚未上架</h3>
+            <h3>{{home.newsEmpty}}</h3>
           </div>
         </div>
         <!--latest-news-end-->
-        <a class="section-archive-link" href="/news"
-          >查看最新消息 <span aria-hidden="true">↗</span></a
+        <a class="section-archive-link" href="{{@/news}}"
+          >{{home.newsMore}} <span aria-hidden="true">↗</span></a
         >
       </section>
 
@@ -198,8 +215,12 @@
         tabindex="-1"
         aria-labelledby="publications-title"
       >
-        <div class="section-meta"><span>04 / 研究成果</span><span>SELECTED PUBLICATIONS</span></div>
-        <div class="editorial-heading"><h2 id="publications-title">精選發表</h2></div>
+        <div class="section-meta">
+          <span>{{home.publicationsMeta}}</span><span>SELECTED PUBLICATIONS</span>
+        </div>
+        <div class="editorial-heading">
+          <h2 id="publications-title">{{home.publicationsTitle}}</h2>
+        </div>
         <ol class="publication-list">
           <!--selected-publications-start-->
           <li>
@@ -261,17 +282,20 @@
           </li>
           <!--selected-publications-end-->
         </ol>
-        <a class="section-archive-link" href="/publications"
-          >查看出版品與成果 <span aria-hidden="true">↗</span></a
+        <a class="section-archive-link" href="{{@/publications}}"
+          >{{home.publicationsMore}} <span aria-hidden="true">↗</span></a
         >
       </section>
 
       <footer class="site-footer" id="closing">
         <span class="site-footer__brand">HSULAB<span>.</span></span>
-        <nav aria-label="頁尾導覽">
-          <a href="/research">研究方向</a><a href="/publications">出版品與成果</a
-          ><a href="/news">最新消息</a><a href="/blogs">部落格</a
-          ><a href="/members">成員</a><!--portal-link--><a href="#top">回到頁首 ↑</a>
+        <nav aria-label="{{site.footerNav}}">
+          <a href="{{@/research}}">{{nav.research}}</a
+          ><a href="{{@/publications}}">{{nav.publications}}</a><a href="{{@/news}}">{{nav.news}}</a
+          ><a href="{{@/blogs}}">{{nav.blogs}}</a
+          ><a href="{{@/members}}">{{nav.members}}</a><!--portal-link--><a href="#top"
+            >{{site.backToTop}}</a
+          >
         </nav>
         <small>© HsuLab</small>
       </footer>

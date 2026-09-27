@@ -50,6 +50,13 @@ import { useFocusMode } from "../shell/workspace-shell";
 import { StatusBadge } from "../status-badge";
 import { kindNames, kindPaths, type ContentStudio, type SaveState } from "./use-content-studio";
 import { formatTaipei } from "../format-date";
+import { localeNames, PostSettings, usePostOptions, type PostOptions } from "./post-settings";
+import { TaxonomyManager } from "./taxonomy-manager";
+
+/** Public URL of a post, page or draft, including the language prefix. */
+function publicPath(kind: ContentStudio["kind"], slug: string, locale: "zh" | "en") {
+  return `/${kind === "page" ? "zh" : locale}/${kindPaths[kind]}/${slug}`;
+}
 
 const actionNames: Record<string, string> = {
   create: "建立草稿",
@@ -67,6 +74,9 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   const reduced = useReducedMotion();
   const desktop = useMediaQuery("(min-width: 1024px)");
   const locked = status.busy || item?.status === "PUBLISHED";
+  const isPost = kind !== "page";
+  const postOptions = usePostOptions(isPost);
+  const [taxonomyOpen, setTaxonomyOpen] = useState(false);
   useFocusMode(true);
 
   useEffect(() => {
@@ -89,7 +99,34 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
     });
   }
 
-  const settings = <EditorSettings studio={studio} />;
+  const settings = (
+    <EditorSettings
+      studio={studio}
+      postOptions={isPost ? postOptions.options : null}
+      onManageTaxonomy={() => setTaxonomyOpen(true)}
+    />
+  );
+  const openSettings = () => (desktop ? setPanelOpen(true) : setSheetOpen(true));
+  const post = fields.post;
+  const categoryName = postOptions.options?.categories.find(
+    (entry) => entry.id === post.categoryId,
+  )?.nameZh;
+  const seriesName = postOptions.options?.series.find(
+    (entry) => entry.id === post.seriesId,
+  )?.titleZh;
+  const memberNames = new Map(
+    postOptions.options?.members.map((member) => [member.id, member.displayName]),
+  );
+  const authorNames = post.authors
+    .map((author) =>
+      author.memberId
+        ? (memberNames.get(author.memberId) ??
+          item?.authors.find((entry) => entry.memberId === author.memberId)?.displayName ??
+          "成員")
+        : author.externalName,
+    )
+    .filter(Boolean)
+    .join("、");
   const placeholder = kind === "blog" ? "文章標題" : kind === "news" ? "消息標題" : "頁面標題";
 
   return (
@@ -214,14 +251,37 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 <StatusBadge status={item?.status ?? "DRAFT"} />
               </PropertyRow>
               <PropertyRow label="網址">
-                <button
-                  type="button"
-                  onClick={() => (desktop ? setPanelOpen(true) : setSheetOpen(true))}
-                  className="-mx-1.5 block w-full truncate rounded px-1.5 py-0.5 text-left font-mono text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  /{kindPaths[kind]}/{fields.slug || "設定網址代稱…"}
-                </button>
+                <PropertyButton onClick={openSettings} mono>
+                  {fields.slug ? publicPath(kind, fields.slug, post.locale) : "設定網址代稱…"}
+                </PropertyButton>
               </PropertyRow>
+              {isPost && (
+                <>
+                  <PropertyRow label="語言">
+                    <PropertyButton onClick={openSettings}>
+                      {localeNames[post.locale]}
+                    </PropertyButton>
+                  </PropertyRow>
+                  <PropertyRow label="作者">
+                    <PropertyButton onClick={openSettings} muted={!authorNames}>
+                      {authorNames || (item ? "未指定" : "你（建立後可調整）")}
+                    </PropertyButton>
+                  </PropertyRow>
+                  <PropertyRow label="分類">
+                    <PropertyButton onClick={openSettings} muted={!categoryName}>
+                      {categoryName ?? "未分類"}
+                      {seriesName ? ` · 系列：${seriesName}` : ""}
+                    </PropertyButton>
+                  </PropertyRow>
+                  {post.tags.length > 0 && (
+                    <PropertyRow label="標籤">
+                      <PropertyButton onClick={openSettings}>
+                        {post.tags.map((tag) => `#${tag}`).join(" ")}
+                      </PropertyButton>
+                    </PropertyRow>
+                  )}
+                </>
+              )}
               {kind === "page" && (
                 <PropertyRow label="閱讀權限">
                   <span>{fields.visibility === "INTERNAL" ? "內部成員" : "公開"}</span>
@@ -301,6 +361,15 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
           </div>
         </SheetContent>
       </Sheet>
+
+      {isPost && (
+        <TaxonomyManager
+          open={taxonomyOpen}
+          onOpenChange={setTaxonomyOpen}
+          options={postOptions.options}
+          onChanged={postOptions.reload}
+        />
+      )}
 
       <Dialog open={previewState.open} onOpenChange={previewState.setOpen}>
         <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
@@ -416,6 +485,32 @@ function SaveIndicator({ state, version }: { state: SaveState; version?: number 
   );
 }
 
+function PropertyButton({
+  onClick,
+  children,
+  mono,
+  muted,
+}: {
+  onClick: () => void;
+  children: ReactNode;
+  mono?: boolean;
+  muted?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "-mx-1.5 block w-full truncate rounded px-1.5 py-0.5 text-left hover:bg-muted hover:text-foreground",
+        mono && "font-mono text-xs text-muted-foreground",
+        muted && "text-muted-foreground",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 function PropertyRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid min-h-8 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3">
@@ -447,7 +542,15 @@ function Field({
   );
 }
 
-function EditorSettings({ studio }: { studio: ContentStudio }) {
+function EditorSettings({
+  studio,
+  postOptions,
+  onManageTaxonomy,
+}: {
+  studio: ContentStudio;
+  postOptions: PostOptions | null;
+  onManageTaxonomy: () => void;
+}) {
   const { kind, item, fields, status } = studio;
   const locked = status.busy || item?.status === "PUBLISHED";
   const slugValid = !fields.slug || /^[a-z0-9]+(-[a-z0-9]+)*$/.test(fields.slug);
@@ -467,7 +570,7 @@ function EditorSettings({ studio }: { studio: ContentStudio }) {
               <>
                 只能使用小寫英文、數字與連字號。
                 <span className="mt-0.5 block font-mono">
-                  /{kindPaths[kind]}/{fields.slug || "…"}
+                  {publicPath(kind, fields.slug || "…", fields.post.locale)}
                 </span>
               </>
             ) : (
@@ -499,7 +602,7 @@ function EditorSettings({ studio }: { studio: ContentStudio }) {
         {item?.status === "PUBLISHED" && (
           <Button variant="outline" asChild className="justify-between">
             <a
-              href={`/${kindPaths[item.kind]}/${item.slug}`}
+              href={publicPath(item.kind, item.slug, item.locale ?? "zh")}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -509,6 +612,10 @@ function EditorSettings({ studio }: { studio: ContentStudio }) {
           </Button>
         )}
       </section>
+
+      {kind !== "page" && (
+        <PostSettings studio={studio} options={postOptions} onManageTaxonomy={onManageTaxonomy} />
+      )}
 
       {kind === "page" && (
         <section className="grid gap-4 border-t border-border pt-5">
