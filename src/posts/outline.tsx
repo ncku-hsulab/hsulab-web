@@ -95,9 +95,13 @@ export function FloatingOutline({ outline }: { outline: OutlineEntry[] }) {
   const { t } = useI18n();
   const active = useActiveSection(outline);
   const [open, setOpen] = useState(false);
-  if (outline.length < 2) return null;
-  const current = outline.find((entry) => entry.id === active) ?? outline[0]!;
-  const index = outline.indexOf(current);
+  const current = outline.find((entry) => entry.id === active) ?? outline[0];
+  const index = current ? outline.indexOf(current) : 0;
+  // Scrolling down slides the new section in from below; scrolling up, from above.
+  const [step, setStep] = useState({ index, direction: 1 });
+  if (step.index !== index) setStep({ index, direction: index > step.index ? 1 : -1 });
+  const direction = step.direction;
+  if (outline.length < 2 || !current) return null;
   return (
     <MotionConfig reducedMotion="user" transition={morph}>
       <div className="floating-outline">
@@ -112,10 +116,36 @@ export function FloatingOutline({ outline }: { outline: OutlineEntry[] }) {
             onClick={() => setOpen(true)}
           >
             <motion.span layout="position" className="floating-outline__pill-inner">
+              {/* Fixed-width pill; only the text inside slides, so nothing overflows mid-change. */}
               <span className="floating-outline__progress" aria-hidden="true">
-                {String(index + 1).padStart(2, "0")}/{String(outline.length).padStart(2, "0")}
+                <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                  <motion.span
+                    key={index}
+                    custom={direction}
+                    initial={{ y: direction * 14, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: direction * -14, opacity: 0 }}
+                    transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+                  >
+                    {String(index + 1).padStart(2, "0")}
+                  </motion.span>
+                </AnimatePresence>
+                /{String(outline.length).padStart(2, "0")}
               </span>
-              <span className="floating-outline__current">{current.text}</span>
+              <span className="floating-outline__current">
+                <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                  <motion.span
+                    key={current.id}
+                    custom={direction}
+                    initial={{ y: direction * 18, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    exit={{ y: direction * -18, opacity: 0 }}
+                    transition={{ duration: 0.26, ease: [0.2, 0.8, 0.2, 1] }}
+                  >
+                    {current.text}
+                  </motion.span>
+                </AnimatePresence>
+              </span>
               <span className="floating-outline__label">{t.posts.outline}</span>
             </motion.span>
           </motion.button>

@@ -91,15 +91,6 @@
   min-height: 34px;
   padding: 6px 12px;
 }
-.inner-header .public-menu .language-switch {
-  min-height: 44px;
-  padding: 3px;
-  box-shadow: none;
-}
-.inner-header .public-menu .language-switch a {
-  min-width: 32px;
-  height: 36px;
-}
 .inner-brand,
 .inner-footer > a {
   font:

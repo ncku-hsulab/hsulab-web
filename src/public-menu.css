@@ -225,9 +225,9 @@
     min-width: 0;
     min-height: 44px;
     padding: 0;
-    border-color: transparent;
-    background: #e3e8d8;
-    box-shadow: none !important;
+    border: 1px solid #d9ded2;
+    background: #fbfcf5;
+    box-shadow: 0 2px 10px #101a1012 !important;
   }
   .public-menu__toggle,
   .inner-header .public-menu__toggle {
@@ -297,37 +297,43 @@
   color: #f4f5ec;
 }
 
-/* After the base language-switch rules so the phone variant wins. */
-@media (max-width: 640px) {
-  .public-menu .language-switch,
-  .inner-header .public-menu .language-switch {
-    min-height: 44px;
-    padding: 3px;
-    border: 0;
-    background: #e3e8d8;
-    box-shadow: none;
-  }
-  .public-menu .language-switch a {
-    color: #3f4a3b;
-  }
-}
-
-/* The language switch is as tall as the menu capsule beside it. */
+/* The language switch matches the menu capsule beside it: same height, same surface. */
 .public-menu--home .language-switch {
   min-height: 58px;
   padding: 6px;
 }
 .public-menu--home .language-switch a {
-  min-width: 42px;
+  min-width: 44px;
   height: 44px;
 }
+.inner-header .public-menu .language-switch {
+  min-height: 44px;
+  padding: 4px;
+  box-shadow: none;
+}
+.inner-header .public-menu .language-switch a {
+  min-width: 36px;
+  height: 34px;
+}
+/* Phones: one size everywhere, round items (not squashed), white surface with a hairline. */
 @media (max-width: 640px) {
-  .public-menu--home .language-switch {
+  .public-menu .language-switch,
+  .public-menu--home .language-switch,
+  .inner-header .public-menu .language-switch {
     min-height: 44px;
-    padding: 3px;
+    padding: 4px;
+    border: 1px solid #d9ded2;
+    background: #fbfcf5;
+    box-shadow: 0 2px 10px #101a1012;
   }
-  .public-menu--home .language-switch a {
-    min-width: 36px;
-    height: 38px;
+  .public-menu .language-switch a,
+  .public-menu--home .language-switch a,
+  .inner-header .public-menu .language-switch a {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 6px;
+  }
+  .public-menu .language-switch a:not([aria-current="true"]) {
+    color: #3f4a3b;
   }
 }
