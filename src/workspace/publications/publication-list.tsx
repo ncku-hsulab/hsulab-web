@@ -1,9 +1,11 @@
-import { ChevronRight, FlaskConical, Loader2, Plus, Search } from "lucide-react";
+import { ArrowUpRight, FlaskConical, Loader2, Plus, Search } from "lucide-react";
+import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CreateFab, EmptyState, Notice, Page, PageHeader } from "../shell/page";
+import { EmptyState, Notice, Page, PageHeader } from "../shell/page";
+import { CardItem, cardClass, FilterDock, FilterTabs } from "../list-toolbar";
 import { Segmented } from "../segmented";
 import { StatusBadge } from "../status-badge";
 import {
@@ -28,16 +30,30 @@ const statuses: { value: Status; label: string }[] = [
 
 export function PublicationList({ admin }: { admin: PublicationAdmin }) {
   const { listing, filters, actions, loading, busy, notice } = admin;
+  const [searchOpen, setSearchOpen] = useState(false);
   const items = listing.state === "ready" ? listing.items : [];
   const filtered =
     Boolean(filters.applied.query) ||
     filters.applied.status !== "all" ||
     filters.applied.type !== "all";
+  const searched = Boolean(filters.applied.query) || filters.applied.status !== "all";
+  const load = (next: Partial<{ query: string; status: Status; type: FilterType }>) =>
+    void actions.loadFirst({
+      query: filters.query,
+      status: filters.status,
+      type: filters.filterType,
+      ...next,
+    });
+  const setStatus = (next: Status) => {
+    filters.setStatus(next);
+    load({ status: next });
+  };
   return (
-    <Page className="max-lg:pb-24">
+    <Page className="max-lg:pt-0 max-lg:pb-40">
       <PageHeader
         title="研究與成果"
         description="期刊與會議論文、研究方向、研究近況與計畫。發布後會出現在公開網站的成果頁。"
+        className="max-lg:mb-0"
         actions={
           <Button className="max-lg:hidden" onClick={() => void actions.create()} disabled={busy}>
             <Plus />
@@ -45,31 +61,24 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           </Button>
         }
       />
-      {notice && (
-        <Notice tone={notice.tone} className="mb-4">
-          {notice.text}
-        </Notice>
-      )}
-      <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur sm:gap-3 sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 sm:flex-wrap">
-        <Segmented
+      <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:border-b lg:border-border/60 lg:px-10">
+        <FilterTabs
           label="成果類別"
-          className="w-full sm:w-auto"
+          className="w-full lg:w-auto lg:flex-1"
           value={filters.filterType}
           options={categories}
           onChange={(next) => {
             filters.setFilterType(next);
-            void actions.loadFirst({ query: filters.query, status: filters.status, type: next });
+            load({ type: next });
           }}
+          onSearch={() => setSearchOpen(true)}
+          filtered={searched}
         />
         <form
-          className="relative min-w-0 flex-1 sm:max-w-sm"
+          className="relative min-w-0 max-lg:hidden lg:w-64"
           onSubmit={(event) => {
             event.preventDefault();
-            void actions.loadFirst({
-              query: filters.query,
-              status: filters.status,
-              type: filters.filterType,
-            });
+            load({});
           }}
         >
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -80,33 +89,29 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
             placeholder="搜尋標題或 DOI"
             aria-label="搜尋標題、摘要、進度、期刊或 DOI"
             maxLength={100}
-            className="h-10 bg-card pl-9"
+            className="h-10 rounded-full bg-card pl-9"
           />
         </form>
         <Segmented
           label="發布狀態"
+          className="max-lg:hidden"
           value={filters.status}
           options={statuses}
-          onChange={(next) => {
-            filters.setStatus(next);
-            void actions.loadFirst({
-              query: filters.query,
-              status: next,
-              type: filters.filterType,
-            });
-          }}
+          onChange={setStatus}
         />
-        <output
-          aria-live="polite"
-          className="text-[13px] text-muted-foreground max-sm:sr-only sm:ml-auto"
-        >
-          {loading ? "正在更新…" : `已載入 ${items.length} 筆`}
-        </output>
       </div>
+      {notice && (
+        <Notice tone={notice.tone} className="mb-4">
+          {notice.text}
+        </Notice>
+      )}
+      <output aria-live="polite" className="sr-only">
+        {loading ? "正在更新…" : `已載入 ${items.length} 筆`}
+      </output>
       {items.length === 0 && loading ? (
-        <div className="grid gap-2">
-          {[0, 1, 2].map((key) => (
-            <Skeleton key={key} className="h-20 rounded-xl" />
+        <div className="grid gap-3 lg:grid-cols-2">
+          {[0, 1, 2, 3].map((key) => (
+            <Skeleton key={key} className="h-32 rounded-2xl" />
           ))}
         </div>
       ) : items.length === 0 ? (
@@ -130,52 +135,80 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
       ) : (
         <ul
           aria-busy={loading}
-          className={cn(
-            "divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-soft",
-            loading && "opacity-60",
-          )}
+          className={cn("grid gap-3 transition-opacity lg:grid-cols-2", loading && "opacity-60")}
         >
-          {items.map((entry) => (
-            <li key={entry.id}>
+          {items.map((entry, index) => (
+            <CardItem key={entry.id} index={index}>
               <button
                 type="button"
                 disabled={busy || loading}
                 onClick={() => void actions.openItem(entry.id)}
-                className="group flex w-full items-start gap-4 px-4 py-4 text-left transition-colors hover:bg-accent/40 disabled:cursor-wait sm:px-5"
+                className={cardClass}
               >
-                <span className="hidden w-12 shrink-0 pt-0.5 font-mono text-sm text-muted-foreground tabular-nums sm:block">
-                  {entry.year}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block font-medium text-pretty group-hover:text-primary">
-                    {entry.title}
-                  </span>
-                  <span className="mt-1 block truncate text-[13px] text-muted-foreground">
-                    <span className="sm:hidden">{entry.year} · </span>
-                    {[entry.venue, entry.progress, entry.doi].filter(Boolean).join(" · ") || "—"}
-                  </span>
-                  <span className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                      {typeLabels[entry.type]}
-                    </span>
+                <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span className="font-mono tabular-nums">{entry.year}</span>
+                  <span aria-hidden>·</span>
+                  <span>{typeLabels[entry.type]}</span>
+                  <span className="ml-auto">
                     <StatusBadge status={entry.status} />
                   </span>
                 </span>
-                <ChevronRight className="mt-1 hidden size-4 shrink-0 text-muted-foreground sm:block" />
+                <span className="line-clamp-3 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
+                  {entry.title}
+                </span>
+                <span className="mt-auto flex items-end gap-3">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+                    {[entry.venue, entry.progress, entry.doi].filter(Boolean).join(" · ") || "—"}
+                  </span>
+                  <ArrowUpRight
+                    className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
+                    aria-hidden
+                  />
+                </span>
               </button>
-            </li>
+            </CardItem>
           ))}
         </ul>
       )}
       {listing.state === "ready" && listing.nextCursor && (
-        <div className="mt-4 flex justify-center">
-          <Button variant="outline" disabled={loading} onClick={() => void actions.loadMore()}>
+        <div className="mt-5 flex justify-center">
+          <Button
+            variant="outline"
+            className="rounded-full"
+            disabled={loading}
+            onClick={() => void actions.loadMore()}
+          >
             {loading && <Loader2 className="animate-spin" />}
             載入更多
           </Button>
         </div>
       )}
-      <CreateFab label="新增成果" disabled={busy} onClick={() => void actions.create()} />
+      <FilterDock
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        title="搜尋成果"
+        summary={loading ? "更新中…" : `${items.length} 筆`}
+        query={filters.query}
+        onQueryChange={filters.setQuery}
+        onSubmit={() => load({})}
+        placeholder="標題、期刊或 DOI"
+        searchLabel="搜尋標題、摘要、進度、期刊或 DOI"
+        filtered={searched}
+        onClear={() => {
+          filters.setQuery("");
+          filters.setStatus("all");
+          load({ query: "", status: "all" });
+        }}
+        create={{ label: "新增成果", onClick: () => void actions.create(), disabled: busy }}
+      >
+        <Segmented
+          label="發布狀態"
+          className="w-full [&>button]:flex-1"
+          value={filters.status}
+          options={statuses}
+          onChange={setStatus}
+        />
+      </FilterDock>
     </Page>
   );
 }

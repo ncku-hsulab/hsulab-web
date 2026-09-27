@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ChevronRight, FileText, FolderTree, Loader2, Plus, Search } from "lucide-react";
+import { ArrowUpRight, FileText, FolderTree, Loader2, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CreateFab, EmptyState, ErrorState, Notice, Page, PageHeader } from "../shell/page";
+import { EmptyState, ErrorState, Notice, Page, PageHeader } from "../shell/page";
+import { CardItem, cardClass, FilterDock, FilterTabs } from "../list-toolbar";
 import { StatusBadge } from "../status-badge";
-import { Segmented } from "../segmented";
 import {
   createLabels,
   kindNames,
@@ -37,32 +37,44 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
   const filtered = filters.applied.status !== "all" || Boolean(filters.applied.query);
   const isPost = kind !== "page";
   const [taxonomyOpen, setTaxonomyOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const postOptions = usePostOptions(isPost && taxonomyOpen);
+  const setStatus = (next: StatusFilter) => {
+    filters.setStatusFilter(next);
+    void list.loadFirst({ kind, status: next, query: filters.query });
+  };
+  const taxonomyButton = isPost && (
+    <Button
+      variant="outline"
+      className="rounded-full max-lg:size-10 max-lg:px-0"
+      onClick={() => setTaxonomyOpen(true)}
+      aria-label="分類與系列"
+    >
+      <FolderTree />
+      <span className="max-lg:hidden">分類與系列</span>
+    </Button>
+  );
 
   return (
-    <Page className="max-lg:pb-24">
+    <Page className="max-lg:pt-0 max-lg:pb-40">
       <KindTabs kind={kind} />
       <PageHeader
         title={kindNames[kind]}
         description={descriptions[kind]}
+        className="max-lg:mb-0"
         actions={
           listing.state === "ready" && (
-            <>
-              {isPost && (
-                <Button variant="outline" onClick={() => setTaxonomyOpen(true)}>
-                  <FolderTree />
-                  <span className="max-sm:sr-only">分類與系列</span>
-                </Button>
-              )}
+            <div className="flex items-center gap-2 max-lg:hidden">
+              {taxonomyButton}
               <Button
-                className="max-lg:hidden"
+                className="rounded-full"
                 onClick={() => void actions.newDraft()}
                 disabled={status.busy || list.loading}
               >
                 <Plus />
                 {createLabels[kind]}
               </Button>
-            </>
+            </div>
           )
         }
       />
@@ -93,14 +105,19 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           <h2 id="content-list-heading" className="sr-only">
             {kindNames[kind]}清單
           </h2>
-          {notice && (
-            <Notice tone={notice.tone} className="mb-4">
-              {notice.text}
-            </Notice>
-          )}
-          <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur sm:gap-3 sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10">
+          <div className="sticky top-14 z-20 -mx-4 mb-4 flex items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:border-b lg:border-border/60 lg:px-10">
+            <FilterTabs
+              label="篩選發布狀態"
+              className="min-w-0 flex-1"
+              value={filters.statusFilter}
+              options={statusOptions}
+              onChange={setStatus}
+              onSearch={() => setSearchOpen(true)}
+              filtered={Boolean(filters.applied.query)}
+              trailing={<span className="lg:hidden">{taxonomyButton}</span>}
+            />
             <form
-              className="relative min-w-0 flex-1 sm:max-w-sm"
+              className="relative w-64 min-w-0 max-lg:hidden"
               onSubmit={(event) => {
                 event.preventDefault();
                 void list.loadFirst({ kind, status: filters.statusFilter, query: filters.query });
@@ -114,32 +131,23 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                 placeholder="搜尋標題或網址"
                 aria-label={`搜尋${kindNames[kind]}`}
                 maxLength={100}
-                className="h-10 bg-card pl-9"
+                className="h-10 rounded-full bg-card pl-9"
               />
             </form>
-            <Segmented
-              label="篩選發布狀態"
-              value={filters.statusFilter}
-              options={statusOptions}
-              onChange={(next) => {
-                filters.setStatusFilter(next);
-                void list.loadFirst({ kind, status: next, query: filters.query });
-              }}
-            />
-            <output
-              aria-live="polite"
-              className="text-[13px] text-muted-foreground max-sm:sr-only sm:ml-auto"
-            >
-              {list.loading ? (
-                <span className="inline-flex items-center gap-1.5">
-                  <Loader2 className="size-3.5 animate-spin" />
-                  正在更新…
-                </span>
-              ) : (
-                list.error || `已載入 ${items.length} 筆`
-              )}
-            </output>
           </div>
+          {notice && (
+            <Notice tone={notice.tone} className="mb-4">
+              {notice.text}
+            </Notice>
+          )}
+          <output aria-live="polite" className="sr-only">
+            {list.loading ? "正在更新…" : list.error || `已載入 ${items.length} 筆`}
+          </output>
+          {list.error && !list.loading && (
+            <Notice tone="error" className="mb-4">
+              {list.error}
+            </Notice>
+          )}
 
           {items.length === 0 && list.loading ? (
             <ListSkeleton />
@@ -162,62 +170,55 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               }
             />
           ) : (
-            <div
+            <ul
               className={cn(
-                "overflow-hidden rounded-xl border border-border bg-card shadow-soft transition-opacity",
+                "grid gap-3 transition-opacity md:grid-cols-2 xl:grid-cols-3",
                 list.loading && "opacity-60",
               )}
             >
-              <div className="hidden grid-cols-[minmax(0,1fr)_110px_120px_32px] gap-4 border-b border-border bg-muted/50 px-5 py-2.5 text-xs font-medium text-muted-foreground md:grid">
-                <span>標題 / 網址</span>
-                <span>狀態</span>
-                <span>更新日期</span>
-                <span />
-              </div>
-              <ul className="divide-y divide-border">
-                {items.map((entry) => (
-                  <li key={entry.id}>
-                    <button
-                      type="button"
-                      disabled={status.busy || list.loading}
-                      onClick={() => void actions.openItem(entry.kind, entry.id)}
-                      className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4 py-3.5 text-left transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 disabled:cursor-wait md:grid-cols-[minmax(0,1fr)_110px_120px_32px] md:px-5"
-                    >
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium group-hover:text-primary">
-                          {entry.title}
+              {items.map((entry, index) => (
+                <CardItem key={entry.id} index={index}>
+                  <button
+                    type="button"
+                    disabled={status.busy || list.loading}
+                    onClick={() => void actions.openItem(entry.kind, entry.id)}
+                    className={cardClass}
+                  >
+                    <span className="flex items-center gap-2 text-xs text-muted-foreground">
+                      {entry.locale && (
+                        <span className="rounded-full border border-border px-2 py-px text-[11px] text-foreground/70">
+                          {entry.locale === "en" ? "EN" : "中文"}
                         </span>
-                        <span className="mt-0.5 flex items-center gap-2 truncate font-mono text-xs text-muted-foreground">
-                          {entry.locale && (
-                            <span className="rounded border border-border px-1.5 py-px font-sans text-[11px] text-foreground/70">
-                              {entry.locale === "en" ? "EN" : "中文"}
-                            </span>
-                          )}
-                          <span className="truncate">
-                            /{entry.locale ?? "zh"}/{kindPaths[kind]}/{entry.slug}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="row-start-2 md:row-start-auto">
-                        <StatusBadge status={entry.status} />
-                      </span>
-                      <time
-                        dateTime={entry.updatedAt}
-                        className="row-start-2 text-right text-[13px] text-muted-foreground tabular-nums md:row-start-auto md:text-left"
-                      >
+                      )}
+                      <time dateTime={entry.updatedAt} className="font-mono tabular-nums">
                         {formatTaipei(entry.updatedAt, "date")}
                       </time>
-                      <ChevronRight className="hidden size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 md:block" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                      <span className="ml-auto">
+                        <StatusBadge status={entry.status} />
+                      </span>
+                    </span>
+                    <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
+                      {entry.title}
+                    </span>
+                    <span className="mt-auto flex items-end gap-3">
+                      <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+                        /{entry.locale ?? "zh"}/{kindPaths[kind]}/{entry.slug}
+                      </span>
+                      <ArrowUpRight
+                        className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
+                        aria-hidden
+                      />
+                    </span>
+                  </button>
+                </CardItem>
+              ))}
+            </ul>
           )}
           {listing.nextCursor && (
-            <div className="mt-4 flex justify-center">
+            <div className="mt-5 flex justify-center">
               <Button
                 variant="outline"
+                className="rounded-full"
                 disabled={list.loading}
                 onClick={() => void list.loadMore()}
               >
@@ -226,14 +227,30 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               </Button>
             </div>
           )}
+          <FilterDock
+            open={searchOpen}
+            onOpenChange={setSearchOpen}
+            title={`搜尋${kindNames[kind]}`}
+            summary={list.loading ? "更新中…" : `${items.length} 筆`}
+            query={filters.query}
+            onQueryChange={filters.setQuery}
+            onSubmit={() =>
+              void list.loadFirst({ kind, status: filters.statusFilter, query: filters.query })
+            }
+            placeholder="標題或網址"
+            searchLabel={`搜尋${kindNames[kind]}`}
+            filtered={Boolean(filters.applied.query)}
+            onClear={() => {
+              filters.setQuery("");
+              void list.loadFirst({ kind, status: filters.statusFilter, query: "" });
+            }}
+            create={{
+              label: createLabels[kind],
+              onClick: () => void actions.newDraft(),
+              disabled: status.busy || list.loading,
+            }}
+          />
         </section>
-      )}
-      {listing.state === "ready" && (
-        <CreateFab
-          label={createLabels[kind]}
-          disabled={status.busy || list.loading}
-          onClick={() => void actions.newDraft()}
-        />
       )}
       {isPost && (
         <TaxonomyManager
@@ -252,7 +269,7 @@ function KindTabs({ kind }: { kind: ContentKind }) {
   return (
     <nav
       aria-label="內容類別"
-      className="-mx-4 mb-5 flex gap-1 overflow-x-auto no-scrollbar overflow-y-hidden border-b border-border px-4 lg:hidden"
+      className="-mx-4 flex gap-1 overflow-x-auto no-scrollbar overflow-y-hidden border-b border-border px-4 lg:hidden"
     >
       {(["blog", "news", "page"] as const).map((entry) => (
         <Link
@@ -271,18 +288,9 @@ function KindTabs({ kind }: { kind: ContentKind }) {
 
 function ListSkeleton() {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {Array.from({ length: 4 }, (_, index) => (
-        <div
-          key={index}
-          className="flex items-center gap-4 border-b border-border px-5 py-4 last:border-0"
-        >
-          <div className="flex-1 space-y-2">
-            <Skeleton className="h-4 w-2/5" />
-            <Skeleton className="h-3 w-1/4" />
-          </div>
-          <Skeleton className="h-5 w-14 rounded-full" />
-        </div>
+        <Skeleton key={index} className="h-32 rounded-2xl" />
       ))}
     </div>
   );

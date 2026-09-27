@@ -15,13 +15,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import {
   Dialog,
   DialogContent,
@@ -291,7 +285,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
         <aside
           id="content-settings-panel"
           aria-label={`${kindNames[kind]}設定`}
-          className="hidden overflow-clip border-l border-border bg-background/60 lg:block"
+          className="hidden overflow-clip border-l border-border bg-background lg:block"
           inert={!panelOpen}
         >
           <AnimatePresence initial={false}>
@@ -301,7 +295,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 12 }}
                 transition={{ duration: 0.2 }}
-                className="sticky top-16 max-h-[calc(100dvh-4rem)] w-[340px] overflow-y-auto p-5"
+                className="sticky top-16 max-h-[calc(100dvh-4rem)] w-[340px] overflow-y-auto bg-background px-5 pb-5"
               >
                 {settings}
               </motion.div>
@@ -314,29 +308,39 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       <Sheet open={sheetOpen && !desktop} onOpenChange={setSheetOpen}>
         <SheetContent
           side="bottom"
-          className="max-h-[88dvh] gap-0 overflow-y-auto rounded-t-2xl pb-[env(safe-area-inset-bottom)]"
+          showCloseButton={false}
+          className="max-h-[88dvh] gap-0 overflow-y-auto overscroll-contain rounded-t-[28px] border-0 bg-background px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
         >
-          <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border" aria-hidden />
-          <SheetHeader className="pb-0">
-            <SheetTitle>{kindNames[kind]}設定</SheetTitle>
-            <SheetDescription>網址、發布狀態與操作紀錄。</SheetDescription>
-          </SheetHeader>
-          <div className="p-4">
-            {settings}
-            <Button
-              type="button"
-              variant="outline"
-              className="mt-4 w-full sm:hidden"
-              disabled={status.busy || status.autoSaving || status.sourceOpen}
-              onClick={() => {
-                setSheetOpen(false);
-                void actions.preview();
-              }}
-            >
-              <Eye />
-              預覽
-            </Button>
+          <div
+            className="sticky top-0 z-20 -mx-4 flex justify-center bg-background pt-2"
+            aria-hidden
+          >
+            <span className="h-1 w-10 rounded-full bg-border" />
           </div>
+          <SheetTitle className="sr-only">{kindNames[kind]}設定</SheetTitle>
+          <SheetDescription className="sr-only">網址、分類、作者與操作紀錄。</SheetDescription>
+          <SettingsNavigator
+            studio={studio}
+            options={isPost ? postOptions.options : null}
+            onManageTaxonomy={() => setTaxonomyOpen(true)}
+            formId={formId}
+            onClose={() => setSheetOpen(false)}
+            footer={
+              <Button
+                type="button"
+                variant="outline"
+                className="mt-5 w-full rounded-full sm:hidden"
+                disabled={status.busy || status.autoSaving || status.sourceOpen}
+                onClick={() => {
+                  setSheetOpen(false);
+                  void actions.preview();
+                }}
+              >
+                <Eye />
+                預覽
+              </Button>
+            }
+          />
         </SheetContent>
       </Sheet>
 
@@ -463,7 +467,7 @@ function SaveIndicator({ state, version }: { state: SaveState; version?: number 
   );
 }
 
-function PropertyButton({
+export function PropertyButton({
   onClick,
   children,
   mono,
@@ -489,7 +493,7 @@ function PropertyButton({
   );
 }
 
-function PropertyRow({ label, children }: { label: string; children: ReactNode }) {
+export function PropertyRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid min-h-8 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3">
       <dt className="text-muted-foreground">{label}</dt>

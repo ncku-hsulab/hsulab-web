@@ -1,8 +1,5 @@
 import {
-  ArrowLeft,
   ArrowUpRight,
-  Check,
-  ChevronRight,
   FolderTree,
   Globe2,
   History,
@@ -17,7 +14,7 @@ import {
   Eye,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,13 +24,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { StatusBadge } from "../status-badge";
 import { formatTaipei } from "../format-date";
 import {
+  SettingsChoices as Choices,
+  SettingsGroup as Group,
+  SettingsRow as Row,
+  SettingsStack,
+  useSettingsStack,
+} from "../settings-stack";
+import {
   AuthorEditor,
   localeNames,
   PublicationPicker,
   TagInput,
   type PostOptions,
 } from "./post-settings";
-import { kindPaths, type ContentStudio } from "./use-content-studio";
+import { kindNames, kindPaths, type ContentStudio } from "./use-content-studio";
 
 type View =
   | "slug"
@@ -70,115 +74,6 @@ export function publicPath(kind: ContentStudio["kind"], slug: string, locale: "z
   return `/${kind === "page" ? "zh" : locale}/${kindPaths[kind]}/${slug}`;
 }
 
-function Row({
-  icon: Icon,
-  label,
-  value,
-  onOpen,
-  muted,
-}: {
-  icon: typeof Globe2;
-  label: string;
-  value?: ReactNode;
-  onOpen: () => void;
-  muted?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="group flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none"
-    >
-      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="shrink-0">{label}</span>
-      <span
-        className={cn(
-          "ml-auto min-w-0 truncate text-right text-[13px]",
-          muted ? "text-muted-foreground/70" : "text-muted-foreground",
-        )}
-      >
-        {value}
-      </span>
-      <ChevronRight
-        className="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
-        aria-hidden
-      />
-    </button>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-1.5">
-      <h3 className="px-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-        {title}
-      </h3>
-      <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-        {children}
-      </div>
-    </section>
-  );
-}
-
-/** One radio list that reads like a settings page: tap an option, see the check. */
-function Choices<T extends string>({
-  value,
-  options,
-  onChange,
-  disabled,
-  label,
-}: {
-  value: T;
-  options: { value: T; label: string; hint?: string }[];
-  onChange: (value: T) => void;
-  disabled?: boolean;
-  label: string;
-}) {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card"
-    >
-      {options.map((option) => {
-        const checked = option.value === value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            // A settings-style list row; native radios cannot carry this layout.
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
-            role="radio"
-            aria-checked={checked}
-            disabled={disabled}
-            onClick={() => onChange(option.value)}
-            className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left text-sm transition-colors hover:bg-muted/70 disabled:opacity-60"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">{option.label}</span>
-              {option.hint && (
-                <span className="block truncate text-xs text-muted-foreground">{option.hint}</span>
-              )}
-            </span>
-            <AnimatePresence initial={false}>
-              {checked && (
-                <motion.span
-                  initial={{ scale: 0.4, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.4, opacity: 0 }}
-                  className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground"
-                >
-                  <Check className="size-3.5" />
-                </motion.span>
-              )}
-            </AnimatePresence>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
 /**
  * Settings as a two-level navigator: a grouped list of summaries, each opening its own page
  * that slides in. The same component fills the desktop panel and the phone sheet.
@@ -188,27 +83,23 @@ export function SettingsNavigator({
   options,
   onManageTaxonomy,
   formId,
+  onClose,
+  footer,
 }: {
   studio: ContentStudio;
   options: PostOptions | null;
   onManageTaxonomy: () => void;
   formId: string;
+  onClose?: () => void;
+  footer?: ReactNode;
 }) {
   const { kind, item, fields, status } = studio;
   const reduced = useReducedMotion();
-  const [view, setView] = useState<View | null>(null);
-  const [direction, setDirection] = useState(1);
+  const stack = useSettingsStack<View>();
+  const open = stack.open;
   const locked = status.busy || item?.status === "PUBLISHED";
   const isPost = kind !== "page";
   const post = fields.post;
-  const open = (next: View) => {
-    setDirection(1);
-    setView(next);
-  };
-  const back = () => {
-    setDirection(-1);
-    setView(null);
-  };
 
   const category = options?.categories.find((entry) => entry.id === post.categoryId);
   const series = options?.series.find((entry) => entry.id === post.seriesId);
@@ -393,7 +284,9 @@ export function SettingsNavigator({
       case "summary":
         return (
           <div className="grid gap-2">
-            <Label htmlFor="post-summary">摘要</Label>
+            <Label htmlFor="post-summary" className="sr-only">
+              摘要
+            </Label>
             <Textarea
               id="post-summary"
               value={post.summary}
@@ -613,40 +506,18 @@ export function SettingsNavigator({
     }
   };
 
-  const offset = reduced ? 0 : 36;
   return (
-    <div className="relative overflow-hidden">
-      <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-        <motion.div
-          key={view ?? "root"}
-          custom={direction}
-          initial={{ opacity: 0, x: direction * offset }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -direction * offset }}
-          transition={{ type: "spring", stiffness: 420, damping: 38 }}
-        >
-          {view ? (
-            <div className="grid gap-4">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={back}
-                  aria-label="返回設定"
-                >
-                  <ArrowLeft />
-                </Button>
-                <h3 className="text-sm font-semibold">{titles[view]}</h3>
-              </div>
-              {detail(view)}
-            </div>
-          ) : (
-            root
-          )}
-        </motion.div>
-      </AnimatePresence>
-    </div>
+    <SettingsStack
+      title={`${kindNames[kind]}設定`}
+      titles={titles}
+      view={stack.view}
+      direction={stack.direction}
+      onBack={stack.back}
+      onClose={onClose}
+      root={root}
+      detail={detail}
+      footer={footer}
+    />
   );
 }
 
