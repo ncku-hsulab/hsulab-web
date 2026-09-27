@@ -18,6 +18,7 @@
     "format:check": "oxfmt --check concepts/index.html src test prisma/seed.ts prisma7.config.ts package.json tsconfig.json vite.config.ts README.md '!src/routeTree.gen.ts' '!src/generated/**'"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1141.0",
     "@blocknote/code-block": "0.55.0",
     "@blocknote/core": "0.55.0",
     "@codemirror/commands": "6.11.1",
@@ -57,6 +58,7 @@
     "radix-ui": "1.6.7",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "sharp": "^0.35.5",
     "sonner": "2.0.8",
     "tailwind-merge": "3.7.0",
     "three": "0.180.0",

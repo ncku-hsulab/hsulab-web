@@ -219,20 +219,21 @@
     right: 18px;
   }
   /* Phones show only the pills: no label beside them, so no outer white shell. */
+  /* The capsule itself is the pill, so the morph back has a visible surface to shrink. */
   .public-menu__trigger,
   .inner-header .public-menu__trigger {
     min-width: 0;
-    min-height: 0;
+    min-height: 44px;
     padding: 0;
     border-color: transparent;
-    background: transparent;
+    background: #e3e8d8;
     box-shadow: none !important;
   }
   .public-menu__toggle,
   .inner-header .public-menu__toggle {
-    min-height: 42px;
-    padding: 0 14px 0 16px;
-    background: #e3e8d8;
+    min-height: 44px;
+    padding: 0 16px 0 18px;
+    background: transparent;
   }
   .public-menu__label {
     display: none;
@@ -300,7 +301,7 @@
 @media (max-width: 640px) {
   .public-menu .language-switch,
   .inner-header .public-menu .language-switch {
-    min-height: 42px;
+    min-height: 44px;
     padding: 3px;
     border: 0;
     background: #e3e8d8;
@@ -308,5 +309,25 @@
   }
   .public-menu .language-switch a {
     color: #3f4a3b;
+  }
+}
+
+/* The language switch is as tall as the menu capsule beside it. */
+.public-menu--home .language-switch {
+  min-height: 58px;
+  padding: 6px;
+}
+.public-menu--home .language-switch a {
+  min-width: 42px;
+  height: 44px;
+}
+@media (max-width: 640px) {
+  .public-menu--home .language-switch {
+    min-height: 44px;
+    padding: 3px;
+  }
+  .public-menu--home .language-switch a {
+    min-width: 36px;
+    height: 38px;
   }
 }

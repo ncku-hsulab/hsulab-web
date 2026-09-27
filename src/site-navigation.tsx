@@ -43,6 +43,11 @@ export function SiteNavigation() {
       if (toWorkspace !== inWorkspace) return;
       event.preventDefault();
       const href = url.pathname + url.search + url.hash;
+      // Filters and tabs change only the query on the same page: no curtain, keep scroll.
+      if (url.pathname === location.pathname) {
+        void router.navigate({ href, resetScroll: false });
+        return;
+      }
       if (toWorkspace) {
         void router.navigate({ href });
       } else {

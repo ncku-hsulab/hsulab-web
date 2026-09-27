@@ -6,7 +6,6 @@
  * A bottom capsule that morphs into the filter panel on phones, where a toolbar above the
  * list would push the articles below the fold. Radix Dialog owns focus and dismissal.
  */
-import { useState } from "react";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useI18n } from "../i18n/use-i18n";
@@ -22,6 +21,8 @@ export function FloatingFilter({
   total,
   seriesHref,
   hrefFor,
+  open,
+  onOpenChange,
 }: {
   base: string;
   categories: { slug: string; name: string }[];
@@ -30,12 +31,13 @@ export function FloatingFilter({
   total: number;
   seriesHref: string | null;
   hrefFor: (filters: { q?: string; category?: string }) => string;
+  /** Controlled so the search button in the tabs can open the same panel. */
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const { t, format } = useI18n();
-  const [open, setOpen] = useState(false);
-  const active = categories.find((category) => category.slug === current.category)?.name;
+  const setOpen = onOpenChange;
   const filtered = Boolean(current.category || current.tag || query);
-  const label = active ?? (current.tag ? `#${current.tag}` : query ? `“${query}”` : t.posts.all);
   return (
     <MotionConfig reducedMotion="user" transition={morph}>
       <div className="floating-filter">
@@ -67,7 +69,6 @@ export function FloatingFilter({
                 />
               </svg>
               <span>{t.search.title}</span>
-              <span className="floating-filter__current">{label}</span>
               {filtered && <span className="floating-filter__dot" aria-hidden="true" />}
             </motion.span>
           </motion.button>
@@ -85,7 +86,16 @@ export function FloatingFilter({
                   exit={{ opacity: 0, transition: { duration: 0.12 } }}
                 />
               </Dialog.Overlay>
-              <Dialog.Content asChild forceMount aria-describedby={undefined}>
+              <Dialog.Content
+                asChild
+                forceMount
+                aria-describedby={undefined}
+                onOpenAutoFocus={(event) => {
+                  // Opening search means the visitor wants to type.
+                  event.preventDefault();
+                  document.getElementById("floating-filter-q")?.focus();
+                }}
+              >
                 <motion.div
                   layoutId={surface}
                   layoutCrossfade={false}

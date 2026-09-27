@@ -74,6 +74,9 @@ model Member {
   bioHtmlEn           String?              @db.Text
   researchInterestsEn String?
   officeEn            String?
+  // Set when a photo is stored in S3 (members/<id>/avatar.webp, portrait.webp); also the ETag.
+  avatarUpdatedAt     DateTime?
+  portraitUpdatedAt   DateTime?
   isListed          Boolean              @default(false)
   version           Int                  @default(1)
   // Set only after verifying the central OIDC issuer and subject; never link by email.

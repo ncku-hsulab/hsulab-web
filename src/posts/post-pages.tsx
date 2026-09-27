@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n/use-i18n";
 import { localeLabel, type SiteLocale } from "../i18n/locales";
 import { Monogram } from "../members/member-pages";
@@ -48,7 +48,7 @@ function Authors({ authors, compact = false }: { authors: Post["authors"]; compa
           />
         ))}
       </span>
-      <span className="post-authors__names">
+      <span className={compact ? "sr-only" : "post-authors__names"}>
         {authors.map((author, index) => (
           <span key={`${author.name}-${index}`}>
             {index > 0 && ", "}
@@ -140,6 +140,12 @@ export function PostListPage({
   const showFeatured = !filtered && filters.page === 1 && items.length > 0;
   const featured = showFeatured ? items[0] : undefined;
   const rest = showFeatured ? items.slice(1) : items;
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Search buttons elsewhere link here with #search to open the panel.
+  useEffect(() => {
+    // eslint-disable-next-line react/set-state-in-effect -- read the hash after hydration
+    if (window.location.hash === "#search") setSearchOpen(true);
+  }, []);
   return (
     <PublicLayout current={kind === "blog" ? "blogs" : "news"}>
       <header className="blog-head">
@@ -149,12 +155,12 @@ export function PostListPage({
       </header>
       {ready && (
         <BlogTabs
-          base={base}
           categories={ready.categories}
           active={filters.category || "all"}
           showSeries={kind === "blog" && ready.series.length > 0}
-          query={filters.q}
           hrefFor={(category) => listHref(base, { category })}
+          onSearch={() => setSearchOpen(true)}
+          filtered={Boolean(filters.q || filters.tag)}
         />
       )}
       {result.state === "unavailable" ? (
@@ -181,6 +187,8 @@ export function PostListPage({
               total={ready.total}
               seriesHref={kind === "blog" && ready.series.length ? path("/blogs/series") : null}
               hrefFor={(next) => listHref(base, next)}
+              open={searchOpen}
+              onOpenChange={setSearchOpen}
             />
           )}
           {items.length === 0 ? (

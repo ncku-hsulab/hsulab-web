@@ -44,6 +44,7 @@ import { Route as LangNewsSlugRouteImport } from './routes/$lang/news.$slug'
 import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages.$slug'
 import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs.series.index'
 import { Route as LangBlogsSeriesSlugRouteImport } from './routes/$lang/blogs.series.$slug'
+import { Route as MediaMembersIdKindRouteImport } from './routes/media.members.$id.$kind'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -220,6 +221,11 @@ const LangBlogsSeriesSlugRoute = LangBlogsSeriesSlugRouteImport.update({
   path: '/series/$slug',
   getParentRoute: () => LangBlogsRoute,
 } as any)
+const MediaMembersIdKindRoute = MediaMembersIdKindRouteImport.update({
+  id: '/media/members/$id/$kind',
+  path: '/media/members/$id/$kind',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -256,6 +262,7 @@ export interface FileRoutesByFullPath {
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
+  '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
   '/$lang/blogs/series/': typeof LangBlogsSeriesIndexRoute
 }
 export interface FileRoutesByTo {
@@ -288,6 +295,7 @@ export interface FileRoutesByTo {
   '/$lang/members': typeof LangMembersIndexRoute
   '/$lang/news': typeof LangNewsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
+  '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
   '/$lang/blogs/series': typeof LangBlogsSeriesIndexRoute
 }
 export interface FileRoutesById {
@@ -326,6 +334,7 @@ export interface FileRoutesById {
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
+  '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
   '/$lang/blogs/series/': typeof LangBlogsSeriesIndexRoute
 }
 export interface FileRouteTypes {
@@ -365,6 +374,7 @@ export interface FileRouteTypes {
     | '/$lang/members/'
     | '/$lang/news/'
     | '/$lang/blogs/series/$slug'
+    | '/media/members/$id/$kind'
     | '/$lang/blogs/series/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -397,6 +407,7 @@ export interface FileRouteTypes {
     | '/$lang/members'
     | '/$lang/news'
     | '/$lang/blogs/series/$slug'
+    | '/media/members/$id/$kind'
     | '/$lang/blogs/series'
   id:
     | '__root__'
@@ -434,6 +445,7 @@ export interface FileRouteTypes {
     | '/$lang/members/'
     | '/$lang/news/'
     | '/$lang/blogs/series/$slug'
+    | '/media/members/$id/$kind'
     | '/$lang/blogs/series/'
   fileRoutesById: FileRoutesById
 }
@@ -449,6 +461,7 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
   BookingIcsBookingIdRoute: typeof BookingIcsBookingIdRoute
+  MediaMembersIdKindRoute: typeof MediaMembersIdKindRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -698,6 +711,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangBlogsSeriesSlugRouteImport
       parentRoute: typeof LangBlogsRoute
     }
+    '/media/members/$id/$kind': {
+      id: '/media/members/$id/$kind'
+      path: '/media/members/$id/$kind'
+      fullPath: '/media/members/$id/$kind'
+      preLoaderRoute: typeof MediaMembersIdKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -811,6 +831,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,
   BookingIcsBookingIdRoute: BookingIcsBookingIdRoute,
+  MediaMembersIdKindRoute: MediaMembersIdKindRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

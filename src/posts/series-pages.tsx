@@ -20,7 +20,7 @@ export function SeriesIndexPage({ result }: { result: SeriesList }) {
         <p className="blog-head__count">{t.posts.seriesIndexLede}</p>
       </header>
       <BlogTabs
-        base={path("/blogs")}
+        searchHref={`${path("/blogs")}#search`}
         categories={result.categories}
         active="series"
         showSeries
@@ -84,7 +84,7 @@ export function SeriesPage({ series }: { series: Series }) {
         <h1>{t.nav.blogs}</h1>
       </header>
       <BlogTabs
-        base={path("/blogs")}
+        searchHref={`${path("/blogs")}#search`}
         categories={series.categories}
         active="series"
         showSeries

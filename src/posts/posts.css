@@ -45,6 +45,9 @@
   gap: 4px;
   min-width: 0;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 4px;
   scrollbar-width: none;
 }
 .blog-tabs__list::-webkit-scrollbar {
@@ -52,6 +55,7 @@
 }
 .blog-tabs__list a {
   position: relative;
+  scroll-snap-align: start;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -89,54 +93,84 @@
   width: 1px;
   background: #c9ccc1;
 }
-.blog-tabs__search form {
+.blog-tabs__track {
+  position: relative;
   display: flex;
+  flex: 1;
   align-items: center;
-  height: 40px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  transition:
-    border-color 0.25s ease,
-    background 0.25s ease;
-}
-.blog-tabs__search input {
-  width: 0;
   min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font:
-    15px "DM Sans",
-    "Noto Sans TC",
-    sans-serif;
-  outline: none;
-  transition:
-    width 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
-    padding 0.3s ease;
 }
-.blog-tabs[data-searching="true"] .blog-tabs__search form {
-  border-color: #171915;
-  background: #fbfcf5;
+/* Fade the edge that has more tabs behind it. */
+.blog-tabs[data-end] .blog-tabs__list {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
 }
-.blog-tabs[data-searching="true"] .blog-tabs__search input {
-  width: min(240px, 40vw);
-  padding-left: 14px;
+.blog-tabs[data-start] .blog-tabs__list {
+  mask-image: linear-gradient(90deg, transparent, #000 48px);
 }
-.blog-tabs__search button {
+.blog-tabs[data-start][data-end] .blog-tabs__list {
+  mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
+}
+.blog-tabs__page {
+  position: absolute;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 38px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
+  width: 32px;
+  height: 32px;
+  border: 1px solid #c9ccc1;
+  border-radius: 50%;
+  background: #fbfcf5;
   color: #171915;
+  font-size: 14px;
   cursor: pointer;
+  box-shadow: 0 4px 12px #101a1014;
+}
+.blog-tabs__page--prev {
+  left: -4px;
+}
+.blog-tabs__page--next {
+  right: -4px;
+}
+.blog-tabs__search {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px 0 12px;
+  border: 1px solid #171915;
+  border-radius: 999px;
+  background: #fbfcf5;
+  color: #171915;
+  font:
+    600 14px/1 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+.blog-tabs__search:hover {
+  background: #d1fa55;
+}
+.blog-tabs__search:active {
+  transform: scale(0.97);
 }
 .blog-tabs__search svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
+}
+.blog-tabs__search i {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7fb800;
 }
 .post-filter-state {
   display: flex;
@@ -266,16 +300,9 @@
   background: #d1fa55;
   transform: translateX(3px);
 }
-/* Featured: the same paper as other cards, larger, with a lime spine. */
+/* Featured: the latest post, larger type on the same paper. */
 .post-card--featured {
-  overflow: hidden;
-  background: radial-gradient(90% 140% at 100% 0%, #e7f5b9 0%, transparent 55%), #f7f6f1;
-}
-.post-card--featured::before {
-  content: "";
-  width: 6px;
-  flex: none;
-  background: #b5d64a;
+  background: #f7f6f1;
 }
 .post-card--featured .post-card__body {
   gap: 14px;
@@ -344,7 +371,14 @@
 
 /* Floating filter (phones only): Great UI FloatingMenu adaptation. */
 .floating-filter {
-  display: none;
+  position: fixed;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 40;
+  translate: -50% 0;
+}
+.inner-page:has(.floating-filter) .inner-footer {
+  padding-bottom: 104px;
 }
 .floating-filter__backdrop {
   position: fixed;
@@ -396,9 +430,9 @@
 }
 .floating-filter__panel {
   position: fixed;
-  right: 12px;
+  right: max(12px, calc(50vw - 260px));
   bottom: calc(12px + env(safe-area-inset-bottom));
-  left: 12px;
+  left: max(12px, calc(50vw - 260px));
   z-index: 160;
   max-height: calc(100dvh - 96px);
   overflow-y: auto;
@@ -1209,34 +1243,21 @@
 }
 
 @media (max-width: 720px) {
-  /* Phones search from the floating capsule; the tabs keep the categories. */
-  .blog-tabs__search {
+  .blog-tabs__search span {
     display: none;
   }
-  .floating-filter {
-    position: fixed;
-    bottom: calc(16px + env(safe-area-inset-bottom));
-    left: 50%;
-    z-index: 40;
-    display: block;
-    translate: -50% 0;
+  .blog-tabs__search {
+    width: 40px;
+    padding: 0;
+    justify-content: center;
   }
-  .inner-page:has(.floating-filter) .inner-footer {
-    padding-bottom: 104px;
+  .blog-tabs__page {
+    display: none;
   }
   .blog-tabs {
     top: 60px;
     margin-inline: -6vw;
     padding-inline: 6vw;
-  }
-  .blog-tabs[data-searching="true"] .blog-tabs__list {
-    display: none;
-  }
-  .blog-tabs[data-searching="true"] .blog-tabs__search {
-    flex: 1;
-  }
-  .blog-tabs[data-searching="true"] .blog-tabs__search input {
-    width: 100%;
   }
   .post-card__body {
     padding: 20px 18px 16px;
@@ -1263,7 +1284,7 @@
   .post-card__arrow,
   .series-card,
   .series-part__arrow,
-  .blog-tabs__search input {
+  .blog-tabs__search {
     transition: none;
   }
 }
