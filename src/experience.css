@@ -62,9 +62,7 @@ a {
 .visual-controls,
 .publication__type,
 .publication__year,
-.site-footer small,
-.loader__eyebrow,
-.loader__caption {
+.site-footer small {
   font-family: "IBM Plex Mono", monospace;
   font-size: 11px;
   letter-spacing: 0.09em;
@@ -145,35 +143,49 @@ a {
 .loader {
   display: none;
 }
+/* Only the lab mark: its ring draws, then it settles into the header logo. */
 .js .loader {
   position: fixed;
   z-index: 150;
   inset: 0;
   display: grid;
   place-items: center;
-  background: #d1fa55;
-  color: #10110f;
+  background: #0b0d0b;
+  color: #f4f5ec;
   animation: loader-fallback 0s 4s forwards;
 }
-.loader__inner {
+.loader__mark {
+  position: relative;
   display: grid;
-  justify-items: center;
-  gap: 17px;
-  text-align: center;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  transform-origin: 50% 50%;
 }
-.loader__line {
-  width: 240px;
-  margin: 18px 0 0;
+.loader__mark svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
 }
-.loader__line path {
-  stroke-dasharray: 300;
-  stroke-dashoffset: 300;
+.loader__mark circle {
+  stroke-dasharray: 264;
+  stroke-dashoffset: 264;
 }
-.loader strong {
+.loader__letter {
   font:
-    800 clamp(76px, 11vw, 160px)/0.85 "Barlow Condensed",
+    800 59px/1 "Barlow Condensed",
     sans-serif;
-  letter-spacing: -0.03em;
+}
+.loader__dot {
+  position: absolute;
+  right: -5px;
+  bottom: 2.6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #d1fa55;
 }
 
 .hero-stage {

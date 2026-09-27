@@ -13,7 +13,7 @@ type TextSprite = {
  * Research-figure style hero: thin vector lines and small typographic labels, one motif
  * per theme. Everything is decorative; no figure encodes real results.
  *  0 電腦視覺 — a tracked volleyball rally over the court, with detection boxes
- *  1 自然語言 — the site's own sentence generated token by token, with attention arcs
+ *  1 自然語言 — the homepage line in English, generated token by token, with attention arcs
  *  2 跨域研究 — stacked scan slices, a sweeping scan plane and a segmented cross-section
  */
 export function createResearchScene(THREE: Three) {
@@ -231,7 +231,7 @@ export function createResearchScene(THREE: Three) {
     return label;
   }
   const monoFont = '500 40px "IBM Plex Mono", monospace';
-  const textFont = '500 76px "Noto Sans TC", "DM Sans", sans-serif';
+  const tokenFont = '500 64px "IBM Plex Mono", monospace';
 
   // ── 0 電腦視覺: a tracked rally over a volleyball court ───────────────────────────
   function court() {
@@ -440,14 +440,15 @@ export function createResearchScene(THREE: Three) {
   // ── 1 自然語言: the site's own sentence, generated one token at a time ────────────
   function language() {
     const group = new THREE.Group();
-    // Text from the homepage copy, split the way a Chinese tokenizer roughly would.
+    // The homepage line in English, split the way a WordPiece tokenizer would.
     const rows = [
-      ["研究", "電腦", "視覺", "、", "自然", "語言", "處理", "，"],
-      ["並", "與", "健康", "及", "運動", "領域", "合作", "。"],
+      ["We", "study", "computer", "vision", "and"],
+      ["natural", "language", "process", "##ing", ","],
+      ["with", "health", "and", "sports", "."],
     ];
-    const charWidth = 0.27;
-    const gap = 0.1;
-    const rowY = [0.42, -0.42];
+    const charWidth = 0.108; // IBM Plex Mono advance at the sprite's scale
+    const gap = 0.16;
+    const rowY = [0.62, 0, -0.62];
     const tokens: {
       text: string;
       x: number;
@@ -471,7 +472,7 @@ export function createResearchScene(THREE: Three) {
       });
       row.forEach((text, i) => {
         const width = widths[i]!;
-        const label = textSprite({ font: textFont, height: 0.4 });
+        const label = textSprite({ font: tokenFont, height: 0.36 });
         tokens.push({ text, x: x + width / 2, y, z: 0, left: x, label });
         group.add(label.sprite);
         // Token boundary ticks on the baseline rule.
@@ -495,8 +496,8 @@ export function createResearchScene(THREE: Three) {
         const strength = j === k - 1 ? 1 : hash(k * 17 + j * 5);
         if (strength < 0.8 || lines.length >= 4) continue;
         const target = tokens[j]!;
-        const a = new THREE.Vector3(token.x, token.y + 0.2, token.z);
-        const b = new THREE.Vector3(target.x, target.y + 0.2, target.z);
+        const a = new THREE.Vector3(token.x, token.y + 0.16, token.z);
+        const b = new THREE.Vector3(target.x, target.y + 0.16, target.z);
         const span = a.distanceTo(b);
         const mid = a
           .clone()
@@ -540,10 +541,10 @@ export function createResearchScene(THREE: Three) {
       }),
     );
     const caret = new THREE.Mesh(barGeometry, caretMaterial);
-    caret.scale.set(0.022, 0.34, 1);
+    caret.scale.set(0.02, 0.28, 1);
     group.add(caret);
 
-    const glyphs = "研究電腦視覺自然語言處理健康運動領域合作深度學習跨域01";
+    const glyphs = "abcdefghijklmnopqrstuvwxyz#01";
     const step = 0.32;
     const sample = 0.17;
     const loop = tokens.length * step + 3.2;

@@ -64,15 +64,30 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       } else {
         introPlayedInDocument = true;
         document.documentElement.classList.add("loading");
+        const mark = loader.querySelector<HTMLElement>(".loader__mark")!;
+        const brandMark = siteHeader.querySelector<HTMLElement>(".brand__mark");
+        // Where the mark lands: exactly over the header logo, so the hand-off is invisible.
+        const landing = () => {
+          const from = mark.getBoundingClientRect();
+          const to = brandMark?.getBoundingClientRect();
+          if (!to?.width) return { x: 0, y: -24, scale: 0.6, autoAlpha: 0 };
+          return {
+            x: to.left + to.width / 2 - (from.left + from.width / 2),
+            y: to.top + to.height / 2 - (from.top + from.height / 2),
+            scale: to.width / from.width,
+          };
+        };
         loaderTimeline = gsap
           .timeline({ onComplete: finishLoader })
-          .to(".loader__line path", { strokeDashoffset: 0, duration: 0.8, ease: "power2.inOut" })
-          .from(
-            ".loader strong",
-            { y: 16, autoAlpha: 0, duration: 0.45, ease: "power3.out" },
-            "<0.24",
+          .to(".loader__mark circle", { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" })
+          .from(".loader__letter", { y: 8, autoAlpha: 0, duration: 0.35, ease: "power2.out" }, 0.25)
+          .from(".loader__dot", { scale: 0, duration: 0.35, ease: "back.out(2.4)" }, 0.55)
+          .to(mark, { ...landing(), duration: 0.65, ease: "power3.inOut" }, "+=0.15")
+          .to(
+            loader,
+            { backgroundColor: "rgba(11, 13, 11, 0)", duration: 0.5, ease: "power2.out" },
+            "<0.1",
           )
-          .to(loader, { yPercent: -100, duration: 0.55, ease: "power3.inOut" }, "+=0.16")
           .fromTo(
             heroCopy,
             { y: 22, opacity: 0 },
@@ -189,7 +204,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         root.querySelectorAll(".reveal-heading").forEach((heading) => {
           // A restrained line reveal adapted from Great UI Typography/TextReveal.
           const lines = [...heading.querySelectorAll<HTMLElement>("span")];
-          gsap.set(lines, { y: 34, clipPath: "inset(0 0 100% 0)" });
+          gsap.set(lines, { y: 34, clipPath: "inset(0% 0% 100% 0%)" });
           ScrollTrigger.create({
             trigger: heading,
             start: "top 82%",
@@ -197,10 +212,10 @@ export function mountHomeExperience(root: HTMLElement): () => void {
             onEnter: () =>
               gsap.fromTo(
                 lines,
-                { y: 34, clipPath: "inset(0 0 100% 0)" },
+                { y: 34, clipPath: "inset(0% 0% 100% 0%)" },
                 {
                   y: 0,
-                  clipPath: "inset(0 0 0 0)",
+                  clipPath: "inset(0% 0% 0% 0%)",
                   duration: 0.8,
                   stagger: 0.16,
                   ease: "power3.out",
