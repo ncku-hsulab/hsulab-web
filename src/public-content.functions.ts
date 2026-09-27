@@ -19,6 +19,15 @@ const pick = (locale: Locale, zh: string, en: string | null | undefined) =>
 const pickOptional = (locale: Locale, zh: string | null, en: string | null) =>
   locale === "en" && en ? en : zh;
 
+/** Public photo address; only set for photos that exist (the media route checks visibility). */
+export function memberPhotoUrl(
+  memberId: string,
+  kind: "avatar" | "portrait",
+  updatedAt: Date | null,
+) {
+  return updatedAt ? `/media/members/${encodeURIComponent(memberId)}/${kind}` : null;
+}
+
 const authorSelect = {
   orderBy: { position: "asc" as const },
   select: {
@@ -149,12 +158,14 @@ export const getMembers = createServerFn({ method: "GET" })
           titleEn: true,
           bio: true,
           bioEn: true,
+          avatarUpdatedAt: true,
         },
       });
       return {
         state: "ready" as const,
         items: rows.map((row) => ({
           id: row.id,
+          avatarUrl: memberPhotoUrl(row.id, "avatar", row.avatarUpdatedAt),
           displayName: pick(locale, row.displayName, row.displayNameEn),
           title: pickOptional(locale, row.title, row.titleEn),
           bio: pickOptional(locale, row.bio, row.bioEn),
@@ -188,6 +199,8 @@ export const readPublicMember = createServerOnlyFn(async (id: string, locale: Lo
       researchInterestsEn: true,
       office: true,
       officeEn: true,
+      avatarUpdatedAt: true,
+      portraitUpdatedAt: true,
     },
   });
   if (!member) return null;
@@ -213,6 +226,8 @@ export const readPublicMember = createServerOnlyFn(async (id: string, locale: Lo
     websiteUrl: member.websiteUrl,
     researchInterests: pickOptional(locale, member.researchInterests, member.researchInterestsEn),
     office: pickOptional(locale, member.office, member.officeEn),
+    avatarUrl: memberPhotoUrl(member.id, "avatar", member.avatarUpdatedAt),
+    portraitUrl: memberPhotoUrl(member.id, "portrait", member.portraitUpdatedAt),
     publications,
     posts,
     canonicalUrl,

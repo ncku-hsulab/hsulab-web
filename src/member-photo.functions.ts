@@ -81,7 +81,7 @@ export const storeMemberPhoto = createServerOnlyFn(
           ...actor,
           kind: "member",
           contentId: member.id,
-          action: `photo-${input.kind}`,
+          action: `${input.kind}-set`,
           version: member.version,
         },
       }),
@@ -99,7 +99,6 @@ export const removeStoredMemberPhoto = createServerOnlyFn(
       select: { id: true, version: true },
     });
     if (!member) throw new MemberPhotoError("NOT_FOUND");
-    await deletePhoto(member.id, input.kind);
     await db.$transaction([
       db.member.update({ where: { id: member.id }, data: { [timestampField[input.kind]]: null } }),
       db.contentAudit.create({
@@ -107,11 +106,15 @@ export const removeStoredMemberPhoto = createServerOnlyFn(
           ...actor,
           kind: "member",
           contentId: member.id,
-          action: `photo-${input.kind}-remove`,
+          action: `${input.kind}-remove`,
           version: member.version,
         },
       }),
     ]);
+    // The record goes first: a failed delete only leaves an unreachable object behind.
+    await deletePhoto(member.id, input.kind).catch(() => {
+      console.error("Website member photo object could not be deleted");
+    });
     return { kind: input.kind };
   },
 );

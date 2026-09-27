@@ -22,15 +22,22 @@ export function Monogram({
   name,
   size = "md",
   tip,
+  src,
 }: {
   name: string;
   size?: "sm" | "md" | "lg";
+  /** The member's avatar photo; initials are shown when there is none. */
+  src?: string | null;
   /** Shows the name in a small tooltip on hover (the name is also in the text nearby). */
   tip?: string;
 }) {
   return (
-    <span className={`monogram monogram--${size}`} aria-hidden="true" data-tip={tip}>
-      {initials(name)}
+    <span
+      className={src ? `monogram monogram--${size} monogram--photo` : `monogram monogram--${size}`}
+      aria-hidden="true"
+      data-tip={tip}
+    >
+      {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : initials(name)}
     </span>
   );
 }
@@ -56,7 +63,7 @@ export function MembersPage({ result }: { result: Listing }) {
           {result.items.map((member) => (
             <li key={member.id}>
               <a className="person-card" href={path(`/members/${encodeURIComponent(member.id)}`)}>
-                <Monogram name={member.displayName} />
+                <Monogram name={member.displayName} src={member.avatarUrl} />
                 <span className="person-card__text">
                   <span className="person-card__name">{member.displayName}</span>
                   {member.title && <span className="person-card__title">{member.title}</span>}
@@ -101,7 +108,11 @@ export function MemberProfilePage({ member }: { member: Member }) {
         {t.members.back}
       </a>
       <header className="profile-head">
-        <Monogram name={member.displayName} size="lg" />
+        {member.portraitUrl ? (
+          <img className="profile-portrait" src={member.portraitUrl} alt={member.displayName} />
+        ) : (
+          <Monogram name={member.displayName} size="lg" src={member.avatarUrl} />
+        )}
         <div className="profile-head__text">
           <p className="inner-meta">{t.members.detailMeta}</p>
           <h1>{member.displayName}</h1>

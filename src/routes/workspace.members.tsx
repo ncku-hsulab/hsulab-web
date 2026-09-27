@@ -15,6 +15,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { getAdminMembers } from "../member-admin.functions";
 import { getPublicAuthStatus } from "../public-auth.functions";
 import { ContentEditor } from "../content-editor";
+import { PhotoEditor } from "../workspace/profile/photo-editor";
 import { requireWorkspaceAccess } from "../workspace-access";
 import {
   CreateFab,
@@ -341,6 +342,16 @@ function MemberEditor({ admin }: { admin: MemberAdmin }) {
                 />
               </label>
             </SectionCard>
+            {item && (
+              <SectionCard title="照片" description="上傳後立即生效，不需要按儲存。">
+                <PhotoEditor
+                  memberId={item.id}
+                  avatarUpdatedAt={item.avatarUpdatedAt}
+                  portraitUpdatedAt={item.portraitUpdatedAt}
+                  disabled={busy || account.busy}
+                />
+              </SectionCard>
+            )}
             <SectionCard title="個人介紹">
               <span id="content-body-label" className="sr-only">
                 成員介紹

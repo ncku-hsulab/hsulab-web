@@ -6,6 +6,7 @@ import {
   FileText,
   IdCard,
   Languages,
+  Camera,
   Loader2,
   UserRoundX,
 } from "lucide-react";
@@ -14,6 +15,7 @@ import { toast } from "sonner";
 import { changeOwnProfile, getOwnProfile } from "../member-admin.functions";
 import { getPublicAuthStatus } from "../public-auth.functions";
 import { ContentEditor } from "../content-editor";
+import { PhotoEditor } from "../workspace/profile/photo-editor";
 import { requireWorkspaceAccess } from "../workspace-access";
 import { useConfirm } from "../workspace/confirm";
 import { SectionWorkspace } from "../workspace/shell/section-workspace";
@@ -209,6 +211,20 @@ function ProfileForm({ initial }: { initial: Item }) {
                   />
                 </div>
               </div>
+            ),
+          },
+          {
+            id: "photos",
+            label: "照片",
+            icon: Camera,
+            description: "大頭照用於名錄與作者頭像，形象照用於個人檔案頁；上傳後立即生效。",
+            content: (
+              <PhotoEditor
+                memberId={item.id}
+                avatarUpdatedAt={item.avatarUpdatedAt}
+                portraitUpdatedAt={item.portraitUpdatedAt}
+                disabled={busy}
+              />
             ),
           },
           {

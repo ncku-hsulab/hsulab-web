@@ -37,13 +37,15 @@ npm run db:generate
 本機資料庫使用獨立的 PostgreSQL 17 容器、資料卷與帳密，僅綁定 `127.0.0.1:55433`，不共用 portal 的資料庫。先複製 `.env.example` 為 Git 忽略的 `.env.local`，把 `POSTGRES_PASSWORD` 和 `DATABASE_URL` 中的密碼改成**相同且唯一**的本機值；`VITE_PORTAL_URL` 的範例網址也要刪除或換成實際入口。不要提交帳密。接著執行：
 
 ```sh
-docker compose -p hsulab-website --env-file .env.local up -d postgres
+docker compose -p hsulab-website --env-file .env.local up -d postgres rustfs s3-init
 npm run db:migrate
 npm run db:seed
 npm run dev
 ```
 
-`db:migrate` 可重跑，使用版控中的 migration；`db:seed` 以 DOI 去重，只新增三篇已核對論文及原始作者順序，不建立或猜測 Member。開啟 Vite 顯示的網址。公開路由為 `/`、`/research`、`/publications`、`/news`、`/blogs`、`/members`；先前五款設計提案仍留在 `concepts/` 供參考，正式打包只包含新版首頁與公開路由。
+成員照片存在 S3 相容儲存：本機是 RustFS（`127.0.0.1:59000`，主控台 `59001`），`s3-init` 會建立私有 bucket。`.env.local` 需設定 `S3_ENDPOINT`、`S3_REGION`、`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY`、`S3_FORCE_PATH_STYLE`（見 `.env.example`）；正式環境改指向 AWS S3、Cloudflare R2 等，bucket 必須維持私有，照片由網站的 `/media/members/…` 路由依公開名錄設定提供。
+
+`db:migrate` 可重跑，使用版控中的 migration；`db:seed` 以 DOI 去重，只新增三篇已核對論文及原始作者順序，不建立或猜測 Member。開啟 Vite 顯示的網址。公開路由都有語言前綴：`/zh/…` 與 `/en/…`（研究、出版品、消息、部落格、系列、成員、搜尋）；沒有前綴的網址會依訪客偏好語言轉址；先前五款設計提案仍留在 `concepts/` 供參考，正式打包只包含新版首頁與公開路由。
 
 公開搜尋 `/search` 可查已發布消息、部落格和自訂頁面的正文與標題，以及出版品標題、期刊／會議與 DOI。消息與部落格清單改為每頁 20 筆，支援關鍵字與上／下頁，不再只顯示前 50 筆。查詢長度與頁數有界；搜尋／篩選頁標記 `noindex`，草稿不會進入結果。搜尋目前採資料庫字串比對，尚未加入大型資料量專用索引或防濫用入口限流；正式上線前須以實際資料量及流量驗證。
 
@@ -72,7 +74,7 @@ npm run lint
 npm run format:check
 npm run build
 npm run test:ssr
-node --import tsx --test test/booking.integration.mjs test/content-admin.integration.mjs test/publication-admin.integration.mjs test/member-admin.integration.mjs
+node --env-file=.env.local --import tsx --test test/*.integration.mjs
 ```
 
 SSR smoke test 需要先啟動資料庫、套用 migration 並 seed；它會檢查 Server Function 的跨站或缺少來源資訊的 POST 被拒絕、首個 HTML、草稿／發佈的詳頁狀態、富文字正文與惡意標籤清理、資料庫中斷時的誠實錯誤狀態、惡意標題不被插入為 HTML，以及工作區 HTML／登入導向的 `private, no-store` 回應標頭。測試只新增並清理自己的本機 fixture。停止本站資料庫可用 `docker compose -p hsulab-website --env-file .env.local down`（不加 `-v`，資料卷保留）。

@@ -45,6 +45,7 @@ function Authors({ authors, compact = false }: { authors: Post["authors"]; compa
             name={author.name}
             size="sm"
             tip={author.name}
+            src={author.avatarUrl}
           />
         ))}
       </span>

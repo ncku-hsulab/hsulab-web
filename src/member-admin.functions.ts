@@ -65,6 +65,8 @@ const profileSelect = {
   bioHtmlEn: true,
   researchInterestsEn: true,
   officeEn: true,
+  avatarUpdatedAt: true,
+  portraitUpdatedAt: true,
   isListed: true,
   version: true,
 } as const;
@@ -314,6 +316,8 @@ export const readAdminMember = createServerOnlyFn(async (identity: Identity, inp
     bioHtmlEn: member.bioHtmlEn,
     researchInterestsEn: member.researchInterestsEn,
     officeEn: member.officeEn,
+    avatarUpdatedAt: member.avatarUpdatedAt?.toISOString() ?? null,
+    portraitUpdatedAt: member.portraitUpdatedAt?.toISOString() ?? null,
     ...(await memberWorks(id)),
     isListed: member.isListed,
     version: member.version,
