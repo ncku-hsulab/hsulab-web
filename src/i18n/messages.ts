@@ -87,6 +87,10 @@ const zh = {
     cross: "跨領域合作",
     crossText: "與健康、運動等領域的研究者共同定義問題，讓模型與資料分析回到實際場景中接受檢驗。",
     more: "查看已上架的出版品與成果",
+    visionTags: "COMPUTER VISION / DEEP LEARNING",
+    languageTags: "NLP / BIOMEDICAL TEXT MINING",
+    crossTags: "HEALTH / SPORTS / COLLABORATION",
+    outputs: "相關出版品與成果",
   },
   publications: {
     meta: "研究成果 / SELECTED PUBLICATIONS",
@@ -187,6 +191,8 @@ const zh = {
     previous: "上一頁",
     next: "下一頁",
     page: "第 {n} 頁",
+    results: "{n} 筆結果",
+    shortcuts: "或直接瀏覽",
   },
 };
 
@@ -282,6 +288,10 @@ const en: Widen<Messages> = {
     crossText:
       "Defining problems together with researchers in health, sports and other fields, so models and analysis are tested in real settings.",
     more: "See published outputs",
+    visionTags: "COMPUTER VISION / DEEP LEARNING",
+    languageTags: "NLP / BIOMEDICAL TEXT MINING",
+    crossTags: "HEALTH / SPORTS / COLLABORATION",
+    outputs: "Publications and outputs",
   },
   publications: {
     meta: "OUTPUTS / SELECTED PUBLICATIONS",
@@ -382,6 +392,8 @@ const en: Widen<Messages> = {
     previous: "Previous",
     next: "Next",
     page: "Page {n}",
+    results: "{n} results",
+    shortcuts: "Or browse",
   },
 };
 

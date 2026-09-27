@@ -1,0 +1,254 @@
+/* Site search: one large field, scope chips, grouped results with highlighted matches. */
+.search-hero {
+  display: grid;
+  gap: 18px;
+  margin: 18px 0 clamp(32px, 5vw, 56px);
+}
+.search-hero__label {
+  display: block;
+  margin-bottom: 18px;
+  font:
+    800 clamp(44px, 7.5vw, 112px)/1.05 "Noto Sans TC",
+    sans-serif;
+  letter-spacing: -0.07em;
+}
+.search-hero__field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 820px;
+  min-height: 68px;
+  padding: 8px 8px 8px 22px;
+  border: 1.5px solid #171915;
+  border-radius: 999px;
+  background: #fbfcf5;
+  box-shadow: 0 10px 30px #101a1012;
+  transition: box-shadow 0.2s ease;
+}
+.search-hero__field:focus-within {
+  box-shadow:
+    0 0 0 4px #d1fa5566,
+    0 10px 30px #101a1012;
+}
+.search-hero__field svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  color: #3f4a3b;
+}
+.search-hero__field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #171915;
+  font:
+    500 clamp(17px, 1.8vw, 21px) "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  outline: none;
+}
+.search-hero__field button {
+  flex: none;
+  min-height: 50px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: #171915;
+  color: #f4f5ec;
+  font:
+    600 15px "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  cursor: pointer;
+}
+.search-types {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.search-types::-webkit-scrollbar {
+  display: none;
+}
+.search-types a {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  color: #3f4a3b;
+  font:
+    500 14px "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  text-decoration: none;
+}
+.search-types a:hover {
+  background: #e1e3d8;
+}
+.search-types a[aria-current="true"] {
+  background: #171915;
+  color: #f4f5ec;
+}
+
+.search-shortcuts > p {
+  margin: 0 0 32px;
+  color: #4f5a4a;
+  font-size: 17px;
+}
+.search-shortcuts h2 {
+  margin: 0 0 12px;
+  color: #647956;
+  font:
+    600 11px "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  letter-spacing: 0.1em;
+}
+.search-shortcuts ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.search-shortcuts a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 0 20px;
+  border: 1px solid #d3d6cb;
+  border-radius: 18px;
+  background: #f4f3ee;
+  color: #171915;
+  font:
+    700 17px "Noto Sans TC",
+    "DM Sans",
+    sans-serif;
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+.search-shortcuts a:hover {
+  border-color: #171915;
+}
+
+.search-count {
+  margin: 0 0 20px;
+  color: #647956;
+  font:
+    500 13px "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+}
+.search-group {
+  margin-bottom: 36px;
+}
+.search-group h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 8px;
+  font:
+    700 20px/1.3 "Noto Sans TC",
+    "DM Sans",
+    sans-serif;
+}
+.search-group h2 span {
+  color: #7a8672;
+  font:
+    500 13px "IBM Plex Mono",
+    monospace;
+}
+.search-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid #171915;
+}
+.search-group li {
+  border-bottom: 1px solid #c9ccc1;
+}
+.search-result {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 16px;
+  padding: 18px 4px;
+  color: #171915;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+.search-result:hover {
+  background: #e4e5dd;
+}
+.search-result__kind {
+  justify-self: start;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #dfe3d4;
+  color: #2f3b27;
+  font:
+    600 11px "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+}
+.search-result__kind--publication {
+  background: #d1fa55;
+}
+.search-result__title {
+  font:
+    600 17px/1.5 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+}
+.search-result__title mark {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: #d1fa5599;
+  color: inherit;
+}
+.search-result__detail {
+  color: #647956;
+  font:
+    500 12px "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  white-space: nowrap;
+}
+.search-more {
+  display: inline-block;
+  margin-top: 12px;
+  color: #465d3b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .search-hero__label {
+    font-size: 44px;
+  }
+  .search-hero__field {
+    min-height: 58px;
+    padding-left: 16px;
+  }
+  .search-hero__field button {
+    min-height: 44px;
+    padding: 0 16px;
+  }
+  .search-types {
+    margin-inline: -6vw;
+    padding-inline: 6vw;
+  }
+  .search-result {
+    grid-template-columns: 1fr;
+    gap: 6px;
+    padding: 16px 2px;
+  }
+  .search-result__detail {
+    white-space: normal;
+  }
+}

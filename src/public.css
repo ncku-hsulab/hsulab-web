@@ -3,6 +3,8 @@
 @import "./posts/posts.css";
 @import "./outputs/outputs.css";
 @import "./members/members.css";
+@import "./research/research.css";
+@import "./search/search.css";
 
 .site-nav {
   position: absolute;
@@ -162,77 +164,14 @@
   margin: 0 0 8px;
   line-height: 1.7;
 }
-.public-search-form {
-  margin: 0 0 52px;
-  max-width: 760px;
-}
-.public-search-status {
-  display: block;
-  line-height: 1.7;
-}
-.public-search-form label {
-  display: block;
-  margin-bottom: 12px;
-  font-weight: 700;
-}
-.public-search-form > div {
-  display: flex;
-  align-items: stretch;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-.public-search-form input,
-.public-search-form select {
-  min-height: 48px;
-  padding: 10px 12px;
-  color: inherit;
-  background: #f8f8f2;
-  border: 1px solid #9fa69c;
-  border-radius: 3px;
-  font: inherit;
-}
-.public-search-form input {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-.public-search-form button {
-  min-height: 48px;
-  padding: 10px 24px;
-  color: #171915;
-  background: #d1fa55;
-  border: 0;
-  border-radius: 3px;
-  font:
-    700 15px "Noto Sans TC",
-    sans-serif;
-  cursor: pointer;
-}
-.public-search-form :focus-visible,
-.public-page-links a:focus-visible,
-.public-search-more:focus-visible {
-  outline: 2px solid #527333;
-  outline-offset: 3px;
-}
-.public-search-group {
-  margin-top: 56px;
-}
-.public-search-group > h2 {
-  margin-bottom: 24px;
-  font-size: clamp(24px, 3vw, 36px);
-}
-.public-search-group h3 {
-  margin: 0 0 6px;
-  font-size: clamp(20px, 2.5vw, 28px);
-}
-.public-search-more,
 .public-page-links a {
   color: inherit;
-  text-underline-offset: 4px;
   font-weight: 700;
+  text-underline-offset: 4px;
 }
-.public-search-more {
-  display: inline-block;
-  margin-top: 20px;
+.public-page-links a:focus-visible {
+  outline: 2px solid #527333;
+  outline-offset: 3px;
 }
 .public-page-links {
   display: flex;
@@ -253,43 +192,6 @@
   gap: 25px;
   flex-wrap: wrap;
   font-weight: 700;
-}
-
-.research-list {
-  margin: 0 0 55px;
-  padding: 0;
-  list-style: none;
-}
-.research-list li {
-  display: grid;
-  grid-template-columns: 48px minmax(180px, 280px) minmax(0, 1fr);
-  gap: clamp(16px, 3vw, 48px);
-  align-items: start;
-  padding: 35px 0;
-  border-top: 1px solid #bfc2b7;
-}
-.research-list li:last-child {
-  border-bottom: 1px solid #bfc2b7;
-}
-.research-list__number {
-  padding-top: 8px;
-  color: #647956;
-  font:
-    600 12px "IBM Plex Mono",
-    monospace;
-}
-.research-list h2 {
-  margin: 0;
-  font:
-    700 clamp(23px, 2.5vw, 34px) "Noto Sans TC",
-    sans-serif;
-}
-.research-list p {
-  max-width: 650px;
-  margin: 0;
-  font:
-    500 17px/1.8 "Noto Sans TC",
-    sans-serif;
 }
 .inner-more {
   display: inline-block;
@@ -344,15 +246,6 @@
     flex-direction: column;
     align-items: flex-start;
     padding: 45px 6%;
-  }
-  .research-list li {
-    grid-template-columns: 30px minmax(0, 1fr);
-    gap: 10px 14px;
-    padding: 25px 0;
-  }
-  .research-list p {
-    grid-column: 2;
-    font-size: 15px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

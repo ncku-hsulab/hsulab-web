@@ -1,0 +1,202 @@
+/* Research directions: editorial panels with line figures from the homepage vocabulary. */
+.research-lede {
+  max-width: 46ch;
+  margin: -12px 0 28px;
+  color: #3f4a3b;
+  font-size: clamp(17px, 1.6vw, 21px);
+  line-height: 1.7;
+}
+.research-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: clamp(32px, 5vw, 56px);
+}
+.research-index a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 16px 0 12px;
+  border: 1px solid #c9ccc1;
+  border-radius: 999px;
+  color: #171915;
+  font:
+    500 14px/1 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+}
+.research-index a:hover {
+  border-color: #171915;
+}
+.research-index span {
+  color: #7a8672;
+  font:
+    600 11px "IBM Plex Mono",
+    monospace;
+}
+
+.research-fields {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.research-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: clamp(24px, 4vw, 64px);
+  padding: clamp(24px, 4vw, 48px);
+  border-radius: 28px;
+  background: #f4f3ee;
+  scroll-margin-top: 24px;
+}
+.research-field:nth-child(even) .research-field__figure {
+  order: 2;
+}
+.research-field__figure {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  border-radius: 20px;
+  background: #0b0d0b;
+}
+.research-field__figure svg {
+  width: 88%;
+  height: auto;
+  overflow: visible;
+}
+.figure-line {
+  fill: none;
+  stroke: #dcebd4;
+  stroke-width: 1.4;
+  opacity: 0.7;
+}
+.figure-line--soft {
+  opacity: 0.3;
+}
+.figure-accent {
+  fill: none;
+  stroke: #d1fa55;
+  stroke-width: 2;
+}
+.figure-box {
+  fill: none;
+  stroke: #d1fa55;
+  stroke-width: 1.4;
+  opacity: 0.55;
+}
+.figure-box--live {
+  opacity: 1;
+  stroke-width: 2;
+}
+.figure-dot {
+  fill: #d1fa55;
+}
+.figure-fill {
+  fill: #d1fa55;
+  opacity: 0.08;
+}
+.research-field__number {
+  color: #b2b9a9;
+  font:
+    800 clamp(48px, 6vw, 80px)/0.85 "Barlow Condensed",
+    sans-serif;
+}
+.research-field h2 {
+  margin: 14px 0 14px;
+  font:
+    800 clamp(28px, 3.4vw, 44px)/1.15 "Noto Sans TC",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.research-field__text p {
+  max-width: 48ch;
+  margin: 0;
+  color: #3f4a3b;
+  font-size: clamp(16px, 1.4vw, 18px);
+  line-height: 1.8;
+}
+.research-field__text .research-field__tags {
+  margin-top: 20px;
+  color: #557a3c;
+  font:
+    600 12px/1.6 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.06em;
+}
+.research-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding: clamp(22px, 3vw, 32px) clamp(24px, 4vw, 48px);
+  border-radius: 28px;
+  background: #171915;
+  color: #f4f5ec;
+  font:
+    700 clamp(20px, 2.4vw, 30px)/1.3 "Noto Sans TC",
+    "DM Sans",
+    sans-serif;
+  text-decoration: none;
+}
+.research-cta__arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #d1fa55;
+  color: #171915;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.research-cta:hover .research-cta__arrow {
+  transform: translateX(4px);
+}
+
+@media (max-width: 800px) {
+  .research-field {
+    grid-template-columns: 1fr;
+    gap: 20px;
+    padding: 16px 16px 24px;
+    border-radius: 22px;
+  }
+  .research-field:nth-child(even) .research-field__figure {
+    order: 0;
+  }
+  .research-field__text {
+    padding: 0 6px;
+  }
+  .research-field__number {
+    font-size: 40px;
+  }
+  .research-index {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -6vw;
+    padding-inline: 6vw;
+    scrollbar-width: none;
+  }
+  .research-index::-webkit-scrollbar {
+    display: none;
+  }
+  .research-index a {
+    flex: none;
+  }
+  .research-cta__arrow {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .research-cta__arrow {
+    transition: none;
+  }
+}
