@@ -4,8 +4,6 @@ import { isLocale, type SiteLocale } from "../i18n/locales";
 import { messages } from "../i18n/messages";
 import { getPublicPost, getPublicPosts } from "../public-posts.functions";
 import { jsonLd } from "../structured-data";
-import detailCss from "../public-detail.css?url";
-import postsCss from "./posts.css?url";
 
 type Kind = "blog" | "news";
 const sections = { blog: "blogs", news: "news" } as const;
@@ -51,7 +49,6 @@ export function postListHead(kind: Kind, lang: string, search: ListSearch) {
       { property: "og:type", content: "website" },
       ...(filtered ? [{ name: "robots", content: "noindex, follow" }] : []),
     ],
-    links: [{ rel: "stylesheet", href: postsCss }],
   };
 }
 
@@ -86,11 +83,7 @@ export function postHead(kind: Kind, lang: string, post: LoadedPost | undefined)
       ...(canonical ? [{ property: "og:url", content: canonical }] : []),
       ...(post ? [] : [{ name: "robots", content: "noindex" }]),
     ],
-    links: [
-      { rel: "stylesheet", href: detailCss },
-      { rel: "stylesheet", href: postsCss },
-      ...(canonical ? [{ rel: "canonical", href: canonical }] : []),
-    ],
+    links: canonical ? [{ rel: "canonical", href: canonical }] : [],
     scripts: post
       ? [
           {

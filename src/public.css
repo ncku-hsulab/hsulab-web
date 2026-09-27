@@ -1,3 +1,9 @@
+/* Page-type styles ship with every public page so client navigation never lands unstyled. */
+@import "./public-detail.css";
+@import "./posts/posts.css";
+@import "./outputs/outputs.css";
+@import "./members/members.css";
+
 .site-nav {
   position: absolute;
   top: 27px;
@@ -90,7 +96,7 @@
   max-width: 1400px;
   min-height: 65svh;
   margin: 0 auto;
-  padding: clamp(60px, 8vw, 125px) 4.2% 120px;
+  padding: clamp(36px, 5vw, 72px) 4.2% 120px;
 }
 .inner-meta {
   color: #647956;
@@ -100,9 +106,9 @@
   letter-spacing: 0.1em;
 }
 .inner-page h1 {
-  margin: 38px 0 55px;
+  margin: 18px 0 36px;
   font:
-    800 clamp(48px, 9vw, 130px)/1.1 "Noto Sans TC",
+    800 clamp(44px, 7.5vw, 112px)/1.05 "Noto Sans TC",
     sans-serif;
   letter-spacing: -0.07em;
 }
@@ -111,18 +117,33 @@
   color: #626b60;
 }
 .inner-empty {
-  min-height: 250px;
   display: flex;
   align-items: center;
-  gap: 26px;
-  border-top: 1px solid #bfc2b7;
+  gap: 16px;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 28px 24px;
+  border: 1px dashed #bfc2b7;
+  border-radius: 18px;
+  color: #4f5a4a;
   font:
-    700 clamp(20px, 3vw, 30px) "Noto Sans TC",
+    500 16px/1.6 "DM Sans",
+    "Noto Sans TC",
     sans-serif;
 }
+.inner-empty p {
+  margin: 0;
+}
 .inner-empty span {
-  color: #65894f;
-  font-size: 48px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e1e3d8;
+  color: #557a3c;
+  font-size: 18px;
 }
 .public-content-list {
   margin: 0;
@@ -313,10 +334,11 @@
     font-size: 13px;
   }
   .inner-page main {
-    padding: 75px 6% 90px;
+    padding: 28px 6% 96px;
   }
   .inner-page h1 {
-    margin: 32px 0 50px;
+    margin: 12px 0 28px;
+    font-size: 44px;
   }
   .inner-footer {
     flex-direction: column;

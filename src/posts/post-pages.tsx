@@ -4,6 +4,7 @@ import { localeLabel, type SiteLocale } from "../i18n/locales";
 import { bodyParagraphs } from "../public-detail.functions";
 import type { getPublicPost, getPublicPosts } from "../public-posts.functions";
 import { PublicLayout } from "../public-layout";
+import { FloatingFilter } from "./floating-filter";
 
 type Kind = "blog" | "news";
 type Listing = Extract<Awaited<ReturnType<typeof getPublicPosts>>, { state: "ready" }>;
@@ -44,6 +45,36 @@ function Byline({ authors }: { authors: Post["authors"] }) {
         </span>
       ))}
     </p>
+  );
+}
+
+/** News dates read like a calendar leaf: day large, month and year small (Taipei date). */
+function DateBlock({ iso }: { iso: string }) {
+  const { locale } = useI18n();
+  const date = new Date(iso);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale === "en" ? "en-US" : "zh-TW", {
+      timeZone: "Asia/Taipei",
+      ...options,
+    })
+      .formatToParts(date)
+      .find((entry) => entry.type !== "literal")?.value ?? "";
+  const day = part({ day: "2-digit" }).padStart(2, "0");
+  const month = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Taipei",
+    month: "short",
+  }).format(date);
+  const year = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Taipei",
+    year: "numeric",
+  }).format(date);
+  return (
+    <time className="date-block" dateTime={iso}>
+      <span className="date-block__day">{day}</span>
+      <span className="date-block__month">
+        {month.toUpperCase()} {year}
+      </span>
+    </time>
   );
 }
 
@@ -162,6 +193,18 @@ function ListBody({
         </search>
       </div>
 
+      {(result.total > 0 || filtered) && (
+        <FloatingFilter
+          base={base}
+          categories={result.categories}
+          current={{ category: filters.category, tag: filters.tag }}
+          query={filters.q}
+          total={result.total}
+          seriesHref={result.series.length ? path("/blogs/series") : null}
+          hrefFor={(next) => listHref(base, next)}
+        />
+      )}
+
       {(filters.tag || filters.q) && (
         <p className="post-filter-state">
           {filters.tag && <span className="post-tag">#{filters.tag}</span>}
@@ -184,9 +227,12 @@ function ListBody({
             <li key={post.id}>
               <article className="post-row" lang={htmlLang(post.locale)}>
                 <div className="post-row__aside">
-                  {post.publishedAt && (
-                    <time dateTime={post.publishedAt}>{post.publishedAt.slice(0, 10)}</time>
-                  )}
+                  {post.publishedAt &&
+                    (kind === "news" ? (
+                      <DateBlock iso={post.publishedAt} />
+                    ) : (
+                      <time dateTime={post.publishedAt}>{post.publishedAt.slice(0, 10)}</time>
+                    ))}
                 </div>
                 <div className="post-row__main">
                   <p className="post-row__kicker">

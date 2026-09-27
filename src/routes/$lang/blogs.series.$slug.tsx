@@ -2,7 +2,6 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { messages } from "../../i18n/messages";
 import { langOf } from "../../posts/post-route";
 import { SeriesPage } from "../../posts/series-pages";
-import postsCss from "../../posts/posts.css?url";
 import { getPublicSeries } from "../../public-posts.functions";
 import { jsonLd } from "../../structured-data";
 
@@ -31,10 +30,7 @@ export const Route = createFileRoute("/$lang/blogs/series/$slug")({
         { property: "og:type", content: "website" },
         ...(canonical ? [{ property: "og:url", content: canonical }] : []),
       ],
-      links: [
-        { rel: "stylesheet", href: postsCss },
-        ...(canonical ? [{ rel: "canonical", href: canonical }] : []),
-      ],
+      links: canonical ? [{ rel: "canonical", href: canonical }] : [],
       scripts:
         series && series.origin
           ? [

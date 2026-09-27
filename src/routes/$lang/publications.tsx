@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { getPublications } from "../../public-content.functions";
 import { messages } from "../../i18n/messages";
 import { OutputsPage } from "../../outputs/outputs-page";
-import outputsCss from "../../outputs/outputs.css?url";
 import { langOf } from "../../posts/post-route";
 
 export const Route = createFileRoute("/$lang/publications")({
@@ -18,7 +17,6 @@ export const Route = createFileRoute("/$lang/publications")({
         { property: "og:description", content: t.meta.publicationsDescription },
         { property: "og:type", content: "website" },
       ],
-      links: [{ rel: "stylesheet", href: outputsCss }],
     };
   },
   component: () => <OutputsPage result={Route.useLoaderData()} />,

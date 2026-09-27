@@ -4,7 +4,6 @@ import { PublicLayout } from "../../public-layout";
 import { messages } from "../../i18n/messages";
 import { useI18n } from "../../i18n/use-i18n";
 import { langOf } from "../../posts/post-route";
-import detailCss from "../../public-detail.css?url";
 
 export const Route = createFileRoute("/$lang/pages/$slug")({
   staleTime: 0,
@@ -38,10 +37,7 @@ export const Route = createFileRoute("/$lang/pages/$slug")({
           ? []
           : [{ name: "robots", content: "noindex, nofollow" }]),
       ],
-      links: [
-        { rel: "stylesheet", href: detailCss },
-        ...(item?.canonicalUrl ? [{ rel: "canonical", href: item.canonicalUrl }] : []),
-      ],
+      links: item?.canonicalUrl ? [{ rel: "canonical", href: item.canonicalUrl }] : [],
     };
   },
   errorComponent: PageError,
