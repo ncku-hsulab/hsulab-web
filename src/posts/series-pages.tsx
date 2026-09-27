@@ -79,11 +79,22 @@ export function SeriesPage({ series }: { series: Series }) {
     path(`${sections[post.kind]}/${encodeURIComponent(post.slug)}`);
   return (
     <PublicLayout current="blogs">
+      <header className="blog-head">
+        <div className="inner-meta">{t.posts.blogMeta}</div>
+        <h1>{t.nav.blogs}</h1>
+      </header>
+      <BlogTabs
+        base={path("/blogs")}
+        categories={series.categories}
+        active="series"
+        showSeries
+        hrefFor={(category) =>
+          category ? `${path("/blogs")}?category=${encodeURIComponent(category)}` : path("/blogs")
+        }
+      />
       <header className="series-hero">
-        <nav className="article-crumbs" aria-label={t.nav.blogs}>
-          <a href={path("/blogs")}>{t.nav.blogs}</a>
-          <span aria-hidden="true">/</span>
-          <a href={path("/blogs/series")}>{t.posts.series}</a>
+        <nav className="article-crumbs" aria-label={t.posts.series}>
+          <a href={path("/blogs/series")}>{t.posts.allSeries}</a>
         </nav>
         <p className="inner-meta">
           {t.posts.series} · {format(t.posts.count, { n: series.posts.length })}
@@ -102,7 +113,7 @@ export function SeriesPage({ series }: { series: Series }) {
           <li key={post.id}>
             <a
               href={postPath(post)}
-              className="series-part"
+              className="series-part reveal"
               lang={post.locale === "en" ? "en" : "zh-Hant"}
             >
               <span className="series-part__number">{String(post.number).padStart(2, "0")}</span>

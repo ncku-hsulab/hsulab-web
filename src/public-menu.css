@@ -218,9 +218,21 @@
     top: 11px;
     right: 18px;
   }
-  .public-menu__trigger {
+  /* Phones show only the pills: no label beside them, so no outer white shell. */
+  .public-menu__trigger,
+  .inner-header .public-menu__trigger {
     min-width: 0;
-    padding-left: 8px;
+    min-height: 0;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none !important;
+  }
+  .public-menu__toggle,
+  .inner-header .public-menu__toggle {
+    min-height: 42px;
+    padding: 0 14px 0 16px;
+    background: #e3e8d8;
   }
   .public-menu__label {
     display: none;
@@ -282,4 +294,19 @@
 .public-menu .language-switch a[aria-current="true"] {
   background: #171915;
   color: #f4f5ec;
+}
+
+/* After the base language-switch rules so the phone variant wins. */
+@media (max-width: 640px) {
+  .public-menu .language-switch,
+  .inner-header .public-menu .language-switch {
+    min-height: 42px;
+    padding: 3px;
+    border: 0;
+    background: #e3e8d8;
+    box-shadow: none;
+  }
+  .public-menu .language-switch a {
+    color: #3f4a3b;
+  }
 }

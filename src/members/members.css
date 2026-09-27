@@ -292,3 +292,61 @@
     transition: none;
   }
 }
+
+/* Avatar motion: lift on hover with a name tip; stacked faces spread apart. */
+.monogram {
+  position: relative;
+  transition:
+    transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    margin 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.3s ease;
+}
+.monogram[data-tip]:hover {
+  z-index: 2;
+  box-shadow:
+    0 0 0 2px #ecebe5,
+    0 0 0 4px #b5d64a;
+  transform: translateY(-3px) scale(1.12);
+}
+.monogram[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #171915;
+  color: #f4f5ec;
+  font:
+    500 12px/1.2 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 4px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+.monogram[data-tip]:hover::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.post-authors:hover .post-authors__faces .monogram + .monogram {
+  margin-left: 3px;
+}
+.person-card:hover .monogram,
+.profile-head .monogram--lg:hover {
+  transform: rotate(-4deg) scale(1.04);
+}
+@media (prefers-reduced-motion: reduce) {
+  .monogram,
+  .monogram[data-tip]::after {
+    transition: none;
+  }
+  .monogram[data-tip]:hover,
+  .person-card:hover .monogram {
+    transform: none;
+  }
+}

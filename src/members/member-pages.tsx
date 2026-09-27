@@ -18,9 +18,18 @@ export function initials(name: string) {
   return (words[0]![0]! + (words.length > 1 ? words.at(-1)![0]! : "")).toUpperCase();
 }
 
-export function Monogram({ name, size = "md" }: { name: string; size?: "sm" | "md" | "lg" }) {
+export function Monogram({
+  name,
+  size = "md",
+  tip,
+}: {
+  name: string;
+  size?: "sm" | "md" | "lg";
+  /** Shows the name in a small tooltip on hover (the name is also in the text nearby). */
+  tip?: string;
+}) {
   return (
-    <span className={`monogram monogram--${size}`} aria-hidden="true">
+    <span className={`monogram monogram--${size}`} aria-hidden="true" data-tip={tip}>
       {initials(name)}
     </span>
   );

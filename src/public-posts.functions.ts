@@ -458,8 +458,13 @@ export const getPublicSeries = createServerFn({ method: "GET" })
   .validator(z.object({ slug: z.string().min(1).max(80), locale: localeSchema }))
   .handler(async ({ data }) => {
     try {
-      const series = await readPublicSeries(data.slug, data.locale);
-      return series ? { state: "ready" as const, series } : { state: "not-found" as const };
+      const [series, categories] = await Promise.all([
+        readPublicSeries(data.slug, data.locale),
+        listBlogCategories(data.locale),
+      ]);
+      return series
+        ? { state: "ready" as const, series: { ...series, categories } }
+        : { state: "not-found" as const };
     } catch {
       console.error("Website public series read failed");
       return { state: "unavailable" as const };

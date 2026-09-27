@@ -1,9 +1,7 @@
-import { ArrowDown, ArrowUp, Check, Languages, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Check, Plus, X } from "lucide-react";
+import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
@@ -20,15 +18,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getPostOptions } from "../../post-taxonomy.functions";
-import { StatusBadge } from "../status-badge";
-import type { ContentStudio, PostAuthorDraft } from "./use-content-studio";
+import type { PostAuthorDraft } from "./use-content-studio";
 
 export type PostOptions = Extract<Awaited<ReturnType<typeof getPostOptions>>, { state: "ready" }>;
 
-const NONE = "__none__";
 const EXTERNAL = "__external__";
 export const localeNames = { zh: "中文", en: "English" } as const;
-const publicationTypes: Record<string, string> = {
+export const publicationTypes: Record<string, string> = {
   JOURNAL_ARTICLE: "期刊論文",
   CONFERENCE_PAPER: "會議論文",
   RESEARCH: "研究",
@@ -54,220 +50,7 @@ export function usePostOptions(enabled: boolean) {
   return { options, reload };
 }
 
-function Field({
-  label,
-  hint,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  hint?: ReactNode;
-  htmlFor?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={htmlFor} className="text-[13px]">
-        {label}
-      </Label>
-      {children}
-      {hint && <p className="text-xs text-pretty text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-/** Language, summary, category, series, tags, authors and related outputs of a post. */
-export function PostSettings({
-  studio,
-  options,
-  onManageTaxonomy,
-}: {
-  studio: ContentStudio;
-  options: PostOptions | null;
-  onManageTaxonomy?: () => void;
-}) {
-  const { item, fields, status, actions } = studio;
-  const post = fields.post;
-  const locked = status.busy || item?.status === "PUBLISHED";
-  const otherLocale = post.locale === "zh" ? "en" : "zh";
-  return (
-    <section className="grid gap-4 border-t border-border pt-5">
-      <h2 className="text-xs font-semibold tracking-wide text-muted-foreground">文章</h2>
-
-      <Field label="語言" htmlFor="post-locale">
-        <Select
-          value={post.locale}
-          disabled={locked}
-          onValueChange={(value) => fields.updatePost({ locale: value === "en" ? "en" : "zh" })}
-        >
-          <SelectTrigger id="post-locale" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="zh">中文</SelectItem>
-            <SelectItem value="en">English</SelectItem>
-          </SelectContent>
-        </Select>
-      </Field>
-      {item && (
-        <div className="grid gap-2 rounded-lg bg-muted/60 p-3 text-sm">
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Languages className="size-3.5" />
-            翻譯版本（共用網址代稱）
-          </span>
-          {item.translations.length ? (
-            item.translations.map((translation) => (
-              <button
-                key={translation.id}
-                type="button"
-                onClick={() => void actions.openItem(studio.kind, translation.id)}
-                className="flex min-h-10 items-center justify-between gap-2 rounded-md bg-card px-3 text-left hover:bg-accent"
-              >
-                <span>{localeNames[translation.locale]}版本</span>
-                <StatusBadge status={translation.status} />
-              </button>
-            ))
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={status.busy || status.dirty || status.sourceOpen}
-              title={status.dirty ? "請先等待變更儲存" : undefined}
-              onClick={() => void actions.translate()}
-            >
-              <Plus />
-              建立{localeNames[otherLocale]}版本
-            </Button>
-          )}
-        </div>
-      )}
-
-      <Field label="摘要" htmlFor="post-summary" hint="列表與分享預覽使用；留空時取正文開頭。">
-        <Textarea
-          id="post-summary"
-          value={post.summary}
-          maxLength={400}
-          rows={3}
-          disabled={locked}
-          onChange={(event) => fields.updatePost({ summary: event.target.value })}
-        />
-      </Field>
-
-      <Field
-        label="分類"
-        htmlFor="post-category"
-        hint={
-          onManageTaxonomy && (
-            <button
-              type="button"
-              className="underline underline-offset-2"
-              onClick={onManageTaxonomy}
-            >
-              管理分類與系列
-            </button>
-          )
-        }
-      >
-        <Select
-          value={post.categoryId ?? NONE}
-          disabled={locked || !options}
-          onValueChange={(value) =>
-            fields.updatePost({ categoryId: value === NONE ? null : value })
-          }
-        >
-          <SelectTrigger id="post-category" className="w-full">
-            <SelectValue placeholder="載入中…" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>未分類</SelectItem>
-            {options?.categories.map((category) => (
-              <SelectItem key={category.id} value={category.id}>
-                {category.nameZh}
-                {category.nameEn ? ` · ${category.nameEn}` : ""}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </Field>
-
-      <div className="grid grid-cols-[minmax(0,1fr)_5.5rem] gap-2">
-        <Field label="系列" htmlFor="post-series">
-          <Select
-            value={post.seriesId ?? NONE}
-            disabled={locked || !options}
-            onValueChange={(value) =>
-              fields.updatePost(
-                value === NONE
-                  ? { seriesId: null, seriesPosition: null }
-                  : { seriesId: value, seriesPosition: post.seriesPosition ?? 1 },
-              )
-            }
-          >
-            <SelectTrigger id="post-series" className="w-full">
-              <SelectValue placeholder="載入中…" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE}>不屬於系列</SelectItem>
-              {options?.series.map((series) => (
-                <SelectItem key={series.id} value={series.id}>
-                  {series.titleZh}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <Field label="第幾篇" htmlFor="post-series-position">
-          <Input
-            id="post-series-position"
-            type="number"
-            min={1}
-            max={999}
-            inputMode="numeric"
-            value={post.seriesPosition ?? ""}
-            disabled={locked || !post.seriesId}
-            onChange={(event) => {
-              const value = Number.parseInt(event.target.value, 10);
-              fields.updatePost({
-                seriesPosition: Number.isFinite(value) && value > 0 ? Math.min(value, 999) : null,
-              });
-            }}
-          />
-        </Field>
-      </div>
-
-      <Field label="標籤" htmlFor="post-tags" hint="按 Enter 或逗號加入，最多 12 個。">
-        <TagInput
-          id="post-tags"
-          tags={post.tags}
-          disabled={locked}
-          onChange={(tags) => fields.updatePost({ tags })}
-        />
-      </Field>
-
-      <Field label="作者" hint="依署名順序排列；可選實驗室成員或外部作者。">
-        <AuthorEditor
-          authors={post.authors}
-          members={options?.members ?? []}
-          disabled={locked}
-          onChange={(authors) => fields.updatePost({ authors })}
-          fallbackNames={item?.authors ?? []}
-        />
-      </Field>
-
-      <Field label="相關專案與成果" hint="文章會出現在這些成果的公開頁面上。">
-        <PublicationPicker
-          selected={post.publicationIds}
-          publications={options?.publications ?? []}
-          disabled={locked}
-          onChange={(publicationIds) => fields.updatePost({ publicationIds })}
-        />
-      </Field>
-    </section>
-  );
-}
-
-function TagInput({
+export function TagInput({
   id,
   tags,
   disabled,
@@ -329,7 +112,7 @@ function TagInput({
   );
 }
 
-function AuthorEditor({
+export function AuthorEditor({
   authors,
   members,
   disabled,
@@ -470,7 +253,7 @@ function AuthorEditor({
   );
 }
 
-function PublicationPicker({
+export function PublicationPicker({
   selected,
   publications,
   disabled,

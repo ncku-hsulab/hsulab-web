@@ -1,11 +1,9 @@
 import {
   ArrowLeft,
-  ArrowUpRight,
   Check,
   CircleAlert,
   Cloud,
   Eye,
-  History,
   Loader2,
   PanelRightClose,
   PanelRightOpen,
@@ -17,17 +15,6 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sheet,
   SheetContent,
@@ -48,22 +35,11 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { Notice } from "../shell/page";
 import { useFocusMode } from "../shell/workspace-shell";
 import { StatusBadge } from "../status-badge";
-import { kindNames, kindPaths, type ContentStudio, type SaveState } from "./use-content-studio";
-import { formatTaipei } from "../format-date";
-import { localeNames, PostSettings, usePostOptions, type PostOptions } from "./post-settings";
+import { kindNames, type ContentStudio, type SaveState } from "./use-content-studio";
+import { localeNames, usePostOptions } from "./post-settings";
+import { LanguageTabs, publicPath, SettingsNavigator } from "./settings-navigator";
 import { TaxonomyManager } from "./taxonomy-manager";
 
-/** Public URL of a post, page or draft, including the language prefix. */
-function publicPath(kind: ContentStudio["kind"], slug: string, locale: "zh" | "en") {
-  return `/${kind === "page" ? "zh" : locale}/${kindPaths[kind]}/${slug}`;
-}
-
-const actionNames: Record<string, string> = {
-  create: "建立草稿",
-  update: "儲存變更",
-  publish: "發布",
-  unpublish: "下架",
-};
 const panelKey = "hsulab.workspace.editor-panel";
 const formId = "content-editor-form";
 
@@ -100,10 +76,11 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   }
 
   const settings = (
-    <EditorSettings
+    <SettingsNavigator
       studio={studio}
-      postOptions={isPost ? postOptions.options : null}
+      options={isPost ? postOptions.options : null}
       onManageTaxonomy={() => setTaxonomyOpen(true)}
+      formId={formId}
     />
   );
   const openSettings = () => (desktop ? setPanelOpen(true) : setSheetOpen(true));
@@ -224,6 +201,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 已發布的內容須先下架才能編輯；下架後公開頁會立即停止顯示。
               </Notice>
             )}
+            <LanguageTabs studio={studio} />
             <label className="block">
               <span className="sr-only">{kindNames[kind]}標題</span>
               <textarea
@@ -516,195 +494,6 @@ function PropertyRow({ label, children }: { label: string; children: ReactNode }
     <div className="grid min-h-8 grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-3">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="m-0 min-w-0">{children}</dd>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  htmlFor,
-  hint,
-  children,
-}: {
-  label: string;
-  htmlFor?: string;
-  hint?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={htmlFor} className="text-[13px]">
-        {label}
-      </Label>
-      {children}
-      {hint && <p className="text-xs text-pretty text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-function EditorSettings({
-  studio,
-  postOptions,
-  onManageTaxonomy,
-}: {
-  studio: ContentStudio;
-  postOptions: PostOptions | null;
-  onManageTaxonomy: () => void;
-}) {
-  const { kind, item, fields, status } = studio;
-  const locked = status.busy || item?.status === "PUBLISHED";
-  const slugValid = !fields.slug || /^[a-z0-9]+(-[a-z0-9]+)*$/.test(fields.slug);
-  return (
-    <div className="grid gap-6">
-      <section className="grid gap-4">
-        <h2 className="text-xs font-semibold tracking-wide text-muted-foreground">發布</h2>
-        <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2.5 text-sm">
-          <span className="text-muted-foreground">狀態</span>
-          <StatusBadge status={item?.status ?? "DRAFT"} />
-        </div>
-        <Field
-          label="網址代稱"
-          htmlFor="content-slug"
-          hint={
-            slugValid ? (
-              <>
-                只能使用小寫英文、數字與連字號。
-                <span className="mt-0.5 block font-mono">
-                  {publicPath(kind, fields.slug || "…", fields.post.locale)}
-                </span>
-              </>
-            ) : (
-              <span className="text-destructive">
-                格式不符：請用小寫英文、數字，以單一連字號分隔。
-              </span>
-            )
-          }
-        >
-          <Input
-            id="content-slug"
-            form={formId}
-            value={fields.slug}
-            onChange={(event) => {
-              fields.setSlug(event.target.value);
-              studio.clearNotice();
-            }}
-            placeholder={
-              kind === "page" ? "about-us" : kind === "news" ? "lab-update" : "article-title"
-            }
-            required
-            maxLength={80}
-            pattern="[a-z0-9]+(-[a-z0-9]+)*"
-            disabled={locked}
-            aria-invalid={!slugValid}
-            className="font-mono text-sm"
-          />
-        </Field>
-        {item?.status === "PUBLISHED" && (
-          <Button variant="outline" asChild className="justify-between">
-            <a
-              href={publicPath(item.kind, item.slug, item.locale ?? "zh")}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              查看公開頁面
-              <ArrowUpRight />
-            </a>
-          </Button>
-        )}
-      </section>
-
-      {kind !== "page" && (
-        <PostSettings studio={studio} options={postOptions} onManageTaxonomy={onManageTaxonomy} />
-      )}
-
-      {kind === "page" && (
-        <section className="grid gap-4 border-t border-border pt-5">
-          <h2 className="text-xs font-semibold tracking-wide text-muted-foreground">頁面</h2>
-          <Field
-            label="閱讀權限"
-            htmlFor="content-page-visibility"
-            hint="內部頁限已登入且綁定成員的帳號，不會出現在公開搜尋與 sitemap。"
-          >
-            <Select
-              value={fields.visibility}
-              disabled={locked}
-              onValueChange={(value) =>
-                fields.setVisibility(value === "INTERNAL" ? "INTERNAL" : "PUBLIC")
-              }
-            >
-              <SelectTrigger id="content-page-visibility" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PUBLIC">公開</SelectItem>
-                <SelectItem value="INTERNAL">內部成員</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="導覽名稱" htmlFor="content-nav-label">
-            <Input
-              id="content-nav-label"
-              form={formId}
-              value={fields.navigationLabel}
-              maxLength={60}
-              placeholder="預設使用頁面標題"
-              disabled={locked}
-              onChange={(event) => fields.setNavigationLabel(event.target.value)}
-            />
-          </Field>
-          <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm">
-            <span>顯示於{fields.visibility === "PUBLIC" ? "公開導覽" : "管理首頁"}</span>
-            <Switch
-              checked={fields.showInNavigation}
-              disabled={locked}
-              onCheckedChange={(checked) => fields.setShowInNavigation(checked)}
-            />
-          </label>
-        </section>
-      )}
-
-      {item && (
-        <section className="border-t border-border pt-5">
-          <Collapsible>
-            <CollapsibleTrigger className="group flex w-full items-center justify-between text-xs font-semibold tracking-wide text-muted-foreground hover:text-foreground">
-              <span className="flex items-center gap-1.5">
-                <History className="size-3.5" />
-                操作紀錄（{item.history.length}）
-              </span>
-              <span className="text-[11px] font-normal group-data-[state=open]:hidden">展開</span>
-              <span className="hidden text-[11px] font-normal group-data-[state=open]:inline">
-                收合
-              </span>
-            </CollapsibleTrigger>
-            <CollapsibleContent>
-              <p className="mt-2 text-xs text-muted-foreground">
-                開啟編輯器時載入的最近紀錄，僅供查閱，不能從此還原舊版本。
-              </p>
-              <ol className="mt-3 grid gap-3 border-l border-border pl-4">
-                {item.history.map((event) => (
-                  <li key={event.id} className="relative text-[13px]">
-                    <span className="absolute top-1.5 -left-[20.5px] size-2 rounded-full border-2 border-card bg-primary/60" />
-                    <strong className="font-medium">
-                      {actionNames[event.action] ?? event.action}
-                    </strong>
-                    <span className="text-muted-foreground">
-                      {" "}
-                      · 版本 {event.version} · {event.actor}
-                    </span>
-                    <time
-                      dateTime={event.createdAt}
-                      className="block text-xs text-muted-foreground"
-                    >
-                      {formatTaipei(event.createdAt)}
-                      （台灣時間）
-                    </time>
-                  </li>
-                ))}
-              </ol>
-            </CollapsibleContent>
-          </Collapsible>
-        </section>
-      )}
     </div>
   );
 }

@@ -6,7 +6,8 @@ import { bodyParagraphs } from "../public-detail.functions";
 import type { getPublicPost, getPublicPosts } from "../public-posts.functions";
 import { PublicLayout } from "../public-layout";
 import { BlogTabs } from "./blog-tabs";
-import { FloatingOutline, ReadingProgress, SideOutline } from "./outline";
+import { FloatingFilter } from "./floating-filter";
+import { FloatingOutline, ReadingProgress } from "./outline";
 
 type Kind = "blog" | "news";
 type Listing = Extract<Awaited<ReturnType<typeof getPublicPosts>>, { state: "ready" }>;
@@ -39,7 +40,12 @@ function Authors({ authors, compact = false }: { authors: Post["authors"]; compa
     <span className={compact ? "post-authors post-authors--compact" : "post-authors"}>
       <span className="post-authors__faces" aria-hidden="true">
         {authors.slice(0, 3).map((author, index) => (
-          <Monogram key={`${author.name}-${index}`} name={author.name} size="sm" />
+          <Monogram
+            key={`${author.name}-${index}`}
+            name={author.name}
+            size="sm"
+            tip={author.name}
+          />
         ))}
       </span>
       <span className="post-authors__names">
@@ -165,6 +171,17 @@ export function PostListPage({
               <span>{format(t.posts.count, { n: ready?.total ?? 0 })}</span>
               <a href={listHref(base, { category: filters.category })}>{t.posts.clearFilters}</a>
             </p>
+          )}
+          {ready && (
+            <FloatingFilter
+              base={base}
+              categories={ready.categories}
+              current={{ category: filters.category, tag: filters.tag }}
+              query={filters.q}
+              total={ready.total}
+              seriesHref={kind === "blog" && ready.series.length ? path("/blogs/series") : null}
+              hrefFor={(next) => listHref(base, next)}
+            />
           )}
           {items.length === 0 ? (
             <output className="inner-empty">
@@ -371,9 +388,6 @@ export function PostDetailPage({ kind, post }: { kind: Kind; post: Post }) {
               </SideSection>
             )}
           </div>
-          <aside className="article-aside">
-            <SideOutline outline={post.outline} />
-          </aside>
         </div>
       </article>
       <FloatingOutline outline={post.outline} />
