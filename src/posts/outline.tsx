@@ -108,15 +108,18 @@ export function FloatingOutline({ outline }: { outline: OutlineEntry[] }) {
         {!open && (
           <motion.button
             type="button"
+            layout
             layoutId={surface}
             layoutCrossfade={false}
             className="floating-outline__pill"
-            style={{ borderRadius: 999 }}
+            // The real radius (half of 52px): morphing from a clamped 999px looks round until the end.
+            style={{ borderRadius: 26 }}
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
           >
             <motion.span layout="position" className="floating-outline__pill-inner">
-              {/* Fixed-width pill; only the text inside slides, so nothing overflows mid-change. */}
+              {/* The pill resizes with its text; the old text leaves out of flow so the new
+                  one sets the width, and both are scale-corrected while the pill animates. */}
               <span className="floating-outline__progress" aria-hidden="true">
                 <AnimatePresence mode="popLayout" initial={false} custom={direction}>
                   <motion.span
@@ -136,6 +139,7 @@ export function FloatingOutline({ outline }: { outline: OutlineEntry[] }) {
                 <AnimatePresence mode="popLayout" initial={false} custom={direction}>
                   <motion.span
                     key={current.id}
+                    layout="position"
                     custom={direction}
                     initial={{ y: direction * 18, opacity: 0 }}
                     animate={{ y: 0, opacity: 1 }}

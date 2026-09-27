@@ -13,6 +13,7 @@ import { getPublicAuthStatus } from "./public-auth.functions";
 import { getPublicPageLinks } from "./page-navigation.functions";
 import { useI18n } from "./i18n/use-i18n";
 import { LanguageSwitch } from "./language-switch";
+import { useMediaQuery } from "./hooks/use-media-query";
 import "./public-menu.css";
 
 export const publicSections = [
@@ -28,12 +29,14 @@ const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 
 const surface = "public-menu-surface";
 const title = "public-menu-title";
 const toggle = "public-menu-toggle";
-const closedShadow = "0 4px 18px #101a1012";
-const openShadow = "0 24px 90px #0b160e33";
 
 export function PublicMenu({ current }: { current?: (typeof publicSections)[number]["current"] }) {
   const { t, path } = useI18n();
   const [open, setOpen] = useState(false);
+  // Radii are half of the rendered heights, so the morph starts from the true shape.
+  const phone = useMediaQuery("(max-width: 640px)");
+  const capsuleRadius = phone ? 22 : 29;
+  const toggleRadius = phone ? 22 : 20;
   const [signedIn, setSignedIn] = useState(false);
   const [pages, setPages] = useState<Awaited<ReturnType<typeof getPublicPageLinks>>>([]);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -81,7 +84,11 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
       <motion.span layoutId={title} className="public-menu__label">
         <motion.span layout="position">{t.nav.explore}</motion.span>
       </motion.span>
-      <motion.span layoutId={toggle} className="public-menu__toggle" style={{ borderRadius: 24 }}>
+      <motion.span
+        layoutId={toggle}
+        className="public-menu__toggle"
+        style={{ borderRadius: toggleRadius }}
+      >
         <motion.span layout="position" className="public-menu__toggle-text">
           {t.nav.menu} <i aria-hidden="true">☰</i>
         </motion.span>
@@ -105,7 +112,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
               layoutId={surface}
               layoutCrossfade={false}
               className="public-menu__trigger"
-              style={{ borderRadius: 28, boxShadow: closedShadow }}
+              style={{ borderRadius: capsuleRadius }}
               aria-haspopup="dialog"
               aria-expanded={false}
               onClick={() => setOpen(true)}
@@ -142,8 +149,6 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                     layoutCrossfade={false}
                     className="public-menu__dialog"
                     style={{ borderRadius: 32 }}
-                    initial={{ boxShadow: closedShadow }}
-                    animate={{ boxShadow: openShadow }}
                   >
                     {/* layout keeps the content at its final size while the surface grows. */}
                     <motion.div layout className="public-menu__inner">
@@ -157,7 +162,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                           <motion.button
                             layoutId={toggle}
                             type="button"
-                            style={{ borderRadius: 24 }}
+                            style={{ borderRadius: 20 }}
                           >
                             <motion.span
                               layout="position"

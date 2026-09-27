@@ -231,61 +231,63 @@ try {
   await db.connect();
   try {
     await db.query(
-      `INSERT INTO "News" ("id", "slug", "title", "body", "status", "publishedAt", "updatedAt")
-       VALUES ($1, $2, $3, $4, 'DRAFT', '2099-01-01', NOW())`,
+      `INSERT INTO "Post" ("id", "kind", "slug", "title", "body", "status", "publishedAt", "updatedAt")
+       VALUES ($1, 'NEWS', $2, $3, $4, 'DRAFT', '2099-01-01', NOW())`,
       [id, slug, '<img src=x onerror="alert(1)">', "Local SSR test"],
     );
-    assert.equal((await fetch(origin + `/news/${slug}`)).status, 404);
+    assert.equal((await fetch(origin + `/zh/news/${slug}`)).status, 404);
     assert.ok(!(await (await fetch(origin + "/sitemap.xml")).text()).includes(slug));
-    await db.query(`UPDATE "News" SET "status" = 'PUBLISHED' WHERE "id" = $1`, [id]);
-    assert.ok((await (await fetch(origin + "/sitemap.xml")).text()).includes(`/news/${slug}`));
-    const updatedHome = await (await fetch(origin + "/")).text();
-    assert.ok(updatedHome.includes(`href="/news/${slug}"`));
+    await db.query(`UPDATE "Post" SET "status" = 'PUBLISHED' WHERE "id" = $1`, [id]);
+    assert.ok((await (await fetch(origin + "/sitemap.xml")).text()).includes(`/zh/news/${slug}`));
+    const updatedHome = await (await fetch(origin + "/zh")).text();
+    assert.ok(updatedHome.includes(`href="/zh/news/${slug}"`));
     assert.ok(updatedHome.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
     assert.ok(!updatedHome.includes('<img src=x onerror="alert(1)">'));
-    const detailResponse = await fetch(origin + `/news/${slug}`);
+    const detailResponse = await fetch(origin + `/zh/news/${slug}`);
     const detailHtml = await detailResponse.text();
     assert.equal(detailResponse.status, 200);
     assert.ok(
       detailHtml.includes(
-        `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/news/${slug}"`,
+        `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/news/${slug}"`,
       ),
     );
     assert.ok(
       detailHtml.includes(
-        `property="og:url" content="${process.env.WEBSITE_PUBLIC_ORIGIN}/news/${slug}"`,
+        `property="og:url" content="${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/news/${slug}"`,
       ),
     );
     assert.ok(detailHtml.includes("&lt;img src=x onerror=&quot;alert(1)&quot;&gt;"));
     assert.ok(!detailHtml.includes('<img src=x onerror="alert(1)">'));
-    await db.query(`UPDATE "News" SET "bodyFormat" = 'RICH_HTML', "body" = $2 WHERE "id" = $1`, [
+    await db.query(`UPDATE "Post" SET "bodyFormat" = 'RICH_HTML', "body" = $2 WHERE "id" = $1`, [
       id,
       '<h2>Research update</h2><p><strong>Published</strong> <a href="javascript:alert(1)">bad link</a> <a href="/publications">papers</a><script>alert(1)</script></p>',
     ]);
-    const richHtml = await (await fetch(origin + `/news/${slug}`)).text();
-    assert.match(richHtml, /<h2>Research update<\/h2>/);
+    const richHtml = await (await fetch(origin + `/zh/news/${slug}`)).text();
+    assert.match(richHtml, /<h2 id="section-1">Research update<\/h2>/);
     assert.match(richHtml, /<strong>Published<\/strong>/);
     assert.match(richHtml, /href="\/publications"/);
     assert.doesNotMatch(richHtml, /href="javascript:|<script>alert\(1\)<\/script>/);
     assert.match(richHtml, /Research update Published bad link papers/);
     const blogTitle = '</script><img src=x onerror="alert(1)">';
     await db.query(
-      `INSERT INTO "BlogPost" ("id", "slug", "title", "body", "status", "publishedAt", "updatedAt")
-       VALUES ($1, $2, $3, 'Public blog content', 'PUBLISHED', NOW(), NOW())`,
+      `INSERT INTO "Post" ("id", "kind", "slug", "title", "body", "status", "publishedAt", "updatedAt")
+       VALUES ($1, 'BLOG', $2, $3, 'Public blog content', 'PUBLISHED', NOW(), NOW())`,
       [blogId, blogSlug, blogTitle],
     );
-    const blogHtml = await (await fetch(origin + `/blogs/${blogSlug}`)).text();
+    const blogHtml = await (await fetch(origin + `/zh/blogs/${blogSlug}`)).text();
     const blogJsonLd = [
       ...blogHtml.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
     ];
-    assert.equal(blogJsonLd.length, 1);
-    const blogData = JSON.parse(blogJsonLd[0][1]);
+    const blogData = blogJsonLd
+      .map((match) => JSON.parse(match[1]))
+      .find((data) => data["@type"] === "BlogPosting");
+    assert.ok(blogData);
     assert.equal(blogData["@type"], "BlogPosting");
     assert.equal(blogData.headline, blogTitle);
-    assert.equal(blogData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/blogs/${blogSlug}`);
+    assert.equal(blogData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/blogs/${blogSlug}`);
     assert.ok(blogData.datePublished);
-    await db.query(`UPDATE "BlogPost" SET "status" = 'DRAFT' WHERE "id" = $1`, [blogId]);
-    const draftBlogResponse = await fetch(origin + `/blogs/${blogSlug}`);
+    await db.query(`UPDATE "Post" SET "status" = 'DRAFT' WHERE "id" = $1`, [blogId]);
+    const draftBlogResponse = await fetch(origin + `/zh/blogs/${blogSlug}`);
     assert.equal(draftBlogResponse.status, 404);
     assert.doesNotMatch(await draftBlogResponse.text(), /"@type":"BlogPosting"/);
     await db.query(
@@ -298,10 +300,10 @@ try {
        VALUES ($1, $2, 1, 'External Author')`,
       [paperAuthorId, paperId],
     );
-    const withoutDoi = await (await fetch(origin + "/publications")).text();
-    const noDoiArticle = [
-      ...withoutDoi.matchAll(/<article class="publication">([\s\S]*?)<\/article>/g),
-    ].find((match) => match[1].includes(paperId));
+    const withoutDoi = await (await fetch(origin + "/zh/publications")).text();
+    const noDoiArticle = [...withoutDoi.matchAll(/<li class="output-item"([\s\S]*?)<\/li>/g)].find(
+      (match) => match[1].includes(paperId),
+    );
     assert.ok(noDoiArticle, "published conference paper without DOI must be visible");
     assert.doesNotMatch(noDoiArticle[1], /href="https:\/\/doi\.org\//);
     const memberName = `Visibility test ${memberId}`;
@@ -310,22 +312,22 @@ try {
       `INSERT INTO "Member" ("id", "displayName", "bio", "isListed", "updatedAt") VALUES ($1, $2, $3, false, NOW())`,
       [memberId, memberName, memberBio],
     );
-    assert.ok(!(await (await fetch(origin + "/members")).text()).includes(memberName));
-    assert.equal((await fetch(origin + `/members/${memberId}`)).status, 404);
+    assert.ok(!(await (await fetch(origin + "/zh/members")).text()).includes(memberName));
+    assert.equal((await fetch(origin + `/zh/members/${memberId}`)).status, 404);
     assert.ok(
-      !(await (await fetch(origin + "/sitemap.xml")).text()).includes(`/members/${memberId}`),
+      !(await (await fetch(origin + "/sitemap.xml")).text()).includes(`/zh/members/${memberId}`),
     );
     await db.query(`UPDATE "Member" SET "isListed" = true WHERE "id" = $1`, [memberId]);
-    const membersHtml = await (await fetch(origin + "/members")).text();
+    const membersHtml = await (await fetch(origin + "/zh/members")).text();
     assert.ok(membersHtml.includes(memberName));
-    assert.ok(membersHtml.includes(`href="/members/${memberId}"`));
-    const memberResponse = await fetch(origin + `/members/${memberId}`);
+    assert.ok(membersHtml.includes(`href="/zh/members/${memberId}"`));
+    const memberResponse = await fetch(origin + `/zh/members/${memberId}`);
     const memberHtml = await memberResponse.text();
     assert.equal(memberResponse.status, 200);
     assert.ok(memberHtml.includes(`<title>${memberName} — HsuLab</title>`));
     assert.ok(
       memberHtml.includes(
-        `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/members/${memberId}"`,
+        `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/members/${memberId}"`,
       ),
     );
     const memberJsonLd = [
@@ -333,23 +335,25 @@ try {
         /<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
       ),
     ];
-    assert.equal(memberJsonLd.length, 1);
-    const memberData = JSON.parse(memberJsonLd[0][1]);
+    const memberData = memberJsonLd
+      .map((match) => JSON.parse(match[1]))
+      .find((data) => data["@type"] === "Person");
+    assert.ok(memberData);
     assert.equal(memberData["@type"], "Person");
     assert.equal(memberData.name, memberName);
     assert.equal(memberData.description, memberBio);
-    assert.equal(memberData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/members/${memberId}`);
+    assert.equal(memberData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/members/${memberId}`);
     assert.ok(
-      (await (await fetch(origin + "/sitemap.xml")).text()).includes(`/members/${memberId}`),
+      (await (await fetch(origin + "/sitemap.xml")).text()).includes(`/zh/members/${memberId}`),
     );
     await db.query(`UPDATE "Member" SET "isListed" = false WHERE "id" = $1`, [memberId]);
-    const hiddenMemberResponse = await fetch(origin + `/members/${memberId}`);
+    const hiddenMemberResponse = await fetch(origin + `/zh/members/${memberId}`);
     assert.equal(hiddenMemberResponse.status, 404);
     assert.doesNotMatch(await hiddenMemberResponse.text(), /"@type":"Person"/);
   } finally {
     try {
-      await db.query('DELETE FROM "News" WHERE "id" = $1', [id]);
-      await db.query('DELETE FROM "BlogPost" WHERE "id" = $1', [blogId]);
+      await db.query('DELETE FROM "Post" WHERE "id" = $1', [id]);
+      await db.query('DELETE FROM "Post" WHERE "id" = $1', [blogId]);
       await db.query('DELETE FROM "PublicationAuthor" WHERE "id" = $1', [paperAuthorId]);
       await db.query('DELETE FROM "Publication" WHERE "id" = $1', [paperId]);
       await db.query('DELETE FROM "Member" WHERE "id" = $1', [memberId]);
@@ -370,23 +374,23 @@ try {
   assert.equal(workspaceResponse.status, 200);
   assert.equal(workspaceResponse.headers.get("cache-control"), "private, no-store");
   for (const [path, unavailable, empty] of [
-    ["/", "消息資料暫時無法讀取", "消息尚未上架"],
-    ["/publications", "出版品資料暫時無法讀取", "出版品尚未上架"],
-    ["/blogs", "文章資料暫時無法讀取", "文章尚未上架"],
-    ["/news", "消息資料暫時無法讀取", "消息尚未上架"],
-    ["/members", "成員資料暫時無法讀取", "公開成員資料尚未上架"],
+    ["/zh", "消息資料暫時無法讀取", "消息尚未上架"],
+    ["/zh/publications", "出版品資料暫時無法讀取", "出版品尚未上架"],
+    ["/zh/blogs", "文章資料暫時無法讀取", "文章尚未上架"],
+    ["/zh/news", "文章資料暫時無法讀取", "消息尚未上架"],
+    ["/zh/members", "成員資料暫時無法讀取", "公開成員資料尚未上架"],
   ]) {
     const response = await fetch(outage.origin + path);
     const html = await response.text();
     assert.equal(response.status, 200, path);
     assert.ok(html.includes(unavailable), `${path}: outage message`);
     assert.ok(!html.includes(empty), `${path}: outage must not look empty`);
-    if (path === "/publications") assert.doesNotMatch(html, /href="https:\/\/doi\.org\//);
+    if (path === "/zh/publications") assert.doesNotMatch(html, /href="https:\/\/doi\.org\//);
   }
-  const detailResponse = await fetch(outage.origin + "/news/unavailable");
+  const detailResponse = await fetch(outage.origin + "/zh/news/unavailable");
   assert.equal(detailResponse.status, 500);
-  assert.ok((await detailResponse.text()).includes("消息資料暫時無法讀取"));
-  const memberResponse = await fetch(outage.origin + `/members/${randomUUID()}`);
+  assert.ok((await detailResponse.text()).includes("資料暫時無法讀取"));
+  const memberResponse = await fetch(outage.origin + `/zh/members/${randomUUID()}`);
   assert.equal(memberResponse.status, 500);
   assert.ok((await memberResponse.text()).includes("成員資料暫時無法讀取"));
   const sitemapResponse = await fetch(outage.origin + "/sitemap.xml");

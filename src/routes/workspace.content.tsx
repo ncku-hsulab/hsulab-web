@@ -1,4 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { getAdminContent } from "../content-admin.functions";
 import { getPublicAuthStatus } from "../public-auth.functions";
 import { requireWorkspaceAccess } from "../workspace-access";
@@ -9,10 +10,15 @@ import { useContentStudio, type ContentKind } from "../workspace/content/use-con
 export const Route = createFileRoute("/workspace/content")({
   beforeLoad: ({ location }) => requireWorkspaceAccess(location.href, "admin"),
   // Blog is the default; leaving it out of the URL avoids a normalising redirect.
-  validateSearch: (search: Record<string, unknown>): { kind?: ContentKind } =>
-    search.kind === "news" || search.kind === "page" || search.kind === "blog"
+  // `id` opens that item straight away (edit shortcuts on public pages link here).
+  validateSearch: (search: Record<string, unknown>): { kind?: ContentKind; id?: string } => ({
+    ...(search.kind === "news" || search.kind === "page" || search.kind === "blog"
       ? { kind: search.kind }
-      : {},
+      : {}),
+    ...(typeof search.id === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(search.id)
+      ? { id: search.id }
+      : {}),
+  }),
   loaderDeps: ({ search }) => ({ kind: search.kind ?? "blog" }),
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "內容出版 — HsuLab 網站管理" }] }),
@@ -33,13 +39,20 @@ export const Route = createFileRoute("/workspace/content")({
 });
 
 function ContentRoute() {
-  const kind = Route.useSearch().kind ?? "blog";
-  return <ContentStudioPage key={kind} kind={kind} />;
+  const search = Route.useSearch();
+  const kind = search.kind ?? "blog";
+  return <ContentStudioPage key={kind} kind={kind} openId={search.id} />;
 }
 
-function ContentStudioPage({ kind }: { kind: ContentKind }) {
+function ContentStudioPage({ kind, openId }: { kind: ContentKind; openId?: string }) {
   const { result } = Route.useLoaderData();
   const studio = useContentStudio(kind, result);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!openId || opened.current) return;
+    opened.current = true;
+    void studio.actions.openItem(kind, openId);
+  }, [openId, kind, studio.actions]);
   return studio.mode === "list" ? (
     <ContentList studio={studio} />
   ) : (

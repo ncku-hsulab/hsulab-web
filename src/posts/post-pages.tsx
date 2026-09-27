@@ -4,6 +4,7 @@ import { localeLabel, type SiteLocale } from "../i18n/locales";
 import { Monogram } from "../members/member-pages";
 import { bodyParagraphs } from "../public-detail.functions";
 import type { getPublicPost, getPublicPosts } from "../public-posts.functions";
+import { getPublicAuthStatus } from "../public-auth.functions";
 import { PublicLayout } from "../public-layout";
 import { BlogTabs } from "./blog-tabs";
 import { FloatingFilter } from "./floating-filter";
@@ -62,6 +63,38 @@ function Authors({ authors, compact = false }: { authors: Post["authors"]; compa
         ))}
       </span>
     </span>
+  );
+}
+
+/** For administrators only: a shortcut into the workspace editor for this post. */
+function EditShortcut({ kind, id }: { kind: Kind; id: string }) {
+  const { t } = useI18n();
+  const [allowed, setAllowed] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void getPublicAuthStatus()
+      .then((status) => {
+        if (active) setAllowed(status.canEditContent);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (!allowed) return null;
+  return (
+    <a
+      className="edit-shortcut"
+      href={`/workspace/content?kind=${kind}&id=${encodeURIComponent(id)}`}
+    >
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path
+          d="M4 13.5V16h2.5l7.4-7.4-2.5-2.5L4 13.5Zm11.8-6.8a.7.7 0 0 0 0-1l-1.5-1.5a.7.7 0 0 0-1 0l-1.2 1.2 2.5 2.5 1.2-1.2Z"
+          fill="currentColor"
+        />
+      </svg>
+      {t.posts.edit}
+    </a>
   );
 }
 
@@ -250,17 +283,20 @@ export function PostDetailPage({ kind, post }: { kind: Kind; post: Post }) {
       <ReadingProgress target=".article" />
       <article className="article">
         <header className="article-head">
-          <nav className="article-crumbs" aria-label={section}>
-            <a href={base}>{section}</a>
-            {post.category && (
-              <>
-                <span aria-hidden="true">/</span>
-                <a href={`${base}?category=${encodeURIComponent(post.category.slug)}`}>
-                  {post.category.name}
-                </a>
-              </>
-            )}
-          </nav>
+          <div className="article-head__top">
+            <nav className="article-crumbs" aria-label={section}>
+              <a href={base}>{section}</a>
+              {post.category && (
+                <>
+                  <span aria-hidden="true">/</span>
+                  <a href={`${base}?category=${encodeURIComponent(post.category.slug)}`}>
+                    {post.category.name}
+                  </a>
+                </>
+              )}
+            </nav>
+            <EditShortcut kind={kind} id={post.id} />
+          </div>
           <div lang={htmlLang(post.locale)}>
             <h1>{post.title}</h1>
             {post.summary && <p className="article-head__lede">{post.summary}</p>}

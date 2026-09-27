@@ -257,6 +257,7 @@ export const readPublicPost = createServerOnlyFn(
     }
     return {
       origin,
+      id: chosen.id,
       slug: post.slug,
       locale: toLocale(post.locale),
       availableLocales: versions.map((entry) => toLocale(entry.locale)),

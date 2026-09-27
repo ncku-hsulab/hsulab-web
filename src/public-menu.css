@@ -141,6 +141,8 @@
   border-radius: 32px;
   background: #fbfcf5;
   color: #171915;
+  /* Present from the first frame of the morph, so it never pops in at the end. */
+  box-shadow: 0 24px 90px #0b160e33;
   font:
     500 14px/1.5 "DM Sans",
     "Noto Sans TC",

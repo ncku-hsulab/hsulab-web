@@ -47,7 +47,8 @@ export function FloatingFilter({
             layoutId={surface}
             layoutCrossfade={false}
             className="floating-filter__pill"
-            style={{ borderRadius: 999 }}
+            // The real radius (half of 52px): morphing from a clamped 999px looks round until the end.
+            style={{ borderRadius: 26 }}
             aria-haspopup="dialog"
             onClick={() => setOpen(true)}
           >
