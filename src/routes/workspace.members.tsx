@@ -17,6 +17,7 @@ import { getPublicAuthStatus } from "../public-auth.functions";
 import { ContentEditor } from "../content-editor";
 import { requireWorkspaceAccess } from "../workspace-access";
 import {
+  CreateFab,
   EmptyState,
   ErrorState,
   Notice,
@@ -117,13 +118,13 @@ function MemberList({ admin }: { admin: MemberAdmin }) {
   const items = listing.state === "ready" ? listing.items : [];
   const filtered = Boolean(filters.applied.query) || filters.applied.visibility !== "all";
   return (
-    <Page>
+    <Page className="max-lg:pb-24">
       <PageHeader
         eyebrow="系統"
         title="成員與帳號"
         description="成員檔案可以先建立，之後再綁定單一入口帳號。隱藏名錄不會刪除既有論文的作者署名。"
         actions={
-          <Button onClick={() => void actions.create()} disabled={busy}>
+          <Button className="max-lg:hidden" onClick={() => void actions.create()} disabled={busy}>
             <Plus />
             新增成員
           </Button>
@@ -134,9 +135,9 @@ function MemberList({ admin }: { admin: MemberAdmin }) {
           {error}
         </Notice>
       )}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur sm:gap-3 sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10">
         <form
-          className="relative flex-1 sm:max-w-sm"
+          className="relative min-w-0 flex-1 sm:max-w-sm"
           onSubmit={(event) => {
             event.preventDefault();
             void actions.loadFirst({ query: filters.query, visibility: filters.visibility });
@@ -145,7 +146,7 @@ function MemberList({ admin }: { admin: MemberAdmin }) {
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
-            placeholder="搜尋姓名或職稱，按 Enter"
+            placeholder="搜尋姓名或職稱"
             aria-label="搜尋姓名或職稱"
             value={filters.query}
             maxLength={100}
@@ -162,7 +163,10 @@ function MemberList({ admin }: { admin: MemberAdmin }) {
             void actions.loadFirst({ query: filters.query, visibility: next });
           }}
         />
-        <output aria-live="polite" className="text-[13px] text-muted-foreground sm:ml-auto">
+        <output
+          aria-live="polite"
+          className="text-[13px] text-muted-foreground max-sm:sr-only sm:ml-auto"
+        >
           {loading ? "正在更新…" : `已載入 ${items.length} 位`}
         </output>
       </div>
@@ -229,6 +233,7 @@ function MemberList({ admin }: { admin: MemberAdmin }) {
           </Button>
         </div>
       )}
+      <CreateFab label="新增成員" disabled={busy} onClick={() => void actions.create()} />
     </Page>
   );
 }

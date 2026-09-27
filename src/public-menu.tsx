@@ -22,8 +22,12 @@ export const publicSections = [
   { href: "/members", label: "成員", current: "members" },
 ] as const;
 
-const morph = { type: "spring" as const, stiffness: 420, damping: 38, mass: 0.9 };
+const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 };
 const surface = "public-menu-surface";
+const title = "public-menu-title";
+const toggle = "public-menu-toggle";
+const closedShadow = "0 4px 18px #101a1012";
+const openShadow = "0 24px 90px #0b160e33";
 
 export function PublicMenu({ current }: { current?: (typeof publicSections)[number]["current"] }) {
   const [open, setOpen] = useState(false);
@@ -52,7 +56,11 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
 
   const item = {
     closed: { opacity: 0, y: 10 },
-    open: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 320, damping: 26 } },
+    open: {
+      opacity: 1,
+      y: 0,
+      transition: { type: "spring" as const, stiffness: 320, damping: 26 },
+    },
   };
   const close = () => setOpen(false);
   const capsule = (
@@ -61,6 +69,20 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
       <span className="public-menu__toggle">
         選單 <i aria-hidden="true">☰</i>
       </span>
+    </>
+  );
+  // The title and the toggle pill are shared with the panel, so the capsule reads as one
+  // surface that grows: nothing cross-fades, the pieces travel to their new places.
+  const liveCapsule = (
+    <>
+      <motion.span layoutId={title} className="public-menu__label">
+        <motion.span layout="position">探索 HsuLab</motion.span>
+      </motion.span>
+      <motion.span layoutId={toggle} className="public-menu__toggle" style={{ borderRadius: 24 }}>
+        <motion.span layout="position" className="public-menu__toggle-text">
+          選單 <i aria-hidden="true">☰</i>
+        </motion.span>
+      </motion.span>
     </>
   );
 
@@ -77,15 +99,14 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
               ref={trigger}
               type="button"
               layoutId={surface}
+              layoutCrossfade={false}
               className="public-menu__trigger"
-              style={{ borderRadius: 28 }}
+              style={{ borderRadius: 28, boxShadow: closedShadow }}
               aria-haspopup="dialog"
               aria-expanded={false}
               onClick={() => setOpen(true)}
             >
-              <motion.span layout="position" className="public-menu__capsule">
-                {capsule}
-              </motion.span>
+              <span className="public-menu__capsule">{liveCapsule}</span>
             </motion.button>
           )}
         </span>
@@ -98,7 +119,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                     className="public-menu__backdrop"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
+                    exit={{ opacity: 0, transition: { duration: 0.12 } }}
                     transition={{ duration: 0.2 }}
                   />
                 </Dialog.Overlay>
@@ -114,73 +135,96 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                 >
                   <motion.div
                     layoutId={surface}
+                    layoutCrossfade={false}
                     className="public-menu__dialog"
                     style={{ borderRadius: 32 }}
+                    initial={{ boxShadow: closedShadow }}
+                    animate={{ boxShadow: openShadow }}
                   >
-                    <motion.div
-                      className="public-menu__inner"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1, transition: { delay: 0.08, duration: 0.2 } }}
-                      exit={{ opacity: 0, transition: { duration: 0.08 } }}
-                    >
+                    {/* layout keeps the content at its final size while the surface grows. */}
+                    <motion.div layout className="public-menu__inner">
                       <div className="public-menu__top">
                         <Dialog.Title asChild>
-                          <span>探索 HsuLab</span>
+                          <motion.span layoutId={title}>
+                            <motion.span layout="position">探索 HsuLab</motion.span>
+                          </motion.span>
                         </Dialog.Title>
-                        <Dialog.Close aria-label="關閉選單">
-                          關閉 <span aria-hidden="true">×</span>
+                        <Dialog.Close asChild aria-label="關閉選單">
+                          <motion.button
+                            layoutId={toggle}
+                            type="button"
+                            style={{ borderRadius: 24 }}
+                          >
+                            <motion.span
+                              layout="position"
+                              className="public-menu__toggle-text"
+                              initial={{ opacity: 0 }}
+                              animate={{ opacity: 1, transition: { delay: 0.1, duration: 0.18 } }}
+                            >
+                              關閉 <span aria-hidden="true">×</span>
+                            </motion.span>
+                          </motion.button>
                         </Dialog.Close>
                       </div>
-                      <motion.nav
-                        className="public-menu__links"
-                        aria-label="公開網站導覽"
-                        initial="closed"
-                        animate="open"
-                        variants={{
-                          open: { transition: { staggerChildren: 0.025, delayChildren: 0.1 } },
-                        }}
+                      <motion.div
+                        className="public-menu__body"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1, transition: { delay: 0.06, duration: 0.2 } }}
+                        exit={{ opacity: 0, transition: { duration: 0.06 } }}
                       >
-                        {publicSections.map(({ href, label, current: page }, index) => (
-                          <motion.a
-                            key={href}
-                            href={href}
-                            aria-current={current === page ? "page" : undefined}
-                            variants={item}
-                            onClick={close}
-                          >
-                            <small aria-hidden="true">{String(index + 1).padStart(2, "0")}</small>
-                            <span>{label}</span>
-                            <b aria-hidden="true">↗</b>
-                          </motion.a>
-                        ))}
-                      </motion.nav>
-                      <div className="public-menu__secondary">
-                        {pages.map((page) => (
+                        <motion.nav
+                          className="public-menu__links"
+                          aria-label="公開網站導覽"
+                          initial="closed"
+                          animate="open"
+                          variants={{
+                            open: { transition: { staggerChildren: 0.025, delayChildren: 0.1 } },
+                          }}
+                        >
+                          {publicSections.map(({ href, label, current: page }, index) => (
+                            <motion.a
+                              key={href}
+                              href={href}
+                              aria-current={current === page ? "page" : undefined}
+                              variants={item}
+                              onClick={close}
+                            >
+                              <small aria-hidden="true">{String(index + 1).padStart(2, "0")}</small>
+                              <span>{label}</span>
+                              <b aria-hidden="true">↗</b>
+                            </motion.a>
+                          ))}
+                        </motion.nav>
+                        <div className="public-menu__secondary">
+                          {pages.map((page) => (
+                            <a
+                              key={page.slug}
+                              href={`/pages/${encodeURIComponent(page.slug)}`}
+                              onClick={close}
+                            >
+                              {page.navigationLabel || page.title}
+                              <span aria-hidden="true">↗</span>
+                            </a>
+                          ))}
+                          <a href="/search" onClick={close}>
+                            搜尋網站 <span aria-hidden="true">↗</span>
+                          </a>
+                        </div>
+                        <div className="public-menu__foot">
+                          <span>{signedIn ? "已登入 HsuLab" : "實驗室成員"}</span>
                           <a
-                            key={page.slug}
-                            href={`/pages/${encodeURIComponent(page.slug)}`}
+                            className="public-menu__cta"
+                            href={signedIn ? "/workspace" : "/login"}
                             onClick={close}
                           >
-                            {page.navigationLabel || page.title}
+                            {signedIn && (
+                              <span className="public-menu__cta-dot" aria-hidden="true" />
+                            )}
+                            {signedIn ? "網站管理" : "登入"}
                             <span aria-hidden="true">↗</span>
                           </a>
-                        ))}
-                        <a href="/search" onClick={close}>
-                          搜尋網站 <span aria-hidden="true">↗</span>
-                        </a>
-                      </div>
-                      <a
-                        className="public-menu__account"
-                        href={signedIn ? "/workspace" : "/auth/login?returnTo=%2Fworkspace"}
-                        onClick={close}
-                      >
-                        <span className="public-menu__account-dot" aria-hidden="true" />
-                        <span>
-                          <strong>{signedIn ? "網站管理" : "成員登入"}</strong>
-                          <small>{signedIn ? "已登入 · 進入管理後台" : "使用 HsuLab 單一入口"}</small>
-                        </span>
-                        <span aria-hidden="true">↗</span>
-                      </a>
+                        </div>
+                      </motion.div>
                     </motion.div>
                   </motion.div>
                 </Dialog.Content>
@@ -196,7 +240,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
               </a>
             ))}
             <a href="/search">搜尋</a>
-            <a href="/auth/login?returnTo=%2Fworkspace">登入</a>
+            <a href="/login">登入</a>
           </nav>
         </noscript>
       </div>

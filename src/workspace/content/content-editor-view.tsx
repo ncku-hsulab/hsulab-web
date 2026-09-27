@@ -171,7 +171,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       >
         {/* Writing canvas: a plain page, like Notion — the column carries no frame. */}
         <div className="min-w-0">
-          <div className="mx-auto w-full max-w-[760px] px-5 pt-8 pb-6 sm:px-12 sm:pt-14 lg:px-16 [--editor-min-height:calc(100dvh-26rem)]">
+          <div className="mx-auto w-full max-w-[760px] px-5 pt-8 pb-6 sm:px-16 sm:pt-14 lg:px-20 [--editor-min-height:calc(100dvh-26rem)] sm:[--editor-bleed:3.25rem]">
             {notice && (
               <Notice tone={notice.tone} className="mb-5">
                 {notice.text}

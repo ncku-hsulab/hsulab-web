@@ -36,7 +36,7 @@ function Access() {
       <StatusScreen
         code="401"
         title="登入沒有完成"
-        description="登入流程已過期或被中斷（例如停留太久、重新整理或返回上一頁）。重新登入一次即可。"
+        description="驗證回應無效或登入流程已過期。請重新登入；若再次失敗，請聯絡網站管理員。"
         detail="ERR_AUTH_CALLBACK · /auth/callback"
         actions={[{ label: "重新登入", href: login, primary: true }, home]}
       />

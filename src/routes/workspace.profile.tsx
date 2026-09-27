@@ -1,6 +1,13 @@
-import { createFileRoute, Link, redirect, useBlocker } from "@tanstack/react-router";
-import { ArrowUpRight, Loader2, UserRoundX } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { createFileRoute, redirect, useBlocker } from "@tanstack/react-router";
+import {
+  ArrowUpRight,
+  AtSign,
+  BookOpenText,
+  FileText,
+  IdCard,
+  Loader2,
+  UserRoundX,
+} from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { changeOwnProfile, getOwnProfile } from "../member-admin.functions";
@@ -8,14 +15,8 @@ import { getPublicAuthStatus } from "../public-auth.functions";
 import { ContentEditor } from "../content-editor";
 import { requireWorkspaceAccess } from "../workspace-access";
 import { useConfirm } from "../workspace/confirm";
-import {
-  EmptyState,
-  ErrorState,
-  Notice,
-  Page,
-  PageHeader,
-  SectionCard,
-} from "../workspace/shell/page";
+import { SectionWorkspace } from "../workspace/shell/section-workspace";
+import { EmptyState, ErrorState, Notice, Page } from "../workspace/shell/page";
 import {
   MemberWorks,
   ProfileContactFields,
@@ -77,7 +78,6 @@ function Profile() {
 
 function ProfileForm({ initial }: { initial: Item }) {
   const confirm = useConfirm();
-  const reduced = useReducedMotion();
   const [item, setItem] = useState<Item>(initial);
   const [displayName, setDisplayName] = useState(item.displayName);
   const [title, setTitle] = useState(item.title ?? "");
@@ -138,45 +138,49 @@ function ProfileForm({ initial }: { initial: Item }) {
     }
   }
 
-  const saveButton = (
-    <Button type="submit" disabled={busy || !dirty || sourceOpen}>
-      {busy && <Loader2 className="animate-spin" />}
-      儲存變更
-    </Button>
-  );
+  const statusText = busy
+    ? "儲存中…"
+    : sourceOpen
+      ? "HTML 編輯中，套用後才能儲存"
+      : dirty
+        ? "有尚未儲存的變更"
+        : "所有變更已儲存";
 
   return (
-    <Page width="wide">
-      <form onSubmit={(event) => void save(event)}>
-        <PageHeader
-          title="我的公開頁"
-          description={
-            item.isListed
-              ? "顯示於公開成員名錄。是否列出由網站管理員設定；這裡不會變更單一入口帳號。"
-              : "目前未顯示於公開成員名錄；是否列出由網站管理員設定。"
-          }
-          actions={
-            <>
-              {item.isListed && (
-                <Button variant="outline" asChild>
-                  <Link to="/members/$id" params={{ id: item.id }} target="_blank" rel="noreferrer">
-                    查看公開頁
-                    <ArrowUpRight />
-                  </Link>
-                </Button>
-              )}
-              <span className="hidden sm:inline-flex">{saveButton}</span>
-            </>
-          }
-        />
-        {error && (
-          <Notice tone="error" className="mb-5">
-            {error}
-          </Notice>
-        )}
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="grid min-w-0 content-start gap-6">
-            <SectionCard title="基本資料">
+    <form onSubmit={(event) => void save(event)}>
+      <SectionWorkspace
+        title="我的公開頁"
+        subtitle={
+          <span className={dirty ? "text-warning" : undefined}>
+            {item.isListed ? "顯示於公開成員名錄" : "未顯示於公開名錄"} · {statusText}
+          </span>
+        }
+        notice={error ? <Notice tone="error">{error}</Notice> : undefined}
+        actions={
+          <>
+            {item.isListed && (
+              <Button type="button" variant="ghost" size="sm" asChild className="max-sm:hidden">
+                <a href={`/members/${item.id}`} target="_blank" rel="noreferrer">
+                  公開頁
+                  <ArrowUpRight />
+                </a>
+              </Button>
+            )}
+            <Button type="submit" size="sm" disabled={busy || !dirty || sourceOpen}>
+              {busy && <Loader2 className="animate-spin" />}
+              儲存
+            </Button>
+          </>
+        }
+        preview={<ProfilePreview displayName={displayName} title={title} draft={draft} />}
+        previewTitle="個人頁預覽"
+        sections={[
+          {
+            id: "basics",
+            label: "基本資料",
+            icon: IdCard,
+            description: "是否列在公開名錄由網站管理員設定；這裡不會變更單一入口帳號。",
+            content: (
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="grid gap-1.5">
                   <Label htmlFor="profile-name">姓名</Label>
@@ -203,67 +207,45 @@ function ProfileForm({ initial }: { initial: Item }) {
                   />
                 </div>
               </div>
-            </SectionCard>
-            <SectionCard title="個人介紹" description="顯示在公開個人頁的主要內容。">
-              <span id="content-body-label" className="sr-only">
-                個人介紹
-              </span>
-              <ContentEditor
-                key={`${item.id}:${item.version}`}
-                value={draft.bioHtml}
-                onChange={(bioHtml) => setDraft((previous) => ({ ...previous, bioHtml }))}
-                disabled={busy}
-                onSourceModeChange={setSourceOpen}
-              />
-              {sourceOpen && (
-                <Notice tone="warning" className="mt-3">
-                  請先套用或取消 HTML 編輯，再儲存。
-                </Notice>
-              )}
-            </SectionCard>
-            <SectionCard
-              title="聯絡與研究資訊"
-              description="這些欄位用於公開個人頁，請只填寫願意公開的資訊。"
-            >
-              <ProfileContactFields draft={draft} onChange={setDraft} disabled={busy} />
-            </SectionCard>
-            <SectionCard
-              title="公開成果與文章"
-              description="依成果作者關聯及文章建立紀錄自動彙整。"
-            >
-              <MemberWorks item={item} />
-            </SectionCard>
-          </div>
-          <aside className="hidden lg:block">
-            <div className="sticky top-6 grid gap-3">
-              <ProfilePreview displayName={displayName} title={title} draft={draft} />
-            </div>
-          </aside>
-        </div>
-
-        <AnimatePresence>
-          {dirty && (
-            <motion.div
-              initial={reduced ? false : { opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="fixed inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-md items-center justify-between gap-3 rounded-xl border border-border bg-foreground px-4 py-2.5 text-sm text-background shadow-float lg:bottom-6"
-            >
-              <span>有尚未儲存的變更</span>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={busy || sourceOpen}
-                className="bg-marker text-foreground hover:bg-marker/85"
-              >
-                {busy && <Loader2 className="animate-spin" />}
-                儲存
-              </Button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </form>
-    </Page>
+            ),
+          },
+          {
+            id: "bio",
+            label: "個人介紹",
+            icon: FileText,
+            description: "顯示在公開個人頁的主要內容。",
+            content: (
+              <>
+                <span id="content-body-label" className="sr-only">
+                  個人介紹
+                </span>
+                <ContentEditor
+                  key={`${item.id}:${item.version}`}
+                  value={draft.bioHtml}
+                  onChange={(bioHtml) => setDraft((previous) => ({ ...previous, bioHtml }))}
+                  disabled={busy}
+                  onSourceModeChange={setSourceOpen}
+                />
+              </>
+            ),
+          },
+          {
+            id: "contact",
+            label: "聯絡與研究",
+            icon: AtSign,
+            description: "這些欄位用於公開個人頁，請只填寫願意公開的資訊。",
+            content: <ProfileContactFields draft={draft} onChange={setDraft} disabled={busy} />,
+          },
+          {
+            id: "works",
+            label: "公開成果",
+            icon: BookOpenText,
+            meta: String(item.publications.length + item.posts.length),
+            description: "依成果作者關聯及文章建立紀錄自動彙整。",
+            content: <MemberWorks item={item} />,
+          },
+        ]}
+      />
+    </form>
   );
 }

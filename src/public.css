@@ -300,10 +300,9 @@
     justify-self: start;
   }
   .inner-header {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 18px;
-    padding: 21px 6%;
+    min-height: 76px;
+    gap: 12px;
+    padding: 14px 5%;
   }
   .inner-header nav {
     display: grid;

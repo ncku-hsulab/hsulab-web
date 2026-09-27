@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState, Notice, Page, PageHeader } from "../shell/page";
+import { CreateFab, EmptyState, Notice, Page, PageHeader } from "../shell/page";
 import { Segmented } from "../segmented";
 import { StatusBadge } from "../status-badge";
 import {
@@ -21,7 +21,7 @@ const categories: { value: FilterType; label: string }[] = [
   })),
 ];
 const statuses: { value: Status; label: string }[] = [
-  { value: "all", label: "全部狀態" },
+  { value: "all", label: "全部" },
   { value: "DRAFT", label: "草稿" },
   { value: "PUBLISHED", label: "已發布" },
 ];
@@ -34,12 +34,12 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
     filters.applied.status !== "all" ||
     filters.applied.type !== "all";
   return (
-    <Page>
+    <Page className="max-lg:pb-24">
       <PageHeader
         title="研究與成果"
         description="期刊與會議論文、研究方向、研究近況與計畫。發布後會出現在公開網站的成果頁。"
         actions={
-          <Button onClick={() => void actions.create()} disabled={busy}>
+          <Button className="max-lg:hidden" onClick={() => void actions.create()} disabled={busy}>
             <Plus />
             新增成果
           </Button>
@@ -50,19 +50,19 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           {notice.text}
         </Notice>
       )}
-      <Segmented
-        label="成果類別"
-        className="mb-3"
-        value={filters.filterType}
-        options={categories}
-        onChange={(next) => {
-          filters.setFilterType(next);
-          void actions.loadFirst({ query: filters.query, status: filters.status, type: next });
-        }}
-      />
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur sm:gap-3 sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 sm:flex-wrap">
+        <Segmented
+          label="成果類別"
+          className="w-full sm:w-auto"
+          value={filters.filterType}
+          options={categories}
+          onChange={(next) => {
+            filters.setFilterType(next);
+            void actions.loadFirst({ query: filters.query, status: filters.status, type: next });
+          }}
+        />
         <form
-          className="relative flex-1 sm:max-w-sm"
+          className="relative min-w-0 flex-1 sm:max-w-sm"
           onSubmit={(event) => {
             event.preventDefault();
             void actions.loadFirst({
@@ -77,7 +77,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
             type="search"
             value={filters.query}
             onChange={(event) => filters.setQuery(event.target.value)}
-            placeholder="搜尋標題、摘要、進度或 DOI"
+            placeholder="搜尋標題或 DOI"
             aria-label="搜尋標題、摘要、進度、期刊或 DOI"
             maxLength={100}
             className="h-10 bg-card pl-9"
@@ -96,7 +96,10 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
             });
           }}
         />
-        <output aria-live="polite" className="text-[13px] text-muted-foreground sm:ml-auto">
+        <output
+          aria-live="polite"
+          className="text-[13px] text-muted-foreground max-sm:sr-only sm:ml-auto"
+        >
           {loading ? "正在更新…" : `已載入 ${items.length} 筆`}
         </output>
       </div>
@@ -172,6 +175,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           </Button>
         </div>
       )}
+      <CreateFab label="新增成果" disabled={busy} onClick={() => void actions.create()} />
     </Page>
   );
 }

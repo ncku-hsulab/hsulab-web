@@ -21,7 +21,7 @@ export function Segmented<T extends string>({
   return (
     <fieldset
       className={cn(
-        "m-0 inline-flex h-10 min-w-0 w-fit max-w-full items-center overflow-x-auto rounded-lg border border-border bg-card p-1 pointer-coarse:h-11",
+        "m-0 inline-flex h-10 min-w-0 w-fit max-w-full items-center overflow-x-auto no-scrollbar overflow-y-hidden rounded-lg border border-border bg-card p-1 pointer-coarse:h-11",
         className,
       )}
     >

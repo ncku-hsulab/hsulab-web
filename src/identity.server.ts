@@ -21,6 +21,22 @@ type WebsiteSession = {
   expiresAt?: number;
 };
 
+type LoginCallbackFailureKind = "expired" | "forbidden" | "invalid" | "unavailable";
+
+export class LoginCallbackError extends Error {
+  constructor(readonly kind: LoginCallbackFailureKind) {
+    super(kind);
+    this.name = "LoginCallbackError";
+  }
+}
+
+export function loginCallbackReason(error: unknown): "login-failed" | "forbidden" | "unavailable" {
+  if (!(error instanceof LoginCallbackError)) return "unavailable";
+  if (error.kind === "forbidden") return "forbidden";
+  if (error.kind === "unavailable") return "unavailable";
+  return "login-failed";
+}
+
 /** Browser cookie lifetime; renewal still re-checks Portal every 5 minutes. */
 const SESSION_COOKIE_SECONDS = 60 * 60 * 24 * 30;
 const VERIFIED_WINDOW_MS = 300_000;
@@ -153,11 +169,7 @@ async function renewSession(
   try {
     tokens = await pending;
   } catch (error) {
-    if (
-      error instanceof oidc.ResponseBodyError ||
-      isRejectedUserInfoCredential(error) ||
-      (error instanceof Error && /invalid_grant/.test(error.message))
-    ) {
+    if (isRejectedRefreshCredential(error)) {
       await session.clear();
       return "ended";
     }
@@ -214,24 +226,38 @@ export async function beginLogin(returnPath: string | null): Promise<URL> {
 export async function completeLogin(callbackUrl: URL): Promise<string> {
   const config = settings();
   if (callbackUrl.origin !== config.origin.origin || callbackUrl.pathname !== "/auth/callback")
-    throw new Error("Invalid callback origin");
+    throw new LoginCallbackError("invalid");
   const tx = await loginTransaction(config);
   const { verifier, state, nonce, returnTo, createdAt } = tx.data;
   await tx.clear();
   if (!verifier || !state || !nonce || !createdAt || Date.now() - createdAt > 600_000)
-    throw new Error("Missing or expired login transaction");
-  const tokens = await oidc.authorizationCodeGrant(await provider(config), callbackUrl, {
-    pkceCodeVerifier: verifier,
-    expectedState: state,
-    expectedNonce: nonce,
-    idTokenExpected: true,
-  });
+    throw new LoginCallbackError("expired");
+  let tokens: Awaited<ReturnType<typeof oidc.authorizationCodeGrant>>;
+  try {
+    tokens = await oidc.authorizationCodeGrant(await provider(config), callbackUrl, {
+      pkceCodeVerifier: verifier,
+      expectedState: state,
+      expectedNonce: nonce,
+      idTokenExpected: true,
+    });
+  } catch (error) {
+    if (error instanceof oidc.AuthorizationResponseError)
+      throw new LoginCallbackError(error.error === "access_denied" ? "forbidden" : "expired");
+    if (error instanceof oidc.ResponseBodyError && error.error === "invalid_grant")
+      throw new LoginCallbackError("expired");
+    throw new LoginCallbackError("unavailable");
+  }
   const claims = tokens.claims();
   if (!claims?.sub || claims.iss !== config.issuer.origin || !tokens.access_token)
-    throw new Error("Invalid OIDC identity");
-  const info = await oidc.fetchUserInfo(await provider(config), tokens.access_token, claims.sub);
+    throw new LoginCallbackError("invalid");
+  let info: Awaited<ReturnType<typeof oidc.fetchUserInfo>>;
+  try {
+    info = await oidc.fetchUserInfo(await provider(config), tokens.access_token, claims.sub);
+  } catch (error) {
+    throw new LoginCallbackError(isRejectedUserInfoCredential(error) ? "expired" : "unavailable");
+  }
   if (info.email_verified !== true || !allowedRoles(info.hsulab_roles))
-    throw new Error("Website access not granted");
+    throw new LoginCallbackError("forbidden");
   const session = await websiteSession(config);
   await session.update({
     issuer: config.issuer.origin,
@@ -255,13 +281,21 @@ export function isRejectedUserInfoCredential(error: unknown): boolean {
   return error instanceof oidc.WWWAuthenticateChallengeError && error.status === 401;
 }
 
+export function isRejectedRefreshCredential(error: unknown): boolean {
+  return error instanceof oidc.ResponseBodyError && error.error === "invalid_grant";
+}
+
 export async function currentIdentity() {
   if (!isIdentityConfigured()) return null;
   const config = settings();
   if (!getCookie(cookieName(config, "session"))) return null;
   const session = await websiteSession(config);
   if (session.data.issuer !== config.issuer.origin || !session.data.subject) return null;
-  if (!session.data.accessToken || !session.data.expiresAt || session.data.expiresAt <= Date.now()) {
+  if (
+    !session.data.accessToken ||
+    !session.data.expiresAt ||
+    session.data.expiresAt <= Date.now()
+  ) {
     const renewed = await renewSession(config, session);
     if (renewed === "ended") return null;
     if (renewed === "unavailable") return { state: "unavailable" as const };
@@ -350,7 +384,11 @@ const directorySchema = z.object({
 export async function fetchCentralAccounts(filter: { query: string } | { subject: string }) {
   const config = settings();
   const session = await websiteSession(config);
-  if (!session.data.accessToken || !session.data.expiresAt || session.data.expiresAt <= Date.now()) {
+  if (
+    !session.data.accessToken ||
+    !session.data.expiresAt ||
+    session.data.expiresAt <= Date.now()
+  ) {
     if ((await renewSession(config, session)) !== "renewed") throw new Error("Expired session");
   }
   const url = new URL("/api/v1/member-directory", config.issuer);

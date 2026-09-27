@@ -7,7 +7,7 @@ import { TextSelection } from "@tiptap/pm/state";
  * moves in one transaction with a FLIP settle animation. Multi-block drags fall back to
  * ProseMirror's default drop.
  */
-export function attachBlockReorder(editor: Editor) {
+function createBlockReorder(editor: Editor) {
   const view = editor.view;
   const content = view.dom as HTMLElement;
   const host = content.parentElement ?? content;
@@ -141,6 +141,24 @@ export function attachBlockReorder(editor: Editor) {
       host.removeEventListener("drop", onDrop, true);
       document.removeEventListener("dragend", onDragEnd);
       reset();
+    },
+  };
+}
+
+export function attachBlockReorder(editor: Editor) {
+  let attached: ReturnType<typeof createBlockReorder> | null = null;
+  const attach = () => {
+    attached ??= createBlockReorder(editor);
+  };
+
+  if (editor.isInitialized) attach();
+  else editor.on("create", attach);
+
+  return {
+    start: () => attached?.start(),
+    destroy() {
+      editor.off("create", attach);
+      attached?.destroy();
     },
   };
 }

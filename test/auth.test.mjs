@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as oidc from "openid-client";
-import { isRejectedUserInfoCredential, safeReturnPath } from "../src/identity.server.ts";
+import {
+  isRejectedRefreshCredential,
+  isRejectedUserInfoCredential,
+  LoginCallbackError,
+  loginCallbackReason,
+  safeReturnPath,
+} from "../src/identity.server.ts";
 
 test("SSO return path cannot redirect outside this website", () => {
   assert.equal(safeReturnPath("/workspace"), "/workspace");
@@ -34,4 +40,22 @@ test("UserInfo 401 is invalid credentials, not a provider outage", () => {
     ),
     false,
   );
+});
+
+test("only invalid refresh grants end a website session", () => {
+  const responseError = (error) =>
+    new oidc.ResponseBodyError("OAuth response error", {
+      cause: { error },
+      response: new Response(null, { status: 400 }),
+    });
+  assert.equal(isRejectedRefreshCredential(responseError("invalid_grant")), true);
+  assert.equal(isRejectedRefreshCredential(responseError("server_error")), false);
+  assert.equal(isRejectedRefreshCredential(new Error("network outage")), false);
+});
+
+test("OIDC callback failures map to safe, actionable access states", () => {
+  assert.equal(loginCallbackReason(new LoginCallbackError("expired")), "login-failed");
+  assert.equal(loginCallbackReason(new LoginCallbackError("forbidden")), "forbidden");
+  assert.equal(loginCallbackReason(new LoginCallbackError("unavailable")), "unavailable");
+  assert.equal(loginCallbackReason(new Error("provider secret")), "unavailable");
 });

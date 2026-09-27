@@ -34,9 +34,10 @@ function CalendarPage() {
                 "登入成功，但這個中央帳號尚未與網站成員檔案關聯。請由網站管理員完成關聯；不會依 email 自動認領。",
             }
           : null;
+  if (!state) return <WorkspaceCalendar />;
   return (
     <Page width="wide">
-      {state ? (
+      {state && (
         <EmptyState
           title={state.title}
           description={state.description}
@@ -48,8 +49,6 @@ function CalendarPage() {
             )
           }
         />
-      ) : (
-        <WorkspaceCalendar />
       )}
     </Page>
   );

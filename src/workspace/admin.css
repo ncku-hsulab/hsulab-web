@@ -31,6 +31,8 @@
   --border: #e3e1d9;
   --input: #d9d7ce;
   --ring: #4b7a5c;
+  /* Links must read as links against near-black body text. */
+  --link: #1d7a4c;
   --marker: #cdf04f;
   --sidebar: #efeee7;
   --sidebar-foreground: #2c3129;
@@ -79,6 +81,14 @@
   --shadow-soft: var(--shadow-soft);
   --shadow-float: var(--shadow-float);
   --ease-out: var(--ease-out);
+}
+
+/* Horizontal tab/filter rails scroll by touch or wheel without a visible bar. */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @layer base {
@@ -172,10 +182,13 @@
     color: var(--muted-foreground);
   }
   .rich-text a {
-    color: var(--primary);
+    color: var(--link);
+    font-weight: 500;
     text-decoration: underline;
-    text-decoration-color: color-mix(in oklab, var(--primary) 35%, transparent);
+    text-decoration-color: color-mix(in oklab, var(--link) 45%, transparent);
+    text-decoration-thickness: 1.5px;
     text-underline-offset: 3px;
+    transition: text-decoration-color 150ms;
   }
   .rich-text a:hover {
     text-decoration-color: currentColor;
@@ -248,10 +261,135 @@
     border-radius: 8px;
   }
 
+  /* Code: VS Code Dark+ tokens (lowlight / highlight.js classes). */
+  .rich-text pre .hljs-comment,
+  .rich-text pre .hljs-quote {
+    color: #6a9955;
+    font-style: italic;
+  }
+  .rich-text pre :is(.hljs-keyword, .hljs-selector-tag, .hljs-literal, .hljs-name, .hljs-tag) {
+    color: #569cd6;
+  }
+  .rich-text pre :is(.hljs-built_in, .hljs-type, .hljs-title.class_, .hljs-class .hljs-title) {
+    color: #4ec9b0;
+  }
+  .rich-text pre :is(.hljs-string, .hljs-attr-value, .hljs-template-tag, .hljs-regexp) {
+    color: #ce9178;
+  }
+  .rich-text pre :is(.hljs-number, .hljs-symbol, .hljs-bullet) {
+    color: #b5cea8;
+  }
+  .rich-text pre :is(.hljs-title.function_, .hljs-function .hljs-title) {
+    color: #dcdcaa;
+  }
+  .rich-text pre :is(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-params, .hljs-property) {
+    color: #9cdcfe;
+  }
+  .rich-text pre :is(.hljs-meta, .hljs-selector-pseudo, .hljs-selector-id, .hljs-selector-class) {
+    color: #c586c0;
+  }
+  .rich-text pre .hljs-addition {
+    color: #b5cea8;
+    background: #587c0c33;
+  }
+  .rich-text pre .hljs-deletion {
+    color: #f48771;
+    background: #94151b33;
+  }
+  .rich-text .code-block {
+    margin: 1.2em 0;
+    overflow: hidden;
+    border-radius: 10px;
+    background: #1e1e1e;
+  }
+  .rich-text .code-block pre {
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+    padding-top: 0.4em;
+  }
+  .rich-text .code-block__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px 0 10px;
+    user-select: none;
+  }
+  .rich-text .code-block__language {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  .rich-text .code-block__language select {
+    appearance: none;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    padding: 4px 22px 4px 6px;
+    color: #9da5b4;
+    font: 500 12px/1.2 var(--font-sans);
+    cursor: pointer;
+  }
+  .rich-text .code-block__language select:hover,
+  .rich-text .code-block__language select:focus-visible {
+    background: #ffffff14;
+    color: #e8ece4;
+  }
+  .rich-text .code-block__language option {
+    color: #191c18;
+  }
+  .rich-text .code-block__language svg {
+    position: absolute;
+    right: 6px;
+    width: 12px;
+    height: 12px;
+    color: #9da5b4;
+    pointer-events: none;
+  }
+  .rich-text .code-block__copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 6px;
+    padding: 4px 8px;
+    color: #9da5b4;
+    font: 500 12px/1.2 var(--font-sans);
+    opacity: 0;
+    transition: opacity 150ms;
+  }
+  .rich-text .code-block:hover .code-block__copy,
+  .rich-text .code-block__copy:focus-visible {
+    opacity: 1;
+  }
+  .rich-text .code-block__copy:hover {
+    background: #ffffff14;
+    color: #e8ece4;
+  }
+  .rich-text .code-block__copy svg {
+    width: 13px;
+    height: 13px;
+  }
+  @media (pointer: coarse) {
+    .rich-text .code-block__copy {
+      opacity: 1;
+    }
+  }
+
   /* Editor-only affordances */
   .rich-text.tiptap {
     min-height: 12rem;
     outline: none;
+    /* Block-handle gutter lives inside the editable area so the handle stays reachable
+       and inside its card; full-page editors bleed it into the page margin instead. */
+    padding-left: var(--editor-gutter, 3.25rem);
+    margin-left: calc(-1 * var(--editor-bleed, 0px));
+  }
+  @media (pointer: coarse) {
+    .rich-text.tiptap {
+      padding-left: 0;
+      margin-left: 0;
+    }
   }
   .rich-text.tiptap :is(p, h1, h2, h3, h4, blockquote, pre, ul, ol, table, hr) {
     scroll-margin-bottom: 6rem;

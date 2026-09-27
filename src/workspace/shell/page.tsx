@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CircleAlert, RefreshCw } from "lucide-react";
+import { CircleAlert, Plus, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -45,17 +45,22 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between lg:mb-8",
+        "mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between lg:mb-8",
         className,
       )}
     >
       <div className="min-w-0">
-        {eyebrow && <p className="mb-1.5 text-xs font-medium text-muted-foreground">{eyebrow}</p>}
-        <h1 className="text-2xl font-semibold tracking-tight text-balance lg:text-[28px]">
+        {/* On phones the shell's top bar already names the page. */}
+        {eyebrow && (
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground max-lg:hidden">
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="text-2xl font-semibold tracking-tight text-balance max-lg:sr-only lg:text-[28px]">
           {title}
         </h1>
         {description && (
-          <p className="mt-1.5 max-w-2xl text-sm text-pretty text-muted-foreground">
+          <p className="mt-1.5 max-w-2xl text-sm text-pretty text-muted-foreground max-lg:hidden">
             {description}
           </p>
         )}
@@ -196,5 +201,29 @@ export function SectionCard({
       )}
       <div className={cn("p-5", bodyClassName)}>{children}</div>
     </section>
+  );
+}
+
+/** Phone-only floating "create" button above the tab bar; wide screens use the header. */
+export function CreateFab({
+  label,
+  onClick,
+  disabled,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-float transition-transform active:scale-95 disabled:opacity-50 lg:hidden"
+    >
+      <Plus className="size-6" aria-hidden />
+    </button>
   );
 }

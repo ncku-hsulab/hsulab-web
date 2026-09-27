@@ -123,7 +123,12 @@ export function MemberWorks({ item }: { item: Works }) {
         items={item.publications.map((work) => ({
           key: work.id,
           node: (
-            <Link to="/publications" hash={`publication-${work.id}`} className="hover:text-primary">
+            <Link
+              reloadDocument
+              to="/publications"
+              hash={`publication-${work.id}`}
+              className="hover:text-primary"
+            >
               {work.title}
             </Link>
           ),
@@ -137,7 +142,12 @@ export function MemberWorks({ item }: { item: Works }) {
         items={item.posts.map((post) => ({
           key: post.id,
           node: (
-            <Link to="/blogs/$slug" params={{ slug: post.slug }} className="hover:text-primary">
+            <Link
+              reloadDocument
+              to="/blogs/$slug"
+              params={{ slug: post.slug }}
+              className="hover:text-primary"
+            >
               {post.title}
             </Link>
           ),

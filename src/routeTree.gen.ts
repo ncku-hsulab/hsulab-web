@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AccessRouteImport } from './routes/access'
 import { Route as BlogsRouteImport } from './routes/blogs'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as MembersRouteImport } from './routes/members'
 import { Route as NewsRouteImport } from './routes/news'
 import { Route as PublicationsRouteImport } from './routes/publications'
@@ -51,6 +52,11 @@ const AccessRoute = AccessRouteImport.update({
 const BlogsRoute = BlogsRouteImport.update({
   id: '/blogs',
   path: '/blogs',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MembersRoute = MembersRouteImport.update({
@@ -183,6 +189,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
   '/blogs': typeof BlogsRouteWithChildren
+  '/login': typeof LoginRoute
   '/members': typeof MembersRouteWithChildren
   '/news': typeof NewsRouteWithChildren
   '/publications': typeof PublicationsRoute
@@ -212,6 +219,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
+  '/login': typeof LoginRoute
   '/members': typeof MembersRouteWithChildren
   '/publications': typeof PublicationsRoute
   '/research': typeof ResearchRoute
@@ -241,6 +249,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/access': typeof AccessRoute
   '/blogs': typeof BlogsRouteWithChildren
+  '/login': typeof LoginRoute
   '/members': typeof MembersRouteWithChildren
   '/news': typeof NewsRouteWithChildren
   '/publications': typeof PublicationsRoute
@@ -273,6 +282,7 @@ export interface FileRouteTypes {
     | '/'
     | '/access'
     | '/blogs'
+    | '/login'
     | '/members'
     | '/news'
     | '/publications'
@@ -302,6 +312,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/access'
+    | '/login'
     | '/members'
     | '/publications'
     | '/research'
@@ -330,6 +341,7 @@ export interface FileRouteTypes {
     | '/'
     | '/access'
     | '/blogs'
+    | '/login'
     | '/members'
     | '/news'
     | '/publications'
@@ -361,6 +373,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AccessRoute: typeof AccessRoute
   BlogsRoute: typeof BlogsRouteWithChildren
+  LoginRoute: typeof LoginRoute
   MembersRoute: typeof MembersRouteWithChildren
   NewsRoute: typeof NewsRouteWithChildren
   PublicationsRoute: typeof PublicationsRoute
@@ -397,6 +410,13 @@ declare module '@tanstack/react-router' {
       path: '/blogs'
       fullPath: '/blogs'
       preLoaderRoute: typeof BlogsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/members': {
@@ -640,6 +660,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AccessRoute: AccessRoute,
   BlogsRoute: BlogsRouteWithChildren,
+  LoginRoute: LoginRoute,
   MembersRoute: MembersRouteWithChildren,
   NewsRoute: NewsRouteWithChildren,
   PublicationsRoute: PublicationsRoute,

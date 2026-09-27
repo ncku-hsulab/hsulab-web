@@ -6,6 +6,12 @@
 
 管理區樣式使用 Tailwind CSS v4（`@tailwindcss/vite`）與 shadcn/ui（Radix 版，原始碼在 `src/components/ui/`）；設計 token 集中在 `src/workspace/admin.css`，只由 `/workspace` 路由載入，公開頁仍只載入 `experience.css`／`public.css`，兩邊樣式互不影響。功能模組放在 `src/workspace/<功能>/`（狀態邏輯 hook 與畫面分開），共用確認對話框為 `src/workspace/confirm.tsx`（Radix AlertDialog），成功訊息用 Sonner toast、錯誤保留在頁面上。Ariakit 已移除；公開搜尋的 `ui-select.tsx` 與公開選單改用 Radix，外觀不變。動效使用 Motion（頁面進場、側欄指示、篩選切換、清單與對話框），並尊重 reduced-motion。保留瀏覽器關閉分頁的原生 beforeunload 防遺失警告，不用自訂 UI 假冒瀏覽器安全功能。
 
+登入續期：網站 session cookie 保存 30 天，內含 Portal refresh token；每 5 分鐘的驗證窗口到期時由伺服器以 refresh token 向 Portal 續期（不經 iframe 或頁面轉跳），每次續期 Portal 都會重新檢查中央登入、帳號狀態與應用角色，所以撤銷仍在 5 分鐘內生效。登出時撤銷 refresh token。公開選單的「登入」先到 `/login` 說明頁，再由按鈕前往單一入口。
+
+編輯器：Notion 式區塊（左側「＋」與拖曳把手在編輯區內側的欄位，拖動時其他區塊即時讓位並以 FLIP 動畫落定）、`/` 指令選單（↑↓／Enter／Tab 選擇，Esc 或點外面關閉）、工具列在桌面為單列並從按鈕展開選單、手機為可展開的底部 dock（改作自 Great UI Floating Dock Menu）。HTML 區塊使用 CodeMirror 6（VS Code Dark+ 配色、語法高亮、標籤自動補全），旁邊即時顯示清理後結果與會被移除的標籤／屬性。
+
+行事曆為整頁應用：頁面本身不捲動，只有時間表或清單捲動；「我的行事曆」管理個人行程與可約設定，「預約」以清單＋內容的方式處理收到的預約、送出的預約、紀錄與找人預約。錯誤頁（404／403／401／503／500）沿用首頁視覺並以 GSAP 與改作的 Great UI Pixel Swipe Text 呈現。
+
 依賴檢查（2026-09-27）：npm audit 回報 Prisma 工具鏈內 deepmerge-ts／mysql2 共 4 筆 high（含上游受影響套件）；自動修復建議會降級 Prisma，故未執行 `--force`。目前資料庫使用 PostgreSQL，但仍須在正式交付前獨立審核並修補工具鏈依賴。
 
 部落格／消息／自訂頁面分開列表；編輯器使用原生 Tiptap 3.31.3，支援區塊插入、表格、程式碼高亮、文字選取工具列及安全 HTML 區塊混編。正文保存可攜 HTML，並非任意 HTML 網頁建構器；不執行腳本、不提供媒體上傳或即時多人協作。自訂頁面可設定 PUBLIC／INTERNAL、網址代稱與導覽名稱；內部頁限已登入且綁定的成員，排除公開搜尋及 sitemap。

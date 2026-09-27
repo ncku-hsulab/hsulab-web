@@ -2,10 +2,11 @@ import {
   CalendarClock,
   CalendarPlus,
   Check,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Download,
+  History,
+  Info,
   Inbox,
   Loader2,
   Mail,
@@ -23,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Dialog,
   DialogContent,
@@ -31,15 +33,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { EmptyState, ErrorState, Notice, PageHeader } from "../shell/page";
+import { EmptyState, ErrorState, Notice } from "../shell/page";
 import { Segmented } from "../segmented";
 import {
   formatDate,
@@ -48,17 +43,25 @@ import {
   statusNames,
   timeLabel,
   useWorkspaceCalendar,
-  type Tab,
   type WorkspaceCalendarState,
 } from "./use-calendar";
 
 const slotHeight = 24; // px per 30 minutes; the hook scrolls to 08:00 at 8 × 48px.
 
+type Mode = "personal" | "booking";
+type BookingView = "incoming" | "outgoing" | "history" | "activity";
+
+/**
+ * Full-height calendar app: the page never scrolls; only the time grid or the active list
+ * does. "我的行事曆" is personal scheduling, "預約" is a master–detail view for requests
+ * and booking other members.
+ */
 export function WorkspaceCalendar() {
   const state = useWorkspaceCalendar();
   const { calendar, loading, message, editor, tab, recipientId, recipient, busy } = state;
   const desktop = useMediaQuery("(min-width: 1024px)");
-  const [peopleOpen, setPeopleOpen] = useState(false);
+  const [mode, setMode] = useState<Mode>("personal");
+  const [mobileDetail, setMobileDetail] = useState(false);
   const setView = state.setView;
 
   // Seven columns do not fit a phone; start small screens on the day view.
@@ -66,140 +69,205 @@ export function WorkspaceCalendar() {
     if (window.matchMedia("(max-width: 767px)").matches) setView("day");
   }, [setView]);
 
-  if (!calendar && loading)
-    return (
-      <div className="grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-        <Skeleton className="hidden h-96 rounded-xl lg:block" />
-        <Skeleton className="h-[32rem] rounded-xl" />
-      </div>
-    );
-
-  const counts: Record<Tab, number> = {
-    calendar: 0,
-    incoming: calendar?.incoming.length ?? 0,
-    outgoing: calendar?.outgoing.length ?? 0,
-    history: 0,
-    activity: 0,
+  const switchMode = (next: Mode) => {
+    setMode(next);
+    setMobileDetail(false);
+    state.setRecipientId("");
+    state.setTab(next === "personal" ? "calendar" : "incoming");
   };
-  const tabs: [Tab, string][] = [
-    ["calendar", "行事曆"],
-    ["incoming", "收到的預約"],
-    ["outgoing", "已送出"],
-    ["history", "歷史"],
-    ["activity", "動態"],
-  ];
+  const openBookingView = (view: BookingView) => {
+    state.setRecipientId("");
+    state.setTab(view);
+    setMobileDetail(true);
+  };
+  const openPerson = (id: string) => {
+    state.setRecipientId(id);
+    state.setTab("calendar");
+    setMobileDetail(true);
+  };
+
+  const incoming = calendar?.incoming.length ?? 0;
+  const outgoing = calendar?.outgoing.length ?? 0;
+  const bookingSelection = recipientId ? "person" : tab;
+  const showList = desktop || !mobileDetail;
+  const showDetail = desktop || mobileDetail;
 
   return (
-    <>
-      <PageHeader
-        title="行事曆與預約"
-        description="預設可預約，已確認行程會自動保留為忙碌。預約須經對方確認。"
-        actions={
-          <>
-            <Button
-              variant="outline"
-              onClick={() => state.openForm("availability")}
-              disabled={!calendar || loading || busy}
-            >
-              <SlidersHorizontal />
-              我的可約設定
-            </Button>
-            <Button
-              disabled={!calendar || loading || busy}
-              onClick={() => state.openForm(recipientId ? "booking" : "personal")}
-            >
-              <CalendarPlus />
-              {recipientId ? "指定預約時間" : "新增行程"}
-            </Button>
-          </>
-        }
-      />
+    <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] flex-col overflow-hidden lg:h-dvh">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4 lg:h-16 lg:px-6">
+        <h1 className="hidden text-lg font-semibold sm:block">行事曆</h1>
+        <Segmented
+          label="行事曆模式"
+          value={mode}
+          options={[
+            { value: "personal", label: "我的行事曆" },
+            { value: "booking", label: incoming ? `預約 · ${incoming}` : "預約" },
+          ]}
+          onChange={switchMode}
+        />
+        <div className="ml-auto flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label="行事曆說明">
+                <Info />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 text-[13px] leading-relaxed">
+              <p className="font-medium">使用說明</p>
+              <ul className="mt-2 grid gap-1.5 text-muted-foreground">
+                <li>預設可預約；已確認的行程會自動保留為忙碌。</li>
+                <li>預約須經對方確認，確認後才出現在雙方行事曆。</li>
+                <li>Email 寄送尚未啟用；ICS 為快照，取消後須自行更新外部行事曆。</li>
+                <li>時區：{state.timeZone || "裝置時區"}</li>
+              </ul>
+            </PopoverContent>
+          </Popover>
+          {mode === "personal" ? (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => state.openForm("availability")}
+                disabled={!calendar || loading || busy}
+              >
+                <SlidersHorizontal />
+                <span className="hidden sm:inline">可約設定</span>
+              </Button>
+              <Button
+                size="sm"
+                disabled={!calendar || loading || busy}
+                onClick={() => state.openForm("personal")}
+              >
+                <CalendarPlus />
+                <span className="hidden sm:inline">新增行程</span>
+              </Button>
+            </>
+          ) : (
+            recipient && (
+              <Button size="sm" disabled={busy} onClick={() => state.openForm("booking")}>
+                <CalendarPlus />
+                <span className="hidden sm:inline">指定時間</span>
+              </Button>
+            )
+          )}
+        </div>
+      </header>
+
       {message && !editor && (
-        <Notice tone="error" className="mb-4">
+        <Notice tone="error" className="mx-4 mt-3 lg:mx-6">
           {message}
         </Notice>
       )}
-      <div className="grid gap-5 lg:grid-cols-[272px_minmax(0,1fr)]">
-        {desktop ? (
-          <aside aria-label="選擇行事曆成員" className="self-start lg:sticky lg:top-6">
-            <PeoplePanel state={state} />
-          </aside>
-        ) : (
-          <>
-            <button
-              type="button"
-              onClick={() => setPeopleOpen(true)}
-              className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-card px-3.5 text-left shadow-soft"
+
+      {!calendar && loading ? (
+        <div className="grid flex-1 gap-3 p-4 lg:p-6">
+          <Skeleton className="h-10 rounded-lg" />
+          <Skeleton className="h-full rounded-xl" />
+        </div>
+      ) : !calendar ? (
+        <div className="p-4 lg:p-6">
+          <ErrorState
+            title="行事曆暫時無法讀取"
+            description="請確認登入狀態後重試。"
+            onRetry={() => void state.refresh()}
+            retrying={loading}
+          />
+        </div>
+      ) : mode === "personal" ? (
+        <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:p-5">
+          <CalendarToolbar state={state} />
+          <TimeGrid state={state} />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          {showList && (
+            <aside
+              aria-label="預約與成員"
+              className="flex min-h-0 w-full shrink-0 flex-col border-border lg:w-80 lg:border-r"
             >
-              <Avatar name={recipient?.displayName ?? "我"} self={!recipientId} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-xs text-muted-foreground">正在檢視</span>
-                <span className="block truncate text-sm font-medium">
-                  {recipient?.displayName ?? (recipientId ? "成員行事曆" : "我的行事曆")}
-                </span>
-              </span>
-              <span className="text-[13px] text-primary">找人預約</span>
-              <ChevronDown className="size-4 text-muted-foreground" />
-            </button>
-            <Sheet open={peopleOpen} onOpenChange={setPeopleOpen}>
-              <SheetContent side="bottom" className="max-h-[85dvh] gap-0 rounded-t-2xl">
-                <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border" aria-hidden />
-                <SheetHeader className="pb-2">
-                  <SheetTitle>選擇行事曆</SheetTitle>
-                  <SheetDescription>檢視自己的行事曆，或選擇成員預約時間。</SheetDescription>
-                </SheetHeader>
-                <div className="overflow-y-auto px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                  <PeoplePanel state={state} onPicked={() => setPeopleOpen(false)} bare />
-                </div>
-              </SheetContent>
-            </Sheet>
-          </>
-        )}
-
-        <section aria-label="行事曆與預約" className="min-w-0">
-          <nav
-            aria-label="行事曆檢視"
-            className="-mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0"
-          >
-            {tabs.map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={tab === key}
-                onClick={() => state.setTab(key)}
-                className="relative -mb-px flex h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-pressed:border-primary aria-pressed:font-medium aria-pressed:text-foreground"
-              >
-                {label}
-                {counts[key] > 0 && (
-                  <span className="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums">
-                    {counts[key]}
-                  </span>
-                )}
-              </button>
-            ))}
-          </nav>
-
-          {tab === "calendar" && <CalendarToolbar state={state} />}
-
-          {loading && !calendar ? null : !calendar ? (
-            <ErrorState
-              title="行事曆暫時無法讀取"
-              description="請確認登入狀態後重試。"
-              onRetry={() => void state.refresh()}
-              retrying={loading}
-            />
-          ) : tab === "calendar" ? (
-            <TimeGrid state={state} />
-          ) : (
-            <BookingLists state={state} />
+              <nav aria-label="預約清單" className="grid gap-0.5 border-b border-border p-2">
+                {(
+                  [
+                    ["incoming", "收到的預約", Inbox, incoming],
+                    ["outgoing", "我送出的", Send, outgoing],
+                    ["history", "紀錄與動態", History, 0],
+                  ] as const
+                ).map(([view, label, Icon, count]) => {
+                  const selected =
+                    bookingSelection === view ||
+                    (view === "history" && bookingSelection === "activity");
+                  return (
+                    <button
+                      key={view}
+                      type="button"
+                      aria-current={selected && desktop ? "page" : undefined}
+                      onClick={() => openBookingView(view)}
+                      className="flex min-h-11 items-center gap-3 rounded-lg px-3 text-left text-sm hover:bg-muted aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"
+                    >
+                      <Icon className="size-4 text-muted-foreground" />
+                      <span className="flex-1">{label}</span>
+                      {count > 0 && (
+                        <span className="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums">
+                          {count}
+                        </span>
+                      )}
+                      {!desktop && <ChevronRight className="size-4 text-muted-foreground" />}
+                    </button>
+                  );
+                })}
+              </nav>
+              <div className="min-h-0 flex-1 overflow-y-auto p-2">
+                <PeoplePanel state={state} onPicked={openPerson} bare />
+              </div>
+            </aside>
           )}
-          <p className="mt-4 text-xs text-pretty text-muted-foreground">
-            預約須經對方確認。Email 寄送尚未啟用；ICS 為快照，取消後須自行更新外部行事曆。
-          </p>
-        </section>
-      </div>
+          {showDetail && (
+            <section aria-label="預約內容" className="flex min-h-0 min-w-0 flex-1 flex-col">
+              {!desktop && (
+                <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-2">
+                  <Button variant="ghost" size="sm" onClick={() => setMobileDetail(false)}>
+                    <ChevronLeft />
+                    返回
+                  </Button>
+                  <span className="truncate text-sm font-medium">
+                    {recipient
+                      ? `預約 ${recipient.displayName}`
+                      : tab === "incoming"
+                        ? "收到的預約"
+                        : tab === "outgoing"
+                          ? "我送出的"
+                          : "紀錄與動態"}
+                  </span>
+                </div>
+              )}
+              {recipientId ? (
+                <div className="flex min-h-0 flex-1 flex-col gap-3 p-3 lg:p-5">
+                  <CalendarToolbar state={state} />
+                  <TimeGrid state={state} />
+                </div>
+              ) : (
+                <div className="min-h-0 flex-1 overflow-y-auto p-3 lg:p-5">
+                  {(tab === "history" || tab === "activity") && (
+                    <Segmented
+                      label="紀錄類型"
+                      className="mb-3"
+                      value={tab}
+                      options={[
+                        { value: "history", label: "預約紀錄" },
+                        { value: "activity", label: "通知動態" },
+                      ]}
+                      onChange={(next) => state.setTab(next)}
+                    />
+                  )}
+                  <BookingLists state={state} />
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+      )}
       <EditorDialog state={state} />
-    </>
+    </div>
   );
 }
 
@@ -223,7 +291,7 @@ function PeoplePanel({
   bare,
 }: {
   state: WorkspaceCalendarState;
-  onPicked?: () => void;
+  onPicked?: (id: string) => void;
   bare?: boolean;
 }) {
   const { calendar, recipientId, search, loading } = state;
@@ -231,19 +299,30 @@ function PeoplePanel({
     `${member.displayName} ${member.title ?? ""}`.toLowerCase().includes(search.toLowerCase()),
   );
   const pick = (id: string) => {
-    state.setRecipientId(id);
-    state.setTab("calendar");
-    onPicked?.();
+    if (onPicked) onPicked(id);
+    else {
+      state.setRecipientId(id);
+      state.setTab("calendar");
+    }
   };
   const row =
     "flex min-h-11 w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-muted aria-pressed:bg-accent aria-pressed:text-accent-foreground";
   return (
     <div className={cn(!bare && "rounded-xl border border-border bg-card p-3 shadow-soft")}>
-      <button type="button" aria-pressed={!recipientId} onClick={() => pick("")} className={row}>
-        <Avatar name="我" self />
-        <span className="text-sm font-medium">我的行事曆</span>
-      </button>
-      <div className="my-3 h-px bg-border" />
+      {!bare && (
+        <>
+          <button
+            type="button"
+            aria-pressed={!recipientId}
+            onClick={() => pick("")}
+            className={row}
+          >
+            <Avatar name="我" self />
+            <span className="text-sm font-medium">我的行事曆</span>
+          </button>
+          <div className="my-3 h-px bg-border" />
+        </>
+      )}
       <Label htmlFor="calendar-people-search" className="mb-2 px-1 text-xs text-muted-foreground">
         找人預約
       </Label>
@@ -299,8 +378,8 @@ function CalendarToolbar({ state }: { state: WorkspaceCalendarState }) {
         }).format(firstDay)
       : `${firstDay.getMonth() + 1}/${firstDay.getDate()} – ${last.getMonth() + 1}/${last.getDate()}`;
   return (
-    <div className="mb-3 grid gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="grid shrink-0 gap-2">
+      <div className="flex items-center gap-2">
         <div className="flex items-center rounded-lg border border-border bg-card p-0.5">
           <Button
             variant="ghost"
@@ -330,7 +409,7 @@ function CalendarToolbar({ state }: { state: WorkspaceCalendarState }) {
             <ChevronRight />
           </Button>
         </div>
-        <h2 className="order-first min-w-0 basis-full truncate text-lg font-semibold tabular-nums sm:order-none sm:flex-1 sm:basis-auto">
+        <h2 className="min-w-0 flex-1 truncate text-base font-semibold tabular-nums sm:text-lg">
           {range}
           <span className="ml-2 hidden text-[13px] font-normal text-muted-foreground sm:inline">
             {recipient
@@ -347,7 +426,7 @@ function CalendarToolbar({ state }: { state: WorkspaceCalendarState }) {
           max={maxDate}
           value={date}
           disabled={busy}
-          className="order-last h-9 w-full bg-card sm:order-none sm:w-auto"
+          className="hidden h-9 w-auto bg-card sm:block"
           onChange={(event) => {
             if (event.target.value && event.target.validity.valid)
               state.setDate(event.target.value);
@@ -362,20 +441,6 @@ function CalendarToolbar({ state }: { state: WorkspaceCalendarState }) {
           ]}
           onChange={(next) => !busy && state.setView(next)}
         />
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span>{state.timeZone || "裝置時區"}</span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm border border-success/30 bg-success-soft" />
-          可選時間
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-[repeating-linear-gradient(135deg,var(--border)_0_2px,transparent_2px_4px)]" />
-          忙碌或未開放
-        </span>
-        <span className="hidden sm:inline">
-          {recipient ? "點選綠色時段送出預約" : "點選時段新增私人行程"}
-        </span>
       </div>
       {recipient?.restrictedHours && (
         <Notice tone="info">此成員已限定可約時段；僅顯示雙方皆有空的時間。</Notice>
@@ -396,7 +461,7 @@ function TimeGrid({ state }: { state: WorkspaceCalendarState }) {
   if (!calendar) return null;
   const nowKey = localInput(now).slice(0, 10);
   return (
-    <div className="relative overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-soft">
       {loading && (
         <div className="absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-accent">
           <div className="h-full w-1/3 animate-[calendar-progress_1s_ease-in-out_infinite] bg-primary" />
@@ -410,7 +475,7 @@ function TimeGrid({ state }: { state: WorkspaceCalendarState }) {
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="region"
         aria-label="全天時間表，可捲動查看"
-        className="max-h-[min(40rem,calc(100dvh-16rem))] overflow-auto overscroll-contain focus-visible:outline-offset-[-2px]"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:outline-offset-[-2px]"
       >
         <div
           className="grid min-w-full"

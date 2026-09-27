@@ -1,8 +1,11 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "./experience.css";
+import { createResearchScene } from "./hero-scene";
 
 gsap.registerPlugin(ScrollTrigger);
+
+let introPlayedInDocument = false;
 
 // Each SPA visit owns its listeners, timelines, observers and WebGL resources.
 export function mountHomeExperience(root: HTMLElement): () => void {
@@ -32,8 +35,11 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
       const loader = must<HTMLElement>("#loader");
       const siteHeader = must<HTMLElement>("#site-header");
+      const playIntro = !reduceMotion.matches && !introPlayedInDocument;
+      const heroCopy = [...root.querySelectorAll<HTMLElement>(".hero-panel__copy > *")];
       const shapeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-shape]")];
       const shapeLabels = ["電腦視覺", "自然語言", "跨域研究"];
+      if (playIntro) gsap.set(heroCopy, { y: 22, opacity: 0 });
       let loaderTimeline: gsap.core.Timeline | undefined;
       let selectShape: (index: number) => void = () => {};
       let loaderFinished = false;
@@ -50,28 +56,13 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         loaderTimeline?.kill();
         loader.hidden = true;
         document.documentElement.classList.remove("loading");
-        if (!reduceMotion.matches) {
-          gsap.from(".hero-panel__copy > *", {
-            y: 22,
-            autoAlpha: 0,
-            duration: 0.7,
-            stagger: 0.08,
-            ease: "power3.out",
-            clearProps: "transform,opacity,visibility",
-          });
-        }
+        gsap.set(heroCopy, { clearProps: "transform,opacity,visibility" });
       }
 
-      let introSeen = true;
-      try {
-        introSeen = sessionStorage.getItem("hsulab-intro-seen") !== null;
-        sessionStorage.setItem("hsulab-intro-seen", "1");
-      } catch {
-        /* Storage unavailable: show content immediately. */
-      }
-      if (reduceMotion.matches || introSeen) {
+      if (!playIntro) {
         finishLoader();
       } else {
+        introPlayedInDocument = true;
         document.documentElement.classList.add("loading");
         loaderTimeline = gsap
           .timeline({ onComplete: finishLoader })
@@ -81,7 +72,20 @@ export function mountHomeExperience(root: HTMLElement): () => void {
             { y: 16, autoAlpha: 0, duration: 0.45, ease: "power3.out" },
             "<0.24",
           )
-          .to(loader, { yPercent: -100, duration: 0.55, ease: "power3.inOut" }, "+=0.16");
+          .to(loader, { yPercent: -100, duration: 0.55, ease: "power3.inOut" }, "+=0.16")
+          .fromTo(
+            heroCopy,
+            { y: 22, opacity: 0 },
+            {
+              y: 0,
+              opacity: 1,
+              duration: 0.7,
+              stagger: 0.08,
+              ease: "power3.out",
+              clearProps: "transform,opacity,visibility",
+            },
+            "<",
+          );
       }
       reduceMotion.addEventListener(
         "change",
@@ -141,6 +145,8 @@ export function mountHomeExperience(root: HTMLElement): () => void {
           button.setAttribute("aria-pressed", String(i === index));
         });
         must<HTMLElement>("#visual-caption-label").textContent = shapeLabels[index];
+        must<HTMLElement>("#visual-caption-index").textContent =
+          `${String(index + 1).padStart(2, "0")} / ${String(shapeLabels.length).padStart(2, "0")}`;
         selectShape(index);
       }
       shapeButtons.forEach((button) => {
@@ -182,31 +188,46 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         });
         root.querySelectorAll(".reveal-heading").forEach((heading) => {
           // A restrained line reveal adapted from Great UI Typography/TextReveal.
+          const lines = [...heading.querySelectorAll<HTMLElement>("span")];
+          gsap.set(lines, { y: 34, clipPath: "inset(0 0 100% 0)" });
           ScrollTrigger.create({
             trigger: heading,
             start: "top 82%",
             once: true,
             onEnter: () =>
-              gsap.from(heading.querySelectorAll("span"), {
-                y: 34,
-                clipPath: "inset(0 0 100% 0)",
-                duration: 0.8,
-                stagger: 0.16,
-                ease: "power3.out",
-              }),
+              gsap.fromTo(
+                lines,
+                { y: 34, clipPath: "inset(0 0 100% 0)" },
+                {
+                  y: 0,
+                  clipPath: "inset(0 0 0 0)",
+                  duration: 0.8,
+                  stagger: 0.16,
+                  ease: "power3.out",
+                },
+              ),
           });
         });
+        const publications = [
+          ...root.querySelectorAll<HTMLElement>(".publication-list .publication"),
+        ];
+        gsap.set(publications, { y: 25, opacity: 0 });
         ScrollTrigger.create({
           trigger: ".publication-list",
           start: "top 82%",
           once: true,
           onEnter: () =>
-            gsap.from(".publication", {
-              y: 25,
-              duration: 0.55,
-              stagger: 0.12,
-              ease: "power2.out",
-            }),
+            gsap.fromTo(
+              publications,
+              { y: 25, opacity: 0 },
+              {
+                y: 0,
+                opacity: 1,
+                duration: 0.55,
+                stagger: 0.12,
+                ease: "power2.out",
+              },
+            ),
         });
       });
 
@@ -261,7 +282,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
           renderer = new THREE.WebGLRenderer({
             canvas,
             alpha: true,
-            antialias: false,
+            antialias: true,
             powerPreference: "low-power",
           });
         } catch {
@@ -321,105 +342,36 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         });
         backgroundScene.add(new THREE.Mesh(backgroundGeometry, backgroundMaterial));
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+        const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
         camera.position.z = 9;
-        const side = 80;
-        const count = side * side;
-        const shapes = Array.from({ length: 3 }, () => new Float32Array(count * 3));
-        const random = (n: number) => {
-          const value = Math.sin(n * 127.1 + 78.233) * 43758.5453;
-          return value - Math.floor(value);
-        };
-        const centers = [
-          [-1.6, 0.3, 0],
-          [1.55, 0.8, -0.4],
-          [0.4, -1.45, 0.4],
-        ];
-        for (let i = 0; i < count; i++) {
-          const u = ((i % side) / side) * Math.PI * 2;
-          const v = ((Math.floor(i / side) + 0.5) / side) * Math.PI;
-          // A folded 3D surface: denser than the earlier flat torus.
-          const fold = 1.68 + 0.18 * Math.sin(7 * u + 5 * v) + 0.11 * Math.cos(11 * u - 3 * v);
-          shapes[0][3 * i] = fold * Math.sin(v) * Math.cos(u);
-          shapes[0][3 * i + 1] = 1.42 * Math.cos(v);
-          shapes[0][3 * i + 2] = fold * Math.sin(v) * Math.sin(u);
-          // Stacked, rippling sheets represent language/text signals.
-          const row = Math.floor(i / side);
-          shapes[1][3 * i] = (u / Math.PI - 1) * 2.55;
-          shapes[1][3 * i + 1] = (row / side - 0.5) * 3.1;
-          shapes[1][3 * i + 2] =
-            0.7 * Math.sin(u * 2.7 + row * 0.095) + 0.42 * Math.cos(u * 5 - row * 0.11);
-          const center = centers[i % 3]!;
-          const azimuth = random(i * 3 + 1) * Math.PI * 2;
-          const elevation = Math.acos(2 * random(i * 3 + 2) - 1);
-          const radius = 0.25 + random(i * 3 + 3) * 1.12;
-          shapes[2][3 * i] = center[0] + radius * Math.sin(elevation) * Math.cos(azimuth);
-          shapes[2][3 * i + 1] = center[1] + radius * Math.sin(elevation) * Math.sin(azimuth);
-          shapes[2][3 * i + 2] = center[2] + radius * Math.cos(elevation);
-        }
-        const positions = shapes[0].slice();
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-        const seeds = Float32Array.from({ length: count }, (_, i) => random(i * 17 + 9));
-        geometry.setAttribute("aSeed", new THREE.BufferAttribute(seeds, 1));
-        const material = new THREE.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          uniforms: {
-            uTime: { value: 0 },
-            uLime: { value: new THREE.Color("#d1fa55") },
-            uPale: { value: new THREE.Color("#dcebd4") },
-          },
-          vertexShader: `
-      attribute float aSeed;
-      uniform float uTime;
-      varying float vSeed;
-      varying float vDepth;
-      void main() {
-        vSeed = aSeed;
-        vec4 p = modelViewMatrix * vec4(position, 1.0);
-        vDepth = clamp((-p.z - 5.0) / 5.0, 0.0, 1.0);
-        gl_Position = projectionMatrix * p;
-        float shimmer = 1.0 + 0.12 * sin(uTime * 0.85 + aSeed * 24.0);
-        gl_PointSize = (2.1 + aSeed * 3.2) * shimmer * (9.0 / -p.z);
-      }
-    `,
-          fragmentShader: `
-      uniform vec3 uLime;
-      uniform vec3 uPale;
-      varying float vSeed;
-      varying float vDepth;
-      void main() {
-        float d = length(gl_PointCoord - 0.5);
-        float core = 1.0 - smoothstep(0.05, 0.35, d);
-        float halo = 1.0 - smoothstep(0.25, 0.5, d);
-        float alpha = (core * 0.8 + halo * 0.25) * (1.0 - vDepth * 0.55);
-        vec3 color = mix(uPale, uLime, vSeed * 0.78);
-        gl_FragColor = vec4(color, alpha);
-      }
-    `,
-        });
-        const cloud = new THREE.Points(geometry, material);
-        scene.add(cloud);
-        let from = positions.slice();
-        let target = shapes[0];
-        const morph = { t: 1 };
-        let lastMorphT = morph.t;
-        let activeShape = 0;
+        const research = createResearchScene(THREE);
+        const figure = research.root;
+        scene.add(figure);
+        // A theme picked while three.js was still loading is shown straight away.
+        let activeShape = Math.max(
+          0,
+          shapeButtons.findIndex((button) => button.classList.contains("is-active")),
+        );
+        research.showTheme(activeShape);
         let visible = true;
         let frame = 0;
         let timer = 0;
+        const drawTo = (target: { value: number }, to: number, delay: number) => {
+          gsap.killTweensOf(target);
+          gsap.to(target, {
+            value: to,
+            delay,
+            duration: to ? 2.2 : 1.1,
+            ease: to ? "power2.inOut" : "power2.in",
+          });
+        };
         selectShape = (index) => {
           if (index === activeShape) return;
-          from = positions.slice();
-          target = shapes[index];
+          research.setTheme(index, drawTo);
           activeShape = index;
-          gsap.killTweensOf(morph);
-          morph.t = 0;
-          gsap.to(morph, { t: 1, duration: 1.7, ease: "power2.inOut" });
           clearInterval(timer);
           timer = window.setInterval(() => {
-            if (visible && !document.hidden) setShape((activeShape + 1) % 3);
+            if (visible && !document.hidden) setShape((activeShape + 1) % research.themeCount);
           }, 6800);
         };
         const resize = () => {
@@ -429,9 +381,9 @@ export function mountHomeExperience(root: HTMLElement): () => void {
           backgroundMaterial.uniforms.uAspect!.value = width / height;
           camera.aspect = width / height;
           const mobile = window.innerWidth <= 640;
-          camera.position.z = mobile ? 10.5 : 9;
-          cloud.scale.setScalar(mobile ? 0.74 : 1);
-          cloud.position.x = mobile ? 0 : 2.25;
+          camera.position.z = mobile ? 11 : 9;
+          figure.scale.setScalar(mobile ? 0.66 : 1);
+          figure.position.x = mobile ? 0 : 2.35;
           camera.updateProjectionMatrix();
         };
         const resizeObserver = new ResizeObserver(resize);
@@ -445,18 +397,13 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         const render = () => {
           frame = requestAnimationFrame(render);
           if (!visible || document.hidden || reduceMotion.matches) return;
-          if (morph.t !== lastMorphT) {
-            for (let i = 0; i < positions.length; i++)
-              positions[i] = from[i] + (target[i] - from[i]) * morph.t;
-            geometry.attributes.position!.needsUpdate = true;
-            lastMorphT = morph.t;
-          }
           const t = (performance.now() - started) * 0.001;
-          material.uniforms.uTime!.value = t;
           backgroundMaterial.uniforms.uTime!.value = t;
-          cloud.rotation.y = t * 0.065;
-          cloud.rotation.x = Math.sin(t * 0.21) * 0.12;
-          cloud.position.y = (window.innerWidth <= 640 ? 1.1 : 0) + Math.sin(t * 0.4) * 0.08;
+          // A slow, measured sway instead of a spin: the figure stays readable.
+          figure.rotation.y = Math.sin(t * 0.11) * 0.22;
+          figure.rotation.x = Math.sin(t * 0.17) * 0.05;
+          figure.position.y = (window.innerWidth <= 640 ? 1.3 : 0) + Math.sin(t * 0.4) * 0.06;
+          research.update(t);
           renderer.clear();
           renderer.render(backgroundScene, backgroundCamera);
           renderer.clearDepth();
@@ -464,16 +411,15 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         };
         render();
         timer = window.setInterval(() => {
-          if (visible && !document.hidden) setShape((activeShape + 1) % 3);
+          if (visible && !document.hidden) setShape((activeShape + 1) % research.themeCount);
         }, 6800);
         const disposeParticles = () => {
           cancelAnimationFrame(frame);
           clearInterval(timer);
-          gsap.killTweensOf(morph);
           resizeObserver.disconnect();
           visibilityObserver.disconnect();
-          geometry.dispose();
-          material.dispose();
+          gsap.killTweensOf(research.reveals);
+          research.dispose();
           backgroundGeometry.dispose();
           backgroundMaterial.dispose();
           renderer.dispose();

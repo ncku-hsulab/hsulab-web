@@ -58,6 +58,7 @@ after(() => {
 const { Editor } = await import("@tiptap/core");
 const { createEditorExtensions } = await import("../src/tiptap-extensions.ts");
 const { prepareEditorHtml, sanitizeEditorHtml } = await import("../src/tiptap-html.ts");
+const { attachBlockReorder } = await import("../src/editor-block-reorder.ts");
 function create(html) {
   const editor = new Editor({
     extensions: createEditorExtensions(),
@@ -66,6 +67,27 @@ function create(html) {
   editors.push(editor);
   return editor;
 }
+
+test("block reordering waits for Tiptap to mount its view", async () => {
+  const editor = new Editor({
+    element: null,
+    extensions: createEditorExtensions(),
+    content: "<p>Block</p>",
+  });
+  editors.push(editor);
+  const reorder = attachBlockReorder(editor);
+  const element = document.createElement("div");
+  document.body.append(element);
+
+  editor.mount(element);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  reorder.start();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+
+  assert.equal(editor.view.dom.classList.contains("is-reordering"), true);
+  reorder.destroy();
+  element.remove();
+});
 
 test("native blocks, table, code language, colors and checklist survive two server save/reopen cycles", () => {
   const initial =
@@ -370,7 +392,7 @@ test("editor dialogs validate links and preserve source pause, cancel, apply and
     const openHtml = async () => {
       await settle(() => button(toolbar, "插入").click());
       await settle(() =>
-        [...host.querySelectorAll('[aria-label="插入區塊"] [role="menuitem"]')]
+        [...document.querySelectorAll('[aria-label="插入區塊"] [role="menuitem"]')]
           .find((item) => item.textContent.startsWith("HTML 區塊"))
           .click(),
       );

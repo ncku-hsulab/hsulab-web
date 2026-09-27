@@ -69,13 +69,10 @@ try {
     for (const href of ["/research", "/publications", "/news", "/blogs", "/members"]) {
       assert.ok(html.includes(`href="${href}"`), `${path}: missing ${href} navigation`);
     }
-    assert.equal(
-      (html.match(/href="\/auth\/login\?returnTo=%2Fworkspace"/g) ?? []).length,
-      1,
-      `${path}: public header should expose one login link`,
-    );
+    assert.equal((html.match(/href="\/login"/g) ?? []).length, 1, `${path}: public login link`);
     if (path === "/research") assert.match(html, /跨領域合作/);
     if (path === "/") {
+      assert.match(html, /id="site-header" data-public-menu-ready="true"/);
       const organizationJsonLd = [
         ...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
       ];

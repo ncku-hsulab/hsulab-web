@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { completeLogin } from "../identity.server";
+import { completeLogin, loginCallbackReason } from "../identity.server";
 
 export const Route = createFileRoute("/auth/callback")({
   server: {
@@ -11,10 +11,13 @@ export const Route = createFileRoute("/auth/callback")({
             status: 303,
             headers: { location: returnPath, "cache-control": "no-store" },
           });
-        } catch {
+        } catch (error) {
           return new Response(null, {
             status: 303,
-            headers: { location: "/access?reason=login-failed", "cache-control": "no-store" },
+            headers: {
+              location: `/access?reason=${loginCallbackReason(error)}`,
+              "cache-control": "no-store",
+            },
           });
         }
       },

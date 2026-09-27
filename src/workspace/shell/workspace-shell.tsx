@@ -152,7 +152,7 @@ export function WorkspaceShell({
           <div className="grid gap-1 border-t border-sidebar-border p-3">
             <SidebarAction
               collapsed={collapsed}
-              label="查看公開網站"
+              label="回到網站首頁"
               icon={<ArrowUpRight className="size-4" />}
               href="/"
             />
@@ -260,7 +260,7 @@ export function WorkspaceShell({
               ))}
               <div className="mt-5 grid gap-1.5 border-t border-border px-2 pt-4">
                 <a href="/" className="flex min-h-11 items-center justify-between text-sm">
-                  查看公開網站 <ArrowUpRight className="size-4 text-muted-foreground" />
+                  回到網站首頁 <ArrowUpRight className="size-4 text-muted-foreground" />
                 </a>
                 {portalUrl && (
                   <a

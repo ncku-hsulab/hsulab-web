@@ -6,6 +6,7 @@ import {
   CircleUserRound,
   FileText,
   FlaskConical,
+  House,
   Lock,
   Megaphone,
   Newspaper,
@@ -73,22 +74,30 @@ function WorkspaceHome() {
             {name ? `，${name}` : ""}
           </h1>
         </div>
-        {summary.canManage && (
-          <div className="flex gap-2">
-            <Button variant="outline" asChild>
-              <a href="/workspace/content?kind=news">
-                <Megaphone />
-                發布消息
-              </a>
-            </Button>
-            <Button asChild>
-              <a href="/workspace/content?kind=blog">
-                <PenLine />
-                撰寫文章
-              </a>
-            </Button>
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" asChild>
+            <a href="/">
+              <House />
+              回到網站首頁
+            </a>
+          </Button>
+          {summary.canManage && (
+            <>
+              <Button variant="outline" asChild>
+                <a href="/workspace/content?kind=news">
+                  <Megaphone />
+                  發布消息
+                </a>
+              </Button>
+              <Button asChild>
+                <a href="/workspace/content?kind=blog">
+                  <PenLine />
+                  撰寫文章
+                </a>
+              </Button>
+            </>
+          )}
+        </div>
       </header>
 
       <div className="mb-8 grid grid-cols-2 overflow-hidden rounded-xl border border-border bg-card shadow-soft sm:grid-cols-4">

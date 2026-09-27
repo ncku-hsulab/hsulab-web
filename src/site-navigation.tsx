@@ -36,9 +36,14 @@ export function SiteNavigation() {
       )
         return;
       if (url.pathname === location.pathname && url.search === location.search && url.hash) return;
+      const toWorkspace = /^\/workspace(?:\/|$)/.test(url.pathname);
+      const inWorkspace = /^\/workspace(?:\/|$)/.test(location.pathname);
+      // Public pages and the workspace ship different global stylesheets, and React keeps
+      // stylesheet links once inserted; crossing between them is a full document load.
+      if (toWorkspace !== inWorkspace) return;
       event.preventDefault();
       const href = url.pathname + url.search + url.hash;
-      if (url.pathname.startsWith("/workspace") || location.pathname.startsWith("/workspace")) {
+      if (toWorkspace) {
         void router.navigate({ href });
       } else {
         destination.current = href;

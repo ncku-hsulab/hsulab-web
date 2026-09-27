@@ -11,6 +11,7 @@ test("homepage navigation and accordion targets exist", () => {
   }
   assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
   assert.match(html, /<canvas id="hero-canvas"/);
+  assert.match(html, /<header[^>]*data-public-menu-ready="true"/);
   assert.match(html, /國立成功大學/);
   assert.match(html, /敏求智慧運算學院/);
   assert.doesNotMatch(html, /id="floating-nav"/);

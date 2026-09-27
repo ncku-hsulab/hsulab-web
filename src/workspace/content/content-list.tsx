@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState, ErrorState, Notice, Page, PageHeader } from "../shell/page";
+import { CreateFab, EmptyState, ErrorState, Notice, Page, PageHeader } from "../shell/page";
 import { StatusBadge } from "../status-badge";
 import { Segmented } from "../segmented";
 import {
@@ -34,14 +34,18 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
   const filtered = filters.applied.status !== "all" || Boolean(filters.applied.query);
 
   return (
-    <Page>
+    <Page className="max-lg:pb-24">
       <KindTabs kind={kind} />
       <PageHeader
         title={kindNames[kind]}
         description={descriptions[kind]}
         actions={
           listing.state === "ready" && (
-            <Button onClick={() => void actions.newDraft()} disabled={status.busy || list.loading}>
+            <Button
+              className="max-lg:hidden"
+              onClick={() => void actions.newDraft()}
+              disabled={status.busy || list.loading}
+            >
               <Plus />
               {createLabels[kind]}
             </Button>
@@ -80,9 +84,9 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               {notice.text}
             </Notice>
           )}
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-2 border-b border-border/60 bg-background/95 px-4 py-2.5 backdrop-blur sm:gap-3 sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10">
             <form
-              className="relative flex-1 sm:max-w-sm"
+              className="relative min-w-0 flex-1 sm:max-w-sm"
               onSubmit={(event) => {
                 event.preventDefault();
                 void list.loadFirst({ kind, status: filters.statusFilter, query: filters.query });
@@ -93,7 +97,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                 type="search"
                 value={filters.query}
                 onChange={(event) => filters.setQuery(event.target.value)}
-                placeholder="搜尋標題或網址，按 Enter"
+                placeholder="搜尋標題或網址"
                 aria-label={`搜尋${kindNames[kind]}`}
                 maxLength={100}
                 className="h-10 bg-card pl-9"
@@ -108,7 +112,10 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                 void list.loadFirst({ kind, status: next, query: filters.query });
               }}
             />
-            <output aria-live="polite" className="text-[13px] text-muted-foreground sm:ml-auto">
+            <output
+              aria-live="polite"
+              className="text-[13px] text-muted-foreground max-sm:sr-only sm:ml-auto"
+            >
               {list.loading ? (
                 <span className="inline-flex items-center gap-1.5">
                   <Loader2 className="size-3.5 animate-spin" />
@@ -200,6 +207,13 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           )}
         </section>
       )}
+      {listing.state === "ready" && (
+        <CreateFab
+          label={createLabels[kind]}
+          disabled={status.busy || list.loading}
+          onClick={() => void actions.newDraft()}
+        />
+      )}
     </Page>
   );
 }
@@ -209,7 +223,7 @@ function KindTabs({ kind }: { kind: ContentKind }) {
   return (
     <nav
       aria-label="內容類別"
-      className="-mx-4 mb-5 flex gap-1 overflow-x-auto border-b border-border px-4 lg:hidden"
+      className="-mx-4 mb-5 flex gap-1 overflow-x-auto no-scrollbar overflow-y-hidden border-b border-border px-4 lg:hidden"
     >
       {(["blog", "news", "page"] as const).map((entry) => (
         <Link

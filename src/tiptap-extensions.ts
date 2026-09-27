@@ -40,7 +40,7 @@ const BlockColors = Extension.create({
     },
   ],
 });
-const SavedCodeBlock = CodeBlockLowlight.extend({
+export const SavedCodeBlock = CodeBlockLowlight.extend({
   addAttributes() {
     return {
       language: {

@@ -10,17 +10,17 @@
     sans-serif;
   pointer-events: auto;
 }
+/* Centred on the homepage brand pill (top 19px, 50px tall); the capsule is 58px tall. */
 .public-menu--home {
   position: fixed;
-  top: 20px;
+  top: 15px;
   right: 4.2vw;
   z-index: 55;
 }
 .site-header[data-public-menu-ready="true"] .site-nav {
   display: none;
 }
-.public-menu__trigger,
-.public-menu__top {
+.public-menu__trigger {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -57,11 +57,26 @@
   justify-content: space-between;
   gap: 24px;
 }
+/* The panel's top row is the capsule's contents, laid out inside the grown surface. */
+.public-menu__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 56px;
+  padding: 0 0 0 8px;
+}
+.public-menu__toggle-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
 .public-menu__toggle,
 .public-menu__top button {
   display: inline-flex;
   align-items: center;
   gap: 12px;
+  cursor: pointer;
   border: 0;
   border-radius: 24px;
   padding: 8px 14px;
@@ -74,37 +89,43 @@
 .public-menu__toggle i {
   font-style: normal;
 }
-.public-menu__account {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
+.public-menu__foot {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  margin: 12px 4px 2px;
-  min-height: 60px;
-  padding: 10px 18px;
-  border: 1px solid #ccd6bf;
-  border-radius: 20px;
-  background: #e4ecd9;
-  color: #24371e;
+  margin: 10px 4px 2px;
+  padding: 12px 6px 4px 12px;
+  border-top: 1px solid #e3e8da;
+  color: #5b6e50;
+  font-size: 13px;
+}
+.public-menu__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #171915;
+  color: #ecebe5;
+  font-weight: 650;
   text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background 180ms ease,
+    transform 180ms ease;
 }
-.public-menu__account strong {
-  display: block;
-  font-weight: 700;
+.public-menu__cta:hover {
+  background: #2a3326;
+  transform: translateY(-1px);
 }
-.public-menu__account small {
-  display: block;
-  color: #56684b;
-  font-size: 12px;
-}
-.public-menu__account-dot {
-  width: 6px;
-  height: 6px;
+.public-menu__cta-dot {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: #567647;
-}
-.public-menu__account:hover {
-  background: #d1dfbf;
+  background: #d1fa55;
+  box-shadow: 0 0 0 3px #d1fa5533;
 }
 .public-menu__dialog {
   position: fixed;
@@ -118,9 +139,8 @@
   overscroll-behavior: contain;
   border: 1px solid #d9ded2;
   border-radius: 32px;
-  background: #ecefe5;
+  background: #fbfcf5;
   color: #171915;
-  box-shadow: 0 24px 90px #0b160e33;
   font:
     500 14px/1.5 "DM Sans",
     "Noto Sans TC",
@@ -161,7 +181,7 @@
   font-weight: 500;
 }
 .public-menu__links a:is(:hover, :focus-visible, [aria-current="page"]) {
-  background: #dce5d1;
+  background: #edf1e5;
 }
 .public-menu__links a:hover {
   transform: translateX(4px);
@@ -169,7 +189,7 @@
 .public-menu__secondary {
   display: grid;
   padding: 14px 16px 2px;
-  border-top: 1px solid #cbd5c2;
+  border-top: 1px solid #e3e8da;
 }
 .public-menu__secondary a {
   display: flex;
@@ -195,8 +215,8 @@
 }
 @media (max-width: 640px) {
   .public-menu--home {
-    top: 18px;
-    right: 16px;
+    top: 11px;
+    right: 18px;
   }
   .public-menu__trigger {
     min-width: 0;
@@ -217,7 +237,8 @@
   .public-menu__links a {
     transition: none;
   }
-  .public-menu__links a:hover {
+  .public-menu__links a:hover,
+  .public-menu__cta:hover {
     transform: none;
   }
 }
