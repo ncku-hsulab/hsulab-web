@@ -10,7 +10,7 @@ import detailCss from "../../public-detail.css?url";
 
 export const Route = createFileRoute("/$lang/members/$id")({
   loader: async ({ params }) => {
-    const result = await getPublicMember({ data: { id: params.id } });
+    const result = await getPublicMember({ data: { id: params.id, locale: langOf(params.lang) } });
     if (result.state === "not-found") throw notFound();
     if (result.state === "unavailable") throw new Error("Public member unavailable");
     return result.member;

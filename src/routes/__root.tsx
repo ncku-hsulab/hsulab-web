@@ -1,5 +1,6 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useParams } from "@tanstack/react-router";
-import { htmlLang, isLocale, siteLocales, switchLocalePath } from "../i18n/locales";
+import { htmlLang, isLocale, siteLocales, type SiteLocale } from "../i18n/locales";
+import { languageAlternates } from "../i18n/seo";
 import homeCss from "../experience.css?url";
 import publicCss from "../public.css?url";
 import { getPublicOrigin } from "../public-origin.functions";
@@ -21,23 +22,25 @@ export const Route = createRootRoute({
         ? pathname.replace(/\/$/, "")
         : null;
     const canonical = loaderData && publicPath ? `${loaderData}${publicPath}` : null;
-    // Every public page exists in both languages (untranslated content falls back to the original).
+    // Pages whose content exists in fewer languages (a post, a custom page) say so in their
+    // loader data; a fallback page in the other language gets no alternates at all.
     const localized =
       pathname && /^\/(?:zh|en)(?:\/|$)/.test(pathname) ? pathname.replace(/\/$/, "") : null;
+    const pageLocales = [...matches]
+      .reverse()
+      .map(
+        (match) =>
+          (match.loaderData as { availableLocales?: SiteLocale[] } | undefined)?.availableLocales,
+      )
+      .find(Array.isArray);
+    const current = localized?.slice(1, 3) as SiteLocale | undefined;
     const alternates =
-      loaderData && localized
-        ? [
-            ...siteLocales.map((locale) => ({
-              rel: "alternate",
-              hrefLang: htmlLang[locale],
-              href: `${loaderData}${switchLocalePath(localized, locale)}`,
-            })),
-            {
-              rel: "alternate",
-              hrefLang: "x-default",
-              href: `${loaderData}${switchLocalePath(localized, "zh")}`,
-            },
-          ]
+      loaderData && localized && (!pageLocales || (current && pageLocales.includes(current)))
+        ? languageAlternates(localized, pageLocales ?? siteLocales).map(({ hrefLang, path }) => ({
+            rel: "alternate",
+            hrefLang,
+            href: `${loaderData}${path}`,
+          }))
         : [];
     return {
       meta: [

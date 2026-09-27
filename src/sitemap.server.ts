@@ -1,7 +1,14 @@
 import { websiteDb } from "./db.server";
 import { ContentStatus } from "./generated/prisma/enums.js";
+import type { SiteLocale } from "./i18n/locales";
+import { languageAlternates } from "./i18n/seo";
 
-export type SitemapEntry = { path: string; updatedAt?: Date };
+export type SitemapEntry = {
+  path: string;
+  updatedAt?: Date;
+  /** Language versions of this page, including itself (`hreflang` → path). */
+  alternates?: { hrefLang: string; path: string }[];
+};
 
 const staticPaths = ["", "/research", "/publications", "/news", "/blogs", "/members"];
 const languages = ["zh", "en"] as const;
@@ -25,12 +32,21 @@ function xmlText(value: string): string {
 export function renderSitemap(origin: string, entries: readonly SitemapEntry[]): string {
   // ponytail: one sitemap covers up to 50k URLs; add an index only if the site reaches that limit.
   if (entries.length > 50_000) throw new Error("Sitemap URL limit exceeded");
-  const urls = entries.map(({ path, updatedAt }) => {
+  const absolute = (path: string) => {
     const url = new URL(path, `${origin}/`);
     if (!path.startsWith("/") || url.origin !== origin) throw new Error("Invalid sitemap path");
-    return `<url><loc>${xmlText(url.href)}</loc>${updatedAt ? `<lastmod>${updatedAt.toISOString()}</lastmod>` : ""}</url>`;
+    return xmlText(url.href);
+  };
+  const urls = entries.map(({ path, updatedAt, alternates = [] }) => {
+    const links = alternates
+      .map(
+        (entry) =>
+          `<xhtml:link rel="alternate" hreflang="${xmlText(entry.hrefLang)}" href="${absolute(entry.path)}"/>`,
+      )
+      .join("");
+    return `<url><loc>${absolute(path)}</loc>${updatedAt ? `<lastmod>${updatedAt.toISOString()}</lastmod>` : ""}${links}</url>`;
   });
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join("")}</urlset>`;
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls.join("")}</urlset>`;
 }
 
 export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
@@ -59,22 +75,36 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
       take: 50_001,
     }),
   ]);
-  // Each post is listed once, at the language it was written in; interface pages in both.
-  const postPath =
-    (section: string) => (post: { slug: string; locale: string; updatedAt: Date }) => ({
-      path: `/${post.locale === "EN" ? "en" : "zh"}/${section}/${encodeURIComponent(post.slug)}`,
-      updatedAt: post.updatedAt,
+  // Interface pages exist in both languages; a post only in the languages it was written in.
+  const bilingual = (path: string) =>
+    languages.map((lang) => ({
+      path: `/${lang}${path}`,
+      alternates: languageAlternates(`/${lang}${path}`),
+    }));
+  const postEntries = (
+    section: string,
+    rows: { slug: string; locale: string; updatedAt: Date }[],
+  ) => {
+    const locales = new Map<string, SiteLocale[]>();
+    for (const row of rows)
+      locales.set(row.slug, [...(locales.get(row.slug) ?? []), row.locale === "EN" ? "en" : "zh"]);
+    return rows.map((row) => {
+      const path = `/${row.locale === "EN" ? "en" : "zh"}/${section}/${encodeURIComponent(row.slug)}`;
+      return {
+        path,
+        updatedAt: row.updatedAt,
+        alternates: languageAlternates(path, locales.get(row.slug)),
+      };
     });
+  };
   return [
-    ...languages.flatMap((lang) => staticPaths.map((path) => ({ path: `/${lang}${path}` }))),
-    ...news.map(postPath("news")),
-    ...blogs.map(postPath("blogs")),
+    ...staticPaths.flatMap((path) => bilingual(path)),
+    ...postEntries("news", news),
+    ...postEntries("blogs", blogs),
     ...pages.map(({ slug, updatedAt }) => ({
       path: `/zh/pages/${encodeURIComponent(slug)}`,
       updatedAt,
     })),
-    ...languages.flatMap((lang) =>
-      members.map(({ id }) => ({ path: `/${lang}/members/${encodeURIComponent(id)}` })),
-    ),
+    ...members.flatMap(({ id }) => bilingual(`/members/${encodeURIComponent(id)}`)),
   ];
 }

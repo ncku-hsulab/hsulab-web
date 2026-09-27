@@ -116,10 +116,25 @@ try {
     headers: { "Accept-Language": "en-US", Cookie: "hsulab-lang=zh" },
   });
   assert.equal(new URL(saved.headers.get("location"), origin).pathname, "/zh");
-  const legacy = await fetch(origin + "/blogs?page=2", { redirect: "manual" });
-  assert.equal(legacy.status, 301);
+  // Addresses without a language follow the visitor's preference and are never cached shared.
+  const legacy = await fetch(origin + "/blogs?page=2", {
+    redirect: "manual",
+    headers: { "Accept-Language": "en;q=1, zh-TW;q=0.5" },
+  });
+  assert.equal(legacy.status, 302);
+  assert.match(legacy.headers.get("vary") ?? "", /Accept-Language/);
   const legacyTarget = new URL(legacy.headers.get("location"), origin);
-  assert.equal(legacyTarget.pathname + legacyTarget.search, "/zh/blogs?page=2");
+  assert.equal(legacyTarget.pathname + legacyTarget.search, "/en/blogs?page=2");
+  const defaultLegacy = await fetch(origin + "/research", { redirect: "manual" });
+  assert.equal(new URL(defaultLegacy.headers.get("location"), origin).pathname, "/zh/research");
+  assert.ok(
+    english
+      .toLowerCase()
+      .includes(
+        `hreflang="x-default" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/research"`.toLowerCase(),
+      ),
+    "x-default is the language-neutral address",
+  );
   const searchHtml = await (await fetch(origin + "/zh/search?q=StainAI")).text();
   assert.match(searchHtml, /<title>搜尋 — HsuLab<\/title>/);
   assert.match(searchHtml, /name="robots" content="noindex, follow"/);
@@ -135,6 +150,11 @@ try {
   assert.match(sitemapResponse.headers.get("content-type") ?? "", /application\/xml/);
   assert.ok(sitemap.includes(`<loc>${process.env.WEBSITE_PUBLIC_ORIGIN}/zh</loc>`));
   assert.ok(sitemap.includes(`<loc>${process.env.WEBSITE_PUBLIC_ORIGIN}/en/research</loc>`));
+  assert.ok(
+    sitemap.includes(
+      `<xhtml:link rel="alternate" hreflang="en" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/en/research"/>`,
+    ),
+  );
   assert.doesNotMatch(sitemap, /\/workspace|\/auth\//);
   const robotsResponse = await fetch(origin + "/robots.txt");
   const robots = await robotsResponse.text();

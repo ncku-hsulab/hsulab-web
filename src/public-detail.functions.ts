@@ -81,6 +81,8 @@ export const getPublicDetail = createServerFn({ method: "GET" })
           canonicalUrl:
             page?.state === "ready" && page.item.visibility === "INTERNAL" ? null : canonicalUrl,
           publishedAt: item.publishedAt?.toISOString() ?? null,
+          // Custom pages are written in Chinese only.
+          availableLocales: ["zh" as const],
         },
       };
     } catch {

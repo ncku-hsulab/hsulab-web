@@ -115,6 +115,33 @@ export function postHead(kind: Kind, lang: string, post: LoadedPost | undefined)
               ...(canonical ? { url: canonical } : {}),
             }),
           },
+          ...(origin
+            ? [
+                {
+                  type: "application/ld+json",
+                  children: jsonLd({
+                    "@context": "https://schema.org",
+                    "@type": "BreadcrumbList",
+                    itemListElement: [
+                      { name: "HsuLab", path: `/${post.locale}` },
+                      {
+                        name: kind === "blog" ? t.nav.blogs : t.nav.news,
+                        path: `/${post.locale}/${sections[kind]}`,
+                      },
+                      {
+                        name: post.title,
+                        path: `/${post.locale}/${sections[kind]}/${encodeURIComponent(post.slug)}`,
+                      },
+                    ].map((entry, index) => ({
+                      "@type": "ListItem",
+                      position: index + 1,
+                      name: entry.name,
+                      item: `${origin}${entry.path}`,
+                    })),
+                  }),
+                },
+              ]
+            : []),
         ]
       : [],
   };

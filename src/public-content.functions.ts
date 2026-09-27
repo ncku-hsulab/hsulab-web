@@ -108,46 +108,48 @@ export const getMembers = createServerFn({ method: "GET" }).handler(async () => 
   }
 });
 
-export const readPublicMember = createServerOnlyFn(async (id: string) => {
-  memberIdSchema.parse(id);
-  const db = websiteDb();
-  const member = await db.member.findFirst({
-    where: { id, isListed: true },
-    select: {
-      id: true,
-      displayName: true,
-      title: true,
-      bio: true,
-      bioHtml: true,
-      publicEmail: true,
-      secondaryEmail: true,
-      websiteUrl: true,
-      researchInterests: true,
-      office: true,
-    },
-  });
-  if (!member) return null;
-  const { publications, posts } = await memberWorks(id);
-  let canonicalUrl: string | null = null;
-  try {
-    canonicalUrl = `${publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN)}/members/${encodeURIComponent(id)}`;
-  } catch {
-    // Local previews still render without a configured public origin.
-  }
-  return {
-    ...member,
-    bioHtml: member.bioHtml ? sanitizeRichHtml(member.bioHtml).html : null,
-    publications,
-    posts,
-    canonicalUrl,
-  };
-});
+export const readPublicMember = createServerOnlyFn(
+  async (id: string, locale: "zh" | "en" = "zh") => {
+    memberIdSchema.parse(id);
+    const db = websiteDb();
+    const member = await db.member.findFirst({
+      where: { id, isListed: true },
+      select: {
+        id: true,
+        displayName: true,
+        title: true,
+        bio: true,
+        bioHtml: true,
+        publicEmail: true,
+        secondaryEmail: true,
+        websiteUrl: true,
+        researchInterests: true,
+        office: true,
+      },
+    });
+    if (!member) return null;
+    const { publications, posts } = await memberWorks(id);
+    let canonicalUrl: string | null = null;
+    try {
+      canonicalUrl = `${publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN)}/${locale}/members/${encodeURIComponent(id)}`;
+    } catch {
+      // Local previews still render without a configured public origin.
+    }
+    return {
+      ...member,
+      bioHtml: member.bioHtml ? sanitizeRichHtml(member.bioHtml).html : null,
+      publications,
+      posts,
+      canonicalUrl,
+    };
+  },
+);
 
 export const getPublicMember = createServerFn({ method: "GET" })
-  .validator(z.object({ id: memberIdSchema }))
+  .validator(z.object({ id: memberIdSchema, locale: z.enum(["zh", "en"]).catch("zh") }))
   .handler(async ({ data }) => {
     try {
-      const member = await readPublicMember(data.id);
+      const member = await readPublicMember(data.id, data.locale);
       return member ? { state: "ready" as const, member } : { state: "not-found" as const };
     } catch {
       console.error("Website public member database read failed");
