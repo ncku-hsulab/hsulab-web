@@ -66,7 +66,7 @@
             </div>
             <div class="visual-caption">
               <span id="visual-caption-label">{{home.shapeVision}}</span
-              ><span id="visual-caption-index">01 / 03</span>
+              ><span id="visual-caption-index">FIG. 01 / 03</span>
             </div>
           </div>
           <div class="hero-panel__bottom">
@@ -114,7 +114,7 @@
             <h2 id="manifesto-title" class="reveal-heading">
               <span>{{home.overviewTitle1}}</span><span>{{home.overviewTitle2}}</span>
             </h2>
-            <p>{{home.overviewText}}</p>
+            <p class="reveal-scrub">{{home.overviewText}}</p>
           </div>
         </div>
         <a class="section-next" href="#explore"
@@ -195,7 +195,9 @@
 
       <section class="news editorial-section" id="news" tabindex="-1" aria-labelledby="news-title">
         <div class="section-meta"><span>{{home.newsMeta}}</span><span>NEWS</span></div>
-        <div class="editorial-heading"><h2 id="news-title">{{home.newsTitle}}</h2></div>
+        <div class="editorial-heading">
+          <h2 id="news-title" class="reveal-heading"><span>{{home.newsTitle}}</span></h2>
+        </div>
         <!--latest-news-start-->
         <div class="empty-news">
           <span class="empty-news__symbol" aria-hidden="true">○</span>
@@ -219,7 +221,9 @@
           <span>{{home.publicationsMeta}}</span><span>SELECTED PUBLICATIONS</span>
         </div>
         <div class="editorial-heading">
-          <h2 id="publications-title">{{home.publicationsTitle}}</h2>
+          <h2 id="publications-title" class="reveal-heading">
+            <span>{{home.publicationsTitle}}</span>
+          </h2>
         </div>
         <ol class="publication-list">
           <!--selected-publications-start-->

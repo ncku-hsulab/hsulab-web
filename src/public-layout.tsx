@@ -14,7 +14,10 @@ export function PublicLayout({
       </a>
       <header className="inner-header">
         <a className="inner-brand" href={path("/")} aria-label={t.site.homeLabel}>
-          HSULAB<span>.</span>
+          <span className="inner-brand__mark" aria-hidden="true">
+            H
+          </span>
+          <span className="inner-brand__name">HSULAB</span>
         </a>
         <PublicMenu current={current} />
       </header>

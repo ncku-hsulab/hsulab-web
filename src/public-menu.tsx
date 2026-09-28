@@ -34,9 +34,11 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
   const { t, path } = useI18n();
   const [open, setOpen] = useState(false);
   // Radii are half of the rendered heights, so the morph starts from the true shape.
+  // Home desktop: 50px capsule, 38px toggle. Inner header and phones: 44px capsule.
   const phone = useMediaQuery("(max-width: 640px)");
-  const capsuleRadius = phone ? 22 : 29;
-  const toggleRadius = phone ? 22 : 20;
+  const home = current === "home";
+  const capsuleRadius = phone ? 22 : home ? 25 : 22;
+  const toggleRadius = phone ? 22 : home ? 19 : 17;
   const [signedIn, setSignedIn] = useState(false);
   const [pages, setPages] = useState<Awaited<ReturnType<typeof getPublicPageLinks>>>([]);
   const trigger = useRef<HTMLButtonElement>(null);

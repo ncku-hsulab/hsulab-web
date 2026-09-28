@@ -91,7 +91,6 @@
   min-height: 34px;
   padding: 6px 12px;
 }
-.inner-brand,
 .inner-footer > a {
   font:
     800 27px/1 "Barlow Condensed",
@@ -99,9 +98,46 @@
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.inner-brand span,
 .inner-footer > a span {
   color: #65894f;
+}
+/* Same mark as the homepage logo, at the height of the language switch and menu (44px). */
+.inner-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #171915;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.inner-brand__mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font:
+    800 23px/1 "Barlow Condensed",
+    sans-serif;
+}
+.inner-brand__mark::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9fc25a;
+}
+.inner-brand__name {
+  font:
+    800 19px/1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.07em;
 }
 .inner-header nav {
   display: flex;

@@ -231,7 +231,6 @@ export function createResearchScene(THREE: Three) {
     return label;
   }
   const monoFont = '500 40px "IBM Plex Mono", monospace';
-  const tokenFont = '500 64px "IBM Plex Mono", monospace';
 
   // ── 0 電腦視覺: a tracked rally over a volleyball court ───────────────────────────
   function court() {
@@ -437,102 +436,213 @@ export function createResearchScene(THREE: Three) {
     };
   }
 
-  // ── 1 自然語言: the site's own sentence, generated one token at a time ────────────
+  /**
+   * Text lying in its figure's plane (not facing the camera), anchored exactly at its left,
+   * centre or right edge so labels line up with the geometry they describe.
+   */
+  function textPlane(options: {
+    text: string;
+    font: string;
+    height: number;
+    align: "left" | "center" | "right";
+    /** Canvas width in pixels; the canvas is 96px tall. */
+    width?: number;
+  }) {
+    const canvas = document.createElement("canvas");
+    canvas.width = options.width ?? 512;
+    canvas.height = 96;
+    const context = canvas.getContext("2d")!;
+    const texture = track(new THREE.CanvasTexture(canvas));
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    const planeMaterial = track(
+      new THREE.MeshBasicMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0,
+        side: THREE.DoubleSide,
+      }),
+    );
+    const geometry = track(new THREE.PlaneGeometry(1, 1));
+    geometry.translate(options.align === "left" ? 0.5 : options.align === "right" ? -0.5 : 0, 0, 0);
+    const mesh = new THREE.Mesh(geometry, planeMaterial);
+    mesh.scale.set((options.height * canvas.width) / canvas.height, options.height, 1);
+    mesh.renderOrder = 10;
+    const x =
+      options.align === "left"
+        ? 2
+        : options.align === "right"
+          ? canvas.width - 2
+          : canvas.width / 2;
+    const draw = () => {
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.font = options.font;
+      context.fillStyle = "#ffffff";
+      context.textBaseline = "middle";
+      context.textAlign = options.align;
+      context.fillText(options.text, x, canvas.height / 2 + 3);
+      texture.needsUpdate = true;
+    };
+    draw();
+    texts.push({
+      sprite: mesh as unknown as ThreeModule.Sprite,
+      material: planeMaterial as unknown as ThreeModule.SpriteMaterial,
+      draw: () => draw(),
+      redraw: draw,
+    });
+    return { mesh, material: planeMaterial };
+  }
+
+  // ── 1 自然語言: causal self-attention over a short sentence, row by row ──────────
   function language() {
     const group = new THREE.Group();
-    // The homepage line in English, split the way a WordPiece tokenizer would.
-    const rows = [
-      ["We", "study", "computer", "vision", "and"],
-      ["natural", "language", "process", "##ing", ","],
-      ["with", "health", "and", "sports", "."],
-    ];
-    const charWidth = 0.108; // IBM Plex Mono advance at the sprite's scale
-    const gap = 0.16;
-    const rowY = [0.62, 0, -0.62];
-    const tokens: {
-      text: string;
-      x: number;
-      y: number;
-      z: number;
-      left: number;
-      label: TextSprite;
-    }[] = [];
-    const rules: { points: Vec3[]; weight: number }[] = [];
-    rows.forEach((row, r) => {
-      const widths = row.map((text) => text.length * charWidth);
-      const total = widths.reduce((sum, width) => sum + width, 0) + gap * (row.length - 1);
-      let x = -total / 2;
-      const y = rowY[r]!;
-      rules.push({
-        points: [
-          [x - 0.1, y - 0.24, 0],
-          [x + total + 0.1, y - 0.24, 0],
-        ],
-        weight: 0.35,
-      });
-      row.forEach((text, i) => {
-        const width = widths[i]!;
-        const label = textSprite({ font: tokenFont, height: 0.36 });
-        tokens.push({ text, x: x + width / 2, y, z: 0, left: x, label });
-        group.add(label.sprite);
-        // Token boundary ticks on the baseline rule.
-        rules.push({
-          points: [
-            [x - gap / 2, y - 0.24, 0],
-            [x - gap / 2, y - 0.3, 0],
-          ],
-          weight: 0.5,
-        });
-        x += width + gap;
-      });
-    });
-    const ruleMaterial = material({ mode: 0, opacity: 0.3 });
-    group.add(new THREE.LineSegments(strokes(rules), ruleMaterial));
+    const tokens = ["<s>", "vision", "and", "language", "across", "domains"];
+    const n = tokens.length;
+    const cell = 0.42;
+    const half = (n * cell) / 2;
+    const rowY = (i: number) => half - (i + 0.5) * cell;
+    const colX = (j: number) => -half + (j + 0.5) * cell;
 
-    // Attention from each new token back to the previous one and a few earlier ones.
-    const arcs = tokens.map((token, k) => {
-      const lines: { points: Vec3[]; phase: number; weight: number }[] = [];
-      for (let j = k - 1; j >= 0; j--) {
-        const strength = j === k - 1 ? 1 : hash(k * 17 + j * 5);
-        if (strength < 0.8 || lines.length >= 4) continue;
-        const target = tokens[j]!;
-        const a = new THREE.Vector3(token.x, token.y + 0.16, token.z);
-        const b = new THREE.Vector3(target.x, target.y + 0.16, target.z);
-        const span = a.distanceTo(b);
-        const mid = a
-          .clone()
-          .add(b)
-          .multiplyScalar(0.5)
-          .add(new THREE.Vector3(0, 0.18 + span * 0.14, 0.3 + span * 0.12));
-        const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-        lines.push({
-          points: curve.getPoints(36).map(toVec),
-          phase: hash(k + j),
-          weight: 0.35 + strength * 0.65,
-        });
-      }
-      if (!lines.length) return null;
-      const arcMaterial = material({ mode: 2, opacity: 0, speed: 0.5 });
-      group.add(new THREE.LineSegments(strokes(lines), arcMaterial));
-      return arcMaterial;
-    });
-
-    // Sampling readout: a few candidate probabilities beside the caret.
-    const barGeometry = track(new THREE.PlaneGeometry(1, 1));
-    const bars = Array.from({ length: 4 }, () => {
-      const barMaterial = track(
-        new THREE.MeshBasicMaterial({
-          color: pale,
-          transparent: true,
-          depthWrite: false,
-          opacity: 0,
-        }),
+    // Illustrative weights with the usual shape of a causal head: a strong diagonal, some
+    // attention to the previous token and a sink on the first token. Not a trained model.
+    const weights = tokens.map((_, i) => {
+      const logits = tokens.map((__, j) =>
+        j > i
+          ? -Infinity
+          : (j === i ? 1.3 : 0) +
+            (j === i - 1 ? 0.9 : 0) +
+            (j === 0 ? 0.7 : 0) +
+            hash(i * 11 + j * 3) * 1.1,
       );
-      const bar = new THREE.Mesh(barGeometry, barMaterial);
-      group.add(bar);
-      return bar;
+      const max = Math.max(...logits.filter(Number.isFinite));
+      const exp = logits.map((value) => (Number.isFinite(value) ? Math.exp(value - max) : 0));
+      const sum = exp.reduce((total, value) => total + value, 0);
+      return exp.map((value) => value / sum);
     });
-    const caretMaterial = track(
+    const focus = weights.map((row, i) =>
+      row.reduce((best, value, j) => (j !== i && value > row[best]! ? j : best), i === 0 ? 0 : 0),
+    );
+
+    // Frame, cell grid and the causal-mask staircase.
+    const lines: { points: Vec3[]; weight: number }[] = [
+      {
+        points: [
+          [-half, half, 0],
+          [half, half, 0],
+          [half, -half, 0],
+          [-half, -half, 0],
+          [-half, half, 0],
+        ],
+        weight: 0.8,
+      },
+    ];
+    for (let k = 1; k < n; k++) {
+      const offset = -half + k * cell;
+      lines.push({
+        points: [
+          [offset, half, 0],
+          [offset, -half, 0],
+        ],
+        weight: 0.16,
+      });
+      lines.push({
+        points: [
+          [-half, offset, 0],
+          [half, offset, 0],
+        ],
+        weight: 0.16,
+      });
+    }
+    const stair: Vec3[] = [[-half, half, 0]];
+    for (let i = 0; i < n; i++) {
+      stair.push([-half + (i + 1) * cell, half - i * cell, 0]);
+      stair.push([-half + (i + 1) * cell, half - (i + 1) * cell, 0]);
+    }
+    lines.push({ points: stair, weight: 0.7 });
+    // Axis ticks under the columns and beside the rows.
+    for (let k = 0; k < n; k++) {
+      lines.push({
+        points: [
+          [colX(k), -half, 0],
+          [colX(k), -half - 0.06, 0],
+        ],
+        weight: 0.6,
+      });
+      lines.push({
+        points: [
+          [-half, rowY(k), 0],
+          [-half - 0.06, rowY(k), 0],
+        ],
+        weight: 0.6,
+      });
+    }
+    const gridMaterial = material({ mode: 0, opacity: 0.42 });
+    group.add(new THREE.LineSegments(strokes(lines), gridMaterial));
+
+    // Masked cells (future tokens) are marked by a faint centre dot.
+    const masked = [];
+    for (let i = 0; i < n; i++)
+      for (let j = i + 1; j < n; j++) masked.push({ at: [colX(j), rowY(i), 0] as Vec3, dist: 0 });
+    const maskMaterial = material({ mode: 0, opacity: 0.35, points: true, size: 1.6 });
+    group.add(new THREE.Points(dots(masked), maskMaterial));
+
+    // Attention cells: brightness and lift follow the weight.
+    const cellGeometry = track(new THREE.PlaneGeometry(cell * 0.84, cell * 0.84));
+    const cells = weights.map((row, i) =>
+      row.map((w, j) => {
+        if (j > i) return null;
+        const cellMaterial = track(
+          new THREE.MeshBasicMaterial({
+            color: pale,
+            transparent: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending,
+            side: THREE.DoubleSide,
+            opacity: 0,
+          }),
+        );
+        const mesh = new THREE.Mesh(cellGeometry, cellMaterial);
+        mesh.position.set(colX(j), rowY(i), 0);
+        group.add(mesh);
+        return { mesh, material: cellMaterial, w };
+      }),
+    );
+
+    // Axis labels: queries on the left (right-aligned), keys under the matrix (centred).
+    const labelFont = '500 44px "IBM Plex Mono", monospace';
+    const rowLabels = tokens.map((token, i) => {
+      const label = textPlane({ text: token, font: labelFont, height: 0.17, align: "right" });
+      label.mesh.position.set(-half - 0.14, rowY(i), 0);
+      group.add(label.mesh);
+      return label;
+    });
+    const colLabels = tokens.map((token, j) => {
+      const label = textPlane({ text: token, font: labelFont, height: 0.17, align: "right" });
+      // Rotated keys, reading upwards from the tick like a paper's heatmap axis.
+      label.mesh.rotation.z = Math.PI / 4;
+      label.mesh.position.set(colX(j) + 0.03, -half - 0.12, 0);
+      group.add(label.mesh);
+      return label;
+    });
+    const axisFont = '500 36px "IBM Plex Mono", monospace';
+    const queryAxis = textPlane({ text: "QUERY", font: axisFont, height: 0.13, align: "center" });
+    queryAxis.mesh.rotation.z = Math.PI / 2;
+    queryAxis.mesh.position.set(-half - 0.92, 0, 0);
+    const keyAxis = textPlane({ text: "KEY", font: axisFont, height: 0.13, align: "center" });
+    keyAxis.mesh.position.set(0, -half - 0.78, 0);
+    const title = textPlane({
+      text: "softmax(QKᵀ/√d + M)   layer 4 · head 2",
+      font: '500 40px "IBM Plex Mono", monospace',
+      height: 0.15,
+      align: "left",
+      width: 1024,
+    });
+    title.mesh.position.set(-half, half + 0.26, 0);
+    group.add(queryAxis.mesh, keyAxis.mesh, title.mesh);
+
+    // The current query row is bracketed in lime.
+    const bracketMaterial = track(
       new THREE.MeshBasicMaterial({
         color: lime,
         transparent: true,
@@ -540,93 +650,62 @@ export function createResearchScene(THREE: Three) {
         opacity: 0,
       }),
     );
-    const caret = new THREE.Mesh(barGeometry, caretMaterial);
-    caret.scale.set(0.02, 0.28, 1);
-    group.add(caret);
+    const bracket = new THREE.Mesh(track(new THREE.PlaneGeometry(1, 1)), bracketMaterial);
+    bracket.scale.set(0.035, cell * 0.84, 1);
+    group.add(bracket);
 
-    const glyphs = "abcdefghijklmnopqrstuvwxyz#01";
-    const step = 0.32;
-    const sample = 0.17;
-    const loop = tokens.length * step + 3.2;
+    const step = 0.9;
+    const hold = 2.6;
+    const loop = n * step + hold;
     let start: number | null = null;
     const color = new THREE.Color();
 
-    group.rotation.set(0.1, -0.32, 0);
-    group.scale.setScalar(0.95);
-    group.position.y = 0.05;
+    group.rotation.set(0.14, -0.4, 0.02);
+    group.scale.setScalar(0.92);
+    group.position.set(0.15, -0.05, 0);
     return {
       group,
-      statics: [ruleMaterial],
+      statics: [gridMaterial, maskMaterial],
       reset() {
         start = null;
       },
       update(time: number, reveal: number) {
         if (start === null) {
-          if (reveal < 0.35) return;
+          if (reveal < 0.35) {
+            for (const row of cells) for (const item of row) if (item) item.material.opacity = 0;
+            return;
+          }
           start = time;
         }
         const local = (time - start) % loop;
-        const fade = 1 - smooth(loop - 0.7, loop, local);
-        const presence = reveal * fade;
-        const current = Math.floor(local / step);
-        tokens.forEach((token, k) => {
-          const appear = k * step + sample;
-          const age = local - appear;
-          const label = token.label;
-          const arcMaterial = arcs[k];
-          if (age < 0) {
-            label.material.opacity = 0;
-            if (arcMaterial) arcMaterial.uniforms.uReveal!.value = 0;
-            return;
-          }
-          if (age < 0.14) {
-            const seed = Math.floor(local * 28) + k * 13;
-            label.draw(
-              Array.from(
-                token.text,
-                (_, i) => glyphs[Math.floor(hash(seed + i) * glyphs.length)],
-              ).join(""),
-            );
-          } else label.draw(token.text);
-          label.sprite.position.set(token.x, token.y, token.z);
-          color.copy(lime).lerp(pale, clamp01(age / 1.1));
-          label.material.color.copy(color);
-          label.material.opacity = 0.95 * presence * smooth(0, 0.08, age);
-          if (arcMaterial) {
-            arcMaterial.uniforms.uReveal!.value = clamp01(age / 0.4);
-            arcMaterial.uniforms.uTime!.value = time;
-            arcMaterial.uniforms.uOpacity!.value =
-              0.75 * presence * (0.28 + 0.72 * Math.exp(-age * 1.4));
-          }
-        });
-
-        // Caret sits where the next token will be written.
-        const generating = current < tokens.length;
-        const next = tokens[Math.min(current, tokens.length - 1)]!;
-        const caretX = generating
-          ? next.left - 0.04
-          : next.left + next.text.length * charWidth + 0.06;
-        caret.position.set(caretX, next.y, next.z + 0.01);
-        const blink = generating ? 1 : 0.5 + 0.5 * Math.sign(Math.sin(time * 6));
-        caretMaterial.opacity = 0.9 * presence * blink;
-
-        // Candidate bars jitter while sampling, then the chosen one settles in lime.
-        const phase = generating ? (local - current * step) / sample : 2;
-        const settle = clamp01(phase);
-        const logits = bars.map(
-          (_, i) => 2.2 - i * 0.9 + Math.sin(time * 34 + i * 2.1 + current) * 0.8 * (1 - settle),
+        const presence = reveal * (1 - smooth(loop - 0.6, loop, local));
+        const current = Math.min(n - 1, Math.floor(local / step));
+        const generating = local < n * step;
+        cells.forEach((row, i) =>
+          row.forEach((item) => {
+            if (!item) return;
+            const age = local - i * step;
+            const rise = age < 0 ? 0 : smooth(0, 0.45, age);
+            const live = generating && i === current;
+            color.copy(pale).lerp(lime, live ? 0.85 : 0);
+            item.material.color.copy(color);
+            item.material.opacity = presence * rise * (0.05 + 0.7 * item.w);
+            item.mesh.position.z = rise * item.w * 0.55;
+          }),
         );
-        const sum = logits.reduce((total, value) => total + Math.exp(value), 0);
-        bars.forEach((bar, i) => {
-          const p = Math.exp(logits[i]!) / sum;
-          const width = 0.04 + p * 0.62;
-          bar.scale.set(width, 0.035, 1);
-          bar.position.set(next.left + 0.06 + width / 2, next.y + 0.12 - i * 0.08, next.z);
-          const barMaterial = bar.material as ThreeModule.MeshBasicMaterial;
-          barMaterial.color.copy(i === 0 && settle > 0.7 ? lime : pale);
-          const show = generating ? 1 - smooth(1, 1.35, phase) : 0;
-          barMaterial.opacity = (i === 0 ? 0.85 : 0.4) * presence * show;
+        rowLabels.forEach((label, i) => {
+          const live = generating && i === current;
+          label.material.color.copy(live ? lime : pale);
+          label.material.opacity = presence * (live ? 1 : i <= current ? 0.8 : 0.4);
         });
+        colLabels.forEach((label, j) => {
+          const target = generating && j === focus[current];
+          label.material.color.copy(target ? lime : pale);
+          label.material.opacity = presence * (target ? 1 : 0.6);
+        });
+        for (const label of [queryAxis, keyAxis, title]) label.material.opacity = 0.7 * presence;
+        bracket.position.set(-half - 0.05, rowY(current), 0.01);
+        bracketMaterial.opacity = generating ? 0.95 * presence : 0;
       },
     };
   }

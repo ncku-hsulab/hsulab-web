@@ -1,9 +1,10 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { SplitText } from "gsap/SplitText";
 import "./experience.css";
 import { createResearchScene } from "./hero-scene";
 
-gsap.registerPlugin(ScrollTrigger);
+gsap.registerPlugin(ScrollTrigger, SplitText);
 
 let introPlayedInDocument = false;
 
@@ -161,7 +162,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         });
         must<HTMLElement>("#visual-caption-label").textContent = shapeLabels[index];
         must<HTMLElement>("#visual-caption-index").textContent =
-          `${String(index + 1).padStart(2, "0")} / ${String(shapeLabels.length).padStart(2, "0")}`;
+          `FIG. ${String(index + 1).padStart(2, "0")} / ${String(shapeLabels.length).padStart(2, "0")}`;
         selectShape(index);
       }
       shapeButtons.forEach((button) => {
@@ -201,29 +202,86 @@ export function mountHomeExperience(root: HTMLElement): () => void {
           ease: "none",
           scrollTrigger: { trigger: ".hero-stage", start: "top top", end: "+=320", scrub: 0.5 },
         });
+        // Line reveal adapted from Great UI Typography/TextReveal. The mask reaches past the
+        // line box on every side, so wide glyphs and descenders (g, y, 。) are never cut.
+        const hiddenMask = "inset(-25% -8% 102% -8%)";
+        const shownMask = "inset(-25% -8% -30% -8%)";
         root.querySelectorAll(".reveal-heading").forEach((heading) => {
-          // A restrained line reveal adapted from Great UI Typography/TextReveal.
-          const lines = [...heading.querySelectorAll<HTMLElement>("span")];
-          gsap.set(lines, { y: 34, clipPath: "inset(0% 0% 100% 0%)" });
+          const lines = [...heading.querySelectorAll<HTMLElement>(":scope > span")];
+          gsap.set(lines, { yPercent: 38, clipPath: hiddenMask });
           ScrollTrigger.create({
             trigger: heading,
-            start: "top 82%",
+            start: "top 85%",
             once: true,
             onEnter: () =>
+              gsap.to(lines, {
+                yPercent: 0,
+                clipPath: shownMask,
+                duration: 0.9,
+                stagger: 0.14,
+                ease: "power3.out",
+                clearProps: "clipPath,transform",
+              }),
+          });
+        });
+
+        // The overview sentence lights up line by line with the scroll, like reading along.
+        root.querySelectorAll<HTMLElement>(".reveal-scrub").forEach((paragraph) => {
+          SplitText.create(paragraph, {
+            type: "lines",
+            linesClass: "reveal-line",
+            autoSplit: true,
+            onSplit: (self) =>
               gsap.fromTo(
-                lines,
-                { y: 34, clipPath: "inset(0% 0% 100% 0%)" },
+                self.lines,
+                { opacity: 0.16, y: 14 },
                 {
+                  opacity: 1,
                   y: 0,
-                  clipPath: "inset(0% 0% 0% 0%)",
-                  duration: 0.8,
-                  stagger: 0.16,
-                  ease: "power3.out",
-                  // The mask is only for the reveal; left on, it clips descenders (g, y).
-                  clearProps: "clipPath,transform",
+                  stagger: 0.35,
+                  ease: "none",
+                  scrollTrigger: {
+                    trigger: paragraph,
+                    start: "top 88%",
+                    end: "bottom 55%",
+                    scrub: 0.6,
+                  },
                 },
               ),
           });
+        });
+
+        // Supporting text rises in as it arrives, in small groups.
+        const risers = gsap.utils.toArray<HTMLElement>(
+          [
+            ".section-meta",
+            ".section-next",
+            ".accordion__item",
+            ".home-news-list li",
+            ".empty-news",
+            ".section-archive-link",
+            ".site-footer__brand",
+            ".site-footer nav a",
+            ".site-footer small",
+          ]
+            .map((selector) => `#main-content ${selector}`)
+            .join(","),
+        );
+        gsap.set(risers, { y: 26, opacity: 0 });
+        ScrollTrigger.batch(risers, {
+          start: "top 92%",
+          once: true,
+          interval: 0.08,
+          onEnter: (batch) =>
+            gsap.to(batch, {
+              y: 0,
+              opacity: 1,
+              duration: 0.7,
+              stagger: 0.07,
+              ease: "power3.out",
+              overwrite: true,
+              clearProps: "transform,opacity",
+            }),
         });
         const publications = [
           ...root.querySelectorAll<HTMLElement>(".publication-list .publication"),

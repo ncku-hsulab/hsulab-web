@@ -10,10 +10,10 @@
     sans-serif;
   pointer-events: auto;
 }
-/* Centred on the homepage brand pill (top 19px, 50px tall); the capsule is 58px tall. */
+/* Same top and height as the homepage brand pill (top 19px, 50px tall). */
 .public-menu--home {
   position: fixed;
-  top: 15px;
+  top: 19px;
   right: 4.2vw;
   z-index: 55;
 }
@@ -25,10 +25,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  min-height: 56px;
+  min-height: 50px;
   border: 1px solid #d9ded2;
-  border-radius: 28px;
-  padding: 8px 12px 8px 22px;
+  border-radius: 25px;
+  padding: 5px 5px 5px 20px;
   background: #fbfcf5;
   color: #171915;
 }
@@ -46,9 +46,13 @@
   font: inherit;
   cursor: pointer;
 }
+/* Anchored to the right edge: if the live text is wider than the ghost (a fallback font),
+   the capsule grows leftwards instead of running off the screen. */
 .public-menu__slot > button.public-menu__trigger {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 auto;
+  min-width: 100%;
+  width: max-content;
 }
 .public-menu__capsule {
   display: flex;
@@ -63,7 +67,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  min-height: 56px;
+  min-height: 50px;
   padding: 0 0 0 8px;
 }
 .public-menu__toggle-text {
@@ -78,9 +82,9 @@
   gap: 12px;
   cursor: pointer;
   border: 0;
-  border-radius: 24px;
-  padding: 8px 14px;
-  min-height: 40px;
+  border-radius: 19px;
+  padding: 0 16px;
+  min-height: 38px;
   background: #e8eddf;
   color: inherit;
   font: inherit;
@@ -129,7 +133,7 @@
 }
 .public-menu__dialog {
   position: fixed;
-  inset: 20px 4.2vw auto auto;
+  inset: 19px 4.2vw auto auto;
   margin: 0;
   padding: 14px;
   width: min(400px, calc(100vw - 32px));
@@ -217,7 +221,7 @@
 }
 @media (max-width: 640px) {
   .public-menu--home {
-    top: 11px;
+    top: 12px;
     right: 18px;
   }
   /* Phones show only the pills: no label beside them, so no outer white shell. */
@@ -231,9 +235,10 @@
     background: #fbfcf5;
     box-shadow: 0 2px 10px #101a1012 !important;
   }
+  /* 42px inside the 1px border: the capsule is exactly 44px like the logo and language. */
   .public-menu__toggle,
   .inner-header .public-menu__toggle {
-    min-height: 44px;
+    min-height: 42px;
     padding: 0 16px 0 18px;
     background: transparent;
   }
@@ -301,12 +306,12 @@
 
 /* The language switch matches the menu capsule beside it: same height, same surface. */
 .public-menu--home .language-switch {
-  min-height: 58px;
-  padding: 6px;
+  min-height: 50px;
+  padding: 5px;
 }
 .public-menu--home .language-switch a {
-  min-width: 44px;
-  height: 44px;
+  min-width: 38px;
+  height: 38px;
 }
 .inner-header .public-menu .language-switch {
   min-height: 44px;

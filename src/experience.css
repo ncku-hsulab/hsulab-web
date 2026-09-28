@@ -400,13 +400,18 @@ a {
 .manifesto__content {
   width: min(1120px, 100%);
   margin: 0 auto;
+  /* Headline sizes follow the column, so the longest line (English) always fits. */
+  container-type: inline-size;
 }
 .manifesto h2 {
   margin: 0 0 50px;
   font:
-    800 clamp(82px, 10.5vw, 170px)/1.13 "Noto Sans TC",
+    800 min(170px, 11.4cqi)/1.13 "Noto Sans TC",
     sans-serif;
   letter-spacing: -0.085em;
+}
+.manifesto h2:lang(zh-Hant) {
+  font-size: min(170px, 17cqi);
 }
 .manifesto h2 span {
   display: block;
@@ -532,12 +537,19 @@ a {
   min-height: 80svh;
   padding: 120px 4.2% 130px;
 }
+.editorial-heading {
+  container-type: inline-size;
+}
 .editorial-heading h2 {
   margin: 70px 0 58px;
   font:
-    800 clamp(78px, 10vw, 160px)/1 "Noto Sans TC",
+    800 min(160px, 10vw, 12cqi)/1.05 "Noto Sans TC",
     sans-serif;
   letter-spacing: -0.075em;
+  text-wrap: balance;
+}
+.reveal-heading > span {
+  display: block;
 }
 .news {
   background: radial-gradient(ellipse at 78% 65%, #4a5a3b55, transparent 50%), #171a15;
@@ -712,9 +724,7 @@ a {
   .hero-panel h1 {
     font-size: clamp(90px, 15vw, 150px);
   }
-  .manifesto h2 {
-    font-size: clamp(65px, 11vw, 110px);
-  }
+
   .explore__layout {
     grid-template-columns: 1fr;
     gap: 35px;
@@ -725,9 +735,11 @@ a {
   }
 }
 @media (max-width: 640px) {
+  /* Phones: 44px tall at the same top as the language switch and menu. */
   .brand {
-    top: 15px;
+    top: 12px;
     left: 18px;
+    padding: 5px 12px 5px 5px;
   }
   .hero-panel {
     min-height: 600px;
@@ -774,7 +786,6 @@ a {
     justify-content: start;
   }
   .manifesto h2 {
-    font-size: clamp(53px, 12vw, 75px);
     margin-bottom: 34px;
   }
   .manifesto__content p {
@@ -797,7 +808,7 @@ a {
     padding: 105px 6% 100px;
   }
   .editorial-heading h2 {
-    font-size: clamp(70px, 15vw, 100px);
+    font-size: min(100px, 14cqi);
   }
   .empty-news {
     margin-left: 0;
