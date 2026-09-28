@@ -7,3 +7,11 @@
 - 網站保存自己的成員資料、作者排序、文章、研究、自訂頁與預約；透過版本化 API／事件交換必要資訊，不跨 repo 讀資料庫或 import 業務原始碼。
 - 遵守中央撤銷與離線授權期限，公開內容不依賴登入平台即時可用；管理權限過期時拒絕操作。
 - UI、GSAP、SEO、Tiptap、安全與預約流程依本 repo 規格執行；現階段為需求與架構規格，實作狀態須如實標示。
+
+## 程式位置（先看這裡再動手）
+
+- 結構與慣例見 `README.md` 的「專案結構」：`src/routes` 只做 loader 與組裝，畫面與邏輯在 `src/features/<功能>/`，多功能共用且不依賴功能的才放 `src/shared/`。
+- 找功能：公開頁在 `features/<功能>/public/`，管理區畫面在 `admin/`（內容編輯是 `content/studio/`），伺服器函式在 `server/`。首頁是 `features/home/`，管理區外框與總覽是 `features/workspace/`。
+- 同資料夾用 `./x`，其他用 `@/…`。`*.functions.ts` 可被瀏覽器直接呼叫，必須在伺服器驗證輸入與權限；`*.server.ts` 只在伺服器執行。
+- 測試用 `node:module` hooks 以 import 路徑替換模組；搬移檔案時要同步更新 `test/` 中對應的路徑與 stub key。
+- 提交前跑 `npm run check`；動到資料存取或公開輸出再跑 `npm run test:integration` 與 `npm run build && npm run test:ssr`。
