@@ -73,7 +73,6 @@ const hooks = registerHooks({
     return nextLoad(url, context);
   },
 });
-const { UiSelect } = await import("../src/ui-select.tsx");
 const { ConfirmationProvider, useConfirm } = await import("../src/workspace/confirm.tsx");
 hooks.deregister();
 const { act, createElement: h, useState } = await import("react");
@@ -94,53 +93,6 @@ async function click(element) {
   assert.ok(element, "interaction target exists");
   await act(async () => element.click());
 }
-
-test("select reports enabled changes and submits the controlled hidden value, not disabled choices", async (t) => {
-  const changes = [];
-  function Form() {
-    const [value, setValue] = useState("draft");
-    return h(
-      "form",
-      null,
-      h(UiSelect, {
-        name: "visibility",
-        "aria-label": "Visibility",
-        value,
-        onValueChange(next) {
-          changes.push(next);
-          setValue(next);
-        },
-        options: [
-          { value: "draft", label: "Draft" },
-          { value: "public", label: "Public" },
-          { value: "locked", label: "Locked", disabled: true },
-        ],
-      }),
-    );
-  }
-  const host = await mount(t, h(Form));
-  const submitted = () => new dom.window.FormData(host.querySelector("form")).get("visibility");
-  assert.equal(host.querySelector('input[name="visibility"]').type, "hidden");
-  assert.equal(submitted(), "draft");
-  assert.deepEqual(changes, []);
-  // Radix opens from keyboard in jsdom (no pointer events).
-  await act(async () =>
-    host
-      .querySelector('[role="combobox"]')
-      .dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Enter", bubbles: true })),
-  );
-  const option = (label) =>
-    [...document.querySelectorAll('[role="option"]')].find((node) => node.textContent === label);
-  const locked = option("Locked");
-  assert.equal(locked?.getAttribute("aria-disabled"), "true");
-  await click(locked);
-  assert.deepEqual(changes, []);
-  assert.equal(submitted(), "draft");
-  await click(option("Public"));
-  assert.deepEqual(changes, ["public"]);
-  assert.equal(submitted(), "public");
-  assert.match(host.querySelector('[role="combobox"]').textContent, /Public/);
-});
 
 test("confirmation resolves cancel false without mutation and accept true exactly once", async (t) => {
   let pending;

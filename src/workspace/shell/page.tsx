@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CircleAlert, Plus, RefreshCw } from "lucide-react";
+import { CircleAlert, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -168,62 +168,5 @@ export function Notice({
     >
       {children}
     </output>
-  );
-}
-
-export function SectionCard({
-  title,
-  description,
-  actions,
-  children,
-  className,
-  bodyClassName,
-}: {
-  title?: ReactNode;
-  description?: ReactNode;
-  actions?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  bodyClassName?: string;
-}) {
-  return (
-    <section className={cn("rounded-xl border border-border bg-card shadow-soft", className)}>
-      {(title || actions) && (
-        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-          <div className="min-w-0">
-            {title && <h2 className="text-[15px] font-semibold">{title}</h2>}
-            {description && (
-              <p className="mt-0.5 text-[13px] text-muted-foreground">{description}</p>
-            )}
-          </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
-        </div>
-      )}
-      <div className={cn("p-5", bodyClassName)}>{children}</div>
-    </section>
-  );
-}
-
-/** Phone-only floating "create" button above the tab bar; wide screens use the header. */
-export function CreateFab({
-  label,
-  onClick,
-  disabled,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="fixed right-4 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-float transition-transform active:scale-95 disabled:opacity-50 lg:hidden"
-    >
-      <Plus className="size-6" aria-hidden />
-    </button>
   );
 }

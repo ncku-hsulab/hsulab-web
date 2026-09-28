@@ -79,18 +79,6 @@ function OutlineList({
   );
 }
 
-export function SideOutline({ outline }: { outline: OutlineEntry[] }) {
-  const { t } = useI18n();
-  const active = useActiveSection(outline);
-  if (outline.length < 2) return null;
-  return (
-    <nav className="post-outline" aria-label={t.posts.outlineLabel}>
-      <p className="post-outline__title">{t.posts.outlineLabel}</p>
-      <OutlineList outline={outline} active={active} />
-    </nav>
-  );
-}
-
 export function FloatingOutline({ outline }: { outline: OutlineEntry[] }) {
   const { t } = useI18n();
   const active = useActiveSection(outline);
