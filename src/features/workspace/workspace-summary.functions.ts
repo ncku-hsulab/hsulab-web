@@ -102,3 +102,5 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
     },
   };
 });
+
+export type WorkspaceSummary = Awaited<ReturnType<typeof getWorkspaceSummary>>;

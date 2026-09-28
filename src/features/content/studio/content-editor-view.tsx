@@ -31,7 +31,8 @@ import { useFocusMode } from "@/features/workspace/shell/workspace-shell";
 import { StatusBadge } from "@/features/workspace/ui/status-badge";
 import { kindNames, type ContentStudio, type SaveState } from "./use-content-studio";
 import { localeNames, usePostOptions } from "./post-settings";
-import { LanguageTabs, publicPath, SettingsNavigator } from "./settings-navigator";
+import { LanguageTabs } from "./language-tabs";
+import { publicPath, SettingsNavigator } from "./settings-navigator";
 import { TaxonomyManager } from "./taxonomy-manager";
 
 const panelKey = "hsulab.workspace.editor-panel";
