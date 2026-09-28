@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { localePath, negotiateLocale, switchLocalePath } from "../src/i18n/locales.ts";
+import { localePath, negotiateLocale, switchLocalePath } from "../src/shared/i18n/locales.ts";
 
 test("language prefixes are added and swapped without touching the rest of the path", () => {
   assert.equal(localePath("en", "/"), "/en");

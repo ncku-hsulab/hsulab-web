@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { websiteDb } from "../db.server";
-import { currentIdentity } from "../identity.server";
-import { readPhoto, type PhotoKind } from "../media.server";
+import { websiteDb } from "@/shared/server/db.server";
+import { currentIdentity } from "@/features/auth/identity.server";
+import { readPhoto, type PhotoKind } from "@/features/members/server/media.server";
 
 const notFound = () =>
   new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });

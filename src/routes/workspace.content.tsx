@@ -1,11 +1,11 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useRef } from "react";
-import { getAdminContent } from "../content-admin.functions";
-import { getPublicAuthStatus } from "../public-auth.functions";
-import { requireWorkspaceAccess } from "../workspace-access";
-import { ContentEditorView } from "../workspace/content/content-editor-view";
-import { ContentList } from "../workspace/content/content-list";
-import { useContentStudio, type ContentKind } from "../workspace/content/use-content-studio";
+import { getAdminContent } from "@/features/content/server/content-admin.functions";
+import { getPublicAuthStatus } from "@/features/auth/public-auth.functions";
+import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
+import { ContentEditorView } from "@/features/content/studio/content-editor-view";
+import { ContentList } from "@/features/content/studio/content-list";
+import { useContentStudio, type ContentKind } from "@/features/content/studio/use-content-studio";
 
 export const Route = createFileRoute("/workspace/content")({
   beforeLoad: ({ location }) => requireWorkspaceAccess(location.href, "admin"),

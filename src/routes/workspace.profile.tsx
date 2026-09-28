@@ -12,14 +12,14 @@ import {
 } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { changeOwnProfile, getOwnProfile } from "../member-admin.functions";
-import { getPublicAuthStatus } from "../public-auth.functions";
-import { ContentEditor } from "../content-editor";
-import { PhotoEditor } from "../workspace/profile/photo-editor";
-import { requireWorkspaceAccess } from "../workspace-access";
-import { useConfirm } from "../workspace/confirm";
-import { SectionWorkspace } from "../workspace/shell/section-workspace";
-import { EmptyState, ErrorState, Notice, Page } from "../workspace/shell/page";
+import { changeOwnProfile, getOwnProfile } from "@/features/members/server/member-admin.functions";
+import { getPublicAuthStatus } from "@/features/auth/public-auth.functions";
+import { ContentEditor } from "@/features/rich-text/content-editor";
+import { PhotoEditor } from "@/features/members/admin/photo-editor";
+import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
+import { useConfirm } from "@/features/workspace/ui/confirm";
+import { SectionWorkspace } from "@/features/workspace/shell/section-workspace";
+import { EmptyState, ErrorState, Notice, Page } from "@/features/workspace/shell/page";
 import {
   EnglishProfileFields,
   MemberWorks,
@@ -28,10 +28,10 @@ import {
   ProfilePreview,
   profileDraft,
   profilePayload,
-} from "../workspace/profile/profile-parts";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+} from "@/features/members/admin/profile-parts";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
 
 type Item = Extract<Awaited<ReturnType<typeof getOwnProfile>>, { state: "ready" }>["item"];
 

@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import sharp from "sharp";
-import { removeStoredMemberPhoto, storeMemberPhoto } from "../src/member-photo.functions.ts";
-import { readPhoto } from "../src/media.server.ts";
-import { websiteDb } from "../src/db.server.ts";
+import {
+  removeStoredMemberPhoto,
+  storeMemberPhoto,
+} from "../src/features/members/server/member-photo.functions.ts";
+import { readPhoto } from "../src/features/members/server/media.server.ts";
+import { websiteDb } from "../src/shared/server/db.server.ts";
 
 // Needs the S3_* settings (RustFS locally). Fixture rows and objects are removed afterwards.
 const db = websiteDb();

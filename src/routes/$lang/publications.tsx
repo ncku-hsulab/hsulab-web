@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getPublications } from "../../public-publications.functions";
-import { messages } from "../../i18n/messages";
-import { OutputsPage } from "../../outputs/outputs-page";
-import { langOf } from "../../posts/post-route";
+import { getPublications } from "@/features/publications/server/public-publications.functions";
+import { messages } from "@/shared/i18n/messages";
+import { OutputsPage } from "@/features/publications/public/outputs-page";
+import { langOf } from "@/features/content/public/post-route";
 
 export const Route = createFileRoute("/$lang/publications")({
   loader: ({ params }) => getPublications({ data: { locale: langOf(params.lang) } }),

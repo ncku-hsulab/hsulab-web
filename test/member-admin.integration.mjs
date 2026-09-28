@@ -8,9 +8,9 @@ import {
   MemberError,
   readAdminMember,
   readOwnProfile,
-} from "../src/member-admin.functions.ts";
-import { readPublicMember } from "../src/public-members.functions.ts";
-import { websiteDb } from "../src/db.server.ts";
+} from "../src/features/members/server/member-admin.functions.ts";
+import { readPublicMember } from "../src/features/members/server/public-members.functions.ts";
+import { websiteDb } from "../src/shared/server/db.server.ts";
 
 // Run with: node --import tsx --test test/member-admin.integration.mjs
 const db = websiteDb();

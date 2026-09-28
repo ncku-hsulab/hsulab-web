@@ -1,12 +1,15 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { getPublicAuthStatus } from "../public-auth.functions";
-import { getAdminPublications, getPublicationMembers } from "../publication-admin.functions";
-import { requireWorkspaceAccess } from "../workspace-access";
-import { ErrorState, Page } from "../workspace/shell/page";
-import { PublicationEditor } from "../workspace/publications/publication-editor";
-import { PublicationList } from "../workspace/publications/publication-list";
-import { usePublicationAdmin } from "../workspace/publications/use-publication-admin";
-import { Button } from "@/components/ui/button";
+import { getPublicAuthStatus } from "@/features/auth/public-auth.functions";
+import {
+  getAdminPublications,
+  getPublicationMembers,
+} from "@/features/publications/server/publication-admin.functions";
+import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
+import { ErrorState, Page } from "@/features/workspace/shell/page";
+import { PublicationEditor } from "@/features/publications/admin/publication-editor";
+import { PublicationList } from "@/features/publications/admin/publication-list";
+import { usePublicationAdmin } from "@/features/publications/admin/use-publication-admin";
+import { Button } from "@/shared/ui/button";
 
 export const Route = createFileRoute("/workspace/publications")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/publications", "admin"),

@@ -1,11 +1,11 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { Activity, ChartColumn, FileText, History, Users } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { ActivityList } from "../workspace/activity-list";
-import { getPageViews } from "../page-views.functions";
-import { requireWorkspaceAccess } from "../workspace-access";
-import { EmptyState, Page, PageHeader } from "../workspace/shell/page";
-import { Button } from "@/components/ui/button";
+import { cn } from "@/shared/lib/utils";
+import { ActivityList } from "@/features/workspace/dashboard/activity-list";
+import { getPageViews } from "@/features/site/page-views.functions";
+import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
+import { EmptyState, Page, PageHeader } from "@/features/workspace/shell/page";
+import { Button } from "@/shared/ui/button";
 
 const layout = getRouteApi("/workspace");
 

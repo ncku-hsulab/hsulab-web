@@ -1,8 +1,8 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
-import { requireWorkspaceAccess } from "../workspace-access";
-import { WorkspaceCalendar } from "../workspace/calendar/workspace-calendar";
-import { Button } from "@/components/ui/button";
-import { EmptyState, Page } from "../workspace/shell/page";
+import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
+import { WorkspaceCalendar } from "@/features/booking/calendar/workspace-calendar";
+import { Button } from "@/shared/ui/button";
+import { EmptyState, Page } from "@/features/workspace/shell/page";
 
 const layout = getRouteApi("/workspace");
 

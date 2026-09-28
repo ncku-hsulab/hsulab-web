@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isAllowedContentHref } from "../src/content-links.ts";
-import { sanitizeRichHtml } from "../src/rich-content.server.ts";
+import { isAllowedContentHref } from "../src/features/rich-text/content-links.ts";
+import { sanitizeRichHtml } from "../src/features/rich-text/rich-content.server.ts";
 
 test("rich content preserves editorial markup but removes active content and unsafe links", () => {
   const { html, text } = sanitizeRichHtml(
@@ -28,7 +28,8 @@ test("rich content does not mistake browser-escaped URLs for internal links", ()
 });
 
 test("headings get generated anchors and an outline; author ids never survive", async () => {
-  const { anchorHeadings, sanitizeRichHtml } = await import("../src/rich-content.server.ts");
+  const { anchorHeadings, sanitizeRichHtml } =
+    await import("../src/features/rich-text/rich-content.server.ts");
   const clean = sanitizeRichHtml(
     '<h2 id="evil">Background</h2><p>x</p><h3>Data</h3><h4>skip</h4><h2>  </h2><h2>Results</h2>',
   ).html;

@@ -1,12 +1,12 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { detailDescription } from "../../public-detail.functions";
-import { MemberProfilePage } from "../../members/member-pages";
-import { getPublicMember } from "../../public-members.functions";
-import { PublicLayout } from "../../public-layout";
-import { messages } from "../../i18n/messages";
-import { useI18n } from "../../i18n/use-i18n";
-import { langOf } from "../../posts/post-route";
-import { jsonLd } from "../../structured-data";
+import { detailDescription } from "@/features/content/server/public-detail.functions";
+import { MemberProfilePage } from "@/features/members/public/member-pages";
+import { getPublicMember } from "@/features/members/server/public-members.functions";
+import { PublicLayout } from "@/features/site/public-layout";
+import { messages } from "@/shared/i18n/messages";
+import { useI18n } from "@/shared/i18n/use-i18n";
+import { langOf } from "@/features/content/public/post-route";
+import { jsonLd } from "@/features/site/structured-data";
 
 export const Route = createFileRoute("/$lang/members/$id")({
   loader: async ({ params }) => {

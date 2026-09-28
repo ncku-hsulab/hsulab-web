@@ -1,11 +1,14 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
-import { applyContentChange, ContentError } from "../src/content-admin.functions.ts";
-import { readPublishedPage } from "../src/public-detail.functions.ts";
-import { searchPublicContent } from "../src/public-search.functions.ts";
-import { publishedSitemapEntries } from "../src/sitemap.server.ts";
-import { websiteDb } from "../src/db.server.ts";
+import {
+  applyContentChange,
+  ContentError,
+} from "../src/features/content/server/content-admin.functions.ts";
+import { readPublishedPage } from "../src/features/content/server/public-detail.functions.ts";
+import { searchPublicContent } from "../src/features/search/public-search.functions.ts";
+import { publishedSitemapEntries } from "../src/features/site/sitemap.server.ts";
+import { websiteDb } from "../src/shared/server/db.server.ts";
 
 // Run: mise exec -- node --import tsx --test test/page-visibility.integration.mjs
 // Only this run's unique slug prefix, audit actor, and member are cleaned up.

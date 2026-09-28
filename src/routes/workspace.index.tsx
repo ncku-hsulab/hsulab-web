@@ -15,11 +15,11 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { EmptyState, Page } from "../workspace/shell/page";
-import { ActivityList } from "../workspace/activity-list";
-import { formatTaipei, taipeiParts } from "../workspace/format-date";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { EmptyState, Page } from "@/features/workspace/shell/page";
+import { ActivityList } from "@/features/workspace/dashboard/activity-list";
+import { formatTaipei, taipeiParts } from "@/features/workspace/ui/format-date";
 
 const layout = getRouteApi("/workspace");
 

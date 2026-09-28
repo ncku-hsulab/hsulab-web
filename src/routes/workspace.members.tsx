@@ -17,36 +17,39 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { getAdminMembers } from "../member-admin.functions";
-import { getPublicAuthStatus } from "../public-auth.functions";
-import { ContentEditor } from "../content-editor";
-import { PhotoEditor } from "../workspace/profile/photo-editor";
-import { requireWorkspaceAccess } from "../workspace-access";
-import { EmptyState, ErrorState, Notice, Page, PageHeader } from "../workspace/shell/page";
-import { SectionWorkspace, type WorkspaceSection } from "../workspace/shell/section-workspace";
-import { CardItem, cardClass, FilterDock, FilterTabs } from "../workspace/list-toolbar";
-import { MemberAvatar } from "../workspace/member-avatar";
+import { getAdminMembers } from "@/features/members/server/member-admin.functions";
+import { getPublicAuthStatus } from "@/features/auth/public-auth.functions";
+import { ContentEditor } from "@/features/rich-text/content-editor";
+import { PhotoEditor } from "@/features/members/admin/photo-editor";
+import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
+import { EmptyState, ErrorState, Notice, Page, PageHeader } from "@/features/workspace/shell/page";
+import {
+  SectionWorkspace,
+  type WorkspaceSection,
+} from "@/features/workspace/shell/section-workspace";
+import { CardItem, cardClass, FilterDock, FilterTabs } from "@/features/workspace/ui/list-toolbar";
+import { MemberAvatar } from "@/features/workspace/ui/member-avatar";
 import {
   MemberWorks,
   EnglishProfileFields,
   ProfileContactFields,
   ProfileHero,
   ProfilePreview,
-} from "../workspace/profile/profile-parts";
+} from "@/features/members/admin/profile-parts";
 import {
   memberMessages,
   useMemberAdmin,
   type MemberAdmin,
   type Visibility,
-} from "../workspace/members/use-member-admin";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import { Skeleton } from "@/components/ui/skeleton";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { formatTaipei } from "../workspace/format-date";
+} from "@/features/members/admin/use-member-admin";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { Input } from "@/shared/ui/input";
+import { Label } from "@/shared/ui/label";
+import { Switch } from "@/shared/ui/switch";
+import { Skeleton } from "@/shared/ui/skeleton";
+import { RadioGroup, RadioGroupItem } from "@/shared/ui/radio-group";
+import { formatTaipei } from "@/features/workspace/ui/format-date";
 
 export const Route = createFileRoute("/workspace/members")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/members", "admin"),

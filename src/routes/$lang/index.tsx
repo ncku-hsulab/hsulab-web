@@ -1,12 +1,12 @@
 import { useEffect, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { renderHomeContent } from "../../home-content";
-import { getNews } from "../../public-posts.functions";
-import { getPublications } from "../../public-publications.functions";
-import { PublicMenu } from "../../public-menu";
-import { isLocale } from "../../i18n/locales";
-import { messages } from "../../i18n/messages";
-import { useLocale } from "../../i18n/use-i18n";
+import { renderHomeContent } from "@/features/home/home-content";
+import { getNews } from "@/features/content/server/public-posts.functions";
+import { getPublications } from "@/features/publications/server/public-publications.functions";
+import { PublicMenu } from "@/features/site/public-menu";
+import { isLocale } from "@/shared/i18n/locales";
+import { messages } from "@/shared/i18n/messages";
+import { useLocale } from "@/shared/i18n/use-i18n";
 
 export const Route = createFileRoute("/$lang/")({
   loader: async ({ params }) => {
@@ -40,7 +40,7 @@ function Home() {
     document.documentElement.classList.add("js");
     let active = true;
     let cleanup: (() => void) | undefined;
-    void import("../../experience")
+    void import("@/features/home/experience")
       .then(({ mountHomeExperience }) => {
         if (active && home.current) cleanup = mountHomeExperience(home.current);
       })

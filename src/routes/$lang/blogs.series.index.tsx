@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { messages } from "../../i18n/messages";
-import { langOf } from "../../posts/post-route";
-import { SeriesIndexPage } from "../../posts/series-pages";
-import { getPublicSeriesList } from "../../public-posts.functions";
+import { messages } from "@/shared/i18n/messages";
+import { langOf } from "@/features/content/public/post-route";
+import { SeriesIndexPage } from "@/features/content/public/series-pages";
+import { getPublicSeriesList } from "@/features/content/server/public-posts.functions";
 
 export const Route = createFileRoute("/$lang/blogs/series/")({
   loader: ({ params }) => getPublicSeriesList({ data: { locale: langOf(params.lang) } }),

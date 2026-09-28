@@ -9,8 +9,8 @@ import {
   readAdminPublication,
   renderPublicationPreview,
   verifyPublicationDoi,
-} from "../src/publication-admin.functions.ts";
-import { websiteDb } from "../src/db.server.ts";
+} from "../src/features/publications/server/publication-admin.functions.ts";
+import { websiteDb } from "../src/shared/server/db.server.ts";
 
 // Run with: node --import tsx --test test/publication-admin.integration.mjs
 const db = websiteDb();

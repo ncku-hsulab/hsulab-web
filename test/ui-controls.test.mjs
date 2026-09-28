@@ -73,7 +73,8 @@ const hooks = registerHooks({
     return nextLoad(url, context);
   },
 });
-const { ConfirmationProvider, useConfirm } = await import("../src/workspace/confirm.tsx");
+const { ConfirmationProvider, useConfirm } =
+  await import("../src/features/workspace/ui/confirm.tsx");
 hooks.deregister();
 const { act, createElement: h, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");

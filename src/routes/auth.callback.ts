@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { completeLogin, loginCallbackReason } from "../identity.server";
+import { completeLogin, loginCallbackReason } from "@/features/auth/identity.server";
 
 export const Route = createFileRoute("/auth/callback")({
   server: {

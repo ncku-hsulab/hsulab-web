@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BookingError, getBookingIcs } from "../booking.server";
-import { currentIdentity } from "../identity.server";
+import { BookingError, getBookingIcs } from "@/features/booking/booking.server";
+import { currentIdentity } from "@/features/auth/identity.server";
 
 export const Route = createFileRoute("/booking-ics/$bookingId")({
   server: {

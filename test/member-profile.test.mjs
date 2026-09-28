@@ -5,7 +5,7 @@ import {
   MemberError,
   applyOwnProfileChange,
   applyMemberChange,
-} from "../src/member-admin.functions.ts";
+} from "../src/features/members/server/member-admin.functions.ts";
 
 const legacy = { displayName: "Member", title: null, bio: "Existing plain biography" };
 const invalid = (error) => error instanceof MemberError && error.code === "INVALID";

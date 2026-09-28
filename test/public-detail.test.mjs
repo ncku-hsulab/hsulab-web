@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { bodyParagraphs, detailDescription } from "../src/public-detail.functions.ts";
+import {
+  bodyParagraphs,
+  detailDescription,
+} from "../src/features/content/server/public-detail.functions.ts";
 
 test("plain text body keeps paragraphs and does not interpret markup", () => {
   const body = "第一段\r\n第二行\r\n\r\n<script>alert(1)</script>";

@@ -7,7 +7,7 @@ import {
   LoginCallbackError,
   loginCallbackReason,
   safeReturnPath,
-} from "../src/identity.server.ts";
+} from "../src/features/auth/identity.server.ts";
 
 test("SSO return path cannot redirect outside this website", () => {
   assert.equal(safeReturnPath("/workspace"), "/workspace");

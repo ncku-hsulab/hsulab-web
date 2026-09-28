@@ -1,9 +1,9 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
-import { bodyParagraphs, getPublicDetail } from "../../public-detail.functions";
-import { PublicLayout } from "../../public-layout";
-import { messages } from "../../i18n/messages";
-import { useI18n } from "../../i18n/use-i18n";
-import { langOf } from "../../posts/post-route";
+import { bodyParagraphs, getPublicDetail } from "@/features/content/server/public-detail.functions";
+import { PublicLayout } from "@/features/site/public-layout";
+import { messages } from "@/shared/i18n/messages";
+import { useI18n } from "@/shared/i18n/use-i18n";
+import { langOf } from "@/features/content/public/post-route";
 
 export const Route = createFileRoute("/$lang/pages/$slug")({
   staleTime: 0,

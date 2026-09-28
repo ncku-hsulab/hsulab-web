@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { portalUrl } from "../portal-link";
-import { StatusScreen, type StatusAction } from "../status/status-screen";
+import { portalUrl } from "@/features/auth/portal-link";
+import { StatusScreen, type StatusAction } from "@/app/status/status-screen";
 
 type Reason = "forbidden" | "unavailable" | "login-failed";
 

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { messages } from "../src/i18n/messages.ts";
+import { messages } from "../src/shared/i18n/messages.ts";
 
 test("homepage navigation and accordion targets exist", () => {
-  const html = readFileSync(new URL("../src/home.html", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../src/features/home/home.html", import.meta.url), "utf8");
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(ids.length, new Set(ids).size, "IDs must be unique");
   for (const [, target] of html.matchAll(/(?:href="#|aria-controls=")([^"]+)"/g)) {

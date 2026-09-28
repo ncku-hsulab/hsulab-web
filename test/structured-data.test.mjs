@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { jsonLd } from "../src/structured-data.ts";
+import { jsonLd } from "../src/features/site/structured-data.ts";
 
 test("JSON-LD keeps user text as data without closing its script element", () => {
   const title = '</script><img src=x onerror="alert(1)">';

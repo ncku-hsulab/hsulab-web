@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
-import { searchPublicContent } from "../src/public-search.functions.ts";
-import { websiteDb } from "../src/db.server.ts";
+import { searchPublicContent } from "../src/features/search/public-search.functions.ts";
+import { websiteDb } from "../src/shared/server/db.server.ts";
 
 const db = websiteDb();
 const token = randomUUID().replaceAll("-", "");

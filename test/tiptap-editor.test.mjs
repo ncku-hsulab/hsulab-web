@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { JSDOM } from "jsdom";
-import { sanitizeRichHtml } from "../src/rich-content.server.ts";
+import { sanitizeRichHtml } from "../src/features/rich-text/rich-content.server.ts";
 
 // Run: mise exec -- node --import tsx --test test/tiptap-editor.test.mjs
 const dom = new JSDOM("<!doctype html><html><body></body></html>", {
@@ -56,9 +56,10 @@ after(() => {
   }
 });
 const { Editor } = await import("@tiptap/core");
-const { createEditorExtensions } = await import("../src/tiptap-extensions.ts");
-const { prepareEditorHtml, sanitizeEditorHtml } = await import("../src/tiptap-html.ts");
-const { attachBlockReorder } = await import("../src/editor-block-reorder.ts");
+const { createEditorExtensions } = await import("../src/features/rich-text/tiptap-extensions.ts");
+const { prepareEditorHtml, sanitizeEditorHtml } =
+  await import("../src/features/rich-text/tiptap-html.ts");
+const { attachBlockReorder } = await import("../src/features/rich-text/editor-block-reorder.ts");
 function create(html) {
   const editor = new Editor({
     extensions: createEditorExtensions(),
@@ -240,7 +241,7 @@ test("empty draft mounts the real React editor without waiting for a transaction
       return nextLoad(url, context);
     },
   });
-  const { default: BlockEditor } = await import("../src/block-editor.tsx");
+  const { default: BlockEditor } = await import("../src/features/rich-text/block-editor.tsx");
   hooks.deregister();
   const { act, createElement, StrictMode } = await import("react");
   const { createRoot } = await import("react-dom/client");
@@ -290,7 +291,7 @@ test("editor dialogs validate links and preserve source pause, cancel, apply and
       return nextLoad(url, context);
     },
   });
-  const { default: BlockEditor } = await import("../src/block-editor.tsx");
+  const { default: BlockEditor } = await import("../src/features/rich-text/block-editor.tsx");
   hooks.deregister();
   const { act, createElement } = await import("react");
   const { createRoot } = await import("react-dom/client");
