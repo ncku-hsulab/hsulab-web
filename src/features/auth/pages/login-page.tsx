@@ -12,21 +12,36 @@ export function LoginPage({
 }) {
   return (
     <main className="login" aria-labelledby="login-title">
-      <div className="login__box">
-        <a className="login__brand" href="/" aria-label="HsuLab 首頁">
-          <span className="login__mark" aria-hidden="true">
-            H
-          </span>
-          HSULAB
-        </a>
-        <h1 id="login-title">{signedIn ? "你已登入" : "登入網站管理"}</h1>
-        <a className="login__primary" href={signedIn ? returnTo : loginHref}>
-          {signedIn ? "進入網站管理" : "以 HsuLab 帳號登入"}
-        </a>
+      {/* The lab's own identity, as on the homepage: wordmark and affiliation. */}
+      <section className="login__brand" aria-hidden="true">
+        <span className="login__mark">H</span>
+        <div>
+          <p className="login__affiliation">國立成功大學 / 敏求智慧運算學院</p>
+          <p className="login__wordmark">
+            HSU<span>LAB</span>
+            <b>.</b>
+          </p>
+        </div>
+      </section>
+
+      <section className="login__panel">
         <a className="login__back" href="/">
-          回到網站
+          <span aria-hidden="true">←</span> 回到網站
         </a>
-      </div>
+        <div className="login__form">
+          <h1 id="login-title">{signedIn ? "你已登入" : "登入網站管理"}</h1>
+          <p className="login__note">
+            {signedIn
+              ? "可以直接進入網站管理；要切換帳號請先到單一入口登出。"
+              : "使用 HsuLab 單一入口帳號，以 Passkey 或電子郵件驗證碼登入。"}
+          </p>
+          <a className="login__primary" href={signedIn ? returnTo : loginHref}>
+            {signedIn ? "進入網站管理" : "以 HsuLab 帳號登入"}
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
+        <p className="login__foot">HsuLab · Workspace</p>
+      </section>
     </main>
   );
 }

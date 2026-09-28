@@ -1,9 +1,8 @@
-/* Website sign-in: one narrow column on the site's paper background. */
+/* Website sign-in: the homepage's dark wordmark panel beside a quiet form column. */
 .login {
   display: grid;
   min-height: 100svh;
-  place-items: center;
-  padding: 40px 20px;
+  grid-template-columns: minmax(0, 1.1fr) minmax(360px, 1fr);
   background: #ecebe5;
   color: #171915;
   font:
@@ -11,65 +10,62 @@
     "Noto Sans TC",
     sans-serif;
 }
-.login__box {
-  display: grid;
-  width: min(100%, 340px);
-  gap: 16px;
-}
 .login__brand {
-  display: inline-flex;
-  width: fit-content;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 24px;
-  color: inherit;
-  font:
-    800 19px/1 "Barlow Condensed",
-    sans-serif;
-  letter-spacing: 0.07em;
-  text-decoration: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(28px, 4vw, 56px);
+  background: #0b0d0b;
+  color: #f2f2eb;
 }
 .login__mark {
   position: relative;
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
   place-items: center;
   border: 1.5px solid currentColor;
   border-radius: 50%;
-  font-size: 23px;
-  letter-spacing: 0;
+  font:
+    800 26px/1 "Barlow Condensed",
+    sans-serif;
 }
 .login__mark::after {
   content: "";
   position: absolute;
   right: -2px;
-  bottom: 1px;
-  width: 7px;
-  height: 7px;
+  bottom: 2px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #9fc25a;
+  background: #d1fa55;
 }
-.login h1 {
-  margin: 0 0 8px;
+.login__affiliation {
+  margin: 0 0 18px;
+  color: #bcc7b6;
   font:
-    700 26px/1.3 "Noto Sans TC",
+    600 12px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.12em;
+}
+.login__wordmark {
+  margin: 0;
+  font:
+    800 clamp(88px, 11vw, 180px)/0.78 "Barlow Condensed",
+    Impact,
     sans-serif;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.028em;
+  white-space: nowrap;
 }
-.login__primary {
-  display: grid;
-  min-height: 48px;
-  place-items: center;
-  border-radius: 999px;
-  background: #171915;
-  color: #f4f5ec;
-  font-weight: 600;
-  text-decoration: none;
-  transition: background 0.2s ease;
+.login__wordmark span,
+.login__wordmark b {
+  color: #d1fa55;
+  font-weight: 800;
 }
-.login__primary:hover {
-  background: #2b3127;
+.login__panel {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(24px, 4vw, 48px);
 }
 .login__back {
   width: fit-content;
@@ -79,10 +75,92 @@
 }
 .login__back:hover {
   color: #171915;
-  text-decoration: underline;
-  text-underline-offset: 4px;
+}
+.login__form {
+  display: grid;
+  width: min(100%, 360px);
+  margin: auto;
+  gap: 14px;
+  padding: 48px 0;
+}
+.login h1 {
+  margin: 0;
+  font:
+    700 30px/1.25 "Noto Sans TC",
+    sans-serif;
+  letter-spacing: -0.01em;
+}
+.login__note {
+  margin: 0 0 14px;
+  color: #5b6155;
+  font-size: 14.5px;
+  text-wrap: pretty;
+}
+.login__primary {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #171915;
+  color: #f4f5ec;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+.login__primary span {
+  transition: transform 0.2s ease;
+}
+.login__primary:hover {
+  background: #2b3127;
+}
+.login__primary:hover span {
+  transform: translateX(3px);
+}
+.login__foot {
+  margin: 0;
+  color: #8a8f84;
+  font:
+    500 11px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 .login :focus-visible {
   outline: 2px solid #426334;
   outline-offset: 3px;
+}
+@media (max-width: 860px) {
+  .login {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .login__brand {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 20px;
+    min-height: 220px;
+  }
+  .login__brand > div {
+    margin-left: auto;
+    text-align: right;
+  }
+  .login__wordmark {
+    font-size: clamp(64px, 18vw, 96px);
+  }
+  .login__affiliation {
+    margin-bottom: 12px;
+    font-size: 10px;
+  }
+  .login__form {
+    margin: 0 auto auto;
+    padding: 40px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login__primary,
+  .login__primary span {
+    transition: none;
+  }
 }
