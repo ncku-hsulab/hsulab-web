@@ -42,9 +42,11 @@ npm run dev                   # http://127.0.0.1:5173
 
 ```
 src/
-  routes/          TanStack 檔案路由：只放 loader、head 與把資料交給 page
-    $lang/         公開頁（/zh、/en）
-    workspace.*    管理區
+  routes/          TanStack 檔案路由（資料夾即網址）：只放 loader、head 與把資料交給 page
+    __root.tsx     全站根版面（名稱為框架規定）
+    $lang/         公開頁（/zh、/en；$ 開頭是網址參數，route.tsx 是該層版面）
+    workspace/     管理區
+    auth/ media/   登入流程、成員照片等伺服器路由
   router.tsx       路由器設定
   app/             全站串接：components/（站內導覽、轉場、狀態畫面）、pages/（404／錯誤頁）、styles/
   components/ui/   shadcn/ui 元件（Radix）

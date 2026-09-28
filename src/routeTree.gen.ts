@@ -15,36 +15,36 @@ import { Route as AccessRouteImport } from './routes/access'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
-import { Route as WorkspaceRouteImport } from './routes/workspace'
+import { Route as WorkspaceRouteRouteImport } from './routes/workspace/route'
 import { Route as LangIndexRouteImport } from './routes/$lang/index'
 import { Route as LangSplatRouteImport } from './routes/$lang/$'
-import { Route as LangBlogsRouteImport } from './routes/$lang/blogs'
-import { Route as LangMembersRouteImport } from './routes/$lang/members'
-import { Route as LangNewsRouteImport } from './routes/$lang/news'
+import { Route as LangBlogsRouteRouteImport } from './routes/$lang/blogs/route'
+import { Route as LangMembersRouteRouteImport } from './routes/$lang/members/route'
+import { Route as LangNewsRouteRouteImport } from './routes/$lang/news/route'
 import { Route as LangPublicationsRouteImport } from './routes/$lang/publications'
 import { Route as LangResearchRouteImport } from './routes/$lang/research'
 import { Route as LangSearchRouteImport } from './routes/$lang/search'
-import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
-import { Route as AuthLoginRouteImport } from './routes/auth.login'
-import { Route as AuthLogoutRouteImport } from './routes/auth.logout'
-import { Route as BookingIcsBookingIdRouteImport } from './routes/booking-ics.$bookingId'
-import { Route as WorkspaceIndexRouteImport } from './routes/workspace.index'
-import { Route as WorkspaceCalendarRouteImport } from './routes/workspace.calendar'
-import { Route as WorkspaceContentRouteImport } from './routes/workspace.content'
-import { Route as WorkspaceMembersRouteImport } from './routes/workspace.members'
-import { Route as WorkspaceProfileRouteImport } from './routes/workspace.profile'
-import { Route as WorkspacePublicationsRouteImport } from './routes/workspace.publications'
-import { Route as WorkspaceSystemRouteImport } from './routes/workspace.system'
-import { Route as LangBlogsIndexRouteImport } from './routes/$lang/blogs.index'
-import { Route as LangBlogsSlugRouteImport } from './routes/$lang/blogs.$slug'
-import { Route as LangMembersIndexRouteImport } from './routes/$lang/members.index'
-import { Route as LangMembersIdRouteImport } from './routes/$lang/members.$id'
-import { Route as LangNewsIndexRouteImport } from './routes/$lang/news.index'
-import { Route as LangNewsSlugRouteImport } from './routes/$lang/news.$slug'
-import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages.$slug'
-import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs.series.index'
-import { Route as LangBlogsSeriesSlugRouteImport } from './routes/$lang/blogs.series.$slug'
-import { Route as MediaMembersIdKindRouteImport } from './routes/media.members.$id.$kind'
+import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as AuthLoginRouteImport } from './routes/auth/login'
+import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
+import { Route as BookingIcsBookingIdRouteImport } from './routes/booking-ics/$bookingId'
+import { Route as WorkspaceIndexRouteImport } from './routes/workspace/index'
+import { Route as WorkspaceCalendarRouteImport } from './routes/workspace/calendar'
+import { Route as WorkspaceContentRouteImport } from './routes/workspace/content'
+import { Route as WorkspaceMembersRouteImport } from './routes/workspace/members'
+import { Route as WorkspaceProfileRouteImport } from './routes/workspace/profile'
+import { Route as WorkspacePublicationsRouteImport } from './routes/workspace/publications'
+import { Route as WorkspaceSystemRouteImport } from './routes/workspace/system'
+import { Route as LangBlogsIndexRouteImport } from './routes/$lang/blogs/index'
+import { Route as LangBlogsSlugRouteImport } from './routes/$lang/blogs/$slug'
+import { Route as LangMembersIndexRouteImport } from './routes/$lang/members/index'
+import { Route as LangMembersIdRouteImport } from './routes/$lang/members/$id'
+import { Route as LangNewsIndexRouteImport } from './routes/$lang/news/index'
+import { Route as LangNewsSlugRouteImport } from './routes/$lang/news/$slug'
+import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages/$slug'
+import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs/series/index'
+import { Route as LangBlogsSeriesSlugRouteImport } from './routes/$lang/blogs/series/$slug'
+import { Route as MediaMembersIdKindRouteImport } from './routes/media/members/$id/$kind'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -76,7 +76,7 @@ const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
-const WorkspaceRoute = WorkspaceRouteImport.update({
+const WorkspaceRouteRoute = WorkspaceRouteRouteImport.update({
   id: '/workspace',
   path: '/workspace',
   getParentRoute: () => rootRouteImport,
@@ -91,17 +91,17 @@ const LangSplatRoute = LangSplatRouteImport.update({
   path: '/$',
   getParentRoute: () => LangRouteRoute,
 } as any)
-const LangBlogsRoute = LangBlogsRouteImport.update({
+const LangBlogsRouteRoute = LangBlogsRouteRouteImport.update({
   id: '/blogs',
   path: '/blogs',
   getParentRoute: () => LangRouteRoute,
 } as any)
-const LangMembersRoute = LangMembersRouteImport.update({
+const LangMembersRouteRoute = LangMembersRouteRouteImport.update({
   id: '/members',
   path: '/members',
   getParentRoute: () => LangRouteRoute,
 } as any)
-const LangNewsRoute = LangNewsRouteImport.update({
+const LangNewsRouteRoute = LangNewsRouteRouteImport.update({
   id: '/news',
   path: '/news',
   getParentRoute: () => LangRouteRoute,
@@ -144,67 +144,67 @@ const BookingIcsBookingIdRoute = BookingIcsBookingIdRouteImport.update({
 const WorkspaceIndexRoute = WorkspaceIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => WorkspaceRoute,
+  getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const WorkspaceCalendarRoute = WorkspaceCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
-  getParentRoute: () => WorkspaceRoute,
+  getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const WorkspaceContentRoute = WorkspaceContentRouteImport.update({
   id: '/content',
   path: '/content',
-  getParentRoute: () => WorkspaceRoute,
+  getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const WorkspaceMembersRoute = WorkspaceMembersRouteImport.update({
   id: '/members',
   path: '/members',
-  getParentRoute: () => WorkspaceRoute,
+  getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const WorkspaceProfileRoute = WorkspaceProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
-  getParentRoute: () => WorkspaceRoute,
+  getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const WorkspacePublicationsRoute = WorkspacePublicationsRouteImport.update({
   id: '/publications',
   path: '/publications',
-  getParentRoute: () => WorkspaceRoute,
+  getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const WorkspaceSystemRoute = WorkspaceSystemRouteImport.update({
   id: '/system',
   path: '/system',
-  getParentRoute: () => WorkspaceRoute,
+  getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const LangBlogsIndexRoute = LangBlogsIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => LangBlogsRoute,
+  getParentRoute: () => LangBlogsRouteRoute,
 } as any)
 const LangBlogsSlugRoute = LangBlogsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
-  getParentRoute: () => LangBlogsRoute,
+  getParentRoute: () => LangBlogsRouteRoute,
 } as any)
 const LangMembersIndexRoute = LangMembersIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => LangMembersRoute,
+  getParentRoute: () => LangMembersRouteRoute,
 } as any)
 const LangMembersIdRoute = LangMembersIdRouteImport.update({
   id: '/$id',
   path: '/$id',
-  getParentRoute: () => LangMembersRoute,
+  getParentRoute: () => LangMembersRouteRoute,
 } as any)
 const LangNewsIndexRoute = LangNewsIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => LangNewsRoute,
+  getParentRoute: () => LangNewsRouteRoute,
 } as any)
 const LangNewsSlugRoute = LangNewsSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
-  getParentRoute: () => LangNewsRoute,
+  getParentRoute: () => LangNewsRouteRoute,
 } as any)
 const LangPagesSlugRoute = LangPagesSlugRouteImport.update({
   id: '/pages/$slug',
@@ -214,12 +214,12 @@ const LangPagesSlugRoute = LangPagesSlugRouteImport.update({
 const LangBlogsSeriesIndexRoute = LangBlogsSeriesIndexRouteImport.update({
   id: '/series/',
   path: '/series/',
-  getParentRoute: () => LangBlogsRoute,
+  getParentRoute: () => LangBlogsRouteRoute,
 } as any)
 const LangBlogsSeriesSlugRoute = LangBlogsSeriesSlugRouteImport.update({
   id: '/series/$slug',
   path: '/series/$slug',
-  getParentRoute: () => LangBlogsRoute,
+  getParentRoute: () => LangBlogsRouteRoute,
 } as any)
 const MediaMembersIdKindRoute = MediaMembersIdKindRouteImport.update({
   id: '/media/members/$id/$kind',
@@ -230,15 +230,15 @@ const MediaMembersIdKindRoute = MediaMembersIdKindRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$lang': typeof LangRouteRouteWithChildren
+  '/workspace': typeof WorkspaceRouteRouteWithChildren
   '/access': typeof AccessRoute
   '/login': typeof LoginRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/workspace': typeof WorkspaceRouteWithChildren
+  '/$lang/blogs': typeof LangBlogsRouteRouteWithChildren
+  '/$lang/members': typeof LangMembersRouteRouteWithChildren
+  '/$lang/news': typeof LangNewsRouteRouteWithChildren
   '/$lang/$': typeof LangSplatRoute
-  '/$lang/blogs': typeof LangBlogsRouteWithChildren
-  '/$lang/members': typeof LangMembersRouteWithChildren
-  '/$lang/news': typeof LangNewsRouteWithChildren
   '/$lang/publications': typeof LangPublicationsRoute
   '/$lang/research': typeof LangResearchRoute
   '/$lang/search': typeof LangSearchRoute
@@ -302,15 +302,15 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$lang': typeof LangRouteRouteWithChildren
+  '/workspace': typeof WorkspaceRouteRouteWithChildren
   '/access': typeof AccessRoute
   '/login': typeof LoginRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
-  '/workspace': typeof WorkspaceRouteWithChildren
+  '/$lang/blogs': typeof LangBlogsRouteRouteWithChildren
+  '/$lang/members': typeof LangMembersRouteRouteWithChildren
+  '/$lang/news': typeof LangNewsRouteRouteWithChildren
   '/$lang/$': typeof LangSplatRoute
-  '/$lang/blogs': typeof LangBlogsRouteWithChildren
-  '/$lang/members': typeof LangMembersRouteWithChildren
-  '/$lang/news': typeof LangNewsRouteWithChildren
   '/$lang/publications': typeof LangPublicationsRoute
   '/$lang/research': typeof LangResearchRoute
   '/$lang/search': typeof LangSearchRoute
@@ -342,15 +342,15 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$lang'
+    | '/workspace'
     | '/access'
     | '/login'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/workspace'
-    | '/$lang/$'
     | '/$lang/blogs'
     | '/$lang/members'
     | '/$lang/news'
+    | '/$lang/$'
     | '/$lang/publications'
     | '/$lang/research'
     | '/$lang/search'
@@ -413,15 +413,15 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/$lang'
+    | '/workspace'
     | '/access'
     | '/login'
     | '/robots.txt'
     | '/sitemap.xml'
-    | '/workspace'
-    | '/$lang/$'
     | '/$lang/blogs'
     | '/$lang/members'
     | '/$lang/news'
+    | '/$lang/$'
     | '/$lang/publications'
     | '/$lang/research'
     | '/$lang/search'
@@ -452,11 +452,11 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LangRouteRoute: typeof LangRouteRouteWithChildren
+  WorkspaceRouteRoute: typeof WorkspaceRouteRouteWithChildren
   AccessRoute: typeof AccessRoute
   LoginRoute: typeof LoginRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
-  WorkspaceRoute: typeof WorkspaceRouteWithChildren
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
@@ -512,7 +512,7 @@ declare module '@tanstack/react-router' {
       id: '/workspace'
       path: '/workspace'
       fullPath: '/workspace'
-      preLoaderRoute: typeof WorkspaceRouteImport
+      preLoaderRoute: typeof WorkspaceRouteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/$lang/': {
@@ -533,21 +533,21 @@ declare module '@tanstack/react-router' {
       id: '/$lang/blogs'
       path: '/blogs'
       fullPath: '/$lang/blogs'
-      preLoaderRoute: typeof LangBlogsRouteImport
+      preLoaderRoute: typeof LangBlogsRouteRouteImport
       parentRoute: typeof LangRouteRoute
     }
     '/$lang/members': {
       id: '/$lang/members'
       path: '/members'
       fullPath: '/$lang/members'
-      preLoaderRoute: typeof LangMembersRouteImport
+      preLoaderRoute: typeof LangMembersRouteRouteImport
       parentRoute: typeof LangRouteRoute
     }
     '/$lang/news': {
       id: '/$lang/news'
       path: '/news'
       fullPath: '/$lang/news'
-      preLoaderRoute: typeof LangNewsRouteImport
+      preLoaderRoute: typeof LangNewsRouteRouteImport
       parentRoute: typeof LangRouteRoute
     }
     '/$lang/publications': {
@@ -604,91 +604,91 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/workspace/'
       preLoaderRoute: typeof WorkspaceIndexRouteImport
-      parentRoute: typeof WorkspaceRoute
+      parentRoute: typeof WorkspaceRouteRoute
     }
     '/workspace/calendar': {
       id: '/workspace/calendar'
       path: '/calendar'
       fullPath: '/workspace/calendar'
       preLoaderRoute: typeof WorkspaceCalendarRouteImport
-      parentRoute: typeof WorkspaceRoute
+      parentRoute: typeof WorkspaceRouteRoute
     }
     '/workspace/content': {
       id: '/workspace/content'
       path: '/content'
       fullPath: '/workspace/content'
       preLoaderRoute: typeof WorkspaceContentRouteImport
-      parentRoute: typeof WorkspaceRoute
+      parentRoute: typeof WorkspaceRouteRoute
     }
     '/workspace/members': {
       id: '/workspace/members'
       path: '/members'
       fullPath: '/workspace/members'
       preLoaderRoute: typeof WorkspaceMembersRouteImport
-      parentRoute: typeof WorkspaceRoute
+      parentRoute: typeof WorkspaceRouteRoute
     }
     '/workspace/profile': {
       id: '/workspace/profile'
       path: '/profile'
       fullPath: '/workspace/profile'
       preLoaderRoute: typeof WorkspaceProfileRouteImport
-      parentRoute: typeof WorkspaceRoute
+      parentRoute: typeof WorkspaceRouteRoute
     }
     '/workspace/publications': {
       id: '/workspace/publications'
       path: '/publications'
       fullPath: '/workspace/publications'
       preLoaderRoute: typeof WorkspacePublicationsRouteImport
-      parentRoute: typeof WorkspaceRoute
+      parentRoute: typeof WorkspaceRouteRoute
     }
     '/workspace/system': {
       id: '/workspace/system'
       path: '/system'
       fullPath: '/workspace/system'
       preLoaderRoute: typeof WorkspaceSystemRouteImport
-      parentRoute: typeof WorkspaceRoute
+      parentRoute: typeof WorkspaceRouteRoute
     }
     '/$lang/blogs/': {
       id: '/$lang/blogs/'
       path: '/'
       fullPath: '/$lang/blogs/'
       preLoaderRoute: typeof LangBlogsIndexRouteImport
-      parentRoute: typeof LangBlogsRoute
+      parentRoute: typeof LangBlogsRouteRoute
     }
     '/$lang/blogs/$slug': {
       id: '/$lang/blogs/$slug'
       path: '/$slug'
       fullPath: '/$lang/blogs/$slug'
       preLoaderRoute: typeof LangBlogsSlugRouteImport
-      parentRoute: typeof LangBlogsRoute
+      parentRoute: typeof LangBlogsRouteRoute
     }
     '/$lang/members/': {
       id: '/$lang/members/'
       path: '/'
       fullPath: '/$lang/members/'
       preLoaderRoute: typeof LangMembersIndexRouteImport
-      parentRoute: typeof LangMembersRoute
+      parentRoute: typeof LangMembersRouteRoute
     }
     '/$lang/members/$id': {
       id: '/$lang/members/$id'
       path: '/$id'
       fullPath: '/$lang/members/$id'
       preLoaderRoute: typeof LangMembersIdRouteImport
-      parentRoute: typeof LangMembersRoute
+      parentRoute: typeof LangMembersRouteRoute
     }
     '/$lang/news/': {
       id: '/$lang/news/'
       path: '/'
       fullPath: '/$lang/news/'
       preLoaderRoute: typeof LangNewsIndexRouteImport
-      parentRoute: typeof LangNewsRoute
+      parentRoute: typeof LangNewsRouteRoute
     }
     '/$lang/news/$slug': {
       id: '/$lang/news/$slug'
       path: '/$slug'
       fullPath: '/$lang/news/$slug'
       preLoaderRoute: typeof LangNewsSlugRouteImport
-      parentRoute: typeof LangNewsRoute
+      parentRoute: typeof LangNewsRouteRoute
     }
     '/$lang/pages/$slug': {
       id: '/$lang/pages/$slug'
@@ -702,14 +702,14 @@ declare module '@tanstack/react-router' {
       path: '/series'
       fullPath: '/$lang/blogs/series/'
       preLoaderRoute: typeof LangBlogsSeriesIndexRouteImport
-      parentRoute: typeof LangBlogsRoute
+      parentRoute: typeof LangBlogsRouteRoute
     }
     '/$lang/blogs/series/$slug': {
       id: '/$lang/blogs/series/$slug'
       path: '/series/$slug'
       fullPath: '/$lang/blogs/series/$slug'
       preLoaderRoute: typeof LangBlogsSeriesSlugRouteImport
-      parentRoute: typeof LangBlogsRoute
+      parentRoute: typeof LangBlogsRouteRoute
     }
     '/media/members/$id/$kind': {
       id: '/media/members/$id/$kind'
@@ -721,57 +721,56 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface LangBlogsRouteChildren {
+interface LangBlogsRouteRouteChildren {
   LangBlogsSlugRoute: typeof LangBlogsSlugRoute
   LangBlogsIndexRoute: typeof LangBlogsIndexRoute
   LangBlogsSeriesSlugRoute: typeof LangBlogsSeriesSlugRoute
   LangBlogsSeriesIndexRoute: typeof LangBlogsSeriesIndexRoute
 }
 
-const LangBlogsRouteChildren: LangBlogsRouteChildren = {
+const LangBlogsRouteRouteChildren: LangBlogsRouteRouteChildren = {
   LangBlogsSlugRoute: LangBlogsSlugRoute,
   LangBlogsIndexRoute: LangBlogsIndexRoute,
   LangBlogsSeriesSlugRoute: LangBlogsSeriesSlugRoute,
   LangBlogsSeriesIndexRoute: LangBlogsSeriesIndexRoute,
 }
 
-const LangBlogsRouteWithChildren = LangBlogsRoute._addFileChildren(
-  LangBlogsRouteChildren,
+const LangBlogsRouteRouteWithChildren = LangBlogsRouteRoute._addFileChildren(
+  LangBlogsRouteRouteChildren,
 )
 
-interface LangMembersRouteChildren {
+interface LangMembersRouteRouteChildren {
   LangMembersIdRoute: typeof LangMembersIdRoute
   LangMembersIndexRoute: typeof LangMembersIndexRoute
 }
 
-const LangMembersRouteChildren: LangMembersRouteChildren = {
+const LangMembersRouteRouteChildren: LangMembersRouteRouteChildren = {
   LangMembersIdRoute: LangMembersIdRoute,
   LangMembersIndexRoute: LangMembersIndexRoute,
 }
 
-const LangMembersRouteWithChildren = LangMembersRoute._addFileChildren(
-  LangMembersRouteChildren,
-)
+const LangMembersRouteRouteWithChildren =
+  LangMembersRouteRoute._addFileChildren(LangMembersRouteRouteChildren)
 
-interface LangNewsRouteChildren {
+interface LangNewsRouteRouteChildren {
   LangNewsSlugRoute: typeof LangNewsSlugRoute
   LangNewsIndexRoute: typeof LangNewsIndexRoute
 }
 
-const LangNewsRouteChildren: LangNewsRouteChildren = {
+const LangNewsRouteRouteChildren: LangNewsRouteRouteChildren = {
   LangNewsSlugRoute: LangNewsSlugRoute,
   LangNewsIndexRoute: LangNewsIndexRoute,
 }
 
-const LangNewsRouteWithChildren = LangNewsRoute._addFileChildren(
-  LangNewsRouteChildren,
+const LangNewsRouteRouteWithChildren = LangNewsRouteRoute._addFileChildren(
+  LangNewsRouteRouteChildren,
 )
 
 interface LangRouteRouteChildren {
+  LangBlogsRouteRoute: typeof LangBlogsRouteRouteWithChildren
+  LangMembersRouteRoute: typeof LangMembersRouteRouteWithChildren
+  LangNewsRouteRoute: typeof LangNewsRouteRouteWithChildren
   LangSplatRoute: typeof LangSplatRoute
-  LangBlogsRoute: typeof LangBlogsRouteWithChildren
-  LangMembersRoute: typeof LangMembersRouteWithChildren
-  LangNewsRoute: typeof LangNewsRouteWithChildren
   LangPublicationsRoute: typeof LangPublicationsRoute
   LangResearchRoute: typeof LangResearchRoute
   LangSearchRoute: typeof LangSearchRoute
@@ -780,10 +779,10 @@ interface LangRouteRouteChildren {
 }
 
 const LangRouteRouteChildren: LangRouteRouteChildren = {
+  LangBlogsRouteRoute: LangBlogsRouteRouteWithChildren,
+  LangMembersRouteRoute: LangMembersRouteRouteWithChildren,
+  LangNewsRouteRoute: LangNewsRouteRouteWithChildren,
   LangSplatRoute: LangSplatRoute,
-  LangBlogsRoute: LangBlogsRouteWithChildren,
-  LangMembersRoute: LangMembersRouteWithChildren,
-  LangNewsRoute: LangNewsRouteWithChildren,
   LangPublicationsRoute: LangPublicationsRoute,
   LangResearchRoute: LangResearchRoute,
   LangSearchRoute: LangSearchRoute,
@@ -795,7 +794,7 @@ const LangRouteRouteWithChildren = LangRouteRoute._addFileChildren(
   LangRouteRouteChildren,
 )
 
-interface WorkspaceRouteChildren {
+interface WorkspaceRouteRouteChildren {
   WorkspaceCalendarRoute: typeof WorkspaceCalendarRoute
   WorkspaceContentRoute: typeof WorkspaceContentRoute
   WorkspaceMembersRoute: typeof WorkspaceMembersRoute
@@ -805,7 +804,7 @@ interface WorkspaceRouteChildren {
   WorkspaceIndexRoute: typeof WorkspaceIndexRoute
 }
 
-const WorkspaceRouteChildren: WorkspaceRouteChildren = {
+const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceCalendarRoute: WorkspaceCalendarRoute,
   WorkspaceContentRoute: WorkspaceContentRoute,
   WorkspaceMembersRoute: WorkspaceMembersRoute,
@@ -815,18 +814,18 @@ const WorkspaceRouteChildren: WorkspaceRouteChildren = {
   WorkspaceIndexRoute: WorkspaceIndexRoute,
 }
 
-const WorkspaceRouteWithChildren = WorkspaceRoute._addFileChildren(
-  WorkspaceRouteChildren,
+const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(
+  WorkspaceRouteRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LangRouteRoute: LangRouteRouteWithChildren,
+  WorkspaceRouteRoute: WorkspaceRouteRouteWithChildren,
   AccessRoute: AccessRoute,
   LoginRoute: LoginRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
-  WorkspaceRoute: WorkspaceRouteWithChildren,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,
