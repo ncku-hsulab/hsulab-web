@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useI18n } from "../i18n/use-i18n";
-import type { getPublications } from "../public-content.functions";
+import type { getPublications } from "../public-publications.functions";
 import { PublicLayout } from "../public-layout";
 
 type Listing = Awaited<ReturnType<typeof getPublications>>;

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getPublications } from "../../public-content.functions";
+import { getPublications } from "../../public-publications.functions";
 import { messages } from "../../i18n/messages";
 import { OutputsPage } from "../../outputs/outputs-page";
 import { langOf } from "../../posts/post-route";

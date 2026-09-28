@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getMembers } from "../../public-content.functions";
+import { getMembers } from "../../public-members.functions";
 import { MembersPage } from "../../members/member-pages";
 import { messages } from "../../i18n/messages";
 import { langOf } from "../../posts/post-route";

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n/use-i18n";
 import { bodyParagraphs } from "../public-detail.functions";
-import type { getMembers, getPublicMember } from "../public-content.functions";
+import type { getMembers, getPublicMember } from "../public-members.functions";
 import { PublicLayout } from "../public-layout";
 
 type Listing = Awaited<ReturnType<typeof getMembers>>;

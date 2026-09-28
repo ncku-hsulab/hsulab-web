@@ -1,7 +1,8 @@
 import document from "./home.html?raw";
 import { localePath, type SiteLocale } from "./i18n/locales";
 import { format, messages, type Messages } from "./i18n/messages";
-import type { getNews, getPublications } from "./public-content.functions";
+import type { getNews } from "./public-posts.functions";
+import type { getPublications } from "./public-publications.functions";
 
 const body = document.match(/<body>([\s\S]*?)<script type="module"/);
 

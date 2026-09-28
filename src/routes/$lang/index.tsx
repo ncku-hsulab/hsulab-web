@@ -1,7 +1,8 @@
 import { useEffect, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { renderHomeContent } from "../../home-content";
-import { getNews, getPublications } from "../../public-content.functions";
+import { getNews } from "../../public-posts.functions";
+import { getPublications } from "../../public-publications.functions";
 import { PublicMenu } from "../../public-menu";
 import { isLocale } from "../../i18n/locales";
 import { messages } from "../../i18n/messages";

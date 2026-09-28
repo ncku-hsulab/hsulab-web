@@ -1,7 +1,7 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { detailDescription } from "../../public-detail.functions";
 import { MemberProfilePage } from "../../members/member-pages";
-import { getPublicMember } from "../../public-content.functions";
+import { getPublicMember } from "../../public-members.functions";
 import { PublicLayout } from "../../public-layout";
 import { messages } from "../../i18n/messages";
 import { useI18n } from "../../i18n/use-i18n";

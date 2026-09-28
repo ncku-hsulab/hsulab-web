@@ -480,3 +480,14 @@ export const getPublicSeries = createServerFn({ method: "GET" })
       return { state: "unavailable" as const };
     }
   });
+
+export const getNews = createServerFn({ method: "GET" })
+  .validator(z.object({ locale: z.enum(["zh", "en"]).catch("zh") }).catch({ locale: "zh" }))
+  .handler(async ({ data }) => {
+    try {
+      return { state: "ready" as const, items: await readLatestNews(data.locale) };
+    } catch {
+      console.error("Website news database read failed");
+      return { state: "unavailable" as const, items: [] };
+    }
+  });

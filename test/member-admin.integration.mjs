@@ -9,7 +9,7 @@ import {
   readAdminMember,
   readOwnProfile,
 } from "../src/member-admin.functions.ts";
-import { readPublicMember } from "../src/public-content.functions.ts";
+import { readPublicMember } from "../src/public-members.functions.ts";
 import { websiteDb } from "../src/db.server.ts";
 
 // Run with: node --import tsx --test test/member-admin.integration.mjs
