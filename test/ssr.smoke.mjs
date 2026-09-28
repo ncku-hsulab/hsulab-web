@@ -47,7 +47,7 @@ try {
     ["/zh/publications", "出版品與成果 — HsuLab", "10.1007/978-981-96-2064-7_21"],
     ["/zh/research", "研究方向 — HsuLab", "自然語言處理"],
     ["/zh/blogs", "部落格 — HsuLab", "<h1>部落格</h1>"],
-    ["/zh/members", "成員 — HsuLab", "公開成員資料尚未上架"],
+    ["/zh/members", "成員 — HsuLab", "<h1>成員</h1>"],
   ]) {
     const response = await fetch(origin + path);
     const html = await response.text();
@@ -98,7 +98,6 @@ try {
     } else {
       assert.doesNotMatch(html, /"@type":"Organization"/);
     }
-    if (path === "/zh/members") assert.doesNotMatch(html, /<article\b/);
   }
   // English interface, language negotiation and links from before language prefixes.
   const english = await (await fetch(origin + "/en/research")).text();
