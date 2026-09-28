@@ -1,27 +1,71 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { HomePage } from "../src/features/home/home-page.tsx";
 import { messages } from "../src/shared/i18n/messages.ts";
 
-test("homepage navigation and accordion targets exist", () => {
-  const html = readFileSync(new URL("../src/features/home/home.html", import.meta.url), "utf8");
-  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(ids.length, new Set(ids).size, "IDs must be unique");
-  for (const [, target] of html.matchAll(/(?:href="#|aria-controls=")([^"]+)"/g)) {
-    assert.ok(ids.includes(target), `Missing target: ${target}`);
-  }
-  assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
-  assert.match(html, /<canvas id="hero-canvas"/);
-  assert.match(html, /<header[^>]*data-public-menu-ready="true"/);
-  assert.match(html, /\{\{home\.affiliation\}\}/);
-  assert.equal(messages.zh.home.affiliation, "國立成功大學");
-  assert.equal(messages.zh.home.college, "敏求智慧運算學院");
-  // Every interface token in the skeleton exists in both languages.
-  for (const [, key] of html.matchAll(/\{\{([\w.]+)\}\}/g))
-    for (const locale of ["zh", "en"]) {
-      const value = key.split(".").reduce((node, part) => node?.[part], messages[locale]);
-      assert.equal(typeof value, "string", `Missing ${locale} message: ${key}`);
+const empty = {
+  news: { state: "ready", items: [] },
+  publications: { state: "ready", items: [] },
+};
+
+for (const locale of ["zh", "en"]) {
+  test(`homepage markup keeps the ids and targets the motion relies on (${locale})`, () => {
+    const html = renderToStaticMarkup(createElement(HomePage, { data: empty, locale }));
+    const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+    assert.equal(ids.length, new Set(ids).size, "IDs must be unique");
+    for (const [, target] of html.matchAll(/(?:href="#|aria-controls=")([^"]+)"/g)) {
+      assert.ok(ids.includes(target), `Missing target: ${target}`);
     }
-  assert.doesNotMatch(html, /id="floating-nav"/);
-  assert.equal([...html.matchAll(/class="accordion__body"/g)].length, 3);
+    assert.equal([...html.matchAll(/<h1\b/g)].length, 1);
+    assert.match(html, /<canvas id="hero-canvas"/);
+    assert.match(html, /<header[^>]*data-public-menu-ready="true"/);
+    assert.ok(html.includes(messages[locale].home.affiliation));
+    assert.equal([...html.matchAll(/class="accordion__body"/g)].length, 3);
+    assert.equal([...html.matchAll(/data-shape="/g)].length, 3);
+    assert.match(html, /class="reveal-scrub"/);
+  });
+}
+
+test("homepage lists and escapes database text", () => {
+  const html = renderToStaticMarkup(
+    createElement(HomePage, {
+      locale: "zh",
+      data: {
+        news: {
+          state: "ready",
+          items: [
+            {
+              slug: "a b",
+              title: "<img onerror=x>",
+              locale: "en",
+              publishedAt: "2026-01-02T00:00:00Z",
+            },
+          ],
+        },
+        publications: {
+          state: "ready",
+          items: [
+            {
+              id: "p1",
+              year: 2025,
+              type: "CONFERENCE_PAPER",
+              venue: "Venue",
+              title: "Paper",
+              doi: "10.1000/x",
+              doiVerified: true,
+              authors: ["A", "B", "C", "D"].map((name, i) => ({ name, labMember: i === 0 })),
+            },
+          ],
+        },
+      },
+    }),
+  );
+  assert.match(html, /href="\/zh\/news\/a%20b" lang="en"/);
+  assert.ok(html.includes("&lt;img onerror=x&gt;"));
+  assert.match(html, /CONFERENCE PAPER \/ Venue/);
+  assert.match(html, /<strong>A<\/strong>, B, C/);
+  assert.match(html, /href="https:\/\/doi.org\/10.1000%2Fx"/);
+  assert.equal(messages.zh.home.affiliation, "國立成功大學");
 });

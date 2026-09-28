@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { renderHomeContent } from "@/features/home/home-content";
+import { HomePage } from "@/features/home/home-page";
 import { getNews } from "@/features/content/server/public-posts.functions";
 import { getPublications } from "@/features/publications/server/public-publications.functions";
 import { PublicMenu } from "@/features/site/public-menu";
@@ -58,7 +58,10 @@ function Home() {
 
   return (
     <>
-      <div ref={home} dangerouslySetInnerHTML={{ __html: renderHomeContent(highlights, locale) }} />
+      {/* Keyed so a language switch remounts the markup the home motion has modified. */}
+      <div ref={home} key={locale}>
+        <HomePage data={highlights} locale={locale} />
+      </div>
       <PublicMenu current="home" />
     </>
   );
