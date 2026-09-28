@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HomePage } from "../src/features/home/home-page.tsx";
-import { messages } from "../src/shared/i18n/messages.ts";
+import { HomeContent } from "../src/features/home/components/home-content.tsx";
+import { messages } from "../src/lib/i18n/messages.ts";
 
 const empty = {
   news: { state: "ready", items: [] },
@@ -12,7 +12,7 @@ const empty = {
 
 for (const locale of ["zh", "en"]) {
   test(`homepage markup keeps the ids and targets the motion relies on (${locale})`, () => {
-    const html = renderToStaticMarkup(createElement(HomePage, { data: empty, locale }));
+    const html = renderToStaticMarkup(createElement(HomeContent, { data: empty, locale }));
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(ids.length, new Set(ids).size, "IDs must be unique");
     for (const [, target] of html.matchAll(/(?:href="#|aria-controls=")([^"]+)"/g)) {
@@ -30,7 +30,7 @@ for (const locale of ["zh", "en"]) {
 
 test("homepage lists and escapes database text", () => {
   const html = renderToStaticMarkup(
-    createElement(HomePage, {
+    createElement(HomeContent, {
       locale: "zh",
       data: {
         news: {

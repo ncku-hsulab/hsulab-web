@@ -1,9 +1,9 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { websiteDb } from "@/shared/server/db.server";
-import { currentIdentity } from "@/features/auth/identity.server";
-import { sanitizeRichHtml } from "@/features/rich-text/rich-content.server";
+import { websiteDb } from "@/server/db.server";
+import { currentIdentity } from "@/features/auth/server/identity.server";
+import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 
 const optionalText = (max: number) =>
   z

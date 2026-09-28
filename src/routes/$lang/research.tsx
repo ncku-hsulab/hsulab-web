@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { langOf } from "@/features/content/public/post-route";
-import { messages } from "@/shared/i18n/messages";
-import { ResearchPage } from "@/features/research/research-page";
+import { langOf } from "@/features/content/lib/post-route";
+import { messages } from "@/lib/i18n/messages";
+import { ResearchPage } from "@/features/research/pages/research-page";
 
 export const Route = createFileRoute("/$lang/research")({
   head: ({ params }) => {

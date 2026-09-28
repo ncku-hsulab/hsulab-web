@@ -1,12 +1,12 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import adminCss from "@/features/workspace/admin.css?url";
-import { getWorkspaceSummary } from "@/features/workspace/workspace-summary.functions";
-import { getPublicAuthStatus } from "@/features/auth/public-auth.functions";
-import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
-import { WorkspaceShell } from "@/features/workspace/shell/workspace-shell";
-import { ConfirmationProvider } from "@/features/workspace/ui/confirm";
-import { TooltipProvider } from "@/shared/ui/tooltip";
-import { Toaster } from "@/shared/ui/sonner";
+import adminCss from "@/features/workspace/styles/admin.css?url";
+import { getWorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
+import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
+import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
+import { WorkspaceShell } from "@/features/workspace/components/workspace-shell";
+import { ConfirmationProvider } from "@/features/workspace/components/confirm";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { Toaster } from "@/components/ui/sonner";
 
 export const Route = createFileRoute("/workspace")({
   beforeLoad: ({ location }) => requireWorkspaceAccess(location.href),

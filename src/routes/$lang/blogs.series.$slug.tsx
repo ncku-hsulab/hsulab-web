@@ -1,9 +1,9 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { messages } from "@/shared/i18n/messages";
-import { langOf } from "@/features/content/public/post-route";
-import { SeriesPage } from "@/features/content/public/series-pages";
+import { messages } from "@/lib/i18n/messages";
+import { langOf } from "@/features/content/lib/post-route";
+import { SeriesPage } from "@/features/content/pages/series-page";
 import { getPublicSeries } from "@/features/content/server/public-posts.functions";
-import { jsonLd } from "@/features/site/structured-data";
+import { jsonLd } from "@/features/site/lib/structured-data";
 
 export const Route = createFileRoute("/$lang/blogs/series/$slug")({
   loader: async ({ params }) => {

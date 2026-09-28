@@ -7,7 +7,7 @@ import {
   storeMemberPhoto,
 } from "../src/features/members/server/member-photo.functions.ts";
 import { readPhoto } from "../src/features/members/server/media.server.ts";
-import { websiteDb } from "../src/shared/server/db.server.ts";
+import { websiteDb } from "../src/server/db.server.ts";
 
 // Needs the S3_* settings (RustFS locally). Fixture rows and objects are removed afterwards.
 const db = websiteDb();

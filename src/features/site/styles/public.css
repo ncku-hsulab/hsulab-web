@@ -1,0 +1,382 @@
+/* Page-type styles ship with every public page so client navigation never lands unstyled. */
+@import "./public-detail.css";
+@import "../../content/styles/posts.css";
+@import "../../publications/styles/outputs.css";
+@import "../../members/styles/members.css";
+@import "../../research/styles/research.css";
+@import "../../search/styles/search.css";
+
+.site-nav {
+  position: absolute;
+  top: 27px;
+  right: 4.2vw;
+  display: flex;
+  gap: clamp(12px, 2vw, 30px);
+  align-items: center;
+  color: #f4f5ec;
+  pointer-events: auto;
+  font:
+    600 13px "Noto Sans TC",
+    sans-serif;
+}
+.site-header.is-paper .site-nav,
+.site-header.is-sage .site-nav,
+.site-header.is-lime .site-nav {
+  color: #171915;
+}
+.site-nav a,
+.section-archive-link,
+.inner-header nav a,
+.inner-footer nav a {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 5px;
+}
+.site-nav a:hover,
+.site-nav a:focus-visible,
+.section-archive-link:hover,
+.section-archive-link:focus-visible,
+.inner-header nav a:hover,
+.inner-header nav a:focus-visible,
+.inner-footer nav a:hover,
+.inner-footer nav a:focus-visible {
+  text-decoration-color: currentColor;
+}
+.section-archive-link {
+  display: inline-block;
+  position: relative;
+  z-index: 2;
+  margin-top: 45px;
+  font-weight: 700;
+}
+.site-footer nav {
+  align-self: flex-end;
+  display: flex;
+  gap: 24px;
+  flex-wrap: wrap;
+  font-weight: 700;
+}
+
+.inner-page {
+  min-height: 100svh;
+  background: #ecebe5;
+  color: #171915;
+}
+/* Slim sticky header on inner pages; the page stays readable under it. */
+.inner-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  min-height: 64px;
+  padding: 10px 4.2%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid #d3d6cb;
+  background: #ecebe5d9;
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+.inner-header .public-menu {
+  gap: 8px;
+}
+.inner-header .public-menu__trigger {
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 4px 4px 18px;
+  gap: 18px;
+  box-shadow: none !important;
+}
+.inner-header .public-menu__toggle {
+  min-height: 34px;
+  padding: 6px 12px;
+}
+.inner-footer > a {
+  font:
+    800 27px/1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.inner-footer > a span {
+  color: #65894f;
+}
+/* Same mark as the homepage logo, at the height of the language switch and menu (44px). */
+.inner-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  color: #171915;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.inner-brand__mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  font:
+    800 23px/1 "Barlow Condensed",
+    sans-serif;
+}
+.inner-brand__mark::after {
+  content: "";
+  position: absolute;
+  right: -2px;
+  bottom: 1px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9fc25a;
+}
+.inner-brand__name {
+  font:
+    800 19px/1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.07em;
+}
+.inner-header nav {
+  display: flex;
+  gap: clamp(14px, 2vw, 30px);
+  flex-wrap: wrap;
+  font:
+    600 14px "Noto Sans TC",
+    sans-serif;
+}
+.inner-header nav [aria-current="page"] {
+  text-decoration-color: currentColor;
+}
+.inner-page main {
+  max-width: 1400px;
+  min-height: 65svh;
+  margin: 0 auto;
+  padding: clamp(36px, 5vw, 72px) 4.2% 120px;
+}
+.inner-meta {
+  color: #647956;
+  font:
+    600 11px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.1em;
+}
+.inner-page h1 {
+  margin: 18px 0 36px;
+  font:
+    800 clamp(44px, 7.5vw, 112px)/1.05 "Noto Sans TC",
+    sans-serif;
+  letter-spacing: -0.07em;
+}
+.inner-intro {
+  margin: -20px 0 55px;
+  color: #626b60;
+}
+.inner-empty {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 0;
+  margin: 8px 0 0;
+  padding: 28px 24px;
+  border: 1px dashed #bfc2b7;
+  border-radius: 18px;
+  color: #4f5a4a;
+  font:
+    500 16px/1.6 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+}
+.inner-empty p {
+  margin: 0;
+}
+.inner-empty span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e1e3d8;
+  color: #557a3c;
+  font-size: 18px;
+}
+.public-content-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.public-content-list li {
+  padding: 30px 0;
+  border-top: 1px solid #bfc2b7;
+}
+.public-content-list h2 {
+  margin: 0 0 10px;
+  font-size: clamp(21px, 3vw, 30px);
+}
+.public-content-list p {
+  margin: 0 0 8px;
+  line-height: 1.7;
+}
+.public-page-links a {
+  color: inherit;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+.public-page-links a:focus-visible {
+  outline: 2px solid #527333;
+  outline-offset: 3px;
+}
+.public-page-links {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  margin-top: 40px;
+}
+.inner-footer {
+  padding: 50px 4.2%;
+  display: flex;
+  justify-content: space-between;
+  gap: 25px;
+  align-items: center;
+  background: #d1fa55;
+}
+.inner-footer nav {
+  display: flex;
+  gap: 25px;
+  flex-wrap: wrap;
+  font-weight: 700;
+}
+.inner-more {
+  display: inline-block;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 800px) {
+  .site-nav {
+    top: 68px;
+    left: 18px;
+    right: 18px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 7px 0 12px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .inner-page .publication {
+    grid-template-columns: 1fr;
+    gap: 14px;
+    padding: 25px 20px;
+  }
+  .inner-page .publication > a {
+    justify-self: start;
+  }
+  .inner-header {
+    min-height: 60px;
+    gap: 8px;
+    padding: 8px 5%;
+  }
+  .inner-brand {
+    font-size: 23px;
+  }
+  .inner-header nav {
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    justify-content: space-between;
+    width: 100%;
+    gap: 14px 8px;
+    font-size: 13px;
+  }
+  .inner-page main {
+    padding: 28px 6% 96px;
+  }
+  .inner-page h1 {
+    margin: 12px 0 28px;
+    font-size: 44px;
+  }
+  .inner-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 45px 6%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .publication:hover {
+    transform: none;
+  }
+}
+.inner-page .output-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 24px 0;
+}
+.inner-page .output-categories button {
+  border: 0;
+  padding: 10px 16px;
+  border-radius: 24px;
+  background: #dce2d3;
+  font: inherit;
+  cursor: pointer;
+}
+.inner-page .output-categories button[aria-pressed="true"] {
+  background: #25392e;
+  color: #fff;
+}
+.inner-page .publication details {
+  margin: 20px 0;
+  font-size: 16px;
+}
+.inner-page .publication details summary {
+  cursor: pointer;
+}
+.inner-page .public-detail__body table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.inner-page .public-detail__body th,
+.inner-page .public-detail__body td {
+  padding: 10px;
+  border: 1px solid #ccd2c4;
+}
+.inner-page .public-detail__body pre {
+  padding: 20px;
+  overflow: auto;
+  background: #20281f;
+  color: #f3f6ed;
+  border-radius: 10px;
+}
+
+/* Articles and news linked to a publication or project. */
+.inner-page .publication__posts {
+  margin: 16px 0 4px;
+  padding: 12px 16px;
+  border-left: 2px solid #b5d64a;
+  background: #e4e5dd;
+}
+.inner-page .publication__posts p {
+  margin: 0 0 6px;
+  color: #647956;
+  font:
+    600 11px "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  letter-spacing: 0.06em;
+}
+.inner-page .publication__posts ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.inner-page .publication__posts a {
+  color: #2f382b;
+}

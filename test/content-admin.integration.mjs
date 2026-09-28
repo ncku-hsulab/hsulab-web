@@ -7,7 +7,7 @@ import {
   listAdminContent,
   readAdminContent,
 } from "../src/features/content/server/content-admin.functions.ts";
-import { websiteDb } from "../src/shared/server/db.server.ts";
+import { websiteDb } from "../src/server/db.server.ts";
 
 // Run with: node --import tsx --test test/content-admin.integration.mjs
 // All fixture rows are identified by generated IDs and removed after the run.

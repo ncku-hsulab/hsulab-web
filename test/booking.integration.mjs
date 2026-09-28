@@ -13,9 +13,9 @@ import {
   listBookingHistory,
   requestBooking,
   withdrawBooking,
-} from "../src/features/booking/booking.server.ts";
-import { listBookableRecipients } from "../src/features/booking/booking-availability.server.ts";
-import { websiteDb } from "../src/shared/server/db.server.ts";
+} from "../src/features/booking/server/booking.server.ts";
+import { listBookableRecipients } from "../src/features/booking/server/booking-availability.server.ts";
+import { websiteDb } from "../src/server/db.server.ts";
 
 // Run explicitly with: node --import tsx --test test/booking.integration.mjs
 // This test uses the website's local database and removes only its own fixture rows.

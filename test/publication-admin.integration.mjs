@@ -10,7 +10,7 @@ import {
   renderPublicationPreview,
   verifyPublicationDoi,
 } from "../src/features/publications/server/publication-admin.functions.ts";
-import { websiteDb } from "../src/shared/server/db.server.ts";
+import { websiteDb } from "../src/server/db.server.ts";
 
 // Run with: node --import tsx --test test/publication-admin.integration.mjs
 const db = websiteDb();

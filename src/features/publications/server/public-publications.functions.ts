@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { ContentStatus } from "@/generated/prisma/enums.js";
-import { websiteDb } from "@/shared/server/db.server";
-import { sanitizeRichHtml } from "@/features/rich-text/rich-content.server";
+import { websiteDb } from "@/server/db.server";
+import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 
 type Locale = "zh" | "en";
 const pick = (locale: Locale, zh: string, en: string | null | undefined) =>

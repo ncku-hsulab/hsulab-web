@@ -1,12 +1,12 @@
 import { createRootRoute, HeadContent, Outlet, Scripts, useParams } from "@tanstack/react-router";
-import { htmlLang, isLocale, siteLocales, type SiteLocale } from "@/shared/i18n/locales";
-import { languageAlternates } from "@/shared/i18n/seo";
-import homeCss from "@/features/home/experience.css?url";
-import publicCss from "@/features/site/public.css?url";
-import { getPublicOrigin } from "@/features/site/public-origin.functions";
-import { jsonLd } from "@/features/site/structured-data";
-import { PageViewTracker } from "@/features/site/page-view-tracker";
-import { SiteNavigation } from "@/app/site-navigation";
+import { htmlLang, isLocale, siteLocales, type SiteLocale } from "@/lib/i18n/locales";
+import { languageAlternates } from "@/lib/i18n/seo";
+import homeCss from "@/features/home/styles/home.css?url";
+import publicCss from "@/features/site/styles/public.css?url";
+import { getPublicOrigin } from "@/features/site/server/public-origin.functions";
+import { jsonLd } from "@/features/site/lib/structured-data";
+import { PageViewTracker } from "@/features/site/components/page-view-tracker";
+import { SiteNavigation } from "@/app/components/site-navigation";
 
 export const Route = createRootRoute({
   loader: () => getPublicOrigin(),

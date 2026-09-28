@@ -1,11 +1,9 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
 import { getAdminContent } from "@/features/content/server/content-admin.functions";
-import { getPublicAuthStatus } from "@/features/auth/public-auth.functions";
-import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
-import { ContentEditorView } from "@/features/content/studio/content-editor-view";
-import { ContentList } from "@/features/content/studio/content-list";
-import { useContentStudio, type ContentKind } from "@/features/content/studio/use-content-studio";
+import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
+import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
+import { type ContentKind } from "@/features/content/hooks/use-content-studio";
+import { ContentStudioPage } from "@/features/content/pages/content-studio-page";
 
 export const Route = createFileRoute("/workspace/content")({
   beforeLoad: ({ location }) => requireWorkspaceAccess(location.href, "admin"),
@@ -41,21 +39,12 @@ export const Route = createFileRoute("/workspace/content")({
 function ContentRoute() {
   const search = Route.useSearch();
   const kind = search.kind ?? "blog";
-  return <ContentStudioPage key={kind} kind={kind} openId={search.id} />;
-}
-
-function ContentStudioPage({ kind, openId }: { kind: ContentKind; openId?: string }) {
-  const { result } = Route.useLoaderData();
-  const studio = useContentStudio(kind, result);
-  const opened = useRef(false);
-  useEffect(() => {
-    if (!openId || opened.current) return;
-    opened.current = true;
-    void studio.actions.openItem(kind, openId);
-  }, [openId, kind, studio.actions]);
-  return studio.mode === "list" ? (
-    <ContentList studio={studio} />
-  ) : (
-    <ContentEditorView studio={studio} />
+  return (
+    <ContentStudioPage
+      key={kind}
+      kind={kind}
+      openId={search.id}
+      result={Route.useLoaderData().result}
+    />
   );
 }

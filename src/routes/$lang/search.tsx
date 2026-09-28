@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { getPublicSearch } from "@/features/search/public-search.functions";
-import { messages } from "@/shared/i18n/messages";
-import { langOf } from "@/features/content/public/post-route";
-import { SearchPage } from "@/features/search/search-page";
+import { getPublicSearch } from "@/features/search/server/public-search.functions";
+import { messages } from "@/lib/i18n/messages";
+import { langOf } from "@/features/content/lib/post-route";
+import { SearchPage } from "@/features/search/pages/search-page";
 
 // Optional parameters keep `/zh/search` free of a normalising redirect.
 const searchParams = z.object({

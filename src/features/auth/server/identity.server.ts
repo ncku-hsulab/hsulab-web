@@ -1,0 +1,403 @@
+import * as oidc from "openid-client";
+import { getCookie, useSession } from "@tanstack/react-start/server";
+import { websiteDb } from "@/server/db.server";
+import { z } from "zod";
+
+type LoginTransaction = {
+  verifier?: string;
+  state?: string;
+  nonce?: string;
+  returnTo?: string;
+  createdAt?: number;
+};
+
+type WebsiteSession = {
+  issuer?: string;
+  subject?: string;
+  accessToken?: string;
+  /** Portal refresh token; lets the server renew the 5-minute identity window silently. */
+  refreshToken?: string;
+  /** End of the current verified window (at most 5 minutes after the last Portal check). */
+  expiresAt?: number;
+};
+
+type LoginCallbackFailureKind = "expired" | "forbidden" | "invalid" | "unavailable";
+
+export class LoginCallbackError extends Error {
+  constructor(readonly kind: LoginCallbackFailureKind) {
+    super(kind);
+    this.name = "LoginCallbackError";
+  }
+}
+
+export function loginCallbackReason(error: unknown): "login-failed" | "forbidden" | "unavailable" {
+  if (!(error instanceof LoginCallbackError)) return "unavailable";
+  if (error.kind === "forbidden") return "forbidden";
+  if (error.kind === "unavailable") return "unavailable";
+  return "login-failed";
+}
+
+/** Browser cookie lifetime; renewal still re-checks Portal every 5 minutes. */
+const SESSION_COOKIE_SECONDS = 60 * 60 * 24 * 30;
+const VERIFIED_WINDOW_MS = 300_000;
+
+type Settings = {
+  issuer: URL;
+  origin: URL;
+  clientId: string;
+  clientSecret: string;
+  sessionSecret: string;
+};
+
+let discovered: Promise<oidc.Configuration> | undefined;
+const verifiedUsers = new Map<string, { until: number; subject: string; roles: string[] }>();
+
+export function isIdentityConfigured(): boolean {
+  return Boolean(
+    process.env.WEBSITE_OIDC_ISSUER &&
+    process.env.WEBSITE_OIDC_CLIENT_ID &&
+    process.env.WEBSITE_OIDC_CLIENT_SECRET &&
+    process.env.WEBSITE_PUBLIC_ORIGIN &&
+    process.env.WEBSITE_SESSION_SECRET,
+  );
+}
+
+function settings(): Settings {
+  if (!isIdentityConfigured()) throw new Error("Website OIDC is not configured");
+  const issuer = new URL(process.env.WEBSITE_OIDC_ISSUER!);
+  const origin = new URL(process.env.WEBSITE_PUBLIC_ORIGIN!);
+  if (issuer.href !== issuer.origin + "/" || origin.href !== origin.origin + "/")
+    throw new Error("Website OIDC issuer and public origin must be origins");
+  for (const url of [issuer, origin]) {
+    if (url.protocol !== "https:" && !["127.0.0.1", "localhost"].includes(url.hostname))
+      throw new Error("Website OIDC requires HTTPS outside loopback");
+  }
+  const sessionSecret = process.env.WEBSITE_SESSION_SECRET!;
+  const clientSecret = process.env.WEBSITE_OIDC_CLIENT_SECRET!;
+  if (sessionSecret.length < 32 || clientSecret.length < 32)
+    throw new Error("Website OIDC secrets must be at least 32 characters");
+  return {
+    issuer,
+    origin,
+    clientId: process.env.WEBSITE_OIDC_CLIENT_ID!,
+    clientSecret,
+    sessionSecret,
+  };
+}
+
+async function provider(config: Settings): Promise<oidc.Configuration> {
+  discovered ??= oidc
+    .discovery(
+      config.issuer,
+      config.clientId,
+      {
+        client_secret: config.clientSecret,
+        token_endpoint_auth_method: "client_secret_basic",
+      },
+      oidc.ClientSecretBasic(config.clientSecret),
+      {
+        timeout: 5,
+        ...(config.issuer.protocol === "http:" ? { execute: [oidc.allowInsecureRequests] } : {}),
+      },
+    )
+    .catch((error: unknown) => {
+      discovered = undefined;
+      throw error;
+    });
+  return discovered;
+}
+
+function cookieName(config: Settings, part: "tx" | "session"): string {
+  return config.origin.protocol === "https:"
+    ? `__Host-hsulab_website_${part}`
+    : `hsulab_website_${part}_dev`;
+}
+
+export function loginTransaction(config: Settings) {
+  return useSession<LoginTransaction>({
+    name: cookieName(config, "tx"),
+    password: config.sessionSecret,
+    cookie: {
+      httpOnly: true,
+      secure: config.origin.protocol === "https:",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 600,
+    },
+  });
+}
+
+function websiteSession(config: Settings) {
+  return useSession<WebsiteSession>({
+    name: cookieName(config, "session"),
+    password: config.sessionSecret,
+    maxAge: SESSION_COOKIE_SECONDS,
+    cookie: {
+      httpOnly: true,
+      secure: config.origin.protocol === "https:",
+      sameSite: "lax",
+      path: "/",
+      maxAge: SESSION_COOKIE_SECONDS,
+    },
+  });
+}
+
+type Session = Awaited<ReturnType<typeof websiteSession>>;
+// Concurrent requests carrying the same expired cookie share one Portal refresh.
+const renewals = new Map<string, Promise<oidc.TokenEndpointResponse>>();
+
+/**
+ * Renews an expired verified window with the stored refresh token. Portal re-checks the
+ * central session, account and app role on every refresh, so revocation still applies.
+ * Returns "renewed", "ended" (credential rejected; session cleared) or "unavailable".
+ */
+async function renewSession(
+  config: Settings,
+  session: Session,
+): Promise<"renewed" | "ended" | "unavailable"> {
+  const { refreshToken, subject } = session.data;
+  if (!refreshToken || !subject) return "ended";
+  let pending = renewals.get(refreshToken);
+  if (!pending) {
+    pending = (async () => oidc.refreshTokenGrant(await provider(config), refreshToken))();
+    renewals.set(refreshToken, pending);
+    void pending
+      .catch(() => undefined)
+      .finally(() => setTimeout(() => renewals.delete(refreshToken), 15_000));
+  }
+  let tokens: oidc.TokenEndpointResponse;
+  try {
+    tokens = await pending;
+  } catch (error) {
+    if (isRejectedRefreshCredential(error)) {
+      await session.clear();
+      return "ended";
+    }
+    return "unavailable";
+  }
+  if (!tokens.access_token) return "unavailable";
+  const lifetime = Math.min((tokens.expires_in ?? 300) * 1000, VERIFIED_WINDOW_MS);
+  await session.update({
+    ...session.data,
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token ?? refreshToken,
+    expiresAt: Date.now() + lifetime,
+  });
+  return "renewed";
+}
+
+export function safeReturnPath(path: string | null): string {
+  if (
+    !path ||
+    path.length > 2048 ||
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    /[\\\p{Cc}]/u.test(path)
+  )
+    return "/workspace";
+  return path;
+}
+
+export async function beginLogin(returnPath: string | null): Promise<URL> {
+  const config = settings();
+  const client = await provider(config);
+  const verifier = oidc.randomPKCECodeVerifier();
+  const state = oidc.randomState();
+  const nonce = oidc.randomNonce();
+  const tx = await loginTransaction(config);
+  await tx.update({
+    verifier,
+    state,
+    nonce,
+    returnTo: safeReturnPath(returnPath),
+    createdAt: Date.now(),
+  });
+  return oidc.buildAuthorizationUrl(client, {
+    redirect_uri: `${config.origin.origin}/auth/callback`,
+    response_type: "code",
+    scope: "openid profile email roles",
+    code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
+    code_challenge_method: "S256",
+    state,
+    nonce,
+  });
+}
+
+export async function completeLogin(callbackUrl: URL): Promise<string> {
+  const config = settings();
+  if (callbackUrl.origin !== config.origin.origin || callbackUrl.pathname !== "/auth/callback")
+    throw new LoginCallbackError("invalid");
+  const tx = await loginTransaction(config);
+  const { verifier, state, nonce, returnTo, createdAt } = tx.data;
+  await tx.clear();
+  if (!verifier || !state || !nonce || !createdAt || Date.now() - createdAt > 600_000)
+    throw new LoginCallbackError("expired");
+  let tokens: Awaited<ReturnType<typeof oidc.authorizationCodeGrant>>;
+  try {
+    tokens = await oidc.authorizationCodeGrant(await provider(config), callbackUrl, {
+      pkceCodeVerifier: verifier,
+      expectedState: state,
+      expectedNonce: nonce,
+      idTokenExpected: true,
+    });
+  } catch (error) {
+    if (error instanceof oidc.AuthorizationResponseError)
+      throw new LoginCallbackError(error.error === "access_denied" ? "forbidden" : "expired");
+    if (error instanceof oidc.ResponseBodyError && error.error === "invalid_grant")
+      throw new LoginCallbackError("expired");
+    throw new LoginCallbackError("unavailable");
+  }
+  const claims = tokens.claims();
+  if (!claims?.sub || claims.iss !== config.issuer.origin || !tokens.access_token)
+    throw new LoginCallbackError("invalid");
+  let info: Awaited<ReturnType<typeof oidc.fetchUserInfo>>;
+  try {
+    info = await oidc.fetchUserInfo(await provider(config), tokens.access_token, claims.sub);
+  } catch (error) {
+    throw new LoginCallbackError(isRejectedUserInfoCredential(error) ? "expired" : "unavailable");
+  }
+  if (info.email_verified !== true || !allowedRoles(info.hsulab_roles))
+    throw new LoginCallbackError("forbidden");
+  const session = await websiteSession(config);
+  await session.update({
+    issuer: config.issuer.origin,
+    subject: claims.sub,
+    accessToken: tokens.access_token,
+    refreshToken: tokens.refresh_token,
+    expiresAt: Math.min(claims.exp * 1000, Date.now() + VERIFIED_WINDOW_MS),
+  });
+  return safeReturnPath(returnTo ?? null);
+}
+
+function allowedRoles(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.every((role) => typeof role === "string") &&
+    (value.includes("member") || value.includes("admin"))
+  );
+}
+
+export function isRejectedUserInfoCredential(error: unknown): boolean {
+  return error instanceof oidc.WWWAuthenticateChallengeError && error.status === 401;
+}
+
+export function isRejectedRefreshCredential(error: unknown): boolean {
+  return error instanceof oidc.ResponseBodyError && error.error === "invalid_grant";
+}
+
+export async function currentIdentity() {
+  if (!isIdentityConfigured()) return null;
+  const config = settings();
+  if (!getCookie(cookieName(config, "session"))) return null;
+  const session = await websiteSession(config);
+  if (session.data.issuer !== config.issuer.origin || !session.data.subject) return null;
+  if (
+    !session.data.accessToken ||
+    !session.data.expiresAt ||
+    session.data.expiresAt <= Date.now()
+  ) {
+    const renewed = await renewSession(config, session);
+    if (renewed === "ended") return null;
+    if (renewed === "unavailable") return { state: "unavailable" as const };
+  }
+  const { issuer, subject, accessToken } = session.data;
+  if (!issuer || !subject || !accessToken) return null;
+  let checked = verifiedUsers.get(accessToken);
+  if (!checked || checked.until <= Date.now()) {
+    let info: Awaited<ReturnType<typeof oidc.fetchUserInfo>>;
+    try {
+      info = await oidc.fetchUserInfo(await provider(config), accessToken, subject);
+    } catch (error) {
+      if (isRejectedUserInfoCredential(error)) {
+        verifiedUsers.delete(accessToken);
+        await session.clear();
+        return null;
+      }
+      return { state: "unavailable" as const };
+    }
+    if (info.email_verified !== true || !allowedRoles(info.hsulab_roles)) {
+      await session.clear();
+      return null;
+    }
+    checked = { subject, roles: info.hsulab_roles, until: Date.now() + 60_000 };
+    if (verifiedUsers.size >= 1000) verifiedUsers.clear();
+    verifiedUsers.set(accessToken, checked);
+  }
+  if (checked.subject !== subject) return null;
+  try {
+    const member = await websiteDb().member.findUnique({
+      where: { centralIssuer_centralSubject: { centralIssuer: issuer, centralSubject: subject } },
+      select: { id: true, displayName: true, title: true },
+    });
+    return { state: "authenticated" as const, subject, issuer, roles: checked.roles, member };
+  } catch {
+    return { state: "unavailable" as const };
+  }
+}
+
+// Public navigation reads only this site's short-lived cookie. It must never
+// depend on Portal or the member database to render public pages.
+export async function hasWebsiteSession(): Promise<boolean> {
+  if (!isIdentityConfigured()) return false;
+  try {
+    const config = settings();
+    if (!getCookie(cookieName(config, "session"))) return false;
+    const session = await websiteSession(config);
+    // A renewable session counts as signed in; protected reads renew or reject it.
+    return (
+      session.data.issuer === config.issuer.origin &&
+      Boolean(session.data.subject) &&
+      (Boolean(session.data.refreshToken) ||
+        Boolean(session.data.expiresAt && session.data.expiresAt > Date.now()))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export async function endSession(): Promise<void> {
+  if (!isIdentityConfigured()) return;
+  const config = settings();
+  const session = await websiteSession(config);
+  if (session.data.accessToken) verifiedUsers.delete(session.data.accessToken);
+  const { refreshToken } = session.data;
+  await session.clear();
+  if (refreshToken)
+    // Best effort: Portal also rejects it once the central session ends.
+    await oidc
+      .tokenRevocation(await provider(config), refreshToken, { token_type_hint: "refresh_token" })
+      .catch(() => undefined);
+}
+
+const directorySchema = z.object({
+  items: z
+    .array(
+      z.object({
+        subject: z.uuid(),
+        displayName: z.string(),
+        username: z.string(),
+        email: z.email(),
+      }),
+    )
+    .max(20),
+});
+export async function fetchCentralAccounts(filter: { query: string } | { subject: string }) {
+  const config = settings();
+  const session = await websiteSession(config);
+  if (
+    !session.data.accessToken ||
+    !session.data.expiresAt ||
+    session.data.expiresAt <= Date.now()
+  ) {
+    if ((await renewSession(config, session)) !== "renewed") throw new Error("Expired session");
+  }
+  const url = new URL("/api/v1/member-directory", config.issuer);
+  for (const [key, value] of Object.entries(filter)) url.searchParams.set(key, value);
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${session.data.accessToken}` },
+    signal: AbortSignal.timeout(5000),
+    redirect: "error",
+  });
+  if (!response.ok) throw new Error("Directory unavailable");
+  return directorySchema.parse(await response.json()).items;
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { publicSiteOrigin, renderSitemap } from "../src/features/site/sitemap.server.ts";
+import { publicSiteOrigin, renderSitemap } from "../src/features/site/server/sitemap.server.ts";
 
 test("sitemap emits absolute, escaped, same-origin URLs", () => {
   const origin = publicSiteOrigin("https://www.hsulab.test");

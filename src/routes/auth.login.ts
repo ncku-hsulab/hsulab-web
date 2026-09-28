@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { beginLogin } from "@/features/auth/identity.server";
+import { beginLogin } from "@/features/auth/server/identity.server";
 
 export const Route = createFileRoute("/auth/login")({
   server: {

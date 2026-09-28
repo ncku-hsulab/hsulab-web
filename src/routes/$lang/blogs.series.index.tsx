@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { messages } from "@/shared/i18n/messages";
-import { langOf } from "@/features/content/public/post-route";
-import { SeriesIndexPage } from "@/features/content/public/series-pages";
+import { messages } from "@/lib/i18n/messages";
+import { langOf } from "@/features/content/lib/post-route";
+import { SeriesIndexPage } from "@/features/content/pages/series-index-page";
 import { getPublicSeriesList } from "@/features/content/server/public-posts.functions";
 
 export const Route = createFileRoute("/$lang/blogs/series/")({

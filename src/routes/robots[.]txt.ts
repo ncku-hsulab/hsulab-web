@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { publicSiteOrigin } from "@/features/site/sitemap.server";
+import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
 
 export const Route = createFileRoute("/robots.txt")({
   server: {

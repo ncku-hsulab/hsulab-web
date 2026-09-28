@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nextBookingRequestKey } from "../src/features/booking/booking-request-key.ts";
+import { nextBookingRequestKey } from "../src/features/booking/lib/booking-request-key.ts";
 
 test("unchanged booking retries reuse their idempotency key", () => {
   const first = nextBookingRequestKey(null, "member-a:time-a");

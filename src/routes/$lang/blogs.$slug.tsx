@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useI18n } from "@/shared/i18n/use-i18n";
-import { PostDetailPage } from "@/features/content/public/post-pages";
-import { loadPost, postHead } from "@/features/content/public/post-route";
-import { PublicLayout } from "@/features/site/public-layout";
+import { useI18n } from "@/lib/i18n/use-i18n";
+import { PostDetailPage } from "@/features/content/pages/post-detail-page";
+import { loadPost, postHead } from "@/features/content/lib/post-route";
+import { PublicLayout } from "@/features/site/components/public-layout";
 
 export const Route = createFileRoute("/$lang/blogs/$slug")({
   loader: ({ params }) => loadPost("blog", params.lang, params.slug),

@@ -40,10 +40,10 @@ const server = await createServer({
       },
       load(id) {
         if (id === "\0calendar-entry")
-          return `import React from 'react';import {createRoot} from 'react-dom/client';import '/src/features/workspace/admin.css';import {WorkspaceCalendar} from '/src/features/booking/calendar/workspace-calendar.tsx';createRoot(document.getElementById('root')).render(React.createElement(WorkspaceCalendar));`;
+          return `import React from 'react';import {createRoot} from 'react-dom/client';import '/src/features/workspace/styles/admin.css';import {WorkspaceCalendar} from '/src/features/booking/pages/calendar-page.tsx';createRoot(document.getElementById('root')).render(React.createElement(WorkspaceCalendar));`;
         if (id !== "\0calendar-fixture") return;
         return `
-        import { freeBookingRanges } from '/src/features/booking/booking-availability.ts';
+        import { freeBookingRanges } from '/src/features/booking/lib/booking-availability.ts';
         let outgoing = [];
         let canceled = false;
         let overrides = [];

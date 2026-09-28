@@ -1,0 +1,42 @@
+import { useEffect, useRef } from "react";
+import { PublicMenu } from "@/features/site/components/public-menu";
+import { useLocale } from "@/lib/i18n/use-i18n";
+import { HomeContent, type HomeData } from "@/features/home/components/home-content";
+
+/**
+ * The homepage. Motion, the 3D figure and the accordion are loaded after hydration and
+ * attached to the markup; they clean up when the page is left or the language changes.
+ */
+export function HomePage({ data }: { data: HomeData }) {
+  const locale = useLocale();
+  const home = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    document.documentElement.classList.add("js");
+    let active = true;
+    let cleanup: (() => void) | undefined;
+    void import("@/features/home/lib/home-motion")
+      .then(({ mountHomeExperience }) => {
+        if (active && home.current) cleanup = mountHomeExperience(home.current);
+      })
+      .catch(() => {
+        if (!active) return;
+        const loader = home.current?.querySelector<HTMLElement>("#loader");
+        if (loader) loader.hidden = true;
+        document.documentElement.classList.remove("loading");
+      });
+    return () => {
+      active = false;
+      cleanup?.();
+    };
+  }, [data, locale]);
+
+  return (
+    <>
+      {/* Keyed so a language switch remounts the markup the home motion has modified. */}
+      <div ref={home} key={locale}>
+        <HomeContent data={data} locale={locale} />
+      </div>
+      <PublicMenu current="home" />
+    </>
+  );
+}

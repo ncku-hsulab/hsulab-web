@@ -1,7 +1,7 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
-import { getPageViews } from "@/features/site/page-views.functions";
-import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
-import { SystemPage } from "@/features/workspace/dashboard/system-page";
+import { getPageViews } from "@/features/site/server/page-views.functions";
+import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
+import { SystemPage } from "@/features/workspace/pages/system-page";
 
 const layout = getRouteApi("/workspace");
 

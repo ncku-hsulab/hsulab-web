@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getMembers } from "@/features/members/server/public-members.functions";
-import { MembersPage } from "@/features/members/public/member-pages";
-import { messages } from "@/shared/i18n/messages";
-import { langOf } from "@/features/content/public/post-route";
+import { MembersPage } from "@/features/members/pages/members-page";
+import { messages } from "@/lib/i18n/messages";
+import { langOf } from "@/features/content/lib/post-route";
 
 export const Route = createFileRoute("/$lang/members/")({
   loader: ({ params }) => getMembers({ data: { locale: langOf(params.lang) } }),

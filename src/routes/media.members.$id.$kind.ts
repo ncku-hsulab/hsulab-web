@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { websiteDb } from "@/shared/server/db.server";
-import { currentIdentity } from "@/features/auth/identity.server";
+import { websiteDb } from "@/server/db.server";
+import { currentIdentity } from "@/features/auth/server/identity.server";
 import { readPhoto, type PhotoKind } from "@/features/members/server/media.server";
 
 const notFound = () =>

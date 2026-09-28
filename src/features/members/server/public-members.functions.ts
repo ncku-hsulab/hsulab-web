@@ -1,8 +1,8 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { websiteDb } from "@/shared/server/db.server";
-import { publicSiteOrigin } from "@/features/site/sitemap.server";
-import { sanitizeRichHtml } from "@/features/rich-text/rich-content.server";
+import { websiteDb } from "@/server/db.server";
+import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
+import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { memberWorks } from "./member-admin.functions";
 
 const memberIdSchema = z

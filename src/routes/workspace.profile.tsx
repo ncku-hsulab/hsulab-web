@@ -1,10 +1,8 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { UserRoundX } from "lucide-react";
 import { getOwnProfile } from "@/features/members/server/member-admin.functions";
-import { getPublicAuthStatus } from "@/features/auth/public-auth.functions";
-import { requireWorkspaceAccess } from "@/features/auth/workspace-access";
-import { EmptyState, ErrorState, Page } from "@/features/workspace/shell/page";
-import { ProfileForm } from "@/features/members/admin/profile-form";
+import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
+import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
+import { ProfilePage } from "@/features/members/pages/profile-page";
 
 export const Route = createFileRoute("/workspace/profile")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/profile", "member"),
@@ -21,26 +19,9 @@ export const Route = createFileRoute("/workspace/profile")({
       });
     return { profile, signedIn };
   },
-  component: Profile,
+  component: ProfileRoute,
 });
 
-function Profile() {
-  const { profile } = Route.useLoaderData();
-  if (profile.state === "FORBIDDEN")
-    return (
-      <Page width="narrow">
-        <EmptyState
-          icon={<UserRoundX />}
-          title="帳號尚未關聯成員資料"
-          description="目前帳號尚未關聯實驗室成員資料，請洽網站管理員。"
-        />
-      </Page>
-    );
-  if (profile.state !== "ready")
-    return (
-      <Page width="narrow">
-        <ErrorState title="個人資料暫時無法讀取" onRetry={() => window.location.reload()} />
-      </Page>
-    );
-  return <ProfileForm initial={profile.item} />;
+function ProfileRoute() {
+  return <ProfilePage profile={Route.useLoaderData().profile} />;
 }

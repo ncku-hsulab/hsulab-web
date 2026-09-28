@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { getPublicAuthStatus } from "@/features/auth/public-auth.functions";
-import { LoginScreen } from "@/features/auth/login-screen";
+import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
+import { LoginScreen } from "@/features/auth/pages/login-page";
 
 function safePath(value: unknown) {
   return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")

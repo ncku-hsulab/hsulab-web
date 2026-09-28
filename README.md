@@ -38,43 +38,54 @@ npm run dev                   # http://127.0.0.1:5173
 
 ## 專案結構
 
+採 feature-based 結構（參考 [bulletproof-react](https://github.com/alan2207/bulletproof-react)）：全站共用的放在 `src/` 頂層，業務功能放在 `src/features/<功能>/`，功能內再依類型分資料夾。
+
 ```
 src/
-  routes/          TanStack 檔案路由：只放 loader、head 與組裝，畫面在 features
+  routes/          TanStack 檔案路由：只放 loader、head 與把資料交給 page
     $lang/         公開頁（/zh、/en）
-    workspace.*    管理區各頁
-  router.tsx       路由器與錯誤頁
-  app/             全站串接：站內導覽、頁面轉場、錯誤／狀態畫面
-  shared/          多個功能共用、且不依賴任何功能的基礎
-    ui/            shadcn/ui 元件（Radix）
-    i18n/          語言、字典、hreflang／轉址
-    hooks/ lib/    小工具（useMediaQuery、cn）
-    server/        資料庫連線（db.server.ts）
-  features/        依功能分；一個功能的畫面、邏輯、伺服器函式放在一起
-    auth/          OIDC 身分、管理區存取檢查、登入頁
-    site/          公開網站外框：版面、選單、語言切換、SEO（sitemap、結構化資料）、瀏覽統計
-    home/          首頁（home-page.tsx）、動效（experience.ts）、3D 圖（hero-scene.ts）
-    content/       部落格、最新消息、自訂頁：public/ 公開頁、studio/ 編輯器、server/
-    publications/  出版品與成果：public/、admin/、server/（含 Crossref）
-    members/       成員名錄與個人頁、照片、帳號綁定：public/、admin/、server/
-    booking/       行事曆與預約（calendar/ 為管理區畫面）
-    research/      研究方向頁
-    search/        公開搜尋
-    rich-text/     Tiptap 編輯器與伺服器端 HTML 清理（多個功能共用的功能模組）
-    workspace/     管理區外框（shell/）、總覽與系統頁（dashboard/）、管理區共用元件（ui/）
+    workspace.*    管理區
+  router.tsx       路由器設定
+  app/             全站串接：components/（站內導覽、轉場、狀態畫面）、pages/（404／錯誤頁）、styles/
+  components/ui/   shadcn/ui 元件（Radix）
+  hooks/           全站共用 hooks
+  lib/             全站共用工具：utils.ts（cn）、i18n/（語言、字典、hreflang）
+  server/          伺服器基礎設施：db.server.ts
+  features/
+    <功能>/
+      pages/       路由渲染的頁面元件（一頁一檔）
+      components/  該功能的元件
+      hooks/       該功能的 hooks（狀態與資料流程）
+      server/      *.functions.ts（Server Function）與 *.server.ts（僅伺服器）
+      lib/         純邏輯、型別與設定，不含 React 畫面
+      styles/      該功能的 CSS
   generated/       Prisma client（自動產生，不提交）
 prisma/            schema、migration、seed
 test/              單元（*.test.mjs）、整合（*.integration.mjs）、SSR 冒煙（ssr.smoke.mjs）
 ```
 
+| 功能                 | 內容                                                                                  |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `auth`               | OIDC 身分、管理區存取檢查、登入頁與存取狀態頁                                         |
+| `site`               | 公開網站外框：版面、選單、語言切換、SEO（sitemap、結構化資料）、瀏覽統計              |
+| `home`               | 首頁：頁面、靜態內容、GSAP 動效（`lib/home-motion.ts`）、3D 圖（`lib/hero-scene.ts`） |
+| `content`            | 部落格、最新消息、自訂頁：公開頁、系列、內容編輯室                                    |
+| `publications`       | 出版品與成果：公開列表、管理與編輯、Crossref                                          |
+| `members`            | 成員名錄、個人頁、我的公開頁、成員管理、照片與帳號綁定                                |
+| `booking`            | 行事曆與預約                                                                          |
+| `research`、`search` | 研究方向頁、公開搜尋                                                                  |
+| `rich-text`          | Tiptap 編輯器與伺服器端 HTML 清理（content、members、publications 共用）              |
+| `workspace`          | 管理區外框、總覽與系統頁、管理區共用元件                                              |
+
 ### 慣例
 
-- 新程式放進所屬功能；只有兩個以上功能真的共用、且語意一致時才放 `shared/`。`shared/` 不 import `features/`。
-- 同一資料夾內用相對路徑（`./x`），其他一律用 `@/` 別名（`@/features/members/server/member-admin.functions`）。
-- 命名：`*.functions.ts` 是可從瀏覽器呼叫的 Server Function（每個都要在伺服器驗證輸入與權限）；`*.server.ts` 只在伺服器執行；其餘為共用或畫面程式。
-- 樣式：公開頁用手寫 CSS（各頁 CSS 由 `features/site/public.css` 集中 `@import`，避免換頁時短暫無樣式）；管理區用 Tailwind + shadcn，token 在 `features/workspace/admin.css`，只由 `/workspace` 載入。
-- 動效：首頁序列與捲動用 GSAP（`features/home/experience.ts`，離頁時清理）；元件動效用 Motion；兩者不控制同一個屬性，並尊重 `prefers-reduced-motion`。
-- 文字：介面文字都在 `shared/i18n/messages.ts`（zh／en）；公開網址都有語言前綴，無前綴網址依偏好語言 302 轉址。
+- 路由不寫畫面：`routes/` 只做 loader、存取檢查與 head，頁面元件在 `features/*/pages/`，以 props 接收資料。
+- 新程式放進所屬功能與對應類型資料夾；兩個以上功能真的共用、且語意一致時才放頂層 `components/`、`hooks/`、`lib/`。頂層不 import `features/`；功能之間只引用對方的公開元件、hooks 或 server 函式。
+- 同一資料夾內用相對路徑（`./x`），其他一律用 `@/` 別名，不用 `../`。
+- `*.functions.ts` 是可從瀏覽器呼叫的 Server Function，每個都要在伺服器驗證輸入與權限；`*.server.ts` 只在伺服器執行。
+- 樣式：公開頁用手寫 CSS（各頁 CSS 由 `features/site/styles/public.css` 集中 `@import`，避免換頁時短暫無樣式）；管理區用 Tailwind + shadcn，token 在 `features/workspace/styles/admin.css`，只由 `/workspace` 載入。
+- 動效：首頁序列與捲動用 GSAP（離頁時清理）；元件動效用 Motion；兩者不控制同一個屬性，並尊重 `prefers-reduced-motion`。
+- 文字：介面文字都在 `lib/i18n/messages.ts`（zh／en）；公開網址都有語言前綴，無前綴網址依偏好語言 302 轉址。
 
 ## 功能概要
 

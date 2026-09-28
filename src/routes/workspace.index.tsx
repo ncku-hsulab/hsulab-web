@@ -1,5 +1,5 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
-import { DashboardPage } from "@/features/workspace/dashboard/dashboard-page";
+import { DashboardPage } from "@/features/workspace/pages/dashboard-page";
 
 const layout = getRouteApi("/workspace");
 

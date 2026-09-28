@@ -10,8 +10,8 @@
 
 ## 程式位置（先看這裡再動手）
 
-- 結構與慣例見 `README.md` 的「專案結構」：`src/routes` 只做 loader 與組裝，畫面與邏輯在 `src/features/<功能>/`，多功能共用且不依賴功能的才放 `src/shared/`。
-- 找功能：公開頁在 `features/<功能>/public/`，管理區畫面在 `admin/`（內容編輯是 `content/studio/`），伺服器函式在 `server/`。首頁是 `features/home/`，管理區外框與總覽是 `features/workspace/`。
-- 同資料夾用 `./x`，其他用 `@/…`。`*.functions.ts` 可被瀏覽器直接呼叫，必須在伺服器驗證輸入與權限；`*.server.ts` 只在伺服器執行。
+- 結構與慣例見 `README.md` 的「專案結構」。`src/routes` 只做 loader 與把資料交給 page；功能程式在 `src/features/<功能>/{pages,components,hooks,server,lib,styles}`；全站共用的在頂層 `components/ui`、`hooks`、`lib`、`server`。
+- 找東西：頁面在 `pages/`（一頁一檔），伺服器函式在 `server/`，狀態與資料流程 hooks 在 `hooks/`，純邏輯與型別在 `lib/`，CSS 在 `styles/`。
+- 同資料夾用 `./x`，其他用 `@/…`，不用 `../`。`*.functions.ts` 可被瀏覽器直接呼叫，必須在伺服器驗證輸入與權限；`*.server.ts` 只在伺服器執行。
 - 測試用 `node:module` hooks 以 import 路徑替換模組；搬移檔案時要同步更新 `test/` 中對應的路徑與 stub key。
 - 提交前跑 `npm run check`；動到資料存取或公開輸出再跑 `npm run test:integration` 與 `npm run build && npm run test:ssr`。

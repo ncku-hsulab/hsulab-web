@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PostListPage } from "@/features/content/public/post-pages";
+import { PostListPage } from "@/features/content/pages/post-list-page";
 import {
   filtersOf,
   loadPostList,
   postListHead,
   postListSearch,
-} from "@/features/content/public/post-route";
+} from "@/features/content/lib/post-route";
 
 export const Route = createFileRoute("/$lang/blogs/")({
   validateSearch: postListSearch,

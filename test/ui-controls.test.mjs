@@ -74,7 +74,7 @@ const hooks = registerHooks({
   },
 });
 const { ConfirmationProvider, useConfirm } =
-  await import("../src/features/workspace/ui/confirm.tsx");
+  await import("../src/features/workspace/components/confirm.tsx");
 hooks.deregister();
 const { act, createElement: h, useState } = await import("react");
 const { createRoot } = await import("react-dom/client");

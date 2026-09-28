@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bookableRanges, freeBookingRanges } from "../src/features/booking/booking-availability.ts";
+import {
+  bookableRanges,
+  freeBookingRanges,
+} from "../src/features/booking/lib/booking-availability.ts";
 
 const range = (start, end) => ({
   startsAt: new Date(`2026-10-02T${start}:00.000Z`),

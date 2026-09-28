@@ -3,7 +3,7 @@ import {
   publicSiteOrigin,
   publishedSitemapEntries,
   renderSitemap,
-} from "@/features/site/sitemap.server";
+} from "@/features/site/server/sitemap.server";
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {

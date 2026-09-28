@@ -1,7 +1,7 @@
 import { createFileRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
-import { getPreferredLocale } from "@/shared/i18n/locale.functions";
-import { isLocale, legacySections, ogLocale, siteLocales } from "@/shared/i18n/locales";
-import { negotiatedRedirectHeaders } from "@/shared/i18n/seo";
+import { getPreferredLocale } from "@/lib/i18n/locale.functions";
+import { isLocale, legacySections, ogLocale, siteLocales } from "@/lib/i18n/locales";
+import { negotiatedRedirectHeaders } from "@/lib/i18n/seo";
 
 export const Route = createFileRoute("/$lang")({
   beforeLoad: async ({ params, location }) => {

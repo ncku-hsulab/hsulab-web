@@ -1,11 +1,11 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { websiteDb } from "@/shared/server/db.server";
-import { siteLocales, type SiteLocale } from "@/shared/i18n/locales";
+import { websiteDb } from "@/server/db.server";
+import { siteLocales, type SiteLocale } from "@/lib/i18n/locales";
 import { ContentStatus, Locale, PostKind } from "@/generated/prisma/enums.js";
-import { anchorHeadings, sanitizeRichHtml } from "@/features/rich-text/rich-content.server";
+import { anchorHeadings, sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { bodyParagraphs, detailDescription } from "./public-detail.functions";
-import { publicSiteOrigin } from "@/features/site/sitemap.server";
+import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
 
 const localeSchema = z.enum(siteLocales).catch("zh");
 const kindSchema = z.enum(["blog", "news"]);

@@ -19,13 +19,13 @@ const stateSource = 'const state = globalThis[Symbol.for("page-view-test")];';
 const stubs = {
   "@tanstack/react-start": `export function createServerFn() { let schema; return { validator(value) { schema = value; return this; }, handler(fn) { return (args) => fn({data: schema ? schema.parse(args?.data) : undefined}); } }; }`,
   "@tanstack/react-start/server": `${stateSource} export function getRequestIP(options) { if(options.xForwardedFor !== false) throw Error('Forwarded IPs must stay disabled'); return state.ip; } export function setResponseHeader(name,value) { state.headers[name]=value; }`,
-  "@/features/auth/identity.server": `${stateSource} export async function currentIdentity() { return state.identity; }`,
-  "@/shared/server/db.server": `${stateSource} export function websiteDb() { return { pageViewDaily: { async upsert() { state.writes++; if(state.fail) throw Error('database unavailable'); if(state.wait) await state.wait; }, async groupBy(query) { state.reads++; return query.by[0] === 'day' ? [{day:new Date('2026-09-01T00:00:00Z'),_sum:{views:4}}] : [{section:'/',_sum:{views:4}}]; } } }; }`,
+  "@/features/auth/server/identity.server": `${stateSource} export async function currentIdentity() { return state.identity; }`,
+  "@/server/db.server": `${stateSource} export function websiteDb() { return { pageViewDaily: { async upsert() { state.writes++; if(state.fail) throw Error('database unavailable'); if(state.wait) await state.wait; }, async groupBy(query) { state.reads++; return query.by[0] === 'day' ? [{day:new Date('2026-09-01T00:00:00Z'),_sum:{views:4}}] : [{section:'/',_sum:{views:4}}]; } } }; }`,
 };
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (
-      context.parentURL?.includes("/src/features/site/page-views.functions.ts") &&
+      context.parentURL?.includes("/src/features/site/server/page-views.functions.ts") &&
       specifier in stubs
     )
       return { url: `page-view-test:${specifier}`, shortCircuit: true };
@@ -40,7 +40,7 @@ const hooks = registerHooks({
 let now = 0;
 mock.method(performance, "now", () => now);
 const { recordPageView, getPageViews } =
-  await import("../src/features/site/page-views.functions.ts");
+  await import("../src/features/site/server/page-views.functions.ts");
 const record = (section = "/") => recordPageView({ data: { section } });
 after(() => {
   hooks.deregister();

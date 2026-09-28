@@ -1,8 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { currentIdentity, fetchCentralAccounts } from "@/features/auth/identity.server";
-import { websiteDb } from "@/shared/server/db.server";
+import { currentIdentity, fetchCentralAccounts } from "@/features/auth/server/identity.server";
+import { websiteDb } from "@/server/db.server";
 
 async function administrator() {
   setResponseHeader("Cache-Control", "private, no-store");

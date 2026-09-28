@@ -6,9 +6,9 @@ import {
   ContentError,
 } from "../src/features/content/server/content-admin.functions.ts";
 import { readPublishedPage } from "../src/features/content/server/public-detail.functions.ts";
-import { searchPublicContent } from "../src/features/search/public-search.functions.ts";
-import { publishedSitemapEntries } from "../src/features/site/sitemap.server.ts";
-import { websiteDb } from "../src/shared/server/db.server.ts";
+import { searchPublicContent } from "../src/features/search/server/public-search.functions.ts";
+import { publishedSitemapEntries } from "../src/features/site/server/sitemap.server.ts";
+import { websiteDb } from "../src/server/db.server.ts";
 
 // Run: mise exec -- node --import tsx --test test/page-visibility.integration.mjs
 // Only this run's unique slug prefix, audit actor, and member are cleaned up.
