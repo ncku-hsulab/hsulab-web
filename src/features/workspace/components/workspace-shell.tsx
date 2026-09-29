@@ -1,11 +1,16 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowUpRight } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { ChevronLeft } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import { portalUrl } from "@/features/auth/lib/portal-link";
 import { cn } from "@/lib/utils";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { activeNavKey, navGroups, visibleGroups, type NavItem } from "@/features/workspace/lib/nav";
+import {
+  activeNavKey,
+  navItem,
+  parentOf,
+  sectionOf,
+  visibleGroups,
+  type NavItem,
+} from "@/features/workspace/lib/nav";
 import { MobileTabBar } from "./mobile-tab-bar";
 import { BrandMark, SidebarLink, SiteCard, CollapseButton, AccountMenu } from "./sidebar";
 
@@ -38,14 +43,11 @@ export function WorkspaceShell({
   const location = useLocation();
   const active = activeNavKey(location.pathname, location.searchStr);
   const [collapsed, setCollapsed] = useState(false);
-  // The "more" sheet belongs to the location it was opened on, so navigating closes it.
-  const [moreOpenAt, setMoreOpenAt] = useState<string | null>(null);
-  const moreOpen = moreOpenAt === location.href;
-  const setMoreOpen = (open: boolean) => setMoreOpenAt(open ? location.href : null);
   const [focused, setFocused] = useState(false);
   const reduced = useReducedMotion();
   const groups = visibleGroups(Boolean(user?.canManage));
-  const activeItem = navGroups.flatMap((group) => group.items).find((item) => item.key === active);
+  const activeItem = navItem(active);
+  const parent = parentOf[active] ? navItem(parentOf[active]) : null;
 
   useEffect(() => {
     try {
@@ -137,7 +139,7 @@ export function WorkspaceShell({
                     <li key={item.key}>
                       <SidebarLink
                         item={item}
-                        active={item.key === active}
+                        active={item.key === sectionOf(active)}
                         collapsed={collapsed}
                         badge={badgeFor(item)}
                         reduced={Boolean(reduced)}
@@ -172,12 +174,45 @@ export function WorkspaceShell({
             focused && "hidden",
           )}
         >
-          <Link to="/workspace" aria-label="回到總覽" className="rounded-md">
-            <BrandMark />
-          </Link>
-          <p className="min-w-0 flex-1 truncate text-[15px] font-semibold">
-            {activeItem?.label ?? "網站管理"}
-          </p>
+          {/* First-level pages show the brand; second-level pages the way back to their parent. */}
+          <AnimatePresence mode="popLayout" initial={false}>
+            {parent ? (
+              <motion.div
+                key={`back-${parent.key}`}
+                initial={reduced ? false : { opacity: 0, x: 12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: 12 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className="flex min-w-0 flex-1 items-center"
+              >
+                <a
+                  href={parent.href}
+                  className="-ml-2 flex h-10 items-center gap-0.5 rounded-full pr-2 pl-1 text-[15px] text-muted-foreground hover:bg-accent"
+                >
+                  <ChevronLeft className="size-5" aria-hidden />
+                  {parent.label}
+                </a>
+                <span className="mx-1.5 text-border" aria-hidden>
+                  /
+                </span>
+                <p className="min-w-0 truncate text-[15px] font-semibold">{activeItem.label}</p>
+              </motion.div>
+            ) : (
+              <motion.div
+                key="brand"
+                initial={reduced ? false : { opacity: 0, x: -12 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={{ opacity: 0, x: -12 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className="flex min-w-0 flex-1 items-center gap-3"
+              >
+                <Link to="/workspace" aria-label="回到總覽" className="rounded-md">
+                  <BrandMark />
+                </Link>
+                <p className="min-w-0 truncate text-[15px] font-semibold">{activeItem.label}</p>
+              </motion.div>
+            )}
+          </AnimatePresence>
           <AccountMenu user={user} collapsed side="bottom" />
         </header>
 
@@ -211,56 +246,8 @@ export function WorkspaceShell({
           active={active}
           canManage={Boolean(user?.canManage)}
           pending={user?.pending ?? 0}
-          onMore={() => setMoreOpen(true)}
-          moreOpen={moreOpen}
+          drafts={user?.drafts ?? 0}
         />
-        <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-          <SheetContent
-            side="bottom"
-            className="max-h-[85dvh] gap-0 rounded-t-2xl px-0 pb-[env(safe-area-inset-bottom)]"
-          >
-            <div className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border" aria-hidden />
-            <SheetTitle className="px-5 pt-3 text-base">所有功能</SheetTitle>
-            <SheetDescription className="sr-only">管理區所有頁面</SheetDescription>
-            <nav className="overflow-y-auto px-3 pb-4" aria-label="所有功能">
-              {groups.map((group) => (
-                <div key={group.label} className="mt-4">
-                  <p className="mb-1 px-2 text-xs font-medium text-muted-foreground">
-                    {group.label}
-                  </p>
-                  <ul className="grid grid-cols-2 gap-1.5">
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <li key={item.key}>
-                          <a
-                            href={item.href}
-                            aria-current={item.key === active ? "page" : undefined}
-                            className="flex min-h-12 items-center gap-2.5 rounded-lg border border-border bg-card px-3 text-sm font-medium aria-[current=page]:border-primary/30 aria-[current=page]:bg-accent"
-                          >
-                            <Icon className="size-4 text-muted-foreground" />
-                            <span className="min-w-0 truncate">{item.label}</span>
-                          </a>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-              <div className="mt-5 grid gap-1.5 px-1">
-                <SiteCard collapsed={false} />
-                {portalUrl && (
-                  <a
-                    href={portalUrl}
-                    className="flex min-h-11 items-center justify-between text-sm"
-                  >
-                    單一入口 <ArrowUpRight className="size-4 text-muted-foreground" />
-                  </a>
-                )}
-              </div>
-            </nav>
-          </SheetContent>
-        </Sheet>
       </div>
     </FocusContext.Provider>
   );

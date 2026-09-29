@@ -7,6 +7,7 @@ import {
   Megaphone,
   Newspaper,
   Settings2,
+  SquarePen,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -15,6 +16,7 @@ export type NavKey =
   | "home"
   | "calendar"
   | "profile"
+  | "content"
   | "blog"
   | "news"
   | "page"
@@ -34,6 +36,7 @@ export type NavItem = {
 
 export type NavGroup = { label: string; adminOnly: boolean; items: NavItem[] };
 
+/** First-level pages only; the rest are reached from a list on their parent page. */
 export const navGroups: NavGroup[] = [
   {
     label: "個人",
@@ -58,62 +61,76 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
-    label: "網站出版",
+    label: "管理",
     adminOnly: true,
     items: [
       {
-        key: "blog",
-        label: "部落格",
-        short: "部落格",
-        icon: Newspaper,
-        href: "/workspace/content?kind=blog",
+        key: "content",
+        label: "內容",
+        short: "內容",
+        icon: SquarePen,
+        href: "/workspace/publish",
+        badge: "drafts",
       },
-      {
-        key: "news",
-        label: "最新消息",
-        short: "消息",
-        icon: Megaphone,
-        href: "/workspace/content?kind=news",
-      },
-      {
-        key: "page",
-        label: "自訂頁面",
-        short: "頁面",
-        icon: FileText,
-        href: "/workspace/content?kind=page",
-      },
-      {
-        key: "publications",
-        label: "研究與成果",
-        short: "成果",
-        icon: FlaskConical,
-        href: "/workspace/publications",
-      },
-    ],
-  },
-  {
-    label: "系統",
-    adminOnly: true,
-    items: [
-      {
-        key: "system",
-        label: "系統總覽",
-        short: "系統",
-        icon: Settings2,
-        href: "/workspace/system",
-      },
-      {
-        key: "members",
-        label: "成員與帳號",
-        short: "成員",
-        icon: Users,
-        href: "/workspace/members",
-      },
+      { key: "system", label: "系統", short: "系統", icon: Settings2, href: "/workspace/system" },
     ],
   },
 ];
 
-/** Resolve the active nav entry from the current location. */
+/** Second-level pages, listed on their parent page. */
+export const subPages: NavItem[] = [
+  {
+    key: "blog",
+    label: "部落格",
+    short: "部落格",
+    icon: Newspaper,
+    href: "/workspace/content?kind=blog",
+  },
+  {
+    key: "news",
+    label: "最新消息",
+    short: "消息",
+    icon: Megaphone,
+    href: "/workspace/content?kind=news",
+  },
+  {
+    key: "page",
+    label: "自訂頁面",
+    short: "頁面",
+    icon: FileText,
+    href: "/workspace/content?kind=page",
+  },
+  {
+    key: "publications",
+    label: "研究與成果",
+    short: "成果",
+    icon: FlaskConical,
+    href: "/workspace/publications",
+  },
+  {
+    key: "members",
+    label: "成員與帳號",
+    short: "成員",
+    icon: Users,
+    href: "/workspace/members",
+  },
+];
+
+export const parentOf: Partial<Record<NavKey, NavKey>> = {
+  blog: "content",
+  news: "content",
+  page: "content",
+  publications: "content",
+  members: "system",
+};
+
+const allItems = [...navGroups.flatMap((group) => group.items), ...subPages];
+export const navItem = (key: NavKey) => allItems.find((item) => item.key === key)!;
+
+/** The first-level entry a page belongs to: itself, or its parent. */
+export const sectionOf = (key: NavKey): NavKey => parentOf[key] ?? key;
+
+/** Resolve the active page from the current location. */
 export function activeNavKey(pathname: string, search: string): NavKey {
   const path = pathname.replace(/\/$/, "");
   if (path === "/workspace/content") {
@@ -121,6 +138,7 @@ export function activeNavKey(pathname: string, search: string): NavKey {
     return kind === "news" || kind === "page" ? kind : "blog";
   }
   const segment = path.split("/")[2];
+  if (segment === "publish") return "content";
   const keys: NavKey[] = ["calendar", "profile", "publications", "system", "members"];
   return keys.find((key) => key === segment) ?? "home";
 }

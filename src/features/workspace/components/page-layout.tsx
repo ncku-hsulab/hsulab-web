@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
-import { CircleAlert, RefreshCw } from "lucide-react";
+import { Link, useLocation } from "@tanstack/react-router";
+import { ChevronLeft, CircleAlert, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { activeNavKey, navItem, parentOf } from "@/features/workspace/lib/nav";
 
 /** Standard content column for workspace pages. */
 export function Page({
@@ -42,6 +44,9 @@ export function PageHeader({
   actions?: ReactNode;
   className?: string;
 }) {
+  const location = useLocation();
+  const parentKey = parentOf[activeNavKey(location.pathname, location.searchStr)];
+  const parent = parentKey ? navItem(parentKey) : null;
   return (
     <header
       className={cn(
@@ -50,11 +55,24 @@ export function PageHeader({
       )}
     >
       <div className="min-w-0">
-        {/* On phones the shell's top bar already names the page. */}
-        {eyebrow && (
-          <p className="mb-1.5 text-xs font-medium text-muted-foreground max-lg:hidden">
-            {eyebrow}
-          </p>
+        {/* On phones the shell's top bar names the page and holds the way back. */}
+        {parent ? (
+          <Link
+            to={parent.href}
+            className="group mb-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-lg:hidden"
+          >
+            <ChevronLeft
+              className="size-4 transition-transform group-hover:-translate-x-0.5"
+              aria-hidden
+            />
+            {parent.label}
+          </Link>
+        ) : (
+          eyebrow && (
+            <p className="mb-1.5 text-xs font-medium text-muted-foreground max-lg:hidden">
+              {eyebrow}
+            </p>
+          )
         )}
         <h1 className="text-2xl font-semibold tracking-tight text-balance max-lg:sr-only lg:text-[28px]">
           {title}

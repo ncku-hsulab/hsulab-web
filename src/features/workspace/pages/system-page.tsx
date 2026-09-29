@@ -4,7 +4,8 @@ import { cn } from "@/lib/utils";
 import { ActivityList } from "@/features/workspace/components/activity-list";
 import { getPageViews } from "@/features/site/server/page-views.functions";
 import { EmptyState, Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { Button } from "@/components/ui/button";
+import { DrillList } from "@/features/workspace/components/drill-list";
+import { navItem } from "@/features/workspace/lib/nav";
 
 export const sectionNames: Record<string, string> = {
   "/": "首頁",
@@ -37,20 +38,13 @@ export function SystemPage({
   const recent = trend.slice(-7).reduce((sum, day) => sum + day.views, 0);
   return (
     <Page>
-      <PageHeader
-        eyebrow="系統"
-        title="系統總覽"
-        description="網站資料規模、近 30 天瀏覽與最近的管理操作。"
-        className="max-lg:mb-0"
-        actions={
-          <Button variant="outline" className="rounded-full max-lg:hidden" asChild>
-            <a href="/workspace/members">
-              <Users />
-              管理成員
-            </a>
-          </Button>
-        }
-      />
+      <PageHeader title="系統" description="網站資料規模、近 30 天瀏覽與最近的管理操作。" />
+      <div className="mb-6">
+        <DrillList
+          label="系統管理"
+          rows={[{ item: navItem("members"), summary: `${summary.members} 位成員` }]}
+        />
+      </div>
       <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Metric
           icon={<Users />}

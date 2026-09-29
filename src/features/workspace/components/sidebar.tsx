@@ -209,6 +209,12 @@ export function AccountMenu({
         <DropdownMenuItem asChild>
           <a href="/workspace/profile">我的公開頁</a>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href="/zh">
+            查看公開網站
+            <Globe2 className="ml-auto size-4" />
+          </a>
+        </DropdownMenuItem>
         {portalUrl && (
           <DropdownMenuItem asChild>
             <a href={portalUrl}>

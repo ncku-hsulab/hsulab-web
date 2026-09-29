@@ -34,6 +34,7 @@ import { Route as WorkspaceContentRouteImport } from './routes/workspace/content
 import { Route as WorkspaceMembersRouteImport } from './routes/workspace/members'
 import { Route as WorkspaceProfileRouteImport } from './routes/workspace/profile'
 import { Route as WorkspacePublicationsRouteImport } from './routes/workspace/publications'
+import { Route as WorkspacePublishRouteImport } from './routes/workspace/publish'
 import { Route as WorkspaceSystemRouteImport } from './routes/workspace/system'
 import { Route as LangBlogsIndexRouteImport } from './routes/$lang/blogs/index'
 import { Route as LangBlogsSlugRouteImport } from './routes/$lang/blogs/$slug'
@@ -171,6 +172,11 @@ const WorkspacePublicationsRoute = WorkspacePublicationsRouteImport.update({
   path: '/publications',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
+const WorkspacePublishRoute = WorkspacePublishRouteImport.update({
+  id: '/publish',
+  path: '/publish',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
 const WorkspaceSystemRoute = WorkspaceSystemRouteImport.update({
   id: '/system',
   path: '/system',
@@ -251,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/workspace/members': typeof WorkspaceMembersRoute
   '/workspace/profile': typeof WorkspaceProfileRoute
   '/workspace/publications': typeof WorkspacePublicationsRoute
+  '/workspace/publish': typeof WorkspacePublishRoute
   '/workspace/system': typeof WorkspaceSystemRoute
   '/$lang/': typeof LangIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
@@ -284,6 +291,7 @@ export interface FileRoutesByTo {
   '/workspace/members': typeof WorkspaceMembersRoute
   '/workspace/profile': typeof WorkspaceProfileRoute
   '/workspace/publications': typeof WorkspacePublicationsRoute
+  '/workspace/publish': typeof WorkspacePublishRoute
   '/workspace/system': typeof WorkspaceSystemRoute
   '/$lang': typeof LangIndexRoute
   '/workspace': typeof WorkspaceIndexRoute
@@ -323,6 +331,7 @@ export interface FileRoutesById {
   '/workspace/members': typeof WorkspaceMembersRoute
   '/workspace/profile': typeof WorkspaceProfileRoute
   '/workspace/publications': typeof WorkspacePublicationsRoute
+  '/workspace/publish': typeof WorkspacePublishRoute
   '/workspace/system': typeof WorkspaceSystemRoute
   '/$lang/': typeof LangIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/workspace/members'
     | '/workspace/profile'
     | '/workspace/publications'
+    | '/workspace/publish'
     | '/workspace/system'
     | '/$lang/'
     | '/workspace/'
@@ -396,6 +406,7 @@ export interface FileRouteTypes {
     | '/workspace/members'
     | '/workspace/profile'
     | '/workspace/publications'
+    | '/workspace/publish'
     | '/workspace/system'
     | '/$lang'
     | '/workspace'
@@ -434,6 +445,7 @@ export interface FileRouteTypes {
     | '/workspace/members'
     | '/workspace/profile'
     | '/workspace/publications'
+    | '/workspace/publish'
     | '/workspace/system'
     | '/$lang/'
     | '/workspace/'
@@ -641,6 +653,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspacePublicationsRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/workspace/publish': {
+      id: '/workspace/publish'
+      path: '/publish'
+      fullPath: '/workspace/publish'
+      preLoaderRoute: typeof WorkspacePublishRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/workspace/system': {
       id: '/workspace/system'
       path: '/system'
@@ -800,6 +819,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceMembersRoute: typeof WorkspaceMembersRoute
   WorkspaceProfileRoute: typeof WorkspaceProfileRoute
   WorkspacePublicationsRoute: typeof WorkspacePublicationsRoute
+  WorkspacePublishRoute: typeof WorkspacePublishRoute
   WorkspaceSystemRoute: typeof WorkspaceSystemRoute
   WorkspaceIndexRoute: typeof WorkspaceIndexRoute
 }
@@ -810,6 +830,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceMembersRoute: WorkspaceMembersRoute,
   WorkspaceProfileRoute: WorkspaceProfileRoute,
   WorkspacePublicationsRoute: WorkspacePublicationsRoute,
+  WorkspacePublishRoute: WorkspacePublishRoute,
   WorkspaceSystemRoute: WorkspaceSystemRoute,
   WorkspaceIndexRoute: WorkspaceIndexRoute,
 }
