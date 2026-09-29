@@ -49,7 +49,11 @@ import {
   SavedCodeBlock,
   type HtmlBlockEdit,
 } from "@/features/rich-text/lib/tiptap-extensions";
-import { prepareEditorHtml, sanitizeEditorHtml } from "@/features/rich-text/lib/tiptap-html";
+import {
+  HtmlInputError,
+  prepareEditorHtml,
+  sanitizeEditorHtml,
+} from "@/features/rich-text/lib/tiptap-html";
 import { isAllowedContentHref } from "@/features/rich-text/lib/content-links";
 import { HtmlCodeEditor } from "./html-code-editor";
 import { EditorToolbar } from "./editor-toolbar";
@@ -351,7 +355,7 @@ export default function BlockEditor({
       const html = sanitizeEditorHtml(source.html);
       const probe = document.createElement("div");
       probe.innerHTML = html;
-      if (!probe.textContent?.trim()) throw new Error("請輸入含文字內容的安全 HTML。");
+      if (!probe.textContent?.trim()) throw new HtmlInputError("請輸入含文字內容的安全 HTML。");
       // Source mode pauses native edits and autosave, so this range remains stable.
       editor.setEditable(true, false);
       const inserted = editor.commands.insertContentAt(
@@ -360,11 +364,11 @@ export default function BlockEditor({
       );
       if (!inserted) {
         editor.setEditable(false, false);
-        throw new Error("無法插入這個區塊。");
+        throw new HtmlInputError("無法插入這個區塊。");
       }
       closeSource();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "無法套用 HTML。");
+      setError(cause instanceof HtmlInputError ? cause.message : "無法套用 HTML。");
     }
   }
   function openLink() {

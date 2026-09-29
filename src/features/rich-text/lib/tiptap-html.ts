@@ -1,9 +1,12 @@
 import createDOMPurify from "dompurify";
 import { isAllowedContentHref } from "./content-links";
 
+/** A rejected HTML input, with a message written for the editor (shown as is). */
+export class HtmlInputError extends Error {}
+
 // Client-side preview boundary. The server independently sanitizes every save.
 export function sanitizeEditorHtml(input: string): string {
-  if (input.length > 80_000) throw new Error("HTML 不可超過 80,000 字元。");
+  if (input.length > 80_000) throw new HtmlInputError("HTML 不可超過 80,000 字元。");
   const purifier = createDOMPurify(window);
   const clean = purifier.sanitize(input, {
     ALLOWED_TAGS: [

@@ -220,7 +220,10 @@
   font-size: 14.5px;
   text-wrap: pretty;
 }
-/* Lime wipes in from the left on hover, like the homepage's marker. */
+/*
+ * Lime wipes in from the left on hover, like the homepage's marker. The lime is a background
+ * layer rather than an overlay, so the dark fill never shows as a hairline at the rounded edge.
+ */
 .login__primary {
   --d: 0.56s;
   position: relative;
@@ -231,25 +234,16 @@
   justify-content: space-between;
   padding: 0 22px;
   border-radius: 999px;
-  background: #171915;
+  background:
+    linear-gradient(var(--lime), var(--lime)) left / 0% 100% no-repeat,
+    #171915;
   color: #f4f5ec;
   font-weight: 600;
   text-decoration: none;
-  isolation: isolate;
   transition:
+    background-size 0.45s var(--ease-out),
     color 0.35s var(--ease-out),
     scale 0.2s var(--ease-out);
-}
-.login__primary::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--lime);
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.45s var(--ease-out);
 }
 .login__arrow {
   display: grid;
@@ -264,10 +258,8 @@
     background 0.35s var(--ease-out);
 }
 .login__primary:hover {
+  background-size: 100% 100%;
   color: #171915;
-}
-.login__primary:hover::before {
-  transform: scaleX(1);
 }
 .login__primary:hover .login__arrow {
   background: #171915;
