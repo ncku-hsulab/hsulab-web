@@ -1,10 +1,11 @@
 import gsap from "gsap";
+import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import "@/features/home/styles/home.css";
 import { createResearchScene } from "./hero-scene";
 
-gsap.registerPlugin(ScrollTrigger, SplitText);
+gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, SplitText);
 
 let introPlayedInDocument = false;
 
@@ -34,6 +35,36 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       }
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+      // In-page links (EXPLORE RESEARCH, the logo, 回到頁首) glide instead of jumping; the
+      // browser's own smooth scroll is too quick to follow. Scrolling by hand cancels it,
+      // and with reduced motion the jump stays instant.
+      root.addEventListener(
+        "click",
+        (event) => {
+          const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+          const target = link && document.getElementById(link.hash.slice(1));
+          if (!link || !target || event.defaultPrevented || event.button !== 0) return;
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          const land = () => target.focus({ preventScroll: true });
+          if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+          if (reduceMotion.matches) {
+            target.scrollIntoView();
+            land();
+            return;
+          }
+          const distance = Math.abs(target.getBoundingClientRect().top);
+          gsap.to(window, {
+            duration: gsap.utils.clamp(0.8, 1.6, 0.6 + distance / 2400),
+            ease: "power3.inOut",
+            scrollTo: { y: target, autoKill: true },
+            overwrite: true,
+            onComplete: land,
+          });
+        },
+        { signal },
+      );
       const loader = must<HTMLElement>("#loader");
       const siteHeader = must<HTMLElement>("#site-header");
       const playIntro = !reduceMotion.matches && !introPlayedInDocument;
