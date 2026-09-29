@@ -3,6 +3,7 @@ import {
   CircleUserRound,
   FileText,
   FlaskConical,
+  History,
   LayoutDashboard,
   Megaphone,
   Newspaper,
@@ -22,7 +23,8 @@ export type NavKey =
   | "page"
   | "publications"
   | "system"
-  | "members";
+  | "members"
+  | "activity";
 
 export type NavItem = {
   key: NavKey;
@@ -114,6 +116,13 @@ export const subPages: NavItem[] = [
     icon: Users,
     href: "/workspace/members",
   },
+  {
+    key: "activity",
+    label: "操作紀錄",
+    short: "紀錄",
+    icon: History,
+    href: "/workspace/activity",
+  },
 ];
 
 export const parentOf: Partial<Record<NavKey, NavKey>> = {
@@ -122,6 +131,7 @@ export const parentOf: Partial<Record<NavKey, NavKey>> = {
   page: "content",
   publications: "content",
   members: "system",
+  activity: "system",
 };
 
 const allItems = [...navGroups.flatMap((group) => group.items), ...subPages];
@@ -139,7 +149,7 @@ export function activeNavKey(pathname: string, search: string): NavKey {
   }
   const segment = path.split("/")[2];
   if (segment === "publish") return "content";
-  const keys: NavKey[] = ["calendar", "profile", "publications", "system", "members"];
+  const keys: NavKey[] = ["calendar", "profile", "publications", "system", "members", "activity"];
   return keys.find((key) => key === segment) ?? "home";
 }
 

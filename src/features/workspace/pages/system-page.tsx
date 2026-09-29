@@ -1,11 +1,12 @@
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
-import { Activity, ChartColumn, FileText, History, Users } from "lucide-react";
+import { ChartColumn } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ActivityList } from "@/features/workspace/components/activity-list";
 import { getPageViews } from "@/features/site/server/page-views.functions";
 import { EmptyState, Page, PageHeader } from "@/features/workspace/components/page-layout";
 import { DrillList } from "@/features/workspace/components/drill-list";
 import { navItem } from "@/features/workspace/lib/nav";
+import { actionLabels } from "@/features/workspace/lib/audit-labels";
+import { formatTaipei } from "@/features/workspace/lib/format-date";
 
 export const sectionNames: Record<string, string> = {
   "/": "首頁",
@@ -18,7 +19,7 @@ export const sectionNames: Record<string, string> = {
   search: "搜尋",
 };
 
-/** Site size, 30-day views and recent admin activity. */
+/** Members and the activity log one level down, then 30-day traffic in one card. */
 export function SystemPage({
   summary,
   views,
@@ -33,77 +34,53 @@ export function SystemPage({
       </Page>
     );
   const totalViews = views.sections.reduce((sum, view) => sum + view.views, 0);
-  const maxViews = Math.max(1, ...views.sections.map((view) => view.views));
+  const topSections = views.sections.slice(0, 5);
+  const maxViews = Math.max(1, ...topSections.map((view) => view.views));
   const trend = lastDays(views.daily, 30);
-  const recent = trend.slice(-7).reduce((sum, day) => sum + day.views, 0);
+  const latest = summary.history[0];
   return (
-    <Page>
-      <PageHeader title="系統" description="網站資料規模、近 30 天瀏覽與最近的管理操作。" />
-      <div className="mb-6">
-        <DrillList
-          label="系統管理"
-          rows={[{ item: navItem("members"), summary: `${summary.members} 位成員` }]}
-        />
-      </div>
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Metric
-          icon={<Users />}
-          label="成員檔案"
-          value={summary.members}
-          href="/workspace/members"
-        />
-        <Metric
-          icon={<FileText />}
-          label="內容草稿"
-          value={summary.drafts}
-          href="/workspace/content?kind=blog"
-        />
-        <Metric icon={<Activity />} label="近 30 天瀏覽" value={totalViews} />
-        <Metric icon={<ChartColumn />} label="近 7 天瀏覽" value={recent} />
-      </div>
+    <Page width="narrow">
+      <PageHeader title="系統" description="成員、操作紀錄與網站瀏覽。" />
+      <DrillList
+        label="系統管理"
+        rows={[
+          { item: navItem("members"), summary: `${summary.members} 位成員` },
+          {
+            item: navItem("activity"),
+            summary: latest
+              ? `最近：${actionLabels[latest.action] ?? latest.action}${latest.target ? `「${latest.target}」` : ""} · ${formatTaipei(latest.createdAt, "short")}`
+              : "尚無操作紀錄",
+          },
+        ]}
+      />
 
       <section
-        aria-labelledby="system-trend"
-        className="mb-6 rounded-2xl border border-border bg-card p-5 shadow-soft"
+        aria-labelledby="system-traffic"
+        className="mt-7 rounded-2xl border border-border bg-card p-5 shadow-soft"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="system-trend" className="text-[15px] font-semibold">
-            每日瀏覽
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="system-traffic" className="text-[15px] font-semibold">
+            網站瀏覽
           </h2>
-          <p className="text-xs text-muted-foreground">
-            近 30 天 · 不記錄訪客身分，也不代表不重複訪客人數
+          <p className="text-sm tabular-nums">
+            <span className="text-2xl font-semibold">{totalViews.toLocaleString("zh-TW")}</span>
+            <span className="ml-1.5 text-muted-foreground">次 · 近 30 天</span>
           </p>
         </div>
         <TrendChart days={trend} />
-      </section>
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <section
-          aria-labelledby="system-sections"
-          className="rounded-2xl border border-border bg-card p-5 shadow-soft"
-        >
-          <h2 id="system-sections" className="text-[15px] font-semibold">
-            熱門區塊
-          </h2>
-          <p className="mt-0.5 mb-4 text-xs text-muted-foreground">
-            依頁面類別彙整的近 30 天瀏覽。
-          </p>
-          {views.sections.length ? (
-            <ul className="grid gap-3.5">
-              {views.sections.map((view, index) => (
+        {topSections.length ? (
+          <>
+            <h3 className="mt-6 mb-3 text-[13px] font-medium text-muted-foreground">熱門區塊</h3>
+            <ul className="grid gap-3">
+              {topSections.map((view, index) => (
                 <li key={view.section} className="grid gap-1.5">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="w-4 text-xs text-muted-foreground tabular-nums">
-                        {index + 1}
-                      </span>
-                      <span className="truncate">{sectionNames[view.section] ?? view.section}</span>
-                    </span>
+                    <span className="truncate">{sectionNames[view.section] ?? view.section}</span>
                     <span className="font-medium tabular-nums">
                       {view.views.toLocaleString("zh-TW")}
                     </span>
                   </div>
-                  <div className="ml-6 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
                     <div
                       className="h-full origin-left rounded-full bg-primary/75 motion-safe:animate-[grow_0.7s_cubic-bezier(0.22,1,0.36,1)_both]"
                       style={{
@@ -115,35 +92,18 @@ export function SystemPage({
                 </li>
               ))}
             </ul>
-          ) : (
-            <EmptyState
-              icon={<ChartColumn />}
-              title="尚無瀏覽紀錄"
-              className="border-0 bg-transparent py-6"
-            />
-          )}
-        </section>
-        <section
-          aria-labelledby="system-activity"
-          className="rounded-2xl border border-border bg-card p-5 shadow-soft"
-        >
-          <h2 id="system-activity" className="text-[15px] font-semibold">
-            近期操作
-          </h2>
-          <p className="mt-0.5 mb-2 text-xs text-muted-foreground">
-            最近 20 筆內容與成員管理紀錄。
-          </p>
-          {summary.history.length ? (
-            <ActivityList events={summary.history} />
-          ) : (
-            <EmptyState
-              icon={<History />}
-              title="尚無操作紀錄"
-              className="border-0 bg-transparent py-6"
-            />
-          )}
-        </section>
-      </div>
+          </>
+        ) : (
+          <EmptyState
+            icon={<ChartColumn />}
+            title="尚無瀏覽紀錄"
+            className="border-0 bg-transparent py-6"
+          />
+        )}
+        <p className="mt-5 text-xs text-muted-foreground">
+          不記錄訪客身分，數字也不代表不重複訪客人數。
+        </p>
+      </section>
     </Page>
   );
 }
@@ -199,43 +159,5 @@ export function TrendChart({ days }: { days: { day: string; views: number }[] })
         <span>今天</span>
       </figcaption>
     </figure>
-  );
-}
-
-export function Metric({
-  icon,
-  label,
-  value,
-  href,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: number;
-  href?: string;
-}) {
-  const body = (
-    <>
-      <span className="grid size-9 place-items-center rounded-full bg-accent text-accent-foreground [&_svg]:size-4">
-        {icon}
-      </span>
-      <span className="mt-3 block text-2xl leading-none font-semibold tracking-tight tabular-nums sm:mt-4 sm:text-[28px]">
-        {value.toLocaleString("zh-TW")}
-      </span>
-      <span className="mt-1.5 block text-xs text-muted-foreground">{label}</span>
-    </>
-  );
-  const card = "group block rounded-2xl border border-border bg-card p-3.5 shadow-soft sm:p-5";
-  return href ? (
-    <a
-      href={href}
-      className={cn(
-        card,
-        "transition-[border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-float",
-      )}
-    >
-      {body}
-    </a>
-  ) : (
-    <div className={card}>{body}</div>
   );
 }

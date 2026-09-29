@@ -29,6 +29,7 @@ import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
 import { Route as BookingIcsBookingIdRouteImport } from './routes/booking-ics/$bookingId'
 import { Route as WorkspaceIndexRouteImport } from './routes/workspace/index'
+import { Route as WorkspaceActivityRouteImport } from './routes/workspace/activity'
 import { Route as WorkspaceCalendarRouteImport } from './routes/workspace/calendar'
 import { Route as WorkspaceContentRouteImport } from './routes/workspace/content'
 import { Route as WorkspaceMembersRouteImport } from './routes/workspace/members'
@@ -147,6 +148,11 @@ const WorkspaceIndexRoute = WorkspaceIndexRouteImport.update({
   path: '/',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
+const WorkspaceActivityRoute = WorkspaceActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
 const WorkspaceCalendarRoute = WorkspaceCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
@@ -252,6 +258,7 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/booking-ics/$bookingId': typeof BookingIcsBookingIdRoute
+  '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
   '/workspace/content': typeof WorkspaceContentRoute
   '/workspace/members': typeof WorkspaceMembersRoute
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/booking-ics/$bookingId': typeof BookingIcsBookingIdRoute
+  '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
   '/workspace/content': typeof WorkspaceContentRoute
   '/workspace/members': typeof WorkspaceMembersRoute
@@ -326,6 +334,7 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/booking-ics/$bookingId': typeof BookingIcsBookingIdRoute
+  '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
   '/workspace/content': typeof WorkspaceContentRoute
   '/workspace/members': typeof WorkspaceMembersRoute
@@ -367,6 +376,7 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/logout'
     | '/booking-ics/$bookingId'
+    | '/workspace/activity'
     | '/workspace/calendar'
     | '/workspace/content'
     | '/workspace/members'
@@ -401,6 +411,7 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/logout'
     | '/booking-ics/$bookingId'
+    | '/workspace/activity'
     | '/workspace/calendar'
     | '/workspace/content'
     | '/workspace/members'
@@ -440,6 +451,7 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/logout'
     | '/booking-ics/$bookingId'
+    | '/workspace/activity'
     | '/workspace/calendar'
     | '/workspace/content'
     | '/workspace/members'
@@ -616,6 +628,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/workspace/'
       preLoaderRoute: typeof WorkspaceIndexRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/workspace/activity': {
+      id: '/workspace/activity'
+      path: '/activity'
+      fullPath: '/workspace/activity'
+      preLoaderRoute: typeof WorkspaceActivityRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
     '/workspace/calendar': {
@@ -814,6 +833,7 @@ const LangRouteRouteWithChildren = LangRouteRoute._addFileChildren(
 )
 
 interface WorkspaceRouteRouteChildren {
+  WorkspaceActivityRoute: typeof WorkspaceActivityRoute
   WorkspaceCalendarRoute: typeof WorkspaceCalendarRoute
   WorkspaceContentRoute: typeof WorkspaceContentRoute
   WorkspaceMembersRoute: typeof WorkspaceMembersRoute
@@ -825,6 +845,7 @@ interface WorkspaceRouteRouteChildren {
 }
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
+  WorkspaceActivityRoute: WorkspaceActivityRoute,
   WorkspaceCalendarRoute: WorkspaceCalendarRoute,
   WorkspaceContentRoute: WorkspaceContentRoute,
   WorkspaceMembersRoute: WorkspaceMembersRoute,

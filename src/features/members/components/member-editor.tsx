@@ -2,6 +2,8 @@ import {
   AtSign,
   BookOpenText,
   Camera,
+  Eye,
+  EyeOff,
   FileText,
   History,
   IdCard,
@@ -29,7 +31,6 @@ import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 import { AccountBinding } from "./account-binding";
 
@@ -40,6 +41,58 @@ export const historyNames: Record<string, string> = {
   link: "綁定帳號",
   unlink: "解除綁定",
 };
+
+const visibilityOptions = [
+  {
+    value: true,
+    title: "公開",
+    points: ["出現在成員名錄", "有公開個人頁，可被預約", "文章與論文的作者名稱連到個人頁"],
+  },
+  {
+    value: false,
+    title: "不公開",
+    points: ["不出現在名錄，沒有公開個人頁", "不能被預約", "文章與論文仍保留作者名稱，不連結"],
+  },
+];
+
+/** Public or not, as two plain choices with what each means on the site. */
+function VisibilityChoice({
+  listed,
+  onChange,
+  disabled,
+}: {
+  listed: boolean;
+  onChange: (listed: boolean) => void;
+  disabled: boolean;
+}) {
+  return (
+    <fieldset className="grid gap-2.5 sm:grid-cols-2" disabled={disabled}>
+      <legend className="sr-only">公開顯示</legend>
+      {visibilityOptions.map((option) => (
+        <label
+          key={option.title}
+          className="relative flex cursor-pointer flex-col gap-2 rounded-2xl border border-border bg-card p-4 transition-colors has-checked:border-primary/40 has-checked:bg-accent/60 has-focus-visible:ring-2 has-focus-visible:ring-ring/40"
+        >
+          <span className="flex items-center gap-2.5">
+            <input
+              type="radio"
+              name="member-visibility"
+              checked={listed === option.value}
+              onChange={() => onChange(option.value)}
+              className="size-4 accent-primary"
+            />
+            <span className="font-medium">{option.title}</span>
+          </span>
+          <ul className="grid gap-1 pl-6.5 text-[13px] text-muted-foreground">
+            {option.points.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 export function MemberEditor({ admin }: { admin: MemberAdmin }) {
   const { item, mode, fields, busy, dirty, error, actions, account } = admin;
@@ -52,7 +105,7 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
       group: "個人資料",
       label: "基本資料",
       icon: IdCard,
-      description: "姓名、職稱與是否顯示在公開名錄。",
+      description: "姓名與職稱。",
       content: (
         <div className="grid gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
@@ -80,23 +133,6 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
               />
             </div>
           </div>
-          <label
-            htmlFor="member-listed"
-            className="flex min-h-14 items-center justify-between gap-4 rounded-2xl border border-border bg-card px-4 py-3"
-          >
-            <span>
-              <span className="block text-sm font-medium">顯示在公開成員名錄</span>
-              <span className="block text-xs text-muted-foreground">
-                隱藏名錄不會刪除既有論文的作者署名。
-              </span>
-            </span>
-            <Switch
-              id="member-listed"
-              checked={fields.isListed}
-              onCheckedChange={fields.setIsListed}
-              disabled={busy}
-            />
-          </label>
         </div>
       ),
     },
@@ -120,6 +156,17 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
           },
         ]
       : []),
+    {
+      id: "visibility",
+      group: "公開設定",
+      label: "公開顯示",
+      icon: fields.isListed ? Eye : EyeOff,
+      meta: fields.isListed ? "公開中" : "不公開",
+      description: "是否出現在公開網站。",
+      content: (
+        <VisibilityChoice listed={fields.isListed} onChange={fields.setIsListed} disabled={busy} />
+      ),
+    },
     {
       id: "bio",
       group: "內容",
