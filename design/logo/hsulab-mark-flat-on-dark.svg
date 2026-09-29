@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 282 278" role="img" aria-label="HsuLab">
-  <!-- HsuLab mark, flat: for favicons and small sizes where texture would turn to mush. -->
-  <path fill="#f2f2eb" d="M40 0H82Q88 0 88 6V107H158A22 22 0 0 1 180 129V174H88V274Q88 278 84 278H40A40 40 0 0 1 0 238V40A40 40 0 0 1 40 0Z" />
-  <path fill="#f2f2eb" d="M181 173H272A10 10 0 0 1 282 183V234A44 44 0 0 1 238 278H185Q181 278 181 274Z" />
-  <rect x="194" y="0" width="88" height="88" rx="8" fill="#d1fa55" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 276" role="img" aria-label="HsuLab">
+  <!-- HsuLab mark, flat and tightly framed: for favicons and small sizes. 3×3 grid, cell 92. -->
+  <path fill="#e6e9e3" d="M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" />
+  <path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
 </svg>

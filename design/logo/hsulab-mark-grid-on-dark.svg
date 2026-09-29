@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-46 -46 368 368" role="img" aria-labelledby="title">
+  <title id="title">HsuLab</title>
+  <!--
+    HsuLab mark on a 3×3 grid (cell 92). Heights, top view:
+      2 0 0      left column: the stem (height 2)
+      2 1 0      centre: the connector (height 1)
+      2 0 1      bottom right: the block (height 1); top right: the lime accent
+    Exactly the last frame of the 3D build-up seen from straight above, after the
+    flattening sweep, for dark backgrounds: one pale shape (#e6e9e3) and the lime square. Only the halo is
+    extra; it breathes in after the switch.
+  -->
+  <defs>
+    <filter id="halo" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+  </defs>
+  <style>
+    .halo { opacity: 0; animation: halo-in 1.4s ease-out 0.3s forwards, breathe 4.8s ease-in-out 1.7s infinite; }
+    @keyframes halo-in { to { opacity: 0.5; } }
+    @keyframes breathe { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.28; } }
+    @media (prefers-reduced-motion: reduce) { .halo { animation: none; opacity: 0.5; } }
+  </style>
+
+  <rect class="halo" x="188" y="4" width="84" height="84" rx="8" fill="#c6f53f" filter="url(#halo)" />
+  <!-- Stem and connector as one outline, then the block. -->
+  <path fill="#e6e9e3" d="M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" />
+  <path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
+</svg>

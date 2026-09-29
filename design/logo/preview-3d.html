@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HsuLab mark · 3D build-up</title>
+    <style>
+      :root { --paper: #f4f4ef; --ink: #171915; --muted: #6f7568; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        display: grid;
+        place-items: center;
+        gap: 18px;
+        padding: 32px 16px;
+        background: var(--paper);
+        color: var(--ink);
+        font: 500 14px/1.6 "Noto Sans TC", system-ui, sans-serif;
+      }
+      .stage { position: relative; width: min(92vw, 560px); aspect-ratio: 1; }
+      .stage canvas,
+      .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .stage img { opacity: 0; }
+      .controls { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+      button {
+        border: 1px solid #d9d9d0;
+        border-radius: 999px;
+        padding: 7px 16px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+        cursor: pointer;
+      }
+      .note { max-width: 56ch; margin: 0; color: var(--muted); text-align: center; }
+    </style>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+          "gsap": "https://cdn.jsdelivr.net/npm/gsap@3.15.0/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div class="stage">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <img id="flat" src="hsulab-mark-grid.svg" alt="HsuLab" />
+    </div>
+    <div class="controls">
+      <button type="button" id="replay">重播</button>
+    </div>
+    <p class="note">
+      3×3 方格，高度 2 / 1 / 1 的方正金屬體升起、打光，鏡頭轉到正上方並壓平透視，最後淡入同位置的向量標誌。
+    </p>
+
+    <script type="module">
+      import * as THREE from "three";
+      import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+      import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+      import { gsap } from "gsap";
+
+      // Height map on the 3×3 grid (rows top to bottom):
+      //   2 0 0
+      //   2 1 0
+      //   2 0 1
+      // Each piece is the logo's own outline (cell = 92 units, rounded corners as designed)
+      // pushed straight up to its height: flat tops, flat sides, no bevel, so pieces that
+      // meet read as one solid. The top-right cell is the lime accent at ground level.
+      const CELL = 92;
+      const pieces = [
+        { d: "M40 0H86Q92 0 92 6V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0Z", height: 2 },
+        { d: "M92 92H158A26 26 0 0 1 184 118V184H92Z", height: 1 },
+        { d: "M184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z", height: 1 },
+      ];
+      const accent = { d: "M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z", height: 0.04 };
+
+      const canvas = document.getElementById("scene");
+      const flat = document.getElementById("flat");
+      const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+
+      const scene = new THREE.Scene();
+      // Only a faint room reflection: enough to read as metal, not enough to add detail.
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.08).texture;
+      scene.environmentIntensity = 0.35;
+
+      const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+
+      // Satin graphite: each flat face is one clean tone.
+      const metal = new THREE.MeshStandardMaterial({
+        color: 0x59615b,
+        metalness: 0.6,
+        roughness: 0.42,
+      });
+
+      // The flattening shader: a diagonal sweep (top-left → bottom-right) turns the lit metal
+      // into the logo's flat graphite, with a thin bright line at its front. The mix happens
+      // after tone mapping and colour conversion, so where the sweep has passed the pixel is
+      // exactly the SVG's #3c4440 and the switch to the vector logo cannot be seen.
+      const flattening = { sweep: { value: -0.3 } };
+      metal.onBeforeCompile = (shader) => {
+        shader.uniforms.uSweep = flattening.sweep;
+        shader.uniforms.uFlatColor = { value: new THREE.Vector3(0x3c / 255, 0x44 / 255, 0x40 / 255) };
+        shader.vertexShader = shader.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vGridPos;")
+          .replace(
+            "#include <project_vertex>",
+            "#include <project_vertex>\nvGridPos = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            "#include <common>\nvarying vec3 vGridPos;\nuniform float uSweep;\nuniform vec3 uFlatColor;",
+          )
+          .replace(
+            "#include <colorspace_fragment>",
+            `#include <colorspace_fragment>
+            float along = (vGridPos.x + vGridPos.z + 3.0) / 6.0; // 0 top-left … 1 bottom-right
+            float done = smoothstep(along - 0.12, along + 0.02, uSweep);
+            float front = (1.0 - smoothstep(0.0, 0.05, abs(along - uSweep))) * step(uSweep, 1.1);
+            gl_FragColor.rgb = mix(gl_FragColor.rgb, uFlatColor, done) + front * 0.22;`,
+          );
+      };
+
+      // Outline (SVG units, y down) → solid of the given height; x/z centred on the grid.
+      function solid(d, height) {
+        const shapes = SVGLoader.createShapes(
+          new SVGLoader().parse(`<svg xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`).paths[0],
+        );
+        const geometry = new THREE.ExtrudeGeometry(shapes, {
+          depth: height * CELL,
+          bevelEnabled: false,
+          curveSegments: 36,
+        });
+        geometry.translate(0, 0, -height * CELL);
+        geometry.rotateX(Math.PI / 2); // extrusion now points up
+        geometry.scale(1 / CELL, 1 / CELL, 1 / CELL);
+        geometry.translate(-1.5, 0, -1.5);
+        return geometry;
+      }
+
+      const meshes = pieces.map(({ d, height }) => {
+        const mesh = new THREE.Mesh(solid(d, height), metal);
+        scene.add(mesh);
+        return mesh;
+      });
+
+      // The accent scales from its own centre.
+      const accentGeometry = solid(accent.d, accent.height);
+      accentGeometry.computeBoundingBox();
+      const accentCenter = accentGeometry.boundingBox.getCenter(new THREE.Vector3()).setY(0);
+      accentGeometry.translate(-accentCenter.x, 0, -accentCenter.z);
+      const tileMesh = new THREE.Mesh(
+        accentGeometry,
+        new THREE.MeshBasicMaterial({ color: 0xd1fa55, toneMapped: false }),
+      );
+      tileMesh.position.copy(accentCenter);
+      scene.add(tileMesh);
+
+      // Neutral light only: a sweeping key, a cool fill and light from above give each face
+      // its tone. The lime tile is an accent that arrives last; it does not light the metal.
+      const key = new THREE.DirectionalLight(0xffffff, 2.2);
+      const fill = new THREE.DirectionalLight(0xa9c2ff, 0.9);
+      fill.position.set(5, 2, -3);
+      const top = new THREE.DirectionalLight(0xffffff, 1.2);
+      top.position.set(0, 10, 0);
+      const ambient = new THREE.AmbientLight(0xffffff, 0.35);
+      scene.add(key, fill, top, ambient);
+      // Camera on a sphere around the target; `frame` is how many units fill the view, so a
+      // narrower lens pulls the camera back and flattens the perspective.
+      const start = { azimuth: 0.7, elevation: 0.55, fov: 30, frame: 6.2, target: 0.7, keyX: -4.5 };
+      const view = { ...start };
+      const target = new THREE.Vector3();
+      function place() {
+        const d = view.frame / 2 / Math.tan(THREE.MathUtils.degToRad(view.fov) / 2);
+        target.set(0, view.target, 0);
+        camera.fov = view.fov;
+        camera.position.set(
+          d * Math.cos(view.elevation) * Math.sin(view.azimuth),
+          view.target + d * Math.sin(view.elevation),
+          d * Math.cos(view.elevation) * Math.cos(view.azimuth),
+        );
+        camera.near = Math.max(0.1, d - 6);
+        camera.far = d + 10;
+        camera.lookAt(target);
+        camera.updateProjectionMatrix();
+        key.position.set(view.keyX, 6, 4);
+      }
+
+      function resize() {
+        const { width } = canvas.getBoundingClientRect();
+        renderer.setSize(width, width, false);
+      }
+      resize();
+      addEventListener("resize", resize);
+
+      let timeline;
+      function build() {
+        timeline?.kill();
+        Object.assign(view, start);
+        meshes.forEach((mesh) => mesh.scale.set(1, 0.001, 1));
+        tileMesh.scale.setScalar(0.001);
+        flattening.sweep.value = -0.3;
+        gsap.set(canvas, { opacity: 1 });
+        gsap.set(flat, { opacity: 0 });
+        if (reduced) {
+          gsap.set(canvas, { opacity: 0 });
+          gsap.set(flat, { opacity: 1 });
+          return;
+        }
+        timeline = gsap
+          .timeline()
+          // The solid rises out of the floor: the tall column first, then the two steps.
+          .to(meshes[0].scale, { y: 1, duration: 0.9, ease: "expo.out" }, 0.15)
+          .to(meshes[1].scale, { y: 1, duration: 0.7, ease: "back.out(1.6)" }, 0.5)
+          .to(meshes[2].scale, { y: 1, duration: 0.7, ease: "back.out(1.6)" }, 0.66)
+          // The camera drifts while the key light sweeps across the faces.
+          .to(view, { azimuth: 0.32, keyX: 3.5, duration: 2.3, ease: "sine.inOut" }, 0)
+          // 3D → 2D: swing overhead and narrow the lens until the perspective is gone, while
+          // the flattening sweep crosses the metal.
+          .to(
+            view,
+            {
+              azimuth: 0,
+              elevation: Math.PI / 2 - 0.0004,
+              fov: 4,
+              frame: 4,
+              target: 1.5,
+              duration: 1.35,
+              ease: "power3.inOut",
+            },
+            2.35,
+          )
+          .to(flattening.sweep, { value: 1.3, duration: 1.1, ease: "power1.inOut" }, 2.7)
+          // Now flat in colour, it becomes flat in fact: from straight above the heights
+          // collapse unseen, so every top face lies on one plane and lines up with the SVG.
+          .to(meshes.map((mesh) => mesh.scale), { y: 0.0005, duration: 0.25, ease: "none" }, 3.82)
+          .to(view, { target: 0.02, duration: 0.25, ease: "none" }, 3.82)
+          // The accent: the lime tile arrives last.
+          .to(tileMesh.scale, { x: 1, y: 1, z: 1, duration: 0.5, ease: "back.out(2.4)" }, 3.75)
+          .call(() => (flat.src = `hsulab-mark-grid.svg?t=${Date.now()}`), [], 4.2)
+          // Identical frames, so the switch to the vector logo is invisible.
+          .to(flat, { opacity: 1, duration: 0.3, ease: "none" }, 4.3)
+          .set(canvas, { opacity: 0 }, 4.6);
+      }
+
+      renderer.setAnimationLoop(() => {
+        place();
+        renderer.render(scene, camera);
+      });
+      document.getElementById("replay").addEventListener("click", build);
+      // For inspection: seek(seconds) pauses at that moment of the build-up.
+      // For calibration: the overhead frame just before the fade, as a data URL.
+      window.overhead = () => {
+        timeline.pause(4.29);
+        place();
+        renderer.render(scene, camera);
+        return canvas.toDataURL("image/png");
+      };
+      window.seek = (seconds) => {
+        timeline.pause(seconds);
+        place();
+        renderer.render(scene, camera);
+      };
+      build();
+    </script>
+  </body>
+</html>
