@@ -46,6 +46,11 @@ LIGHT = {
     "sheenFrom": -0.95,
     "sheenTo": -0.2,
     "spec": 0.12,
+    # Walls are matte (3D only; the logo shows just the tops): foot and top-edge colour, and
+    # how bright a wall facing away from the key light stays.
+    "wallLow": [0.42, 0.46, 0.43],
+    "wallHigh": [0.7, 0.74, 0.71],
+    "wallShade": 0.7,
     "shadow": 0.42,
     "penumbra": 0.12,
 }

@@ -112,7 +112,7 @@
       // throws onto the lower step. field.py evaluates the same model for the top faces
       // seen from straight above and writes it into the SVG, so the handoff is invisible.
       /* LIGHT:start */
-      const LIGHT = {"metal": [0.215, 0.235, 0.228], "ambient": 0.14, "sky": 0.3, "key": [-0.6, 1.0, 0.45], "keyStrength": 0.6, "lamp": [-1.0, 3.6, -1.1], "lampRange": 2.6, "lampColor": [0.2, 0.36, 0.1], "depth": 0.45, "envLow": [0.015, 0.03, 0.022], "envHigh": [0.06, 0.075, 0.08], "horizon": [0.07, 0.16, 0.06], "softboxLow": [0.42, 0.68, 0.24], "softboxHigh": [0.44, 0.55, 0.68], "sheenWidth": 0.5, "backOffset": 3.3, "backStrength": 0.8, "sheenFrom": -0.95, "sheenTo": -0.2, "spec": 0.12, "shadow": 0.42, "penumbra": 0.12};
+      const LIGHT = {"metal": [0.215, 0.235, 0.228], "ambient": 0.14, "sky": 0.3, "key": [-0.6, 1.0, 0.45], "keyStrength": 0.6, "lamp": [-1.0, 3.6, -1.1], "lampRange": 2.6, "lampColor": [0.2, 0.36, 0.1], "depth": 0.45, "envLow": [0.015, 0.03, 0.022], "envHigh": [0.06, 0.075, 0.08], "horizon": [0.07, 0.16, 0.06], "softboxLow": [0.42, 0.68, 0.24], "softboxHigh": [0.44, 0.55, 0.68], "sheenWidth": 0.5, "backOffset": 3.3, "backStrength": 0.8, "sheenFrom": -0.95, "sheenTo": -0.2, "spec": 0.12, "wallLow": [0.42, 0.46, 0.43], "wallHigh": [0.7, 0.74, 0.71], "wallShade": 0.7, "shadow": 0.42, "penumbra": 0.12};
       /* LIGHT:end */
       const v3 = (a) => `vec3(${a.map((n) => n.toFixed(4)).join(", ")})`;
       const lighting = {
@@ -167,6 +167,13 @@
             float depth = 1.0 - ${LIGHT.depth.toFixed(4)} * (2.0 - clamp(P.y, 0.0, 2.0)) / 2.0;
             direct *= depth;
             vec3 reflected = (env + spec) * depth;
+            // Walls are matte, not metal: no reflections, just a soft rise from a dark foot to
+            // a lighter top edge, a little brighter on the side facing the key light.
+            float wall = 1.0 - smoothstep(0.3, 0.7, N.y);
+            vec3 matte = mix(${v3(LIGHT.wallLow)}, ${v3(LIGHT.wallHigh)}, clamp(P.y / 2.0, 0.0, 1.0))
+              * (${LIGHT.wallShade.toFixed(4)} + (1.0 - ${LIGHT.wallShade.toFixed(4)}) * diffuse);
+            direct = mix(direct, matte, wall);
+            reflected *= 1.0 - wall;
             // Shadow of the stem (x −1.5…−0.5, z −1.5…1.5, up to uStemTop): follow the ray
             // towards the key light up to the stem's top and see whether it lands on it.
             float rise = uStemTop - P.y;
