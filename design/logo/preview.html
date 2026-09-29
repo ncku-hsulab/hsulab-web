@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HsuLab mark · proposal</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=IBM+Plex+Mono:wght@500&family=Noto+Sans+TC:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --paper: #f4f4ef;
+        --ink: #171915;
+        --muted: #6f7568;
+        --night: #0b0d0b;
+        --lime: #d1fa55;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 500 15px/1.6 "Noto Sans TC", system-ui, sans-serif;
+      }
+      header, section { padding: 48px clamp(16px, 5vw, 72px); }
+      h1 { margin: 0; font-size: 28px; }
+      .eyebrow {
+        margin: 0 0 8px;
+        color: var(--muted);
+        font: 500 12px "IBM Plex Mono", monospace;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+      .note { max-width: 62ch; margin: 10px 0 0; color: var(--muted); }
+      .stage {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 16px;
+      }
+      .panel {
+        position: relative;
+        display: grid;
+        place-items: center;
+        min-height: 420px;
+        border-radius: 24px;
+        background: #fbfbf7;
+        border: 1px solid #e3e3db;
+      }
+      .panel.dark { background: var(--night); border-color: #1f241e; }
+      .panel img { width: min(62%, 300px); height: auto; }
+      .replay {
+        position: absolute;
+        right: 14px;
+        bottom: 14px;
+        border: 1px solid #d9d9d0;
+        border-radius: 999px;
+        padding: 6px 14px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .dark .replay { background: #1a1e19; color: #eef1e8; border-color: #2c3329; }
+      .label {
+        position: absolute;
+        left: 16px;
+        top: 14px;
+        color: var(--muted);
+        font: 500 11px "IBM Plex Mono", monospace;
+        letter-spacing: 0.1em;
+      }
+      .dark .label { color: #8a9285; }
+      .sizes {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: 28px;
+        padding: 28px;
+        border-radius: 20px;
+        background: #fbfbf7;
+        border: 1px solid #e3e3db;
+      }
+      .sizes.dark { background: var(--night); border-color: #1f241e; }
+      .sizes figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
+      .sizes figcaption { color: var(--muted); font: 500 11px "IBM Plex Mono", monospace; }
+      .row { display: grid; gap: 16px; }
+      .lockup {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding: 36px;
+        border-radius: 20px;
+        background: #fbfbf7;
+        border: 1px solid #e3e3db;
+      }
+      .lockup.dark { background: var(--night); border-color: #1f241e; color: #f2f2eb; }
+      .lockup img { width: 76px; height: auto; }
+      .wordmark {
+        margin: 0;
+        font: 800 64px/0.85 "Barlow Condensed", Impact, sans-serif;
+        letter-spacing: -0.02em;
+      }
+      .wordmark span { color: #7f9a3c; }
+      .dark .wordmark span { color: var(--lime); }
+      .affiliation {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font: 500 12px "IBM Plex Mono", monospace;
+        letter-spacing: 0.12em;
+      }
+      .dark .affiliation { color: #9aa394; }
+      @media (max-width: 560px) {
+        .panel { min-height: 320px; }
+        .lockup { flex-direction: column; align-items: flex-start; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <p class="eyebrow">HsuLab mark · proposal</p>
+      <h1>新 logo 與進場動畫</h1>
+      <p class="note">
+        形狀取自參考 07，紋理混合 08 的暗綠漸層與 05 的冷色霧光。動畫順序：主幹升起、橫連伸出、方塊落下、萊姆方塊亮起；之後紋理緩慢漂移。系統開啟「減少動態效果」時直接顯示靜態圖。
+      </p>
+    </header>
+
+    <section>
+      <p class="eyebrow">Animation</p>
+      <div class="stage">
+        <div class="panel">
+          <span class="label">LIGHT</span>
+          <img src="hsulab-mark.svg" alt="HsuLab mark" data-src="hsulab-mark.svg" />
+          <button class="replay" type="button">重播</button>
+        </div>
+        <div class="panel dark">
+          <span class="label">DARK</span>
+          <img src="hsulab-mark-on-dark.svg" alt="HsuLab mark on dark" data-src="hsulab-mark-on-dark.svg" />
+          <button class="replay" type="button">重播</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="row">
+      <p class="eyebrow">Small sizes · flat below 48 px, textured above</p>
+      <div class="sizes">
+        <figure><img src="hsulab-mark-flat.svg" width="16" alt="" /><figcaption>16</figcaption></figure>
+        <figure><img src="hsulab-mark-flat.svg" width="24" alt="" /><figcaption>24</figcaption></figure>
+        <figure><img src="hsulab-mark-flat.svg" width="32" alt="" /><figcaption>32</figcaption></figure>
+        <figure><img src="hsulab-mark-flat.svg" width="48" alt="" /><figcaption>48</figcaption></figure>
+        <figure><img src="hsulab-mark.svg" width="72" alt="" /><figcaption>72</figcaption></figure>
+        <figure><img src="hsulab-mark.svg" width="120" alt="" /><figcaption>120</figcaption></figure>
+      </div>
+      <div class="sizes dark">
+        <figure><img src="hsulab-mark-flat-on-dark.svg" width="16" alt="" /><figcaption>16</figcaption></figure>
+        <figure><img src="hsulab-mark-flat-on-dark.svg" width="24" alt="" /><figcaption>24</figcaption></figure>
+        <figure><img src="hsulab-mark-flat-on-dark.svg" width="32" alt="" /><figcaption>32</figcaption></figure>
+        <figure><img src="hsulab-mark-flat-on-dark.svg" width="48" alt="" /><figcaption>48</figcaption></figure>
+        <figure><img src="hsulab-mark-on-dark.svg" width="72" alt="" /><figcaption>72</figcaption></figure>
+        <figure><img src="hsulab-mark-on-dark.svg" width="120" alt="" /><figcaption>120</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="row">
+      <p class="eyebrow">Lockup with the wordmark</p>
+      <div class="lockup">
+        <img src="hsulab-mark.svg" alt="" />
+        <div>
+          <p class="wordmark">HSU<span>LAB.</span></p>
+          <p class="affiliation">國立成功大學 / 敏求智慧運算學院</p>
+        </div>
+      </div>
+      <div class="lockup dark">
+        <img src="hsulab-mark-on-dark.svg" alt="" />
+        <div>
+          <p class="wordmark">HSU<span>LAB.</span></p>
+          <p class="affiliation">國立成功大學 / 敏求智慧運算學院</p>
+        </div>
+      </div>
+    </section>
+
+    <script>
+      // Reloading the image restarts the SVG's own animation.
+      for (const button of document.querySelectorAll(".replay")) {
+        button.addEventListener("click", () => {
+          const image = button.parentElement.querySelector("img");
+          image.src = `${image.dataset.src}?replay=${Date.now()}`;
+        });
+      }
+    </script>
+  </body>
+</html>

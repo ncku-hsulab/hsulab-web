@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -24 330 326" role="img" aria-labelledby="title">
+  <title id="title">HsuLab</title>
+  <!--
+    HsuLab mark (proposal). Geometry after reference 07; texture after 08 / 05.
+    Stem 88×278 with a 92×67 connector (one outline), block 101×105 with a large rounded
+    corner, lime spark 88×88. Fills are in user space, so light and grain stay put while
+    the parts animate in.
+  -->
+  <defs>
+    <!-- Stem: near-black at the top, easing through moss into pale sage (08). -->
+    <linearGradient id="stem-fill" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="278">
+      <stop offset="0" stop-color="#121816" />
+      <stop offset="0.42" stop-color="#18231e" />
+      <stop offset="0.72" stop-color="#46604f" />
+      <stop offset="1" stop-color="#c3d3c7" />
+    </linearGradient>
+    <linearGradient id="dark-fill" gradientUnits="userSpaceOnUse" x1="0" y1="100" x2="0" y2="278">
+      <stop offset="0" stop-color="#141a18" />
+      <stop offset="1" stop-color="#19211d" />
+    </linearGradient>
+
+    <filter id="soft" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="22" />
+    </filter>
+    <filter id="soft-small" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+    <filter id="halo" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="12" />
+    </filter>
+    <!-- Fine grain over the dark parts, like printed stock. -->
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="7" result="noise" />
+      <feColorMatrix in="noise" type="matrix" result="speckle"
+        values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.09 0" />
+      <feComposite in="speckle" in2="SourceAlpha" operator="in" />
+    </filter>
+
+    <!-- Stem and connector are one outline, so they share one fill with no seam. -->
+    <path id="stem-shape" d="M40 0H82Q88 0 88 6V107H158A22 22 0 0 1 180 129V174H88V274Q88 278 84 278H40A40 40 0 0 1 0 238V40A40 40 0 0 1 40 0Z" />
+    <path id="block-shape" d="M181 173H272A10 10 0 0 1 282 183V234A44 44 0 0 1 238 278H185Q181 278 181 274Z" />
+    <clipPath id="stem-clip"><use href="#stem-shape" /></clipPath>
+    <clipPath id="block-clip"><use href="#block-shape" /></clipPath>
+    <!-- The build-up reveals that one outline in two moves: the stem rises, the connector
+         extends. Only these mask rectangles animate. -->
+    <mask id="build" maskUnits="userSpaceOnUse" x="-24" y="-24" width="330" height="326">
+      <rect class="reveal-stem" x="-4" y="-4" width="92" height="286" fill="#fff" />
+      <rect class="reveal-connector" x="86" y="100" width="100" height="80" fill="#fff" />
+    </mask>
+
+    <!-- Shared light inside the dark parts: a cool haze low on the stem (05) and a green
+         glow where the connector meets it (08). -->
+    <g id="stem-light">
+      <ellipse class="drift-a" cx="30" cy="268" rx="70" ry="60" fill="#b6c8e6" opacity="0.42" filter="url(#soft)" />
+      <ellipse class="drift-b" cx="110" cy="150" rx="46" ry="34" fill="#7fb24a" opacity="0.75" filter="url(#soft-small)" />
+    </g>
+    <g id="block-light">
+      <ellipse class="drift-a" cx="196" cy="276" rx="44" ry="34" fill="#8fc64a" opacity="0.9" filter="url(#soft-small)" />
+      <ellipse class="drift-b" cx="290" cy="196" rx="52" ry="60" fill="#9cc2e8" opacity="0.8" filter="url(#soft)" />
+    </g>
+  </defs>
+
+  <style>
+    .part,
+    .reveal-stem,
+    .reveal-connector {
+      transform-box: fill-box;
+    }
+    .reveal-stem { transform-origin: 50% 100%; animation: grow-up 0.62s cubic-bezier(0.7, 0, 0.2, 1) 0.1s both; }
+    .reveal-connector { transform-origin: 0% 50%; animation: grow-right 0.46s cubic-bezier(0.6, 0, 0.2, 1) 0.58s both; }
+    .block { animation: drop-in 0.56s cubic-bezier(0.2, 0.9, 0.25, 1.15) 0.86s both; }
+    .spark { transform-origin: 50% 50%; animation: spark-in 0.6s cubic-bezier(0.3, 1.6, 0.4, 1) 1.2s both; }
+    .spark-halo { animation: halo-in 1.2s ease-out 1.3s both, breathe 4.8s ease-in-out 2.6s infinite; }
+    .drift-a { animation: drift-a 11s ease-in-out 1.6s infinite alternate; }
+    .drift-b { animation: drift-b 13s ease-in-out 1.6s infinite alternate; }
+
+    @keyframes grow-up { from { transform: scaleY(0); } }
+    @keyframes grow-right { from { transform: scaleX(0); } }
+    @keyframes drop-in { from { transform: translate(10px, -34px); opacity: 0; } }
+    @keyframes spark-in { from { transform: scale(0.2) rotate(-12deg); opacity: 0; } }
+    @keyframes halo-in { from { opacity: 0; } to { opacity: 0.6; } }
+    @keyframes breathe { 0%, 100% { opacity: 0.6; } 50% { opacity: 0.32; } }
+    @keyframes drift-a { to { transform: translate(14px, -10px); } }
+    @keyframes drift-b { to { transform: translate(-12px, 12px); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      * { animation: none !important; }
+      .spark-halo { opacity: 0.6; }
+    }
+  </style>
+
+  <!-- Lime spark with its halo (07 glow). -->
+  <rect class="spark-halo" x="194" y="0" width="88" height="88" rx="8" fill="#c6f53f" opacity="0.6" filter="url(#halo)" />
+
+  <g mask="url(#build)">
+    <use href="#stem-shape" fill="url(#stem-fill)" />
+    <g clip-path="url(#stem-clip)"><use href="#stem-light" /></g>
+    <use href="#stem-shape" filter="url(#grain)" />
+  </g>
+
+  <g class="part block">
+    <use href="#block-shape" fill="url(#dark-fill)" />
+    <g clip-path="url(#block-clip)"><use href="#block-light" /></g>
+    <use href="#block-shape" filter="url(#grain)" />
+  </g>
+
+  <rect class="part spark" x="194" y="0" width="88" height="88" rx="8" fill="#d1fa55" />
+</svg>

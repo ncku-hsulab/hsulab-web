@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 282 278" role="img" aria-label="HsuLab">
+  <!-- HsuLab mark, flat: for favicons and small sizes where texture would turn to mush. -->
+  <path fill="#171915" d="M40 0H82Q88 0 88 6V107H158A22 22 0 0 1 180 129V174H88V274Q88 278 84 278H40A40 40 0 0 1 0 238V40A40 40 0 0 1 40 0Z" />
+  <path fill="#171915" d="M181 173H272A10 10 0 0 1 282 183V234A44 44 0 0 1 238 278H185Q181 278 181 274Z" />
+  <rect x="194" y="0" width="88" height="88" rx="8" fill="#d1fa55" />
+</svg>
