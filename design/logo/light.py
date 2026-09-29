@@ -46,12 +46,15 @@ LIGHT = {
     "sheenFrom": -0.95,
     "sheenTo": -0.2,
     "spec": 0.12,
-    # Walls are matte (3D only; the logo shows just the tops): foot and top-edge colour, and
-    # how bright a wall facing away from their light stays.
-    "wallLow": [0.45, 0.52, 0.46],
-    "wallHigh": [0.74, 0.8, 0.73],
-    "wallLight": [-0.45, 0.0, 1.0],  # the walls' own light, from the front left
-    "wallShade": 0.62,
+    # Walls are dark smoked glass (3D only; the logo shows just the tops).
+    "glassBase": [0.015, 0.02, 0.02],
+    "glassDeep": [0.02, 0.07, 0.05],
+    "glassGreen": [0.36, 0.62, 0.22],
+    "glassCool": [0.5, 0.64, 0.78],
+    "glassFlow": [0.8, 0.0, -0.6],  # the direction the inner gradient slides with the view
+    "glassReflect": [0.62, 0.68, 0.74],
+    "rim": [0.78, 0.92, 0.7],
+    "pour": [0.72, 0.96, 0.4],  # the glowing front that reveals the glass
     "shadow": 0.36,
     "penumbra": 0.12,
 }
