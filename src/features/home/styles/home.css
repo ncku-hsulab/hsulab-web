@@ -384,41 +384,41 @@ a {
   gap: 20px;
   opacity: 0.64;
 }
-.manifesto {
+.home-about {
   background: #ecebe5;
   color: #161714;
   overflow: hidden;
 }
-.manifesto__layout {
+.home-about__layout {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
 }
-.manifesto__content {
+.home-about__content {
   width: min(1120px, 100%);
   margin: 0 auto;
   /* Headline sizes follow the column, so the longest line (English) always fits. */
   container-type: inline-size;
 }
-.manifesto h2 {
+.home-about h2 {
   margin: 0 0 50px;
   font:
     800 min(170px, 11.4cqi)/1.13 "Noto Sans TC",
     sans-serif;
   letter-spacing: -0.085em;
 }
-.manifesto h2:lang(zh-Hant) {
+.home-about h2:lang(zh-Hant) {
   font-size: min(170px, 17cqi);
 }
-.manifesto h2 span {
+.home-about h2 span {
   display: block;
   white-space: nowrap;
 }
-.manifesto h2 span:last-child {
+.home-about h2 span:last-child {
   color: #869e79;
 }
-.manifesto__content p {
+.home-about__content p {
   max-width: 650px;
   margin: 0 0 0 auto;
   font:
@@ -435,18 +435,18 @@ a {
   margin-left: 25px;
   color: #65894f;
 }
-.explore {
+.home-research {
   background: #c7d1bd;
   color: #11130f;
 }
-.explore__layout {
+.home-research__layout {
   flex: 1;
   display: grid;
   grid-template-columns: 0.92fr 1.08fr;
   gap: 5vw;
   align-items: center;
 }
-.explore h2 {
+.home-research h2 {
   margin: 0;
   font:
     800 clamp(75px, 9vw, 150px)/1 "Noto Sans TC",
@@ -724,12 +724,12 @@ a {
     font-size: clamp(90px, 15vw, 150px);
   }
 
-  .explore__layout {
+  .home-research__layout {
     grid-template-columns: 1fr;
     gap: 35px;
     padding: 70px 0;
   }
-  .explore h2 {
+  .home-research h2 {
     font-size: clamp(65px, 11vw, 105px);
   }
 }
@@ -781,19 +781,19 @@ a {
   .full-section {
     padding: 105px 6% 42px;
   }
-  .manifesto__layout {
+  .home-about__layout {
     justify-content: start;
   }
-  .manifesto h2 {
+  .home-about h2 {
     margin-bottom: 34px;
   }
-  .manifesto__content p {
+  .home-about__content p {
     font-size: 16px;
   }
-  .explore__layout {
+  .home-research__layout {
     padding: 50px 0;
   }
-  .explore h2 {
+  .home-research h2 {
     font-size: 70px;
   }
   .accordion button {

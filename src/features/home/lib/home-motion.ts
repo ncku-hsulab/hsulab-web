@@ -47,7 +47,17 @@ export function mountHomeExperience(root: HTMLElement): () => void {
           if (!link || !target || event.defaultPrevented || event.button !== 0) return;
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
-          const land = () => target.focus({ preventScroll: true });
+          const land = () => {
+            target.focus({ preventScroll: true });
+            // Keep a shareable address (#about, #research…); the hero needs none. The router's
+            // state object is kept, so its own navigation is unaffected.
+            const hash = target.id === "top" ? "" : `#${target.id}`;
+            history.replaceState(
+              history.state,
+              "",
+              `${location.pathname}${location.search}${hash}`,
+            );
+          };
           if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
           if (reduceMotion.matches) {
             target.scrollIntoView();
@@ -338,8 +348,8 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       });
 
       const headerThemes = [
-        [".manifesto", "is-paper"],
-        [".explore", "is-sage"],
+        [".home-about", "is-paper"],
+        [".home-research", "is-sage"],
         [".news", "is-dark"],
         [".publications", "is-paper"],
         [".site-footer", "is-lime"],
@@ -372,7 +382,10 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       queueHeaderTheme();
       document.fonts.ready.then(() => {
         if (signal.aborted) return;
-        const deepLink = document.getElementById(location.hash.slice(1));
+        // Older links used #manifesto and #explore for these sections.
+        const renamed: Record<string, string> = { manifesto: "about", explore: "research" };
+        const hash = location.hash.slice(1);
+        const deepLink = document.getElementById(renamed[hash] ?? hash);
         deepLink?.scrollIntoView({ behavior: "instant" });
         ScrollTrigger.refresh();
         queueHeaderTheme();

@@ -91,7 +91,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
                 <b>.</b>
               </h1>
               <p className="hero-panel__lede">{t.home.lede}</p>
-              <a className="round-link" href="#manifesto" aria-label={t.home.exploreLabel}>
+              <a className="round-link" href="#about" aria-label={t.home.exploreLabel}>
                 <span>EXPLORE RESEARCH</span>
                 <b aria-hidden="true">↘</b>
               </a>
@@ -131,42 +131,42 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
         </section>
 
         <section
-          className="manifesto full-section"
-          id="manifesto"
+          className="home-about full-section"
+          id="about"
           tabIndex={-1}
-          aria-labelledby="manifesto-title"
+          aria-labelledby="about-title"
         >
           <div className="section-meta">
             <span>{t.home.overviewMeta}</span>
             <span>HSULAB</span>
           </div>
-          <div className="manifesto__layout">
-            <div className="manifesto__content">
-              <h2 id="manifesto-title" className="reveal-heading">
+          <div className="home-about__layout">
+            <div className="home-about__content">
+              <h2 id="about-title" className="reveal-heading">
                 <span>{t.home.overviewTitle1}</span>
                 <span>{t.home.overviewTitle2}</span>
               </h2>
               <p className="reveal-scrub">{t.home.overviewText}</p>
             </div>
           </div>
-          <a className="section-next" href="#explore">
+          <a className="section-next" href="#research">
             {t.home.overviewNext} <span aria-hidden="true">↘</span>
           </a>
         </section>
 
         <section
-          className="explore full-section"
-          id="explore"
+          className="home-research full-section"
+          id="research"
           tabIndex={-1}
-          aria-labelledby="explore-title"
+          aria-labelledby="research-title"
         >
           <div className="section-meta">
             <span>{t.home.fieldsMeta}</span>
             <span>FIELDS OF RESEARCH</span>
           </div>
-          <div className="explore__layout">
-            <div className="explore__intro">
-              <h2 id="explore-title" className="reveal-heading">
+          <div className="home-research__layout">
+            <div className="home-research__intro">
+              <h2 id="research-title" className="reveal-heading">
                 <span>{t.home.fieldsTitle}</span>
               </h2>
             </div>
@@ -252,7 +252,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
           </a>
         </section>
 
-        <footer className="site-footer" id="closing">
+        <footer className="site-footer">
           <span className="site-footer__brand">
             HSULAB<span>.</span>
           </span>
