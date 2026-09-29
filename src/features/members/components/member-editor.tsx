@@ -37,6 +37,8 @@ import { AccountBinding } from "./account-binding";
 export const historyNames: Record<string, string> = {
   create: "建立",
   update: "更新",
+  list: "設為公開",
+  unlist: "設為不公開",
   "self-update": "本人更新",
   link: "綁定帳號",
   unlink: "解除綁定",

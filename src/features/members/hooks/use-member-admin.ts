@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   changeMember,
+  setMemberListed,
   getAdminMember,
   getAdminMembers,
 } from "@/features/members/server/member-admin.functions";
@@ -23,7 +24,7 @@ export type Visibility = "all" | "listed" | "hidden";
 export const memberMessages: Record<string, string> = {
   FORBIDDEN: "登入或管理權限已失效。請先保存未儲存資料，再重新登入。",
   INVALID: "請檢查姓名、聯絡資訊、網址與簡介長度。",
-  CONFLICT: "成員資料已由其他人修改，請重新開啟再操作。",
+  CONFLICT: "這位成員剛被其他人修改過，請重新整理後再試。",
   UNAVAILABLE: "目前無法完成操作，請稍後再試。",
 };
 
@@ -82,6 +83,43 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
 
   async function confirmLeave() {
     return !dirty || (await confirm("尚有未儲存的資料，確定離開？", leaveOptions));
+  }
+
+  const [toggling, setToggling] = useState<string | null>(null);
+
+  /** Public or not, straight from the directory tab; the row updates at once. */
+  async function setListed(id: string, next: boolean) {
+    if (listing.state !== "ready") return;
+    const entry = listing.items.find((candidate) => candidate.id === id);
+    if (!entry || entry.isListed === next) return;
+    const patch = (fields: Partial<typeof entry>) =>
+      setListing((previous) =>
+        previous.state === "ready"
+          ? {
+              ...previous,
+              items: previous.items.map((candidate) =>
+                candidate.id === id ? { ...candidate, ...fields } : candidate,
+              ),
+            }
+          : previous,
+      );
+    setToggling(id);
+    setError("");
+    patch({ isListed: next });
+    try {
+      const result = await setMemberListed({
+        data: { id, version: entry.version, isListed: next },
+      });
+      if (!result.ok) throw new Error(result.error);
+      patch({ isListed: next, version: result.item.version });
+      toast.success(next ? `${entry.displayName} 已公開` : `${entry.displayName} 已設為不公開`);
+    } catch (failure) {
+      patch({ isListed: entry.isListed, version: entry.version });
+      const code = failure instanceof Error ? failure.message : "UNAVAILABLE";
+      setError(memberMessages[code] ?? memberMessages.UNAVAILABLE);
+    } finally {
+      setToggling(null);
+    }
   }
 
   async function loadFirst(next: { query: string; visibility: Visibility }) {
@@ -316,7 +354,8 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
       search: searchAccounts,
       bind: bindAccount,
     },
-    actions: { loadFirst, loadMore, openMember, create, backToList, save },
+    toggling,
+    actions: { loadFirst, loadMore, openMember, create, backToList, save, setListed },
   };
 }
 

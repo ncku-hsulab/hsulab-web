@@ -6,6 +6,9 @@ import { MembersAdminPage } from "@/features/members/pages/members-admin-page";
 
 export const Route = createFileRoute("/workspace/members")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/members", "admin"),
+  // Two pages: account management (default) and the public directory.
+  validateSearch: (search: Record<string, unknown>): { tab?: "public" } =>
+    search.tab === "public" ? { tab: "public" } : {},
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "成員與帳號 — HsuLab 網站管理" }] }),
   loader: async () => {
@@ -27,5 +30,12 @@ const layout = getRouteApi("/workspace");
 function MembersRoute() {
   const { identity } = layout.useLoaderData();
   const selfId = identity?.state === "authenticated" ? (identity.member?.id ?? null) : null;
-  return <MembersAdminPage listing={Route.useLoaderData().listing} selfId={selfId} />;
+  const { tab } = Route.useSearch();
+  return (
+    <MembersAdminPage
+      listing={Route.useLoaderData().listing}
+      selfId={selfId}
+      tab={tab === "public" ? "public" : "accounts"}
+    />
+  );
 }

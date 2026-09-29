@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import {
   applyMemberChange,
+  applyMemberListed,
   applyOwnProfileChange,
   listAdminMembers,
   MemberError,
@@ -273,5 +274,39 @@ test("rich profiles persist safely and aggregate only public authored work", asy
   assert.deepEqual(
     (await readAdminMember(actor, { id: createdIds[0] })).publications.map((work) => work.id),
     [publicationIds[0]],
+  );
+});
+
+test("the directory tab switches visibility with a version check and an audit entry", async () => {
+  const created = await applyMemberChange(actor, {
+    action: "create",
+    displayName: "Directory toggle",
+    title: null,
+    bio: null,
+    isListed: false,
+  });
+  createdIds.push(created.id);
+  await assert.rejects(
+    applyMemberListed(null, { id: created.id, version: 1, isListed: true }),
+    rejected("FORBIDDEN"),
+  );
+  const listed = await applyMemberListed(actor, { id: created.id, version: 1, isListed: true });
+  assert.deepEqual(listed, { id: created.id, version: 2, isListed: true });
+  assert.equal((await readPublicMember(created.id))?.id, created.id);
+  // A stale version, e.g. the editor was open elsewhere, does not overwrite.
+  await assert.rejects(
+    applyMemberListed(actor, { id: created.id, version: 1, isListed: false }),
+    rejected("CONFLICT"),
+  );
+  await applyMemberListed(actor, { id: created.id, version: 2, isListed: false });
+  assert.equal(await readPublicMember(created.id), null);
+  const actions = await db.contentAudit.findMany({
+    where: { kind: "member", contentId: created.id },
+    orderBy: { version: "asc" },
+    select: { action: true },
+  });
+  assert.deepEqual(
+    actions.map((row) => row.action),
+    ["create", "list", "unlist"],
   );
 });

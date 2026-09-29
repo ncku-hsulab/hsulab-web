@@ -368,6 +368,39 @@ export const applyMemberChange = createServerOnlyFn(async (identity: Identity, i
   }
 });
 
+const listedSchema = z.strictObject({
+  id: idSchema,
+  version: z.number().int().min(1),
+  isListed: z.boolean(),
+});
+
+/** Public or not, from the directory tab; the version guards against a concurrent edit. */
+export const applyMemberListed = createServerOnlyFn(async (identity: Identity, input: unknown) => {
+  const actor = admin(identity);
+  const change = validated(listedSchema, input);
+  try {
+    return await websiteDb().$transaction(async (tx) => {
+      const result = await tx.member.updateMany({
+        where: { id: change.id, version: change.version },
+        data: { isListed: change.isListed, version: { increment: 1 } },
+      });
+      if (result.count !== 1) throw new MemberError("CONFLICT");
+      await tx.contentAudit.create({
+        data: {
+          ...actor,
+          kind: "member",
+          contentId: change.id,
+          action: change.isListed ? "list" : "unlist",
+          version: change.version + 1,
+        },
+      });
+      return { id: change.id, version: change.version + 1, isListed: change.isListed };
+    });
+  } catch (error) {
+    throw new MemberError(failure(error));
+  }
+});
+
 export const readOwnProfile = createServerOnlyFn(async (identity: Identity) => {
   const { memberId } = linkedMember(identity);
   const member = await websiteDb().member.findUnique({
@@ -440,6 +473,17 @@ export const changeMember = createServerFn({ method: "POST" })
     noStore();
     try {
       return { ok: true as const, item: await applyMemberChange(await currentIdentity(), data) };
+    } catch (error) {
+      return { ok: false as const, error: failure(error) };
+    }
+  });
+
+export const setMemberListed = createServerFn({ method: "POST" })
+  .validator(listedSchema)
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return { ok: true as const, item: await applyMemberListed(await currentIdentity(), data) };
     } catch (error) {
       return { ok: false as const, error: failure(error) };
     }

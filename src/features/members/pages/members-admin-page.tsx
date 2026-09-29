@@ -3,15 +3,17 @@ import { ErrorState, Page } from "@/features/workspace/components/page-layout";
 import { useMemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { Button } from "@/components/ui/button";
 import { MemberEditor } from "@/features/members/components/member-editor";
-import { MemberList } from "@/features/members/components/member-list";
+import { MemberList, type MemberTab } from "@/features/members/components/member-list";
 
-/** Members admin: the directory list, or the editor for one member. */
+/** Members admin: account management or the public directory, or one member's editor. */
 export function MembersAdminPage({
   listing,
   selfId,
+  tab,
 }: {
   listing: Awaited<ReturnType<typeof getAdminMembers>>;
   selfId: string | null;
+  tab: MemberTab;
 }) {
   const admin = useMemberAdmin(listing, selfId);
   if (admin.listing.state === "FORBIDDEN")
@@ -38,5 +40,9 @@ export function MembersAdminPage({
         />
       </Page>
     );
-  return admin.mode === "list" ? <MemberList admin={admin} /> : <MemberEditor admin={admin} />;
+  return admin.mode === "list" ? (
+    <MemberList admin={admin} tab={tab} />
+  ) : (
+    <MemberEditor admin={admin} />
+  );
 }
