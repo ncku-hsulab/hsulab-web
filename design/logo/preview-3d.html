@@ -20,8 +20,8 @@
       }
       .stage { position: relative; width: min(92vw, 560px); aspect-ratio: 1; }
       .stage canvas,
-      .stage img { position: absolute; inset: 0; width: 100%; height: 100%; }
-      .stage img { opacity: 0; }
+      .stage .flat { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .stage .flat { opacity: 0; }
       .controls { display: flex; gap: 10px; align-items: center; color: var(--muted); }
       button {
         border: 1px solid #d9d9d0;
@@ -47,7 +47,27 @@
   <body>
     <div class="stage">
       <canvas id="scene" aria-hidden="true"></canvas>
-      <img id="flat" src="hsulab-mark-grid.svg" alt="HsuLab" />
+      <!-- The final logo, inline so the page works on its own (same as hsulab-mark-grid.svg). -->
+      <svg id="flat" class="flat" xmlns="http://www.w3.org/2000/svg" viewBox="-46 -46 368 368" role="img" aria-labelledby="flat-title">
+        <title id="flat-title">HsuLab</title>
+        <defs>
+          <filter id="halo" x="-80%" y="-80%" width="260%" height="260%">
+            <feGaussianBlur stdDeviation="14" />
+          </filter>
+        </defs>
+        <style>
+          .halo { opacity: 0; }
+          .on .halo { animation: halo-in 1.4s ease-out 0.3s forwards, breathe 4.8s ease-in-out 1.7s infinite; }
+          @keyframes halo-in { to { opacity: 0.5; } }
+          @keyframes breathe { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.28; } }
+          @media (prefers-reduced-motion: reduce) { .on .halo { animation: none; opacity: 0.5; } }
+        </style>
+      
+        <rect class="halo" x="188" y="4" width="84" height="84" rx="8" fill="#c6f53f" filter="url(#halo)" />
+        <!-- Stem and connector as one outline, then the block. -->
+        <path fill="#3c4440" d="M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" />
+        <path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
+      </svg>
     </div>
     <div class="controls">
       <button type="button" id="replay">重播</button>
@@ -210,9 +230,11 @@
         flattening.sweep.value = -0.3;
         gsap.set(canvas, { opacity: 1 });
         gsap.set(flat, { opacity: 0 });
+        flat.classList.remove("on");
         if (reduced) {
           gsap.set(canvas, { opacity: 0 });
           gsap.set(flat, { opacity: 1 });
+          flat.classList.add("on");
           return;
         }
         timeline = gsap
@@ -245,7 +267,7 @@
           .to(view, { target: 0.02, duration: 0.25, ease: "none" }, 3.82)
           // The accent: the lime tile arrives last.
           .to(tileMesh.scale, { x: 1, y: 1, z: 1, duration: 0.5, ease: "back.out(2.4)" }, 3.75)
-          .call(() => (flat.src = `hsulab-mark-grid.svg?t=${Date.now()}`), [], 4.2)
+          .call(() => flat.classList.add("on"), [], 4.3)
           // Identical frames, so the switch to the vector logo is invisible.
           .to(flat, { opacity: 1, duration: 0.3, ease: "none" }, 4.3)
           .set(canvas, { opacity: 0 }, 4.6);

@@ -22,8 +22,7 @@
       .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
       .panel { position: relative; display: grid; place-items: center; min-height: 360px; border-radius: 24px; background: #fbfbf7; border: 1px solid #e3e3db; }
       .panel.dark, .row.dark, .lockup.dark { background: var(--night); border-color: #1f241e; }
-      .panel img { width: min(70%, 320px); height: auto; }
-      .panel iframe { width: 100%; height: 100%; min-height: 560px; border: 0; border-radius: 24px; }
+      .panel .mark { width: min(70%, 320px); aspect-ratio: 1; }
       .label { position: absolute; left: 16px; top: 14px; color: var(--muted); font: 500 11px "IBM Plex Mono", monospace; letter-spacing: 0.1em; }
       .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 28px; padding: 28px; border-radius: 20px; background: #fbfbf7; border: 1px solid #e3e3db; }
       .row figure { margin: 0; display: grid; justify-items: center; gap: 8px; }
@@ -31,7 +30,7 @@
       .stack { display: grid; gap: 16px; }
       .lockup { display: flex; align-items: center; gap: 20px; padding: 32px; border-radius: 20px; background: #fbfbf7; border: 1px solid #e3e3db; }
       .lockup.dark { color: #f2f2eb; }
-      .lockup img { width: 72px; height: auto; }
+      .lockup-mark { width: 72px; height: 72px; flex: none; }
       .wordmark { margin: 0; font: 800 60px/0.85 "Barlow Condensed", Impact, sans-serif; letter-spacing: -0.02em; }
       .wordmark span { color: #7f9a3c; }
       .dark .wordmark span { color: var(--lime); }
@@ -40,54 +39,73 @@
     </style>
   </head>
   <body>
+    <!-- Every version of the mark, defined once here so the page works on its own. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <defs>
+        <filter id="halo" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="14" /></filter>
+      </defs>
+      <symbol id="mark-light" viewBox="-46 -46 368 368">
+        <rect x="188" y="4" width="84" height="84" rx="8" fill="#c6f53f" opacity="0.5" filter="url(#halo)" />
+        <path fill="#3c4440" d="M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" />
+        <path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
+      </symbol>
+      <symbol id="mark-dark" viewBox="-46 -46 368 368">
+        <rect x="188" y="4" width="84" height="84" rx="8" fill="#c6f53f" opacity="0.5" filter="url(#halo)" />
+        <path fill="#e6e9e3" d="M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" />
+        <path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
+      </symbol>
+      <symbol id="flat-light" viewBox="0 0 276 276">
+        <path fill="#3c4440" d="M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" />
+        <path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
+      </symbol>
+      <symbol id="flat-dark" viewBox="0 0 276 276">
+        <path fill="#e6e9e3" d="M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" />
+        <path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
+      </symbol>
+    </svg>
     <header>
       <p class="eyebrow">HsuLab mark · proposal</p>
       <h1>新 logo 與 3D 進場動畫</h1>
       <p class="note">
         3×3 方格，高度 2 / 1 / 1。方塊保留原設計的四角圓角，頂面與側面不倒角，接在一起讀成一個實體。動畫：金屬體升起、打光，鏡頭轉到正上方並壓平透視，著色器從左上掃到右下把金屬壓成平面色，最後萊姆方塊作為點綴出現，無縫切換成向量標誌。
-        <a href="preview-3d.html">單獨開啟動畫</a>
+        動畫在 <code>preview-3d.html</code>（單獨開啟）。
       </p>
     </header>
 
     <section>
-      <p class="eyebrow">Animation</p>
-      <div class="panel"><iframe src="preview-3d.html" title="3D build-up"></iframe></div>
-    </section>
-
-    <section>
       <p class="eyebrow">Final mark</p>
       <div class="grid">
-        <div class="panel"><span class="label">LIGHT</span><img src="hsulab-mark-grid.svg" alt="HsuLab" /></div>
-        <div class="panel dark"><span class="label">DARK</span><img src="hsulab-mark-grid-on-dark.svg" alt="HsuLab on dark" /></div>
+        <div class="panel"><span class="label">LIGHT</span><svg class="mark" role="img" aria-label="HsuLab"><use href="#mark-light" /></svg></div>
+        <div class="panel dark"><span class="label">DARK</span><svg class="mark" role="img" aria-label="HsuLab on dark"><use href="#mark-dark" /></svg></div>
       </div>
     </section>
 
     <section class="stack">
       <p class="eyebrow">Small sizes</p>
       <div class="row">
-        <figure><img src="hsulab-mark-flat.svg" width="16" alt="" /><figcaption>16</figcaption></figure>
-        <figure><img src="hsulab-mark-flat.svg" width="24" alt="" /><figcaption>24</figcaption></figure>
-        <figure><img src="hsulab-mark-flat.svg" width="32" alt="" /><figcaption>32</figcaption></figure>
-        <figure><img src="hsulab-mark-flat.svg" width="48" alt="" /><figcaption>48</figcaption></figure>
-        <figure><img src="hsulab-mark-flat.svg" width="96" alt="" /><figcaption>96</figcaption></figure>
+        <figure><svg width="16" height="16" aria-hidden="true"><use href="#flat-light" /></svg><figcaption>16</figcaption></figure>
+        <figure><svg width="24" height="24" aria-hidden="true"><use href="#flat-light" /></svg><figcaption>24</figcaption></figure>
+        <figure><svg width="32" height="32" aria-hidden="true"><use href="#flat-light" /></svg><figcaption>32</figcaption></figure>
+        <figure><svg width="48" height="48" aria-hidden="true"><use href="#flat-light" /></svg><figcaption>48</figcaption></figure>
+        <figure><svg width="96" height="96" aria-hidden="true"><use href="#flat-light" /></svg><figcaption>96</figcaption></figure>
       </div>
       <div class="row dark">
-        <figure><img src="hsulab-mark-flat-on-dark.svg" width="16" alt="" /><figcaption>16</figcaption></figure>
-        <figure><img src="hsulab-mark-flat-on-dark.svg" width="24" alt="" /><figcaption>24</figcaption></figure>
-        <figure><img src="hsulab-mark-flat-on-dark.svg" width="32" alt="" /><figcaption>32</figcaption></figure>
-        <figure><img src="hsulab-mark-flat-on-dark.svg" width="48" alt="" /><figcaption>48</figcaption></figure>
-        <figure><img src="hsulab-mark-flat-on-dark.svg" width="96" alt="" /><figcaption>96</figcaption></figure>
+        <figure><svg width="16" height="16" aria-hidden="true"><use href="#flat-dark" /></svg><figcaption>16</figcaption></figure>
+        <figure><svg width="24" height="24" aria-hidden="true"><use href="#flat-dark" /></svg><figcaption>24</figcaption></figure>
+        <figure><svg width="32" height="32" aria-hidden="true"><use href="#flat-dark" /></svg><figcaption>32</figcaption></figure>
+        <figure><svg width="48" height="48" aria-hidden="true"><use href="#flat-dark" /></svg><figcaption>48</figcaption></figure>
+        <figure><svg width="96" height="96" aria-hidden="true"><use href="#flat-dark" /></svg><figcaption>96</figcaption></figure>
       </div>
     </section>
 
     <section class="stack">
       <p class="eyebrow">Lockup with the wordmark</p>
       <div class="lockup">
-        <img src="hsulab-mark-flat.svg" alt="" />
+        <svg class="lockup-mark" aria-hidden="true"><use href="#flat-light" /></svg>
         <div><p class="wordmark">HSU<span>LAB.</span></p><p class="affiliation">國立成功大學 / 敏求智慧運算學院</p></div>
       </div>
       <div class="lockup dark">
-        <img src="hsulab-mark-flat-on-dark.svg" alt="" />
+        <svg class="lockup-mark" aria-hidden="true"><use href="#flat-dark" /></svg>
         <div><p class="wordmark">HSU<span>LAB.</span></p><p class="affiliation">國立成功大學 / 敏求智慧運算學院</p></div>
       </div>
     </section>
