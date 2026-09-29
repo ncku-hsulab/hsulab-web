@@ -1,0 +1,109 @@
+/*
+ * The HsuLab logo (brand/components/logo.tsx).
+ * Size: --logo-size is the mark's size; everything else is in em of it, so a logo scales as
+ * one piece. The wordmark's capitals are exactly as tall as the mark: top and bottom align.
+ * Colour: --logo-ink (stem and wordmark), --logo-step (lower step), --logo-accent (lime).
+ * A context retheme is just new values for these, e.g. the homepage header per section.
+ */
+.logo {
+  --logo-ink: #171915;
+  --logo-step: #65894f;
+  --logo-accent: #d1fa55;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: var(--logo-size, 32px);
+  color: var(--logo-ink);
+  line-height: 1;
+  vertical-align: middle;
+}
+.logo--dark {
+  --logo-ink: #f4f5ec;
+  --logo-step: #86a86a;
+}
+.logo__mark {
+  display: block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  overflow: visible;
+}
+/* A padded mark frames the mark like the intro canvas; the margin takes the frame back out. */
+.logo__mark[viewBox^="-46"] {
+  width: calc(4em / 3);
+  height: calc(4em / 3);
+  margin: calc(1em / -6);
+}
+.logo:not(.logo--lit) .logo__step {
+  fill: var(--logo-step);
+}
+.logo:not(.logo--lit) .logo__stem {
+  fill: var(--logo-ink);
+}
+.logo:not(.logo--lit) .logo__accent {
+  fill: var(--logo-accent);
+}
+/* Barlow Condensed's capitals are 0.708 of its size, so 1 ÷ 0.708 makes them the mark's
+   height. The line box is trimmed to the capitals so they line up with the mark's top and
+   bottom edges (text-box trims block containers only, so the letters are inline blocks). */
+.logo__word {
+  display: block;
+  font:
+    800 calc(1em / 0.708) / 1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  text-box: trim-both cap alphabetic;
+}
+/* Without text-box: the same trim from the font's metrics (ascent 1, descent 0.2, capitals
+   0.708; a line height of 1 puts the baseline at 0.9 and the capitals' top at 0.192). */
+@supports not (text-box: trim-both cap alphabetic) {
+  .logo__word {
+    margin: -0.192em 0 -0.1em;
+  }
+}
+.logo__word span {
+  display: inline-block;
+}
+
+/* The entrance: the stem rises, the lower step follows, the accent pops, the letters rise. */
+@media (prefers-reduced-motion: no-preference) {
+  .logo--animate :is(.logo__stem, .logo__step, .logo__accent) {
+    transform-box: fill-box;
+  }
+  .logo--animate .logo__stem {
+    transform-origin: 50% 100%;
+    animation: logo-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .logo--animate .logo__step {
+    transform-origin: 0 50%;
+    animation: logo-rise 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) 0.14s both;
+  }
+  .logo--animate .logo__accent {
+    transform-origin: 50% 50%;
+    animation: logo-pop 0.5s cubic-bezier(0.34, 1.8, 0.64, 1) 0.42s both;
+  }
+  .logo--animate .logo__word {
+    overflow: hidden;
+  }
+  .logo--animate .logo__word span {
+    animation: logo-letter 0.55s cubic-bezier(0.16, 1, 0.3, 1) calc(0.3s + var(--i) * 45ms) both;
+  }
+}
+@keyframes logo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18%) scale(0.96);
+  }
+}
+@keyframes logo-pop {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+}
+@keyframes logo-letter {
+  from {
+    transform: translateY(110%);
+  }
+}

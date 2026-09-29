@@ -38,49 +38,9 @@
     24px;
   mask-image: radial-gradient(120% 90% at 85% 10%, #000 20%, transparent 75%);
 }
-.login__orbit {
-  position: absolute;
-  top: -18%;
-  right: -22%;
-  z-index: -1;
-  width: min(78%, 620px);
-  aspect-ratio: 1;
-  color: rgb(242 242 235 / 0.2);
-}
-.login__orbit svg {
-  width: 100%;
-  height: 100%;
-}
-.login__orbit-dot {
-  position: absolute;
-  top: 70%;
-  left: 4.2%;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--lime);
-  box-shadow: 0 0 0 6px rgb(209 250 85 / 0.12);
-}
 .login__mark {
-  position: relative;
-  display: grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border: 2px solid currentColor;
-  border-radius: 50%;
-  font:
-    800 28px/1 "Barlow Condensed",
-    sans-serif;
-}
-.login__mark-dot {
-  position: absolute;
-  right: -3px;
-  bottom: 0;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--lime);
+  --logo-size: 48px;
+  align-self: start;
 }
 
 .login__brand > div {
@@ -240,9 +200,6 @@
     gap: 20px;
     min-height: 240px;
   }
-  .login__mark {
-    align-self: start;
-  }
   .login__brand > div {
     justify-self: end;
     text-align: right;
@@ -251,9 +208,6 @@
     justify-content: flex-end;
     margin-bottom: 12px;
     font-size: 10px;
-  }
-  .login__orbit {
-    display: none;
   }
   .login__wordmark {
     font-size: clamp(64px, 18vw, 96px);

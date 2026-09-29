@@ -18,6 +18,7 @@ const staticPaths = [
   "/blogs",
   "/blogs/series",
   "/members",
+  "/brand",
 ];
 const languages = ["zh", "en"] as const;
 

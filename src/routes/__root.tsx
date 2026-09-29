@@ -3,10 +3,18 @@ import { htmlLang, isLocale, siteLocales, type SiteLocale } from "@/lib/i18n/loc
 import { languageAlternates } from "@/lib/i18n/seo";
 import homeCss from "@/features/home/styles/home.css?url";
 import publicCss from "@/features/site/styles/public.css?url";
+import logoCss from "@/features/brand/styles/logo.css?url";
 import { getPublicOrigin } from "@/features/site/server/public-origin.functions";
 import { jsonLd } from "@/features/site/lib/structured-data";
 import { PageViewTracker } from "@/features/site/components/page-view-tracker";
 import { SiteNavigation } from "@/app/components/site-navigation";
+import { markDataUri } from "@/features/brand/lib/mark";
+
+// Runs before the first paint of a full page load (never on in-site navigation): the
+// homepage intro plays only then, so its dark overlay can show from the first frame without
+// ever flashing when you navigate back to the homepage.
+const introScript = `(function(){if(/^\\/(zh|en)\\/?$/.test(location.pathname)&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")})()`;
+const favicon = markDataUri("light");
 
 export const Route = createRootRoute({
   loader: () => getPublicOrigin(),
@@ -18,7 +26,7 @@ export const Route = createRootRoute({
     const publicPath =
       matches.length > 1 &&
       pathname &&
-      /^\/(?:zh|en)(?:\/(?:research|publications|news|blogs|blogs\/series|members))?\/?$/.test(
+      /^\/(?:zh|en)(?:\/(?:research|publications|news|blogs|blogs\/series|members|brand))?\/?$/.test(
         pathname,
       )
         ? pathname.replace(/\/$/, "")
@@ -52,7 +60,10 @@ export const Route = createRootRoute({
         ...(canonical ? [{ property: "og:url", content: canonical }] : []),
       ],
       links: [
+        { rel: "icon", type: "image/svg+xml", href: favicon },
         { rel: "preconnect", href: "https://fonts.googleapis.com" },
+        // Every page shows the logo, the workspace included.
+        { rel: "stylesheet", href: logoCss },
         { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
         {
           rel: "stylesheet",
@@ -89,8 +100,11 @@ export const Route = createRootRoute({
 function Root() {
   const { lang } = useParams({ strict: false }) as { lang?: string };
   return (
-    <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"}>
+    // The head script adds classes to <html> before hydration.
+    <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"} suppressHydrationWarning>
       <head>
+        {/* oxlint-disable-next-line react/no-danger -- a constant, no user input */}
+        <script dangerouslySetInnerHTML={{ __html: introScript }} />
         <HeadContent />
       </head>
       <body>

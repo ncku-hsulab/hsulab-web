@@ -4,6 +4,8 @@ import { format, messages, type Messages } from "@/lib/i18n/messages";
 import type { getNews } from "@/features/content/server/public-posts.functions";
 import type { getPublications } from "@/features/publications/server/public-publications.functions";
 import { FooterBar } from "@/features/site/components/footer-bar";
+import { BrandLink } from "@/features/brand/components/brand-link";
+import { Logo } from "@/features/brand/components/logo";
 
 export type HomeData = {
   news: Awaited<ReturnType<typeof getNews>>;
@@ -57,22 +59,27 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
       {/* A full-screen overlay, styled as a grid; <output> would change its display. */}
       {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
       <div className="loader" id="loader" role="status" aria-label={t.home.loading}>
-        <span className="loader__mark" aria-hidden="true">
-          <svg viewBox="0 0 88 88" fill="none">
-            <circle cx="44" cy="44" r="42" stroke="currentColor" strokeWidth="3.9" />
-          </svg>
-          <span className="loader__letter">H</span>
-          <span className="loader__dot" />
+        {/* The mark is built in 3D on the canvas and lands as the SVG on top of it; the
+            wordmark follows, then the pair settles into the header logo. */}
+        <span className="loader__lockup" aria-hidden="true">
+          <Logo tone="dark" padded wordmark />
+          <canvas className="loader__canvas" />
         </span>
+        <button className="loader__skip" type="button">
+          {t.home.skipIntro}
+        </button>
       </div>
 
       <header className="site-header" id="site-header" data-public-menu-ready="true">
-        <a className="brand" href="#top" aria-label={t.site.brandTop}>
-          <span className="brand__mark" aria-hidden="true">
-            H
-          </span>
-          <span className="brand__name">HSULAB</span>
-        </a>
+        <BrandLink
+          className="brand"
+          href="#top"
+          holdHref={path("/brand")}
+          label={t.site.brandTop}
+          title={t.site.holdHint}
+        >
+          <Logo tone="dark" wordmark />
+        </BrandLink>
         <nav className="site-nav" aria-label={t.site.siteNav}>
           {sections}
         </nav>
@@ -261,6 +268,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
               links={sections}
               navLabel={t.site.footerNav}
               affiliation={t.home.affiliation}
+              assets={{ href: path("/brand"), label: t.site.brandAssets }}
               backToTop={t.site.backToTop}
             />
           </div>

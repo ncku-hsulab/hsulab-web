@@ -30,7 +30,7 @@ export function SiteNavigation() {
       const url = new URL(anchor.href);
       if (
         url.origin !== location.origin ||
-        !/^\/(?:(?:zh|en)(?:$|\/(?:$|research(?:\/|$)|publications(?:\/|$)|news(?:\/|$)|blogs(?:\/|$)|members(?:\/|$)|pages\/|search(?:\/|$)))|workspace(?:\/|$))/.test(
+        !/^\/(?:(?:zh|en)(?:$|\/(?:$|research(?:\/|$)|publications(?:\/|$)|news(?:\/|$)|blogs(?:\/|$)|members(?:\/|$)|brand(?:\/|$)|pages\/|search(?:\/|$)))|workspace(?:\/|$))/.test(
           url.pathname,
         )
       )

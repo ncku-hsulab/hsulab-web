@@ -19,6 +19,7 @@ import { Route as WorkspaceRouteRouteImport } from './routes/workspace/route'
 import { Route as LangIndexRouteImport } from './routes/$lang/index'
 import { Route as LangSplatRouteImport } from './routes/$lang/$'
 import { Route as LangBlogsRouteRouteImport } from './routes/$lang/blogs/route'
+import { Route as LangBrandRouteImport } from './routes/$lang/brand'
 import { Route as LangMembersRouteRouteImport } from './routes/$lang/members/route'
 import { Route as LangNewsRouteRouteImport } from './routes/$lang/news/route'
 import { Route as LangPublicationsRouteImport } from './routes/$lang/publications'
@@ -96,6 +97,11 @@ const LangSplatRoute = LangSplatRouteImport.update({
 const LangBlogsRouteRoute = LangBlogsRouteRouteImport.update({
   id: '/blogs',
   path: '/blogs',
+  getParentRoute: () => LangRouteRoute,
+} as any)
+const LangBrandRoute = LangBrandRouteImport.update({
+  id: '/brand',
+  path: '/brand',
   getParentRoute: () => LangRouteRoute,
 } as any)
 const LangMembersRouteRoute = LangMembersRouteRouteImport.update({
@@ -251,6 +257,7 @@ export interface FileRoutesByFullPath {
   '/$lang/members': typeof LangMembersRouteRouteWithChildren
   '/$lang/news': typeof LangNewsRouteRouteWithChildren
   '/$lang/$': typeof LangSplatRoute
+  '/$lang/brand': typeof LangBrandRoute
   '/$lang/publications': typeof LangPublicationsRoute
   '/$lang/research': typeof LangResearchRoute
   '/$lang/search': typeof LangSearchRoute
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/$lang/$': typeof LangSplatRoute
+  '/$lang/brand': typeof LangBrandRoute
   '/$lang/publications': typeof LangPublicationsRoute
   '/$lang/research': typeof LangResearchRoute
   '/$lang/search': typeof LangSearchRoute
@@ -327,6 +335,7 @@ export interface FileRoutesById {
   '/$lang/members': typeof LangMembersRouteRouteWithChildren
   '/$lang/news': typeof LangNewsRouteRouteWithChildren
   '/$lang/$': typeof LangSplatRoute
+  '/$lang/brand': typeof LangBrandRoute
   '/$lang/publications': typeof LangPublicationsRoute
   '/$lang/research': typeof LangResearchRoute
   '/$lang/search': typeof LangSearchRoute
@@ -369,6 +378,7 @@ export interface FileRouteTypes {
     | '/$lang/members'
     | '/$lang/news'
     | '/$lang/$'
+    | '/$lang/brand'
     | '/$lang/publications'
     | '/$lang/research'
     | '/$lang/search'
@@ -404,6 +414,7 @@ export interface FileRouteTypes {
     | '/robots.txt'
     | '/sitemap.xml'
     | '/$lang/$'
+    | '/$lang/brand'
     | '/$lang/publications'
     | '/$lang/research'
     | '/$lang/search'
@@ -444,6 +455,7 @@ export interface FileRouteTypes {
     | '/$lang/members'
     | '/$lang/news'
     | '/$lang/$'
+    | '/$lang/brand'
     | '/$lang/publications'
     | '/$lang/research'
     | '/$lang/search'
@@ -558,6 +570,13 @@ declare module '@tanstack/react-router' {
       path: '/blogs'
       fullPath: '/$lang/blogs'
       preLoaderRoute: typeof LangBlogsRouteRouteImport
+      parentRoute: typeof LangRouteRoute
+    }
+    '/$lang/brand': {
+      id: '/$lang/brand'
+      path: '/brand'
+      fullPath: '/$lang/brand'
+      preLoaderRoute: typeof LangBrandRouteImport
       parentRoute: typeof LangRouteRoute
     }
     '/$lang/members': {
@@ -809,6 +828,7 @@ interface LangRouteRouteChildren {
   LangMembersRouteRoute: typeof LangMembersRouteRouteWithChildren
   LangNewsRouteRoute: typeof LangNewsRouteRouteWithChildren
   LangSplatRoute: typeof LangSplatRoute
+  LangBrandRoute: typeof LangBrandRoute
   LangPublicationsRoute: typeof LangPublicationsRoute
   LangResearchRoute: typeof LangResearchRoute
   LangSearchRoute: typeof LangSearchRoute
@@ -821,6 +841,7 @@ const LangRouteRouteChildren: LangRouteRouteChildren = {
   LangMembersRouteRoute: LangMembersRouteRouteWithChildren,
   LangNewsRouteRoute: LangNewsRouteRouteWithChildren,
   LangSplatRoute: LangSplatRoute,
+  LangBrandRoute: LangBrandRoute,
   LangPublicationsRoute: LangPublicationsRoute,
   LangResearchRoute: LangResearchRoute,
   LangSearchRoute: LangSearchRoute,

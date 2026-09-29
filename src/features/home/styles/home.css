@@ -80,7 +80,8 @@ a {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px 8px 8px;
+  min-height: 50px; /* as tall as the language switch and menu, so all three centre alike */
+  padding: 0 18px 0 14px;
   border-radius: 30px;
   background: transparent;
   color: #f4f5ec;
@@ -110,39 +111,37 @@ a {
   color: #171915;
   box-shadow: 0 7px 27px #0002;
 }
-.brand__mark {
-  position: relative;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font:
-    800 23px/1 "Barlow Condensed",
-    sans-serif;
+/* Over the dark hero and dark sections the header logo is light; on paper and sage it is ink;
+   on lime the accent turns ink so it does not vanish. */
+.site-header .logo {
+  --logo-size: 22px;
+  --logo-ink: #f4f5ec;
+  --logo-step: #86a86a;
 }
-.brand__mark:after {
-  content: "";
-  position: absolute;
-  right: -2px;
-  bottom: 1px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #d1fa55;
+.site-header:is(.is-paper, .is-sage, .is-lime) .logo {
+  --logo-ink: #171915;
+  --logo-step: #65894f;
 }
-.brand__name {
-  font:
-    800 19px/1 "Barlow Condensed",
-    sans-serif;
-  letter-spacing: 0.07em;
+.site-header.is-lime .logo {
+  --logo-step: #4f6b3c;
+  --logo-accent: #171915;
+}
+/* During the intro the loader's logo flies to this spot; the header's own appears only as
+   the loader goes, so there are never two. */
+.loading .site-header .brand {
+  visibility: hidden;
 }
 .loader {
   display: none;
 }
-/* Only the lab mark: its ring draws, then it settles into the header logo. */
-.js .loader {
+/* The intro: the mark is built in 3D, lands flat, the wordmark follows and the pair settles
+   into the header logo. Only on a full load of the homepage (the head script adds .intro),
+   never on in-site navigation. --m is the mark's size; the Logo keeps the header's
+   proportions, so the landing is one uniform scale. */
+.intro .loader {
+  /* The whole lockup is about 5.6 marks wide: it fits a phone with a margin either side. */
+  --m: min(15vw, 112px);
+  --logo-size: var(--m);
   position: fixed;
   z-index: 150;
   inset: 0;
@@ -150,40 +149,48 @@ a {
   place-items: center;
   background: #0b0d0b;
   color: #f4f5ec;
-  animation: loader-fallback 0s 4s forwards;
+  animation: loader-fallback 0s 6s forwards;
 }
-.loader__mark {
+.loader__lockup {
   position: relative;
-  display: grid;
-  place-items: center;
-  width: 88px;
-  height: 88px;
-  transform-origin: 50% 50%;
+  display: flex;
+  transform-origin: 0 0;
 }
-.loader__mark svg {
+.loader .logo__mark {
+  opacity: 0;
+}
+/* The letters rise into view from below their own baseline. */
+.loader .logo__word {
+  overflow: hidden;
+}
+/* The canvas sits exactly over the padded mark (the mark's box is 4/3 of --logo-size with a
+   -1/6 margin), so the 3D and the SVG line up. */
+.loader__canvas {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  transform: rotate(-90deg);
+  left: calc(var(--m) / -6);
+  top: 50%;
+  width: calc(var(--m) * 4 / 3);
+  height: calc(var(--m) * 4 / 3);
+  transform: translateY(-50%);
 }
-.loader__mark circle {
-  stroke-dasharray: 264;
-  stroke-dashoffset: 264;
-}
-.loader__letter {
+.loader__skip {
+  position: absolute;
+  right: 4.2vw;
+  bottom: 28px;
+  padding: 8px 14px;
+  border: 1px solid rgb(244 245 236 / 0.25);
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(244 245 236 / 0.7);
   font:
-    800 59px/1 "Barlow Condensed",
+    500 13px/1 "DM Sans",
     sans-serif;
+  cursor: pointer;
 }
-.loader__dot {
-  position: absolute;
-  right: -5px;
-  bottom: 2.6px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: #d1fa55;
+.loader__skip:hover,
+.loader__skip:focus-visible {
+  color: #f4f5ec;
+  border-color: rgb(244 245 236 / 0.6);
 }
 
 .hero-stage {
@@ -856,7 +863,7 @@ a {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .js .loader {
+  .intro .loader {
     display: none;
   }
   #hero-canvas {

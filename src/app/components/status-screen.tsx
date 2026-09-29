@@ -4,6 +4,7 @@ import { SplitText } from "gsap/SplitText";
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { PixelSwipeText } from "./pixel-swipe-text";
 import "@/app/styles/status-screen.css";
+import { Logo } from "@/features/brand/components/logo";
 
 gsap.registerPlugin(SplitText, ScrambleTextPlugin);
 
@@ -87,10 +88,7 @@ export function StatusScreen({
       <div className="status-screen__orb" aria-hidden="true" />
       <header className="status-screen__top">
         <a className="status-screen__brand" href="/" aria-label="HsuLab，回到首頁">
-          <span className="status-screen__mark" aria-hidden="true">
-            H
-          </span>
-          HSULAB
+          <Logo tone="dark" wordmark animate />
         </a>
       </header>
       <div className="status-screen__body">

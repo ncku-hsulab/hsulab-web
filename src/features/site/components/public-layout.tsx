@@ -2,6 +2,8 @@ import { type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { PublicMenu, publicSections } from "./public-menu";
 import { FooterBar } from "./footer-bar";
+import { BrandLink } from "@/features/brand/components/brand-link";
+import { Logo } from "@/features/brand/components/logo";
 
 export function PublicLayout({
   children,
@@ -14,12 +16,15 @@ export function PublicLayout({
         {t.site.skip}
       </a>
       <header className="inner-header">
-        <a className="inner-brand" href={path("/")} aria-label={t.site.homeLabel}>
-          <span className="inner-brand__mark" aria-hidden="true">
-            H
-          </span>
-          <span className="inner-brand__name">HSULAB</span>
-        </a>
+        <BrandLink
+          className="inner-brand"
+          href={path("/")}
+          holdHref={path("/brand")}
+          label={t.site.homeLabel}
+          title={t.site.holdHint}
+        >
+          <Logo wordmark />
+        </BrandLink>
         <PublicMenu current={current} />
       </header>
       <main id="main-content" tabIndex={-1}>
@@ -29,7 +34,7 @@ export function PublicLayout({
         <FooterBar
           brand={
             <a className="footer-bar__brand" href={path("/")}>
-              HSULAB<span>.</span>
+              <Logo wordmark className="footer-bar__logo" />
             </a>
           }
           links={publicSections
@@ -41,6 +46,7 @@ export function PublicLayout({
             ))}
           navLabel={t.site.footerNav}
           affiliation={t.home.affiliation}
+          assets={{ href: path("/brand"), label: t.site.brandAssets }}
           backToTop={t.site.backToTop}
         />
       </footer>

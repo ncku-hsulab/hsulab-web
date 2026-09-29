@@ -22,7 +22,7 @@ export function HomePage({ data }: { data: HomeData }) {
         if (!active) return;
         const loader = home.current?.querySelector<HTMLElement>("#loader");
         if (loader) loader.hidden = true;
-        document.documentElement.classList.remove("loading");
+        document.documentElement.classList.remove("loading", "intro");
       });
     return () => {
       active = false;

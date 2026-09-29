@@ -4,6 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import "@/features/home/styles/home.css";
 import { createResearchScene } from "./hero-scene";
+import { createMarkIntro, OVERHEAD } from "@/features/brand/lib/mark-intro";
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, SplitText);
 
@@ -21,7 +22,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
     for (const cleanup of cleanups) cleanup();
     context.revert();
     gsap.killTweensOf(root.querySelectorAll("*"));
-    document.documentElement.classList.remove("loading");
+    document.documentElement.classList.remove("loading", "intro");
     const overlay = root.querySelector<HTMLElement>("#loader");
     if (overlay) overlay.hidden = true;
   };
@@ -77,18 +78,25 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       );
       const loader = must<HTMLElement>("#loader");
       const siteHeader = must<HTMLElement>("#site-header");
-      const playIntro = !reduceMotion.matches && !introPlayedInDocument;
+      // The head script marks a full load of the homepage (.intro); in-site navigation to the
+      // homepage never shows the overlay, so it cannot flash.
+      const playIntro =
+        document.documentElement.classList.contains("intro") &&
+        !reduceMotion.matches &&
+        !introPlayedInDocument;
       const heroCopy = [...root.querySelectorAll<HTMLElement>(".hero-panel__copy > *")];
       const shapeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-shape]")];
       const shapeLabels = shapeButtons.map((button) => button.dataset.label ?? "");
       if (playIntro) gsap.set(heroCopy, { y: 22, opacity: 0 });
       let loaderTimeline: gsap.core.Timeline | undefined;
+      let stopMarkIntro: (() => void) | undefined;
       let selectShape: (index: number) => void = () => {};
       let loaderFinished = false;
-      const loaderDeadline = window.setTimeout(finishLoader, 2400);
+      const loaderDeadline = window.setTimeout(finishLoader, 6000);
       cleanups.push(() => {
         clearTimeout(loaderDeadline);
         loaderTimeline?.kill();
+        stopMarkIntro?.();
       });
 
       function finishLoader() {
@@ -96,8 +104,10 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         loaderFinished = true;
         clearTimeout(loaderDeadline);
         loaderTimeline?.kill();
+        stopMarkIntro?.();
+        stopMarkIntro = undefined;
         loader.hidden = true;
-        document.documentElement.classList.remove("loading");
+        document.documentElement.classList.remove("loading", "intro");
         gsap.set(heroCopy, { clearProps: "transform,opacity,visibility" });
       }
 
@@ -106,30 +116,146 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       } else {
         introPlayedInDocument = true;
         document.documentElement.classList.add("loading");
-        const mark = loader.querySelector<HTMLElement>(".loader__mark")!;
-        const brandMark = siteHeader.querySelector<HTMLElement>(".brand__mark");
-        // Where the mark lands: exactly over the header logo, so the hand-off is invisible.
+        must<HTMLButtonElement>(".loader__skip").addEventListener("click", finishLoader, {
+          signal,
+        });
+        void playLogoIntro();
+      }
+
+      /**
+       * The mark rises in 3D (the stem, then the two steps), a glint crosses the glass, the
+       * camera swings overhead and the solid lands as the flat SVG mark. The wordmark follows
+       * letter by letter, and the pair settles into the header logo. Without WebGL, or if
+       * three.js is slow to arrive, the flat mark stands in for the 3D part.
+       */
+      async function playLogoIntro() {
+        const lockup = must<HTMLElement>(".loader__lockup");
+        const logo = must<HTMLElement>(".loader .logo");
+        const mark = must<SVGSVGElement>(".loader .logo__mark");
+        const canvas = must<HTMLCanvasElement>(".loader__canvas");
+        const word = must<HTMLElement>(".loader .logo__word");
+        const letters = [...word.querySelectorAll<HTMLElement>("span")];
+        const headerMark = siteHeader.querySelector<SVGSVGElement>(".logo__mark");
+        // The mark starts alone in the middle; the wordmark's room opens as its letters rise.
+        const gap = parseFloat(getComputedStyle(logo).columnGap) || 0;
+        gsap.set(lockup, { x: (word.offsetWidth + gap) / 2 });
+        gsap.set(letters, { yPercent: 110 });
+
+        let intro: ReturnType<typeof createMarkIntro> | undefined;
+        try {
+          const modules = await Promise.race([
+            Promise.all([import("three"), import("three/addons/loaders/SVGLoader.js")]),
+            new Promise<never>((_, reject) => setTimeout(reject, 1200)),
+          ]);
+          if (loaderFinished) return;
+          const [THREE, { SVGLoader }] = modules;
+          intro = createMarkIntro(THREE, SVGLoader, canvas, "dark");
+        } catch {
+          intro = undefined;
+        }
+        if (loaderFinished || signal.aborted) {
+          intro?.dispose();
+          return;
+        }
+        if (intro) {
+          const scene = intro;
+          const tick = () => scene.render();
+          gsap.ticker.add(tick);
+          window.addEventListener("resize", scene.resize, { signal });
+          stopMarkIntro = () => {
+            gsap.ticker.remove(tick);
+            scene.dispose();
+          };
+        }
+
+        // Where the pair lands: the mark exactly over the header's mark (the wordmark keeps the
+        // header's proportions, so one uniform scale lines up both). The canvas box frames the
+        // mark with a margin of 1/8 on each side.
         const landing = () => {
-          const from = mark.getBoundingClientRect();
-          const to = brandMark?.getBoundingClientRect();
-          if (!to?.width) return { x: 0, y: -24, scale: 0.6, autoAlpha: 0 };
+          const box = mark.getBoundingClientRect();
+          const from = {
+            left: box.left + box.width / 8,
+            top: box.top + box.height / 8,
+            width: (box.width * 3) / 4,
+          };
+          const origin = lockup.getBoundingClientRect();
+          const to = headerMark?.getBoundingClientRect();
+          if (!to?.width) return { x: 0, y: -24, scale: 0.6 };
+          const scale = to.width / from.width;
           return {
-            x: to.left + to.width / 2 - (from.left + from.width / 2),
-            y: to.top + to.height / 2 - (from.top + from.height / 2),
-            scale: to.width / from.width,
+            x: to.left - origin.left - scale * (from.left - origin.left),
+            y: to.top - origin.top - scale * (from.top - origin.top),
+            scale,
           };
         };
-        loaderTimeline = gsap
-          .timeline({ onComplete: finishLoader })
-          .to(".loader__mark circle", { strokeDashoffset: 0, duration: 0.7, ease: "power2.inOut" })
-          .from(".loader__letter", { y: 8, autoAlpha: 0, duration: 0.35, ease: "power2.out" }, 0.25)
-          .from(".loader__dot", { scale: 0, duration: 0.35, ease: "back.out(2.4)" }, 0.55)
-          .to(mark, { ...landing(), duration: 0.65, ease: "power3.inOut" }, "+=0.15")
+
+        const timeline = gsap.timeline({ onComplete: finishLoader });
+        loaderTimeline = timeline;
+        let settled = 0.45;
+        if (intro) {
+          const { state, light } = intro;
+          timeline
+            .to(state.rise[0], { y: 1, duration: 0.6, ease: "expo.out" }, 0.05)
+            .to(state.rise[1], { y: 1, duration: 0.5, ease: "back.out(1.8)" }, 0.27)
+            .to(state.rise[2], { y: 1, duration: 0.5, ease: "back.out(1.8)" }, 0.39)
+            .to(
+              state.view,
+              {
+                azimuth: 0.5,
+                elevation: 0.62,
+                frame: 6.2,
+                target: 0.7,
+                duration: 1.15,
+                ease: "power3.out",
+              },
+              0,
+            )
+            .to(state.view, { sheen: light.sheenTo, duration: 0.7, ease: "power2.inOut" }, 0.35)
+            .to(state.view, { ...OVERHEAD, duration: 0.8, ease: "power4.inOut" }, 1.2)
+            .to(state.settle, { value: 1, duration: 0.4, ease: "sine.inOut" }, 1.55)
+            // …and the light settles into the flat logo's two tones.
+            .to(state.flatten, { value: 1, duration: 0.45, ease: "power2.inOut" }, 1.55)
+            .to(state.tile, { scale: 1, duration: 0.45, ease: "back.out(2)" }, 1.7)
+            // Straight above, the heights collapse unseen so the tops line up with the SVG.
+            .to(state.collapse, { value: 0.0005, duration: 0.08, ease: "none" }, 2.02)
+            .to(state.view, { target: 0.02, duration: 0.08, ease: "none" }, 2.02)
+            // Identical frames: the switch to the vector mark is invisible.
+            .set(mark, { opacity: 1 }, 2.18)
+            .set(canvas, { opacity: 0 }, 2.2);
+          settled = 2.22;
+        } else {
+          timeline.fromTo(
+            mark,
+            { opacity: 0, scale: 0.92 },
+            { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" },
+            0,
+          );
+        }
+        timeline
+          .to(lockup, { x: 0, duration: 0.6, ease: "power3.inOut" }, settled)
+          .to(
+            letters,
+            { yPercent: 0, duration: 0.55, stagger: 0.045, ease: "power3.out" },
+            settled + 0.12,
+          )
+          // Measured when this step starts, after the lockup has slid into place.
+          .to(
+            lockup,
+            {
+              x: () => landing().x,
+              y: () => landing().y,
+              scale: () => landing().scale,
+              duration: 0.7,
+              ease: "power3.inOut",
+            },
+            "+=0.2",
+          )
           .to(
             loader,
             { backgroundColor: "rgba(11, 13, 11, 0)", duration: 0.5, ease: "power2.out" },
-            "<0.1",
+            "<0.15",
           )
+          .to(".loader__skip", { autoAlpha: 0, duration: 0.2 }, "<")
           .fromTo(
             heroCopy,
             { y: 22, opacity: 0 },

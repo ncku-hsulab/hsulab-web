@@ -88,14 +88,61 @@
   padding: 6px 12px;
 }
 .footer-bar__brand {
-  font:
-    800 27px/1 "Barlow Condensed",
-    sans-serif;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+  display: inline-flex;
+  text-decoration: none;
 }
-.footer-bar__brand span {
-  color: #65894f;
+.footer-bar__logo {
+  --logo-size: 28px;
+}
+.inner-brand .logo {
+  --logo-size: 22px;
+}
+.footer-bar__legal-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+}
+
+/* The logo link: hold it to open the brand assets; a lime meter fills underneath. */
+.brand-hold {
+  position: relative;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+.brand-hold .logo__mark {
+  transition: transform 0.2s ease-out;
+}
+.brand-hold[data-holding] .logo__mark {
+  transform: scale(0.88);
+  transition: transform var(--hold-duration) cubic-bezier(0.3, 0, 0.2, 1);
+}
+.brand-hold__meter {
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: #9fc25a;
+  transform: scaleX(0);
+  transform-origin: left;
+  opacity: 0;
+  transition:
+    transform 0.2s ease-out,
+    opacity 0.2s;
+  pointer-events: none;
+}
+.brand-hold[data-holding] .brand-hold__meter {
+  transform: scaleX(1);
+  opacity: 1;
+  transition:
+    transform var(--hold-duration) linear,
+    opacity 0.1s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-hold[data-holding] .logo__mark {
+    transform: none;
+  }
 }
 /* Same mark as the homepage logo, at the height of the language switch and menu (44px). */
 .inner-brand {
@@ -106,34 +153,6 @@
   color: #171915;
   text-decoration: none;
   white-space: nowrap;
-}
-.inner-brand__mark {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font:
-    800 23px/1 "Barlow Condensed",
-    sans-serif;
-}
-.inner-brand__mark::after {
-  content: "";
-  position: absolute;
-  right: -2px;
-  bottom: 1px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #9fc25a;
-}
-.inner-brand__name {
-  font:
-    800 19px/1 "Barlow Condensed",
-    sans-serif;
-  letter-spacing: 0.07em;
 }
 .inner-header nav {
   display: flex;
@@ -309,9 +328,6 @@
     min-height: 60px;
     gap: 8px;
     padding: 8px 5%;
-  }
-  .inner-brand {
-    font-size: 23px;
   }
   .inner-header nav {
     display: grid;

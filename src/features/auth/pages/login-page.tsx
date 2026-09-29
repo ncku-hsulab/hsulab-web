@@ -1,4 +1,5 @@
 import "@/features/auth/styles/login-page.css";
+import { Logo } from "@/features/brand/components/logo";
 
 /** The website's sign-in page before handing off to the HsuLab single sign-on. */
 export function LoginPage({
@@ -14,16 +15,7 @@ export function LoginPage({
     <main className="login" aria-labelledby="login-title">
       {/* The lab's own identity, as on the homepage: mark, wordmark, affiliation. Static. */}
       <section className="login__brand" aria-hidden="true">
-        <span className="login__orbit">
-          <svg viewBox="0 0 200 200" fill="none">
-            <circle cx="100" cy="100" r="99" stroke="currentColor" strokeWidth="0.5" />
-            <circle cx="100" cy="100" r="72" stroke="currentColor" strokeWidth="0.35" />
-          </svg>
-          <span className="login__orbit-dot" />
-        </span>
-        <span className="login__mark">
-          H<span className="login__mark-dot" />
-        </span>
+        <Logo tone="dark" animate className="login__mark" />
         <div>
           <p className="login__affiliation">國立成功大學 / 敏求智慧運算學院</p>
           <p className="login__wordmark">

@@ -13,17 +13,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { type NavItem } from "@/features/workspace/lib/nav";
+import { Logo } from "@/features/brand/components/logo";
 
+/** The lab's mark, the same component as on the public site. */
 export function BrandMark() {
-  return (
-    <span
-      aria-hidden
-      className="relative grid size-8 shrink-0 place-items-center rounded-lg bg-primary text-[13px] font-bold text-primary-foreground"
-    >
-      H
-      <span className="absolute right-1 bottom-1 size-1.5 rounded-full bg-marker" />
-    </span>
-  );
+  return <Logo className="shrink-0 [--logo-size:28px]" />;
 }
 
 export function SidebarLink({

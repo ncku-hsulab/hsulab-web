@@ -1,0 +1,136 @@
+/* The brand assets page (brand/pages/brand-page.tsx). */
+.brand-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+  gap: 24px 48px;
+  padding: 44px 0;
+  border-top: 1px solid #bfc2b7;
+}
+.brand-section h2 {
+  margin: 0 0 10px;
+  font:
+    700 22px/1.3 "Noto Sans TC",
+    sans-serif;
+}
+.brand-section header p {
+  margin: 0;
+  color: #626b60;
+  line-height: 1.7;
+}
+.brand-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.brand-swatch {
+  margin: 0;
+  overflow: hidden;
+  border-radius: 18px;
+}
+.brand-swatch--light {
+  background: #f6f6f1;
+  box-shadow: inset 0 0 0 1px #d3d6cb;
+  color: #3e4b29;
+}
+.brand-swatch--dark {
+  background: #0b0d0b;
+  color: #bcc7b6;
+}
+.brand-swatch__stage {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  padding: 32px;
+}
+.brand-swatch__stage .logo {
+  --logo-size: 96px;
+}
+.brand-swatch figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-top: 1px solid rgb(128 136 120 / 0.25);
+  font:
+    500 12px/1.4 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.06em;
+}
+.brand-swatch figcaption a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.brand-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 32px;
+  padding: 32px;
+  border-radius: 18px;
+  background: #f6f6f1;
+  box-shadow: inset 0 0 0 1px #d3d6cb;
+}
+.brand-sizes figure {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 0;
+}
+.brand-sizes figcaption {
+  color: #626b60;
+  font:
+    500 11px "IBM Plex Mono",
+    monospace;
+}
+.brand-construction {
+  margin: 0;
+  padding: 32px;
+  border-radius: 18px;
+  background: #f6f6f1;
+  box-shadow: inset 0 0 0 1px #d3d6cb;
+}
+.brand-construction svg {
+  display: block;
+  width: min(100%, 360px);
+  margin: 0 auto;
+  overflow: visible;
+}
+.brand-construction__mark {
+  fill: #171915;
+  opacity: 0.1;
+}
+.brand-construction__accent {
+  fill: #d1fa55;
+  opacity: 0.6;
+}
+.brand-construction__grid {
+  fill: none;
+  stroke: #65894f;
+  stroke-width: 1.2;
+  stroke-dasharray: 4 5;
+}
+.brand-construction text {
+  fill: #171915;
+  font:
+    700 40px "IBM Plex Mono",
+    monospace;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+.brand-hint {
+  margin: 12px 0 0;
+  color: #626b60;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .brand-section {
+    grid-template-columns: 1fr;
+  }
+  .brand-grid {
+    grid-template-columns: 1fr;
+  }
+  .brand-swatch__stage .logo {
+    --logo-size: 72px;
+  }
+}
