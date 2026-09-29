@@ -5,7 +5,6 @@ import {
   BookOpenText,
   FileText,
   IdCard,
-  Languages,
   Camera,
   Loader2,
 } from "lucide-react";
@@ -16,9 +15,10 @@ import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { PhotoEditor } from "./photo-editor";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { SectionWorkspace } from "@/features/workspace/components/section-workspace";
+import { LanguageSwitch, type EditLanguage } from "@/features/workspace/components/language-switch";
 import { Notice } from "@/features/workspace/components/page-layout";
 import {
-  EnglishProfileFields,
+  ProfileNameFields,
   MemberWorks,
   ProfileContactFields,
   ProfileHero,
@@ -27,8 +27,6 @@ import {
   profilePayload,
 } from "./profile-parts";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 
 export type Item = Extract<Awaited<ReturnType<typeof getOwnProfile>>, { state: "ready" }>["item"];
 
@@ -43,6 +41,7 @@ export function ProfileForm({ initial }: { initial: Item }) {
   const confirm = useConfirm();
   const [item, setItem] = useState<Item>(initial);
   const [displayName, setDisplayName] = useState(item.displayName);
+  const [lang, setLang] = useState<EditLanguage>("zh");
   const [title, setTitle] = useState(item.title ?? "");
   const [draft, setDraft] = useState(() => profileDraft(item));
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -121,6 +120,14 @@ export function ProfileForm({ initial }: { initial: Item }) {
         notice={error ? <Notice tone="error">{error}</Notice> : undefined}
         actions={
           <>
+            <LanguageSwitch
+              value={lang}
+              onChange={setLang}
+              disabled={sourceOpen}
+              status={{
+                en: draft.displayNameEn || draft.titleEn || draft.bioHtmlEn ? undefined : "未填",
+              }}
+            />
             {item.isListed && (
               <Button type="button" variant="ghost" size="sm" asChild className="max-sm:hidden">
                 <a href={`/zh/members/${item.id}`} target="_blank" rel="noreferrer">
@@ -146,6 +153,7 @@ export function ProfileForm({ initial }: { initial: Item }) {
         }
         preview={
           <ProfilePreview
+            lang={lang}
             displayName={displayName}
             title={title}
             draft={draft}
@@ -160,34 +168,18 @@ export function ProfileForm({ initial }: { initial: Item }) {
             group: "個人資料",
             label: "基本資料",
             icon: IdCard,
-            description: "姓名與職稱；是否列在公開名錄由網站管理員設定。",
+            description: "姓名與職稱。是否出現在公開名錄由網站管理員設定。",
             content: (
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="profile-name">姓名</Label>
-                  <Input
-                    id="profile-name"
-                    value={displayName}
-                    onChange={(event) => setDisplayName(event.target.value)}
-                    required
-                    maxLength={180}
-                    disabled={busy}
-                  />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label htmlFor="profile-title">
-                    職稱 <span className="font-normal text-muted-foreground">（選填）</span>
-                  </Label>
-                  <Input
-                    id="profile-title"
-                    value={title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    maxLength={160}
-                    disabled={busy}
-                    placeholder="例：博士班研究生"
-                  />
-                </div>
-              </div>
+              <ProfileNameFields
+                lang={lang}
+                name={displayName}
+                title={title}
+                onName={setDisplayName}
+                onTitle={setTitle}
+                draft={draft}
+                onDraft={setDraft}
+                disabled={busy}
+              />
             ),
           },
           {
@@ -210,44 +202,30 @@ export function ProfileForm({ initial }: { initial: Item }) {
             group: "內容",
             label: "個人介紹",
             icon: FileText,
-            description: "顯示在公開個人頁的主要內容。",
+            meta: lang === "en" ? (draft.bioHtmlEn ? "EN" : "EN 未填") : undefined,
+            description:
+              lang === "en" ? "英文個人頁的介紹；留空時顯示中文。" : "公開個人頁的主要內容。",
             content: (
               <>
                 <span id="content-body-label" className="sr-only">
-                  個人介紹
+                  {lang === "en" ? "英文個人介紹" : "個人介紹"}
                 </span>
-                <ContentEditor
-                  key={`${item.id}:${item.version}`}
-                  value={draft.bioHtml}
-                  onChange={(bioHtml) => setDraft((previous) => ({ ...previous, bioHtml }))}
-                  disabled={busy}
-                  onSourceModeChange={setSourceOpen}
-                />
-              </>
-            ),
-          },
-          {
-            id: "english",
-            group: "內容",
-            label: "英文版本",
-            icon: Languages,
-            meta: draft.displayNameEn || draft.bioHtmlEn ? "已填" : undefined,
-            description: "英文網站使用的內容；沒填的欄位會顯示中文。",
-            content: (
-              <EnglishProfileFields
-                draft={draft}
-                onChange={setDraft}
-                disabled={busy}
-                bioEditor={
+                <div lang={lang === "en" ? "en" : undefined}>
                   <ContentEditor
-                    key={`${item.id}:${item.version}:en`}
-                    value={draft.bioHtmlEn}
-                    onChange={(bioHtmlEn) => setDraft((previous) => ({ ...previous, bioHtmlEn }))}
+                    key={`${item.id}:${item.version}:${lang}`}
+                    value={lang === "en" ? draft.bioHtmlEn : draft.bioHtml}
+                    onChange={(html) =>
+                      setDraft((previous) =>
+                        lang === "en"
+                          ? { ...previous, bioHtmlEn: html }
+                          : { ...previous, bioHtml: html },
+                      )
+                    }
                     disabled={busy}
                     onSourceModeChange={setSourceOpen}
                   />
-                }
-              />
+                </div>
+              </>
             ),
           },
           {
@@ -255,8 +233,10 @@ export function ProfileForm({ initial }: { initial: Item }) {
             group: "內容",
             label: "聯絡與研究",
             icon: AtSign,
-            description: "只填寫願意公開的聯絡方式與研究資訊。",
-            content: <ProfileContactFields draft={draft} onChange={setDraft} disabled={busy} />,
+            description: "只填願意公開的聯絡方式與研究資訊。",
+            content: (
+              <ProfileContactFields lang={lang} draft={draft} onChange={setDraft} disabled={busy} />
+            ),
           },
           {
             id: "works",

@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
+import type { EditLanguage } from "@/features/workspace/components/language-switch";
 
 export const contactKeys = [
   "publicEmail",
@@ -61,76 +62,73 @@ export function profilePayload(draft: ProfileDraft, original: ProfileDraft) {
   };
 }
 
-const englishFields: Record<
-  EnglishKey,
-  { label: string; maxLength: number; placeholder?: string }
-> = {
-  displayNameEn: { label: "English name", maxLength: 180, placeholder: "e.g. Yi-Yu Hsu" },
-  titleEn: { label: "Title", maxLength: 160, placeholder: "e.g. PhD student" },
-  researchInterestsEn: { label: "Research interests", maxLength: 2000 },
-  officeEn: { label: "Office", maxLength: 200 },
-};
-
-/** English profile fields; the biography editor is passed in so each page keeps its own. */
-export function EnglishProfileFields({
+/**
+ * Name and title in the language being edited. English fields show the Chinese value as a
+ * hint, because the English site falls back to it when they are empty.
+ */
+export function ProfileNameFields({
+  lang,
+  name,
+  title,
+  onName,
+  onTitle,
   draft,
-  onChange,
+  onDraft,
   disabled,
   idPrefix = "profile",
-  bioEditor,
-  bioLabelId = "content-body-label",
 }: {
+  lang: EditLanguage;
+  name: string;
+  title: string;
+  onName: (value: string) => void;
+  onTitle: (value: string) => void;
   draft: ProfileDraft;
-  onChange: (draft: ProfileDraft) => void;
+  onDraft: (draft: ProfileDraft) => void;
   disabled: boolean;
   idPrefix?: string;
-  bioEditor: ReactNode;
-  bioLabelId?: string;
 }) {
+  const english = lang === "en";
   return (
-    <div className="grid gap-5">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {englishKeys.map((key) => {
-          const field = englishFields[key];
-          const id = `${idPrefix}-${key}`;
-          return (
-            <div
-              key={key}
-              lang="en"
-              className={
-                key === "researchInterestsEn" ? "grid gap-1.5 sm:col-span-2" : "grid gap-1.5"
-              }
-            >
-              <Label htmlFor={id}>{field.label}</Label>
-              {key === "researchInterestsEn" ? (
-                <Textarea
-                  id={id}
-                  rows={2}
-                  maxLength={field.maxLength}
-                  value={draft[key]}
-                  disabled={disabled}
-                  onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
-                />
-              ) : (
-                <Input
-                  id={id}
-                  maxLength={field.maxLength}
-                  value={draft[key]}
-                  disabled={disabled}
-                  placeholder={field.placeholder}
-                  onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
-                />
-              )}
-            </div>
-          );
-        })}
+    <div className="grid gap-4 sm:grid-cols-2" lang={english ? "en" : undefined}>
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${idPrefix}-name-${lang}`}>{english ? "英文姓名" : "姓名"}</Label>
+        <Input
+          id={`${idPrefix}-name-${lang}`}
+          value={english ? draft.displayNameEn : name}
+          onChange={(event) =>
+            english
+              ? onDraft({ ...draft, displayNameEn: event.target.value })
+              : onName(event.target.value)
+          }
+          required={!english}
+          maxLength={180}
+          disabled={disabled}
+          placeholder={english ? name || "e.g. Yi-Yu Hsu" : undefined}
+        />
       </div>
-      <div className="grid gap-1.5" lang="en">
-        <span id={bioLabelId} className="text-sm font-medium">
-          Biography
-        </span>
-        {bioEditor}
+      <div className="grid gap-1.5">
+        <Label htmlFor={`${idPrefix}-title-${lang}`}>
+          {english ? "英文職稱" : "職稱"}{" "}
+          <span className="font-normal text-muted-foreground">（選填）</span>
+        </Label>
+        <Input
+          id={`${idPrefix}-title-${lang}`}
+          value={english ? draft.titleEn : title}
+          onChange={(event) =>
+            english
+              ? onDraft({ ...draft, titleEn: event.target.value })
+              : onTitle(event.target.value)
+          }
+          maxLength={160}
+          disabled={disabled}
+          placeholder={english ? title || "e.g. PhD student" : "例：博士班研究生"}
+        />
       </div>
+      {english && (
+        <p className="text-xs text-muted-foreground sm:col-span-2">
+          英文欄位留空時，英文網站會顯示中文內容。
+        </p>
+      )}
     </div>
   );
 }
@@ -151,36 +149,54 @@ const contactFields: Record<
   office: { label: "辦公室", type: "text", maxLength: 200, placeholder: "例：工程館 501" },
 };
 
+/** Research and office follow the language being edited; emails and website are shared. */
+const localized: Partial<Record<ContactKey, EnglishKey>> = {
+  researchInterests: "researchInterestsEn",
+  office: "officeEn",
+};
+
 export function ProfileContactFields({
   draft,
   onChange,
   disabled,
   idPrefix = "profile",
+  lang = "zh",
 }: {
   draft: ProfileDraft;
   onChange: (draft: ProfileDraft) => void;
   disabled: boolean;
   idPrefix?: string;
+  lang?: EditLanguage;
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {contactKeys.map((key) => {
-        const field = contactFields[key];
+      {contactKeys.map((base) => {
+        const english = lang === "en" ? localized[base] : undefined;
+        const key: ContactKey | EnglishKey = english ?? base;
+        const field = contactFields[base];
         const id = `${idPrefix}-${key}`;
         return (
           <div
             key={key}
-            className={key === "researchInterests" ? "grid gap-1.5 sm:col-span-2" : "grid gap-1.5"}
+            lang={english ? "en" : undefined}
+            className={base === "researchInterests" ? "grid gap-1.5 sm:col-span-2" : "grid gap-1.5"}
           >
-            <Label htmlFor={id}>{field.label}</Label>
-            {key === "researchInterests" ? (
+            <Label htmlFor={id}>
+              {english ? `英文${field.label}` : field.label}
+              {lang === "en" && !english && (
+                <span className="font-normal text-muted-foreground">（不分語言）</span>
+              )}
+            </Label>
+            {base === "researchInterests" ? (
               <Textarea
                 id={id}
                 rows={2}
                 maxLength={field.maxLength}
                 value={draft[key]}
                 disabled={disabled}
-                placeholder="例：醫學影像、表徵學習"
+                placeholder={
+                  english ? draft[base] || "e.g. medical imaging" : "例：醫學影像、表徵學習"
+                }
                 onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
               />
             ) : (
@@ -190,7 +206,7 @@ export function ProfileContactFields({
                 maxLength={field.maxLength}
                 value={draft[key]}
                 disabled={disabled}
-                placeholder={field.placeholder}
+                placeholder={english ? draft[base] || undefined : field.placeholder}
                 onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
               />
             )}
@@ -371,24 +387,33 @@ export function ProfilePreview({
   draft,
   memberId,
   hasPhoto,
+  lang = "zh",
 }: {
   displayName: string;
   title: string;
   draft: ProfileDraft;
   memberId?: string | null;
   hasPhoto?: boolean;
+  lang?: EditLanguage;
 }) {
+  // The English page falls back to Chinese field by field, as the public site does.
+  const english = lang === "en";
+  const pick = (en: string, zh: string) => (english && en.trim() ? en : zh);
+  const shownName = pick(draft.displayNameEn, displayName);
+  const shownTitle = pick(draft.titleEn, title);
+  const bio = pick(draft.bioHtmlEn, draft.bioHtml);
+  const research = pick(draft.researchInterestsEn, draft.researchInterests);
   const [html, setHtml] = useState("");
   useEffect(() => {
     // Browser DOMPurify is initialized only after hydration; SSR emits no draft HTML.
     // eslint-disable-next-line react/set-state-in-effect
-    setHtml(DOMPurify.sanitize(draft.bioHtml, { ALLOWED_TAGS: allowedTags, ALLOWED_ATTR: [] }));
-  }, [draft.bioHtml]);
+    setHtml(DOMPurify.sanitize(bio, { ALLOWED_TAGS: allowedTags, ALLOWED_ATTR: [] }));
+  }, [bio]);
   const contacts = [
     { icon: Mail, value: draft.publicEmail },
     { icon: Mail, value: draft.secondaryEmail },
     { icon: Globe, value: draft.websiteUrl },
-    { icon: MapPin, value: draft.office },
+    { icon: MapPin, value: pick(draft.officeEn, draft.office) },
   ].filter((entry) => entry.value);
   return (
     <section
@@ -396,7 +421,7 @@ export function ProfilePreview({
       className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft"
     >
       <div className="border-b border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground">
-        個人頁預覽
+        個人頁預覽 · {english ? "English" : "中文"}
       </div>
       <div className="p-5">
         <div className="flex items-center gap-3">
@@ -407,14 +432,14 @@ export function ProfilePreview({
             className="size-12 text-lg"
           />
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{displayName || "未填姓名"}</h2>
-            {title && <p className="truncate text-sm text-muted-foreground">{title}</p>}
+            <h2 className="truncate text-lg font-semibold">{shownName || "未填姓名"}</h2>
+            {shownTitle && <p className="truncate text-sm text-muted-foreground">{shownTitle}</p>}
           </div>
         </div>
-        {draft.researchInterests && (
+        {research && (
           <p className="mt-4 text-sm">
-            <span className="text-muted-foreground">研究興趣：</span>
-            {draft.researchInterests}
+            <span className="text-muted-foreground">{english ? "Research: " : "研究興趣："}</span>
+            {research}
           </p>
         )}
         {html ? (

@@ -196,21 +196,40 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                     className={cardClass}
                   >
                     <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                      {entry.locale && (
-                        <span className="rounded-full border border-border px-2 py-px text-[11px] text-foreground/70">
-                          {entry.locale === "en" ? "EN" : "中文"}
-                        </span>
-                      )}
                       <time dateTime={entry.updatedAt} className="font-mono tabular-nums">
                         {formatTaipei(entry.updatedAt, "date")}
                       </time>
-                      <span className="ml-auto">
-                        <StatusBadge status={entry.status} />
+                      <span className="ml-auto flex items-center gap-1.5">
+                        {entry.kind === "page" ? (
+                          <StatusBadge status={entry.status} />
+                        ) : (
+                          (["zh", "en"] as const).map((locale) => (
+                            <LanguageStatus
+                              key={locale}
+                              locale={locale}
+                              status={
+                                entry.languages.find((version) => version.locale === locale)
+                                  ?.status ?? null
+                              }
+                            />
+                          ))
+                        )}
                       </span>
                     </span>
                     <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
                       {entry.title}
                     </span>
+                    {entry.languages
+                      .filter((version) => version.id !== entry.id)
+                      .map((version) => (
+                        <span
+                          key={version.id}
+                          lang={version.locale === "en" ? "en" : undefined}
+                          className="-mt-1.5 line-clamp-1 text-[13px] text-muted-foreground"
+                        >
+                          {version.title}
+                        </span>
+                      ))}
                     <span className="mt-auto flex items-end gap-3">
                       <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
                         /{entry.locale ?? "zh"}/{kindPaths[kind]}/{entry.slug}
@@ -272,6 +291,33 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
         />
       )}
     </Page>
+  );
+}
+
+/** One language of an article: 已發布, 草稿, or not written yet. */
+function LanguageStatus({
+  locale,
+  status,
+}: {
+  locale: "zh" | "en";
+  status: "DRAFT" | "PUBLISHED" | (string & {}) | null;
+}) {
+  const label = status === "PUBLISHED" ? "已發布" : status ? "草稿" : "未建立";
+  return (
+    <span
+      title={`${locale === "en" ? "English" : "中文"}：${label}`}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
+        status === "PUBLISHED"
+          ? "bg-success-soft text-success"
+          : status
+            ? "bg-muted text-muted-foreground"
+            : "border border-dashed border-border text-muted-foreground/80",
+      )}
+    >
+      <span className="font-semibold">{locale === "en" ? "EN" : "中"}</span>
+      {label}
+    </span>
   );
 }
 

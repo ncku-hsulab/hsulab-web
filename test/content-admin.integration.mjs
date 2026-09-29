@@ -365,4 +365,24 @@ test("posts keep authors, organisation and one translation per language", async 
     applyContentChange(actor, { action: "translate", kind: "blog", id: created.id, version: 1 }),
     rejected("TRANSLATION_EXISTS"),
   );
+
+  // The list shows the article once, carrying both languages; either title finds it.
+  await db.post.update({ where: { id: translation.id }, data: { title: "English only title" } });
+  const listed = await listAdminContent(actor, { kind: "blog", query: item.slug });
+  assert.deepEqual(
+    listed.items.map((entry) => entry.id),
+    [created.id],
+  );
+  assert.deepEqual(
+    listed.items[0].languages.map((entry) => [entry.locale, entry.status]),
+    [
+      ["zh", item.status],
+      ["en", "DRAFT"],
+    ],
+  );
+  const byEnglish = await listAdminContent(actor, { kind: "blog", query: "English only title" });
+  assert.deepEqual(
+    byEnglish.items.map((entry) => entry.id),
+    [created.id],
+  );
 });

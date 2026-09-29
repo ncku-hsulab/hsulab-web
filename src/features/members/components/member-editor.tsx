@@ -7,30 +7,29 @@ import {
   FileText,
   History,
   IdCard,
-  Languages,
   Link2,
   Link2Off,
   Loader2,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useState } from "react";
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { PhotoEditor } from "./photo-editor";
 import { Notice } from "@/features/workspace/components/page-layout";
+import { LanguageSwitch, type EditLanguage } from "@/features/workspace/components/language-switch";
 import {
   SectionWorkspace,
   type WorkspaceSection,
 } from "@/features/workspace/components/section-workspace";
 import {
   MemberWorks,
-  EnglishProfileFields,
+  ProfileNameFields,
   ProfileContactFields,
   ProfileHero,
   ProfilePreview,
 } from "./profile-parts";
 import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 import { AccountBinding } from "./account-binding";
 
@@ -101,41 +100,29 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
   const reduced = useReducedMotion();
   const saveDisabled = busy || account.busy || fields.sourceOpen || Boolean(item && !dirty);
   const locked = busy || account.busy;
+  const [lang, setLang] = useState<EditLanguage>("zh");
+  const englishFilled = Boolean(
+    fields.draft.displayNameEn || fields.draft.titleEn || fields.draft.bioHtmlEn,
+  );
   const sections: WorkspaceSection[] = [
     {
       id: "basics",
       group: "個人資料",
       label: "基本資料",
       icon: IdCard,
-      description: "姓名與職稱。",
+      description: lang === "en" ? "英文網站顯示的姓名與職稱。" : "姓名與職稱。",
       content: (
-        <div className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="member-name">姓名</Label>
-              <Input
-                id="member-name"
-                value={fields.displayName}
-                onChange={(event) => fields.setDisplayName(event.target.value)}
-                required
-                maxLength={180}
-                disabled={busy}
-              />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="member-title">
-                職稱 <span className="font-normal text-muted-foreground">（選填）</span>
-              </Label>
-              <Input
-                id="member-title"
-                value={fields.title}
-                onChange={(event) => fields.setTitle(event.target.value)}
-                maxLength={160}
-                disabled={busy}
-              />
-            </div>
-          </div>
-        </div>
+        <ProfileNameFields
+          idPrefix="member"
+          lang={lang}
+          name={fields.displayName}
+          title={fields.title}
+          onName={fields.setDisplayName}
+          onTitle={fields.setTitle}
+          draft={fields.draft}
+          onDraft={fields.setDraft}
+          disabled={busy}
+        />
       ),
     },
     ...(item
@@ -174,52 +161,32 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
       group: "內容",
       label: "個人介紹",
       icon: FileText,
-      description: "顯示在公開個人頁的主要內容。",
+      meta: lang === "en" ? (fields.draft.bioHtmlEn ? "EN" : "EN 未填") : undefined,
+      description: lang === "en" ? "英文個人頁的介紹；留空時顯示中文。" : "公開個人頁的主要內容。",
       content: (
         <>
           <span id="content-body-label" className="sr-only">
-            成員介紹
+            {lang === "en" ? "英文個人介紹" : "個人介紹"}
           </span>
-          <ContentEditor
-            key={item ? `${item.id}:${item.version}` : "new"}
-            value={fields.draft.bioHtml}
-            onChange={(bioHtml) => fields.setDraft((previous) => ({ ...previous, bioHtml }))}
-            disabled={locked}
-            onSourceModeChange={fields.setSourceOpen}
-          />
+          <div lang={lang === "en" ? "en" : undefined}>
+            <ContentEditor
+              key={`${item ? `${item.id}:${item.version}` : "new"}:${lang}`}
+              value={lang === "en" ? fields.draft.bioHtmlEn : fields.draft.bioHtml}
+              onChange={(html) =>
+                fields.setDraft((previous) =>
+                  lang === "en" ? { ...previous, bioHtmlEn: html } : { ...previous, bioHtml: html },
+                )
+              }
+              disabled={locked}
+              onSourceModeChange={fields.setSourceOpen}
+            />
+          </div>
           {fields.sourceOpen && (
             <Notice tone="warning" className="mt-3">
               請先套用或取消 HTML 編輯，再儲存。
             </Notice>
           )}
         </>
-      ),
-    },
-    {
-      id: "english",
-      group: "內容",
-      label: "英文版本",
-      icon: Languages,
-      meta: fields.draft.displayNameEn || fields.draft.bioHtmlEn ? "已填" : undefined,
-      description: "英文網站使用的內容；沒填的欄位會顯示中文。",
-      content: (
-        <EnglishProfileFields
-          idPrefix="member"
-          draft={fields.draft}
-          onChange={fields.setDraft}
-          disabled={locked}
-          bioLabelId="member-bio-en-label"
-          bioEditor={
-            <ContentEditor
-              key={item ? `${item.id}:${item.version}:en` : "new:en"}
-              value={fields.draft.bioHtmlEn}
-              onChange={(bioHtmlEn) => fields.setDraft((previous) => ({ ...previous, bioHtmlEn }))}
-              disabled={locked}
-              onSourceModeChange={fields.setSourceOpen}
-              labelledBy="member-bio-en-label"
-            />
-          }
-        />
       ),
     },
     {
@@ -231,6 +198,7 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
       content: (
         <ProfileContactFields
           idPrefix="member"
+          lang={lang}
           draft={fields.draft}
           onChange={fields.setDraft}
           disabled={locked}
@@ -302,10 +270,18 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
           }
           notice={error ? <Notice tone="error">{error}</Notice> : undefined}
           actions={
-            <Button type="submit" size="sm" disabled={saveDisabled}>
-              {busy && <Loader2 className="animate-spin" />}
-              {mode === "create" ? "建立成員" : "儲存"}
-            </Button>
+            <>
+              <LanguageSwitch
+                value={lang}
+                onChange={setLang}
+                disabled={fields.sourceOpen}
+                status={{ en: englishFilled ? undefined : "未填" }}
+              />
+              <Button type="submit" size="sm" disabled={saveDisabled}>
+                {busy && <Loader2 className="animate-spin" />}
+                {mode === "create" ? "建立成員" : "儲存"}
+              </Button>
+            </>
           }
           hero={
             <ProfileHero
@@ -318,6 +294,7 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
           }
           preview={
             <ProfilePreview
+              lang={lang}
               displayName={fields.displayName}
               title={fields.title}
               draft={fields.draft}

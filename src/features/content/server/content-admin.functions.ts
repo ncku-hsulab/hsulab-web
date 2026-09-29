@@ -255,15 +255,38 @@ export const listAdminContent = createServerOnlyFn(
       ...(cursor ? { AND: [beforeCursor(entryKind, cursor)] } : {}),
     });
     const orderBy = [{ updatedAt: "desc" as const }, { id: "desc" as const }];
-    const posts = (postKind: PostKindName) =>
-      kind === "all" || kind === postKind
-        ? db.post.findMany({
-            where: { kind: postKinds[postKind], ...whereFor(postKind) },
-            select: { ...select, locale: true },
-            orderBy,
-            take: pageSize + 1,
-          })
-        : Promise.resolve([]);
+    // One item per article: its Chinese version, or the English one when there is no Chinese
+    // version. Search and the status filter match either language of the article.
+    const posts = async (postKind: PostKindName) => {
+      if (kind !== "all" && kind !== postKind) return [];
+      const enumKind = postKinds[postKind];
+      const chinese = await db.post.findMany({
+        where: { kind: enumKind, locale: Locale.ZH },
+        select: { slug: true },
+      });
+      const { AND: after, ...filters } = whereFor(postKind);
+      const matching =
+        status !== "all" || query
+          ? await db.post.findMany({
+              where: { kind: enumKind, ...filters },
+              select: { slug: true },
+            })
+          : null;
+      return db.post.findMany({
+        where: {
+          kind: enumKind,
+          OR: [
+            { locale: Locale.ZH },
+            { locale: Locale.EN, slug: { notIn: chinese.map((row) => row.slug) } },
+          ],
+          ...(matching ? { slug: { in: matching.map((row) => row.slug) } } : {}),
+          ...(after ? { AND: after } : {}),
+        },
+        select: { ...select, locale: true },
+        orderBy,
+        take: pageSize + 1,
+      });
+    };
     const [news, blogs, pages] = await Promise.all([
       posts("news"),
       posts("blog"),
@@ -281,9 +304,34 @@ export const listAdminContent = createServerOnlyFn(
         kindOrder[a.kind] - kindOrder[b.kind] ||
         (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
     );
-    const items = rows.slice(0, pageSize).map((item) => ({
+    const page = rows.slice(0, pageSize);
+    // Both language versions of each listed article, for its title and status per language.
+    const versions = page.some((item) => item.kind !== "page")
+      ? await db.post.findMany({
+          where: {
+            OR: (["news", "blog"] as const).map((postKind) => ({
+              kind: postKinds[postKind],
+              slug: { in: page.filter((item) => item.kind === postKind).map((item) => item.slug) },
+            })),
+          },
+          select: { id: true, kind: true, slug: true, locale: true, title: true, status: true },
+        })
+      : [];
+    const items = page.map((item) => ({
       ...item,
       updatedAt: item.updatedAt.toISOString(),
+      languages:
+        item.kind === "page"
+          ? []
+          : versions
+              .filter((entry) => entry.kind === postKinds[item.kind] && entry.slug === item.slug)
+              .map((entry) => ({
+                id: entry.id,
+                locale: localeName(entry.locale),
+                title: entry.title,
+                status: entry.status,
+              }))
+              .sort((a, b) => (a.locale === b.locale ? 0 : a.locale === "zh" ? -1 : 1)),
     }));
     const last = items.at(-1);
     return {
