@@ -122,6 +122,7 @@ a {
   --logo-ink: #171915;
   --logo-step: #65894f;
 }
+/* On lime, the same colours as the Logo's lime tone. */
 .site-header.is-lime .logo {
   --logo-step: #4f6b3c;
   --logo-accent: #171915;

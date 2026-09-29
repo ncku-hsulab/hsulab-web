@@ -4,8 +4,11 @@ import { litMarkup, MARK_PATHS, type MarkTone, type MarkVariant } from "@/featur
 export type LogoProps = {
   /** "flat": two crisp tones themed by CSS variables (default). "lit": the 3D intro's light. */
   variant?: MarkVariant;
-  /** The background it sits on. Contexts can also override the colours (see logo.css). */
-  tone?: MarkTone;
+  /**
+   * The background it sits on. "lime" is for lime surfaces, where the lime accent would
+   * vanish: it turns ink. Contexts can also override the colours (see logo.css).
+   */
+  tone?: MarkTone | "lime";
   /** HSULAB beside the mark. */
   wordmark?: boolean;
   /** An entrance: the pieces settle in, the accent pops, the letters rise. */
@@ -54,7 +57,7 @@ export function Logo({
           viewBox={viewBox}
           focusable="false"
           // Built from constants only (no user input), so the markup is safe to inline.
-          dangerouslySetInnerHTML={{ __html: litMarkup(id, tone) }}
+          dangerouslySetInnerHTML={{ __html: litMarkup(id, tone === "dark" ? "dark" : "light") }}
         />
       ) : (
         <svg className="logo__mark" viewBox={viewBox} focusable="false">

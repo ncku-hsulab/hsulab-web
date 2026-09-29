@@ -21,6 +21,11 @@
   --logo-ink: #f4f5ec;
   --logo-step: #86a86a;
 }
+/* On lime the accent would vanish: it turns ink, and the step darkens to stay distinct. */
+.logo--lime {
+  --logo-step: #4f6b3c;
+  --logo-accent: #171915;
+}
 .logo__mark {
   display: block;
   flex: none;

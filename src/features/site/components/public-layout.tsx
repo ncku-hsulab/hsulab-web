@@ -34,7 +34,7 @@ export function PublicLayout({
         <FooterBar
           brand={
             <a className="footer-bar__brand" href={path("/")}>
-              <Logo wordmark className="footer-bar__logo" />
+              <Logo tone="lime" wordmark className="footer-bar__logo" />
             </a>
           }
           links={publicSections
