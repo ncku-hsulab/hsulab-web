@@ -73,7 +73,7 @@
       <button type="button" id="replay">重播</button>
     </div>
     <p class="note">
-      3×3 方格，高度 2 / 1 / 1 的深色玻璃體：光從上方灌下，由高到低顯現出階梯，鏡頭轉到正上方並壓平透視，最後淡入同位置的向量標誌。
+      3×3 方格，高度 2 / 1 / 1 的深色玻璃體：整體淡入，鏡頭以一道緩慢弧線升到正上方並壓平透視，最後萊姆方塊落定，淡入同位置的向量標誌。
     </p>
 
     <script type="module">
@@ -112,7 +112,7 @@
       // throws onto the lower step. field.py evaluates the same model for the top faces
       // seen from straight above and writes it into the SVG, so the handoff is invisible.
       /* LIGHT:start */
-      const LIGHT = {"metal": [0.215, 0.235, 0.228], "ambient": 0.14, "sky": 0.3, "key": [-0.6, 1.0, 0.45], "keyStrength": 0.6, "lamp": [-1.0, 3.6, -1.1], "lampRange": 2.6, "lampColor": [0.27, 0.47, 0.12], "depth": 0.3, "envLow": [0.015, 0.03, 0.022], "envHigh": [0.06, 0.075, 0.08], "horizon": [0.07, 0.16, 0.06], "softboxLow": [0.42, 0.68, 0.24], "softboxHigh": [0.44, 0.55, 0.68], "sheenWidth": 0.5, "backOffset": 3.3, "backStrength": 0.8, "sheenFrom": -0.95, "sheenTo": -0.2, "spec": 0.12, "glassBase": [0.015, 0.02, 0.02], "glassDeep": [0.02, 0.07, 0.05], "glassGreen": [0.36, 0.62, 0.22], "glassCool": [0.5, 0.64, 0.78], "glassFlow": [0.8, 0.0, -0.6], "glassReflect": [0.62, 0.68, 0.74], "rim": [0.78, 0.92, 0.7], "pour": [0.72, 0.96, 0.4], "shadow": 0.36, "penumbra": 0.12};
+      const LIGHT = {"metal": [0.215, 0.235, 0.228], "ambient": 0.14, "sky": 0.3, "key": [-0.6, 1.0, 0.45], "keyStrength": 0.6, "lamp": [-1.0, 3.6, -1.1], "lampRange": 2.6, "lampColor": [0.27, 0.47, 0.12], "depth": 0.3, "envLow": [0.015, 0.03, 0.022], "envHigh": [0.06, 0.075, 0.08], "horizon": [0.07, 0.16, 0.06], "softboxLow": [0.42, 0.68, 0.24], "softboxHigh": [0.44, 0.55, 0.68], "sheenWidth": 0.5, "backOffset": 3.3, "backStrength": 0.8, "sheenFrom": -0.95, "sheenTo": -0.2, "spec": 0.12, "glassBase": [0.015, 0.02, 0.02], "glassDeep": [0.02, 0.07, 0.05], "glassGreen": [0.36, 0.62, 0.22], "glassCool": [0.5, 0.64, 0.78], "glassFlow": [0.8, 0.0, -0.6], "glassReflect": [0.62, 0.68, 0.74], "rim": [0.78, 0.92, 0.7], "shadow": 0.36, "penumbra": 0.12};
       /* LIGHT:end */
       const v3 = (a) => `vec3(${a.map((n) => n.toFixed(4)).join(", ")})`;
       const lighting = {
@@ -120,7 +120,6 @@
         uStemTop: { value: 0 },
         uSettle: { value: 0 },
         uSheen: { value: LIGHT.sheenFrom },
-        uCut: { value: 2.04 }, // the glass exists above this height; it pours down to reveal it
       };
       const glass = new THREE.ShaderMaterial({
         uniforms: lighting,
@@ -141,13 +140,11 @@
           uniform float uStemTop;  // current height of the stem, which casts the shadow
           uniform float uSettle;   // 0 → 1: view direction settles to straight down
           uniform float uSheen;    // azimuth of the studio softbox
-          uniform float uCut;      // reveal: nothing below this height exists yet
           varying vec3 vPos;
           varying vec3 vNormal;
           varying float vTopGap;
           void main() {
             vec3 P = vec3(vPos.x, vPos.y / uCollapse, vPos.z);
-            if (P.y < uCut) discard;
             vec3 N = normalize(vNormal);
             vec3 V = normalize(mix(normalize(cameraPosition - vPos), vec3(0.0, 1.0, 0.0), uSettle));
             vec3 L = normalize(${v3(LIGHT.key)});
@@ -205,9 +202,7 @@
               direct *= shade;
               reflected *= shade;
             }
-            // The front of the pour glows as it passes.
-            vec3 front = ${v3(LIGHT.pour)} * (1.0 - smoothstep(0.0, 0.14, P.y - uCut));
-            gl_FragColor = vec4(direct + reflected + front, 1.0);
+            gl_FragColor = vec4(direct + reflected, 1.0);
           }`,
       });
 
@@ -250,7 +245,7 @@
 
       // Camera on a sphere around the target; `frame` is how many units fill the view, so a
       // narrower lens pulls the camera back and flattens the perspective.
-      const start = { azimuth: 0.95, elevation: 0.5, fov: 30, frame: 5.4, target: 0.8, sheen: LIGHT.sheenFrom };
+      const start = { azimuth: 0.8, elevation: 0.48, fov: 30, frame: 6.2, target: 0.75, sheen: LIGHT.sheenFrom };
       // The final squash (geometry only; shading keeps the true heights, see uCollapse).
       const collapse = { value: 1 };
       const view = { ...start };
@@ -285,11 +280,10 @@
       function build() {
         timeline?.kill();
         Object.assign(view, start);
-        lighting.uCut.value = 2.04;
         collapse.value = 1;
         lighting.uSettle.value = 0;
         tileMesh.scale.setScalar(0.001);
-        gsap.set(canvas, { opacity: 1 });
+        gsap.set(canvas, { opacity: 0 });
         gsap.set(flat, { opacity: 0 });
         flat.classList.remove("on");
         if (reduced) {
@@ -300,12 +294,10 @@
         }
         timeline = gsap
           .timeline()
-          // Light pours down through the glass and reveals it from the top: the stem's top,
-          // then the lower step, then the walls, high to low like the stair itself. The
-          // camera turns slowly around it meanwhile.
-          .to(lighting.uCut, { value: -0.25, duration: 1.1, ease: "power1.inOut" }, 0)
-          .to(view, { azimuth: 0.45, elevation: 0.62, frame: 6.2, target: 0.7, sheen: LIGHT.sheenTo, duration: 1.3, ease: "sine.inOut" }, 0)
-          // 3D → 2D: one decisive swing overhead, narrowing the lens until the perspective is gone.
+          // One gesture: the glass fades in whole, then the camera rises in a single slow arc
+          // to straight overhead, narrowing the lens until the perspective is gone. One band
+          // of light glides across the glass on the way.
+          .to(canvas, { opacity: 1, duration: 0.7, ease: "power1.out" }, 0)
           .to(
             view,
             {
@@ -314,23 +306,24 @@
               fov: 4,
               frame: 4,
               target: 1.5,
-              duration: 0.85,
-              ease: "power4.inOut",
+              duration: 2.4,
+              ease: "power2.inOut",
             },
-            1.2,
+            0.1,
           )
+          .to(view, { sheen: LIGHT.sheenTo, duration: 2.4, ease: "none" }, 0.1)
           // Straight above, the reflections settle to the view the SVG is drawn from.
-          .to(lighting.uSettle, { value: 1, duration: 0.35, ease: "sine.inOut" }, 1.65)
+          .to(lighting.uSettle, { value: 1, duration: 0.45, ease: "sine.inOut" }, 2.05)
           // From straight above the heights collapse unseen, so every top face lies on one
           // plane and lines up with the SVG; the shading still uses the true heights.
-          .to(collapse, { value: 0.0005, duration: 0.1, ease: "none" }, 2.06)
-          .to(view, { target: 0.02, duration: 0.1, ease: "none" }, 2.06)
-          // The accent: the lime tile arrives last.
-          .to(tileMesh.scale, { x: 1, y: 1, z: 1, duration: 0.4, ease: "back.out(2.6)" }, 1.95)
-          .call(() => flat.classList.add("on"), [], 2.4)
+          .to(collapse, { value: 0.0005, duration: 0.1, ease: "none" }, 2.52)
+          .to(view, { target: 0.02, duration: 0.1, ease: "none" }, 2.52)
+          // The accent settles in last, softly.
+          .to(tileMesh.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: "power3.out" }, 2.4)
+          .call(() => flat.classList.add("on"), [], 3.0)
           // Identical frames, so the switch to the vector logo is invisible.
-          .to(flat, { opacity: 1, duration: 0.2, ease: "none" }, 2.4)
-          .set(canvas, { opacity: 0 }, 2.6);
+          .to(flat, { opacity: 1, duration: 0.25, ease: "none" }, 3.0)
+          .set(canvas, { opacity: 0 }, 3.25);
       }
 
       renderer.setAnimationLoop(() => {
@@ -341,7 +334,7 @@
       // For inspection: seek(seconds) pauses at that moment of the build-up.
       // For calibration: the overhead frame just before the fade, as a data URL.
       window.overhead = () => {
-        timeline.pause(2.39);
+        timeline.pause(2.99);
         place();
         renderer.render(scene, camera);
         return canvas.toDataURL("image/png");

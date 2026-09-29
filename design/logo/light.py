@@ -54,7 +54,6 @@ LIGHT = {
     "glassFlow": [0.8, 0.0, -0.6],  # the direction the inner gradient slides with the view
     "glassReflect": [0.62, 0.68, 0.74],
     "rim": [0.78, 0.92, 0.7],
-    "pour": [0.72, 0.96, 0.4],  # the glowing front that reveals the glass
     "shadow": 0.36,
     "penumbra": 0.12,
 }
