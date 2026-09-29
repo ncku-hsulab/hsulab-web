@@ -1,5 +1,5 @@
 const configured =
-  import.meta.env.VITE_PORTAL_URL || (import.meta.env.DEV ? "http://127.0.0.1:5174" : "");
+  import.meta.env.VITE_PORTAL_URL || (import.meta.env.DEV ? "http://localhost:5174" : "");
 
 function portalOrigin(value: string): string {
   const url = new URL(value);

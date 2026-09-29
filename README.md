@@ -15,12 +15,12 @@ cp .env.example .env.local   # 填入唯一的本機密碼與 secret，不要提
 docker compose -p hsulab-website --env-file .env.local up -d postgres rustfs s3-init
 npm run db:migrate
 npm run db:seed
-npm run dev                   # http://127.0.0.1:5173
+npm run dev                   # http://localhost:5173
 ```
 
 - 資料庫是網站專用的 PostgreSQL 17（`127.0.0.1:55433`），不與 portal 共用。`db:migrate` 可重跑；`db:seed` 只新增三篇已核對論文，不建立或猜測成員。
 - 成員照片存在 S3 相容儲存。本機是 RustFS（`127.0.0.1:59000`，主控台 `59001`），`s3-init` 建立私有 bucket；正式環境可改指 AWS S3、Cloudflare R2 等，bucket 必須維持私有。
-- 管理區需要 portal 的 OIDC（本機 issuer `http://127.0.0.1:3002`、登入頁 `:5174`、收信 Mailpit `:8025`）。
+- 管理區需要 portal 的 OIDC（本機 issuer `http://localhost:3002`、登入頁 `:5174`、收信 Mailpit `:8025`）。
 - 停止資料庫：`docker compose -p hsulab-website --env-file .env.local down`（不加 `-v`，資料保留）。
 
 ## 指令
