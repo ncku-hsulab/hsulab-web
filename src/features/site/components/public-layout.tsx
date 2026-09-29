@@ -2,13 +2,17 @@ import { type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { PublicMenu, publicSections } from "./public-menu";
 
+/** The copyright line shared by every public footer. */
+export const copyright = (affiliation: string) =>
+  `© ${new Date().getFullYear()} HsuLab · ${affiliation}`;
+
 export function PublicLayout({
   children,
   current,
 }: Readonly<{ children: ReactNode; current?: (typeof publicSections)[number]["current"] }>) {
   const { t, path } = useI18n();
   return (
-    <div className="inner-page">
+    <div className="inner-page" id="top">
       <a className="skip-link" href="#main-content">
         {t.site.skip}
       </a>
@@ -25,18 +29,24 @@ export function PublicLayout({
         {children}
       </main>
       <footer className="inner-footer">
-        <a href={path("/")}>
-          HSULAB<span>.</span>
-        </a>
-        <nav aria-label={t.site.footerNav}>
-          {publicSections
-            .filter(({ current }) => current !== "home")
-            .map(({ href, current: page }) => (
-              <a key={href} href={path(href)}>
-                {t.nav[page]}
-              </a>
-            ))}
-        </nav>
+        <div className="inner-footer__main">
+          <a href={path("/")}>
+            HSULAB<span>.</span>
+          </a>
+          <nav aria-label={t.site.footerNav}>
+            {publicSections
+              .filter(({ current }) => current !== "home")
+              .map(({ href, current: page }) => (
+                <a key={href} href={path(href)}>
+                  {t.nav[page]}
+                </a>
+              ))}
+          </nav>
+        </div>
+        <div className="inner-footer__legal">
+          <small>{copyright(t.home.affiliation)}</small>
+          <a href="#top">{t.site.backToTop}</a>
+        </div>
       </footer>
     </div>
   );

@@ -3,6 +3,7 @@ import { localePath, type SiteLocale } from "@/lib/i18n/locales";
 import { format, messages, type Messages } from "@/lib/i18n/messages";
 import type { getNews } from "@/features/content/server/public-posts.functions";
 import type { getPublications } from "@/features/publications/server/public-publications.functions";
+import { copyright } from "@/features/site/components/public-layout";
 
 export type HomeData = {
   news: Awaited<ReturnType<typeof getNews>>;
@@ -259,7 +260,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
             {sections}
             <a href="#top">{t.site.backToTop}</a>
           </nav>
-          <small>© HsuLab</small>
+          <small>{copyright(t.home.affiliation)}</small>
         </footer>
       </main>
     </>

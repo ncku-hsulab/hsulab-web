@@ -57,7 +57,10 @@
   font-weight: 700;
 }
 
+/* A column, so the footer sits at the bottom even when the page is short. */
 .inner-page {
+  display: flex;
+  flex-direction: column;
   min-height: 100svh;
   background: #ecebe5;
   color: #171915;
@@ -91,14 +94,14 @@
   min-height: 34px;
   padding: 6px 12px;
 }
-.inner-footer > a {
+.inner-footer__main > a {
   font:
     800 27px/1 "Barlow Condensed",
     sans-serif;
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.inner-footer > a span {
+.inner-footer__main > a span {
   color: #65894f;
 }
 /* Same mark as the homepage logo, at the height of the language switch and menu (44px). */
@@ -151,8 +154,9 @@
   text-decoration-color: currentColor;
 }
 .inner-page main {
+  flex: 1 0 auto;
+  width: 100%;
   max-width: 1400px;
-  min-height: 65svh;
   margin: 0 auto;
   padding: clamp(36px, 5vw, 72px) 4.2% 120px;
 }
@@ -236,18 +240,48 @@
   margin-top: 40px;
 }
 .inner-footer {
-  padding: 50px 4.2%;
-  display: flex;
-  justify-content: space-between;
-  gap: 25px;
-  align-items: center;
+  display: grid;
+  gap: 40px;
+  padding: 50px 4.2% 28px;
   background: #d1fa55;
+}
+.inner-footer__main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px 40px;
 }
 .inner-footer nav {
   display: flex;
-  gap: 25px;
   flex-wrap: wrap;
+  gap: 12px 28px;
   font-weight: 700;
+}
+/* Whole labels wrap to the next line; a label never breaks in the middle. */
+.inner-footer nav a {
+  white-space: nowrap;
+}
+.inner-footer__legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 18px;
+  border-top: 1px solid rgb(23 25 21 / 0.18);
+  color: #3e4b29;
+  font:
+    500 12px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.06em;
+}
+.inner-footer__legal a {
+  color: inherit;
+  text-decoration: none;
+}
+.inner-footer__legal a:hover,
+.inner-footer__legal a:focus-visible {
+  color: #171915;
 }
 .inner-more {
   display: inline-block;
@@ -302,9 +336,17 @@
     font-size: 44px;
   }
   .inner-footer {
+    gap: 32px;
+    padding: 42px 6% 24px;
+  }
+  .inner-footer__main {
     flex-direction: column;
     align-items: flex-start;
-    padding: 45px 6%;
+  }
+  .inner-footer nav {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: 14px 32px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
