@@ -123,7 +123,7 @@ export type MarkIntroState = {
     target: number;
     sheen: number;
   };
-  rise: [{ y: number }, { y: number }, { y: number }];
+  rise: [{ y: number }, { y: number }];
   /** Squashes the heights at the very end, once seen from straight above. */
   collapse: { value: number };
   settle: { value: number };
@@ -215,7 +215,7 @@ export function createMarkIntro(
       target: 0.75,
       sheen: light.sheenFrom,
     },
-    rise: [{ y: 0 }, { y: 0 }, { y: 0 }],
+    rise: [{ y: 0 }, { y: 0 }],
     collapse: { value: 1 },
     settle: { value: 0 },
     flatten: { value: 0 },

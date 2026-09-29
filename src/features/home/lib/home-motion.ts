@@ -123,22 +123,31 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       }
 
       /**
-       * The mark rises in 3D (the stem, then the two steps), a glint crosses the glass, the
+       * The mark rises in 3D (the stem, then the step), a glint crosses the glass, the
        * camera swings overhead and the solid lands as the flat SVG mark. The wordmark follows
        * letter by letter, and the pair settles into the header logo. Without WebGL, or if
        * three.js is slow to arrive, the flat mark stands in for the 3D part.
        */
       async function playLogoIntro() {
         const lockup = must<HTMLElement>(".loader__lockup");
-        const logo = must<HTMLElement>(".loader .logo");
         const mark = must<SVGSVGElement>(".loader .logo__mark");
         const canvas = must<HTMLCanvasElement>(".loader__canvas");
         const word = must<HTMLElement>(".loader .logo__word");
         const letters = [...word.querySelectorAll<HTMLElement>("span")];
         const headerMark = siteHeader.querySelector<SVGSVGElement>(".logo__mark");
-        // The mark starts alone in the middle; the wordmark's room opens as its letters rise.
-        const gap = parseFloat(getComputedStyle(logo).columnGap) || 0;
-        gsap.set(lockup, { x: (word.offsetWidth + gap) / 2 });
+        // The mark starts alone and large in the middle of the screen (the lockup scales about
+        // its top-left corner; the mark is its first `size` pixels). It settles to its own size
+        // as the camera swings overhead, then the wordmark's room opens as its letters rise.
+        const base = lockup.getBoundingClientRect();
+        const size = base.height;
+        const centred = (scale: number) => ({
+          x: window.innerWidth / 2 - base.left - (scale * size) / 2,
+          y: window.innerHeight / 2 - base.top - (scale * size) / 2,
+          scale,
+        });
+        const large = Math.max(1, (Math.min(window.innerWidth, window.innerHeight) * 0.3) / size);
+        // Before the renderer is created, so the canvas is sized (and sharp) at the large scale.
+        gsap.set(lockup, centred(large));
         gsap.set(letters, { yPercent: 110 });
 
         let intro: ReturnType<typeof createMarkIntro> | undefined;
@@ -196,8 +205,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
           const { state, light } = intro;
           timeline
             .to(state.rise[0], { y: 1, duration: 0.6, ease: "expo.out" }, 0.05)
-            .to(state.rise[1], { y: 1, duration: 0.5, ease: "back.out(1.8)" }, 0.27)
-            .to(state.rise[2], { y: 1, duration: 0.5, ease: "back.out(1.8)" }, 0.39)
+            .to(state.rise[1], { y: 1, duration: 0.55, ease: "back.out(1.8)" }, 0.3)
             .to(
               state.view,
               {
@@ -212,6 +220,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
             )
             .to(state.view, { sheen: light.sheenTo, duration: 0.7, ease: "power2.inOut" }, 0.35)
             .to(state.view, { ...OVERHEAD, duration: 0.8, ease: "power4.inOut" }, 1.2)
+            .to(lockup, { ...centred(1), duration: 0.8, ease: "power4.inOut" }, 1.2)
             .to(state.settle, { value: 1, duration: 0.4, ease: "sine.inOut" }, 1.55)
             // …and the light settles into the flat logo's two tones.
             .to(state.flatten, { value: 1, duration: 0.45, ease: "power2.inOut" }, 1.55)
@@ -224,6 +233,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
             .set(canvas, { opacity: 0 }, 2.2);
           settled = 2.22;
         } else {
+          gsap.set(lockup, centred(1));
           timeline.fromTo(
             mark,
             { opacity: 0, scale: 0.92 },

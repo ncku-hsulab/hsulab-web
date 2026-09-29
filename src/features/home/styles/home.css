@@ -116,15 +116,15 @@ a {
 .site-header .logo {
   --logo-size: 22px;
   --logo-ink: #f4f5ec;
-  --logo-step: #86a86a;
+  --logo-step: #9dbb86;
 }
 .site-header:is(.is-paper, .is-sage, .is-lime) .logo {
   --logo-ink: #171915;
-  --logo-step: #65894f;
+  --logo-step: #3f5a37;
 }
 /* On lime, the same colours as the Logo's lime tone. */
 .site-header.is-lime .logo {
-  --logo-step: #4f6b3c;
+  --logo-step: #3f5a37;
   --logo-accent: #171915;
 }
 /* During the intro the loader's logo flies to this spot; the header's own appears only as
@@ -140,8 +140,9 @@ a {
    never on in-site navigation. --m is the mark's size; the Logo keeps the header's
    proportions, so the landing is one uniform scale. */
 .intro .loader {
-  /* The whole lockup is about 5.6 marks wide: it fits a phone with a margin either side. */
-  --m: min(15vw, 112px);
+  /* The whole lockup is about 6.3 marks wide: it fits a phone with a margin either side.
+     The 3D part plays larger (the intro scales the lockup up, then settles it). */
+  --m: min(13vw, 88px);
   --logo-size: var(--m);
   position: fixed;
   z-index: 150;

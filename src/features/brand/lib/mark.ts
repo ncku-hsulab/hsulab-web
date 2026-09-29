@@ -4,32 +4,32 @@
  *   2 1 0
  *   2 0 1
  * seen from straight above: the tall stem, the lower step (connector and block) and the lime
- * accent. Two renderings: flat (two tones, the default everywhere) and lit (the 3D intro's
+ * dot. One rule shapes every module: its free top-left and bottom-right corners are round
+ * (46, half a cell), the others nearly square (6), so the whole mark flows from top left to
+ * bottom right; the dot sits half outside the grid, a mark beside the letter rather than a
+ * stroke of it. Two renderings: flat (two tones, the default everywhere) and lit (the 3D intro's
  * lighting seen from above: MARK_LIGHT's overhead frame is exactly what the gradients below
  * paint; the two are frozen together, so changing the light means re-deriving them).
  */
 
 export const MARK_PATHS = {
-  stem: "M40 0H86Q92 0 92 6V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0Z",
-  /** Connector and block; the connector reaches 4 units under the stem so its edge blends. */
+  stem: "M46 0H86A6 6 0 0 1 92 6V230A46 46 0 0 1 46 276H6A6 6 0 0 1 0 270V46A46 46 0 0 1 46 0Z",
+  /**
+   * The lower step: connector and block as one piece, joined by concave fillets (23) where
+   * they meet. It reaches 4 units under the stem so the stem's edge blends into it.
+   */
   lower:
-    "M88 92H158A26 26 0 0 1 184 118V184H88ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z",
-  accent:
-    "M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z",
-  /** Stem, connector and block as one outline, for the flat small-size version. */
-  outline:
-    "M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z",
-  connector: "M92 92H158A26 26 0 0 1 184 118V184H92Z",
+    "M88 92H178A6 6 0 0 1 184 98V161A23 23 0 0 0 207 184H270A6 6 0 0 1 276 190V230A46 46 0 0 1 230 276H190A6 6 0 0 1 184 270V207A23 23 0 0 0 161 184H88Z",
+  /** The lime dot, half outside the grid's top-right corner (the mark's frame allows for it). */
+  accent: "M240 14A22 22 0 1 1 284 14A22 22 0 1 1 240 14Z",
+  /** The lower step as a 3D piece, from the stem's edge. */
+  step: "M92 92H178A6 6 0 0 1 184 98V161A23 23 0 0 0 207 184H270A6 6 0 0 1 276 190V230A46 46 0 0 1 230 276H190A6 6 0 0 1 184 270V207A23 23 0 0 0 161 184H92Z",
 } as const;
 
 /** The 3D pieces: each piece's outline and its height in cells. */
 export const MARK_PIECES = [
-  {
-    d: "M40 0H86Q92 0 92 6V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0Z",
-    height: 2,
-  },
-  { d: MARK_PATHS.connector, height: 1 },
-  { d: "M184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z", height: 1 },
+  { d: MARK_PATHS.stem, height: 2 },
+  { d: MARK_PATHS.step, height: 1 },
 ] as const;
 
 export const MARK_LIME = "#d1fa55";
@@ -263,13 +263,13 @@ const LEVELS: Record<MarkTone, { upper: Radial; lower: Radial; shadow: Shadow }>
 };
 
 /**
- * The flat mark's colours: the stem in the wordmark's ink, the lower step in the site's
- * green, the lime accent. The Logo component reads them from CSS variables (see logo.css),
+ * The flat mark's colours: the stem in the wordmark's ink, the lower step a deep green-ink
+ * (the same family, one level down), the lime dot. The Logo component reads them from CSS variables (see logo.css),
  * so a context can retheme it; these are the defaults and what standalone files use.
  */
 export const FLAT_TONES: Record<MarkTone, { ink: string; step: string; accent: string }> = {
-  light: { ink: "#171915", step: "#65894f", accent: MARK_LIME },
-  dark: { ink: "#f4f5ec", step: "#86a86a", accent: MARK_LIME },
+  light: { ink: "#171915", step: "#3f5a37", accent: MARK_LIME },
+  dark: { ink: "#f4f5ec", step: "#9dbb86", accent: MARK_LIME },
 };
 
 function radial(id: string, { cx, cy, r, stops }: Radial) {
@@ -316,7 +316,8 @@ function flatMarkup(tone: MarkTone) {
 /** A standalone SVG file of the mark: for downloads and the favicon. */
 export function markSvg(tone: MarkTone, variant: MarkVariant = "flat") {
   const inner = variant === "lit" ? litMarkup("hsulab", tone) : flatMarkup(tone);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 276 276" role="img" aria-label="HsuLab">${inner}</svg>`;
+  // The frame reaches past the grid's top-right corner, where the dot sits half outside.
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -8 284 284" role="img" aria-label="HsuLab">${inner}</svg>`;
 }
 
 export const markDataUri = (tone: MarkTone, variant: MarkVariant = "flat") =>
