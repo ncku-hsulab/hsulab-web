@@ -851,9 +851,12 @@
   z-index: 159;
   background: #101c1347;
 }
+/* Clipped to its own rounded shape: while the width animates, the contents (which only
+   move, not scale) would otherwise poke past the edge, e.g. the 大綱 label when shrinking. */
 .floating-outline__pill {
   display: inline-flex;
   align-items: center;
+  overflow: hidden;
   max-width: calc(100vw - 32px);
   min-height: 52px;
   padding: 0 8px 0 16px;
