@@ -33,8 +33,8 @@ LIGHT = {
     "keyStrength": 0.6,
     "lamp": [-1.0, 3.6, -1.1],
     "lampRange": 2.6,
-    "lampColor": [0.2, 0.36, 0.1],  # a soft green light, added on top of the metal
-    "depth": 0.45,  # how much darker the floor is than the top of the stem (2 cells up)
+    "lampColor": [0.27, 0.47, 0.12],  # a soft green light, added on top of the metal
+    "depth": 0.3,  # how much darker the floor is than the top of the stem (2 cells up)
     "envLow": [0.015, 0.03, 0.022],
     "envHigh": [0.06, 0.075, 0.08],
     "horizon": [0.07, 0.16, 0.06],
@@ -47,15 +47,16 @@ LIGHT = {
     "sheenTo": -0.2,
     "spec": 0.12,
     # Walls are matte (3D only; the logo shows just the tops): foot and top-edge colour, and
-    # how bright a wall facing away from the key light stays.
-    "wallLow": [0.42, 0.46, 0.43],
-    "wallHigh": [0.7, 0.74, 0.71],
-    "wallShade": 0.7,
-    "shadow": 0.42,
+    # how bright a wall facing away from their light stays.
+    "wallLow": [0.45, 0.52, 0.46],
+    "wallHigh": [0.74, 0.8, 0.73],
+    "wallLight": [-0.45, 0.0, 1.0],  # the walls' own light, from the front left
+    "wallShade": 0.62,
+    "shadow": 0.36,
     "penumbra": 0.12,
 }
 # The logo on dark backgrounds: the same light on a paler, silvery metal.
-ON_DARK = {**LIGHT, "metal": [0.4, 0.425, 0.418], "envHigh": [0.1, 0.112, 0.116], "lampColor": [0.26, 0.44, 0.12], "shadow": 0.34}
+ON_DARK = {**LIGHT, "metal": [0.4, 0.425, 0.418], "envHigh": [0.1, 0.112, 0.116], "lampColor": [0.3, 0.52, 0.14], "shadow": 0.3}
 
 
 def norm(v):
