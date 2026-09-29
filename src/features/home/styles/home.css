@@ -61,8 +61,7 @@ a {
 .scroll-cue,
 .visual-controls,
 .publication__type,
-.publication__year,
-.site-footer small {
+.publication__year {
   font-family: "IBM Plex Mono", monospace;
   font-size: 11px;
   letter-spacing: 0.09em;
@@ -700,12 +699,13 @@ a {
 .site-footer__brand span {
   color: #68783d;
 }
-.site-footer > a {
-  align-self: flex-end;
-  font-weight: 700;
+/* The same links and copyright row as every other page, under the large wordmark. */
+.site-footer__bar {
+  display: grid;
+  gap: 40px;
 }
-.site-footer small {
-  color: #3e4b29;
+.site-footer .footer-bar__main {
+  justify-content: flex-end;
 }
 @keyframes loader-fallback {
   to {

@@ -262,7 +262,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
             ".section-archive-link",
             ".site-footer__brand",
             ".site-footer nav a",
-            ".site-footer small",
+            // Not the copyright row: it is the page's last line and can never scroll to 92%.
           ]
             .map((selector) => `#main-content ${selector}`)
             .join(","),

@@ -3,7 +3,7 @@ import { localePath, type SiteLocale } from "@/lib/i18n/locales";
 import { format, messages, type Messages } from "@/lib/i18n/messages";
 import type { getNews } from "@/features/content/server/public-posts.functions";
 import type { getPublications } from "@/features/publications/server/public-publications.functions";
-import { copyright } from "@/features/site/lib/copyright";
+import { FooterBar } from "@/features/site/components/footer-bar";
 
 export type HomeData = {
   news: Awaited<ReturnType<typeof getNews>>;
@@ -256,11 +256,14 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
           <span className="site-footer__brand">
             HSULAB<span>.</span>
           </span>
-          <nav aria-label={t.site.footerNav}>
-            {sections}
-            <a href="#top">{t.site.backToTop}</a>
-          </nav>
-          <small>{copyright(t.home.affiliation)}</small>
+          <div className="site-footer__bar">
+            <FooterBar
+              links={sections}
+              navLabel={t.site.footerNav}
+              affiliation={t.home.affiliation}
+              backToTop={t.site.backToTop}
+            />
+          </div>
         </footer>
       </main>
     </>

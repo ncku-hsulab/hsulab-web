@@ -1,7 +1,7 @@
 import { type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { PublicMenu, publicSections } from "./public-menu";
-import { copyright } from "@/features/site/lib/copyright";
+import { FooterBar } from "./footer-bar";
 
 export function PublicLayout({
   children,
@@ -26,24 +26,23 @@ export function PublicLayout({
         {children}
       </main>
       <footer className="inner-footer">
-        <div className="inner-footer__main">
-          <a href={path("/")}>
-            HSULAB<span>.</span>
-          </a>
-          <nav aria-label={t.site.footerNav}>
-            {publicSections
-              .filter(({ current }) => current !== "home")
-              .map(({ href, current: page }) => (
-                <a key={href} href={path(href)}>
-                  {t.nav[page]}
-                </a>
-              ))}
-          </nav>
-        </div>
-        <div className="inner-footer__legal">
-          <small>{copyright(t.home.affiliation)}</small>
-          <a href="#top">{t.site.backToTop}</a>
-        </div>
+        <FooterBar
+          brand={
+            <a className="footer-bar__brand" href={path("/")}>
+              HSULAB<span>.</span>
+            </a>
+          }
+          links={publicSections
+            .filter(({ current }) => current !== "home")
+            .map(({ href, current: page }) => (
+              <a key={href} href={path(href)}>
+                {t.nav[page]}
+              </a>
+            ))}
+          navLabel={t.site.footerNav}
+          affiliation={t.home.affiliation}
+          backToTop={t.site.backToTop}
+        />
       </footer>
     </div>
   );

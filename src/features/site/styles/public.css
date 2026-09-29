@@ -27,7 +27,7 @@
 .site-nav a,
 .section-archive-link,
 .inner-header nav a,
-.inner-footer nav a {
+.footer-bar__nav a {
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 5px;
@@ -38,8 +38,8 @@
 .section-archive-link:focus-visible,
 .inner-header nav a:hover,
 .inner-header nav a:focus-visible,
-.inner-footer nav a:hover,
-.inner-footer nav a:focus-visible {
+.footer-bar__nav a:hover,
+.footer-bar__nav a:focus-visible {
   text-decoration-color: currentColor;
 }
 .section-archive-link {
@@ -47,13 +47,6 @@
   position: relative;
   z-index: 2;
   margin-top: 45px;
-  font-weight: 700;
-}
-.site-footer nav {
-  align-self: flex-end;
-  display: flex;
-  gap: 24px;
-  flex-wrap: wrap;
   font-weight: 700;
 }
 
@@ -94,14 +87,14 @@
   min-height: 34px;
   padding: 6px 12px;
 }
-.inner-footer__main > a {
+.footer-bar__brand {
   font:
     800 27px/1 "Barlow Condensed",
     sans-serif;
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
-.inner-footer__main > a span {
+.footer-bar__brand span {
   color: #65894f;
 }
 /* Same mark as the homepage logo, at the height of the language switch and menu (44px). */
@@ -245,24 +238,24 @@
   padding: 50px 4.2% 28px;
   background: #d1fa55;
 }
-.inner-footer__main {
+.footer-bar__main {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 20px 40px;
 }
-.inner-footer nav {
+.footer-bar__nav {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 28px;
   font-weight: 700;
 }
 /* Whole labels wrap to the next line; a label never breaks in the middle. */
-.inner-footer nav a {
+.footer-bar__nav a {
   white-space: nowrap;
 }
-.inner-footer__legal {
+.footer-bar__legal {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -275,12 +268,12 @@
     monospace;
   letter-spacing: 0.06em;
 }
-.inner-footer__legal a {
+.footer-bar__legal a {
   color: inherit;
   text-decoration: none;
 }
-.inner-footer__legal a:hover,
-.inner-footer__legal a:focus-visible {
+.footer-bar__legal a:hover,
+.footer-bar__legal a:focus-visible {
   color: #171915;
 }
 .inner-more {
@@ -339,11 +332,11 @@
     gap: 32px;
     padding: 42px 6% 24px;
   }
-  .inner-footer__main {
+  .footer-bar__main {
     flex-direction: column;
     align-items: flex-start;
   }
-  .inner-footer nav {
+  .footer-bar__nav {
     display: grid;
     grid-template-columns: repeat(2, max-content);
     gap: 14px 32px;
