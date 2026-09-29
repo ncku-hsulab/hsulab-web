@@ -2,7 +2,7 @@
 One light model for the HsuLab mark: the 3D build-up and the vector logo both come from it.
 
 preview-3d.html lights the metal in its own shader with these constants: a key light from
-the front left, a lamp above the stem, a studio reflection, lower surfaces sitting deeper
+the front left, a green lamp above the stem, a studio reflection, lower surfaces sitting deeper
 in the light, and the shadow the tall stem throws onto the lower step. Seen from straight above, every top face has the same normal and
 view direction, so its colour depends only on its height and its distance from the lamp.
 This script evaluates exactly that and writes it as SVG gradients: the upper level (stem),
@@ -33,12 +33,16 @@ LIGHT = {
     "keyStrength": 0.6,
     "lamp": [-1.0, 3.6, -1.1],
     "lampRange": 2.6,
-    "lampStrength": 1.0,
+    "lampColor": [0.2, 0.36, 0.1],  # a soft green light, added on top of the metal
     "depth": 0.45,  # how much darker the floor is than the top of the stem (2 cells up)
-    "envLow": [0.02, 0.022, 0.026],
-    "envHigh": [0.07, 0.075, 0.085],
-    "softbox": [0.5, 0.54, 0.6],
-    "sheenWidth": 0.24,
+    "envLow": [0.015, 0.03, 0.022],
+    "envHigh": [0.06, 0.075, 0.08],
+    "horizon": [0.07, 0.16, 0.06],
+    "softboxLow": [0.42, 0.68, 0.24],
+    "softboxHigh": [0.44, 0.55, 0.68],
+    "sheenWidth": 0.5,
+    "backOffset": 3.3,  # the second softbox, opposite the first
+    "backStrength": 0.8,
     "sheenFrom": -0.95,
     "sheenTo": -0.2,
     "spec": 0.12,
@@ -46,7 +50,7 @@ LIGHT = {
     "penumbra": 0.12,
 }
 # The logo on dark backgrounds: the same light on a paler, silvery metal.
-ON_DARK = {**LIGHT, "metal": [0.4, 0.425, 0.418], "envHigh": [0.1, 0.108, 0.116], "shadow": 0.34}
+ON_DARK = {**LIGHT, "metal": [0.4, 0.425, 0.418], "envHigh": [0.1, 0.112, 0.116], "lampColor": [0.26, 0.44, 0.12], "shadow": 0.34}
 
 
 def norm(v):
@@ -62,9 +66,11 @@ def top_color(light, x, z, height):
     lamp = max(to_lamp[1] / math.sqrt(dist2), 0) / (1 + dist2 / light["lampRange"] ** 2)
     half = norm([lx, ly + 1, lz])
     spec = light["spec"] * max(half[1], 0) ** 48
-    energy = light["ambient"] + light["sky"] + light["keyStrength"] * ly + light["lampStrength"] * lamp
+    energy = light["ambient"] + light["sky"] + light["keyStrength"] * ly
+    horizon = math.exp(-1 / 0.12)  # reflection straight up: R.y = 1
     depth = 1 - light["depth"] * (2 - height) / 2
-    return [(m * energy + e + spec) * depth for m, e in zip(light["metal"], light["envHigh"])]
+    return [(m * energy + g * lamp + e + h * horizon + spec) * depth
+            for m, g, e, h in zip(light["metal"], light["lampColor"], light["envHigh"], light["horizon"])]
 
 
 def hex_color(rgb):
