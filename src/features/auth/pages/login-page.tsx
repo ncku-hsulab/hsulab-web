@@ -1,15 +1,6 @@
 import type { CSSProperties, PointerEvent } from "react";
 import "@/features/auth/styles/login-page.css";
 
-// The homepage's research tags, repeated in the brand panel's ticker.
-const fields = [
-  "COMPUTER VISION",
-  "DEEP LEARNING",
-  "NLP",
-  "BIOMEDICAL TEXT MINING",
-  "HEALTH",
-  "SPORTS",
-];
 const wordmark = ["H", "S", "U", "L", "A", "B", "."];
 
 /** Pointer position inside the brand panel as -1…1, read by the CSS parallax. */
@@ -38,7 +29,7 @@ export function LoginPage({
 }) {
   return (
     <main className="login" aria-labelledby="login-title">
-      {/* The lab's own identity, as on the homepage: mark, wordmark, affiliation, fields. */}
+      {/* The lab's own identity, as on the homepage: mark, wordmark, affiliation. */}
       <section className="login__brand" aria-hidden="true" onPointerMove={trackPointer}>
         {/* The logo's ring, enlarged: drawn once, then its dot keeps a slow orbit. */}
         <span className="login__orbit">
@@ -79,16 +70,6 @@ export function LoginPage({
               </span>
             ))}
           </p>
-        </div>
-
-        <div className="login__ticker">
-          {[0, 1].map((copy) => (
-            <p key={copy}>
-              {fields.map((field) => (
-                <span key={field}>{field}</span>
-              ))}
-            </p>
-          ))}
         </div>
       </section>
 
