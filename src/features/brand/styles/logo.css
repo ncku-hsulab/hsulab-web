@@ -7,7 +7,7 @@
  */
 .logo {
   --logo-ink: #171915;
-  --logo-step: #3f5a37;
+  --logo-step: #65894f;
   --logo-accent: #d1fa55;
   display: inline-flex;
   align-items: center;
@@ -19,11 +19,11 @@
 }
 .logo--dark {
   --logo-ink: #f4f5ec;
-  --logo-step: #9dbb86;
+  --logo-step: #86a86a;
 }
-/* On lime the dot would vanish: it turns ink. */
+/* On lime the accent would vanish: it turns ink, and the step darkens to stay distinct. */
 .logo--lime {
-  --logo-step: #3f5a37;
+  --logo-step: #4f6b3c;
   --logo-accent: #171915;
 }
 .logo__mark {
@@ -48,24 +48,23 @@
 .logo:not(.logo--lit) .logo__accent {
   fill: var(--logo-accent);
 }
-/* The wordmark: Barlow Semi Condensed 700, a step lighter and wider than the site's display
-   face so it sits with the mark rather than shouting. Its capitals are 0.7 of its size, so
-   1 ÷ 0.7 makes them the mark's height. The line box is trimmed to the capitals so they line up with the mark's top and
+/* Barlow Condensed's capitals are 0.708 of its size, so 1 ÷ 0.708 makes them the mark's
+   height. The line box is trimmed to the capitals so they line up with the mark's top and
    bottom edges (text-box trims block containers only, so the letters are inline blocks). */
 .logo__word {
   display: block;
   font:
-    700 calc(1em / 0.7) / 1 "Barlow Semi Condensed",
+    800 calc(1em / 0.708) / 1 "Barlow Condensed",
     sans-serif;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.035em;
   white-space: nowrap;
   text-box: trim-both cap alphabetic;
 }
 /* Without text-box: the same trim from the font's metrics (ascent 1, descent 0.2, capitals
-   0.7; a line height of 1 puts the baseline at 0.9 and the capitals' top at 0.2). */
+   0.708; a line height of 1 puts the baseline at 0.9 and the capitals' top at 0.192). */
 @supports not (text-box: trim-both cap alphabetic) {
   .logo__word {
-    margin: -0.2em 0 -0.1em;
+    margin: -0.192em 0 -0.1em;
   }
 }
 .logo__word span {
