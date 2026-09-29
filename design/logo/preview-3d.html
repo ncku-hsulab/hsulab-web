@@ -48,26 +48,26 @@
     <div class="stage">
       <canvas id="scene" aria-hidden="true"></canvas>
       <!-- The final logo, inline so the page works on its own (same as hsulab-mark-grid.svg). -->
-      <svg id="flat" class="flat" xmlns="http://www.w3.org/2000/svg" viewBox="-46 -46 368 368" role="img" aria-labelledby="flat-title">
-        <title id="flat-title">HsuLab</title>
-        <defs>
-          <filter id="halo" x="-80%" y="-80%" width="260%" height="260%">
-            <feGaussianBlur stdDeviation="14" />
-          </filter>
-        </defs>
-        <style>
-          .halo { opacity: 0; }
-          .on .halo { animation: halo-in 1.4s ease-out 0.3s forwards, breathe 4.8s ease-in-out 1.7s infinite; }
-          @keyframes halo-in { to { opacity: 0.5; } }
-          @keyframes breathe { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.28; } }
-          @media (prefers-reduced-motion: reduce) { .on .halo { animation: none; opacity: 0.5; } }
-        </style>
-      
-        <rect class="halo" x="188" y="4" width="84" height="84" rx="8" fill="#c6f53f" filter="url(#halo)" />
-        <!-- Stem and connector as one outline, then the block. -->
-        <path fill="#3c4440" d="M40 0H86Q92 0 92 6V92H158A26 26 0 0 1 184 118V184H92V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" />
-        <path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
-      </svg>
+      <svg id="flat" class="flat" xmlns="http://www.w3.org/2000/svg" viewBox="-46 -46 368 368" role="img" aria-label="HsuLab">
+<style>
+  .halo { opacity: 0; }
+  .on .halo { animation: halo-in 1.4s ease-out 0.3s forwards, breathe 4.8s ease-in-out 1.7s infinite; }
+  @keyframes halo-in { to { opacity: 0.5; } }
+  @keyframes breathe { 0%, 100% { opacity: 0.5; } 50% { opacity: 0.28; } }
+  @media (prefers-reduced-motion: reduce) { .on .halo { animation: none; opacity: 0.5; } }
+</style>
+<defs>
+<filter id="final-halo" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="14" /></filter>
+<radialGradient id="final-lower" gradientUnits="userSpaceOnUse" cx="46.00" cy="36.80" r="335.84"><stop offset="0.0000" stop-color="#4c5353" /><stop offset="0.0250" stop-color="#4c5353" /><stop offset="0.0500" stop-color="#4c5353" /><stop offset="0.0750" stop-color="#4c5252" /><stop offset="0.1000" stop-color="#4c5252" /><stop offset="0.1250" stop-color="#4b5252" /><stop offset="0.1500" stop-color="#4b5252" /><stop offset="0.1750" stop-color="#4b5151" /><stop offset="0.2000" stop-color="#4a5151" /><stop offset="0.2250" stop-color="#4a5151" /><stop offset="0.2500" stop-color="#4a5050" /><stop offset="0.2750" stop-color="#495050" /><stop offset="0.3000" stop-color="#494f4f" /><stop offset="0.3250" stop-color="#484f4f" /><stop offset="0.3500" stop-color="#484e4e" /><stop offset="0.3750" stop-color="#474d4e" /><stop offset="0.4000" stop-color="#474d4d" /><stop offset="0.4250" stop-color="#464c4d" /><stop offset="0.4500" stop-color="#464c4c" /><stop offset="0.4750" stop-color="#454b4b" /><stop offset="0.5000" stop-color="#454b4b" /><stop offset="0.5250" stop-color="#444a4a" /><stop offset="0.5500" stop-color="#444a4a" /><stop offset="0.5750" stop-color="#434949" /><stop offset="0.6000" stop-color="#434949" /><stop offset="0.6250" stop-color="#424848" /><stop offset="0.6500" stop-color="#424848" /><stop offset="0.6750" stop-color="#414747" /><stop offset="0.7000" stop-color="#414747" /><stop offset="0.7250" stop-color="#414647" /><stop offset="0.7500" stop-color="#404646" /><stop offset="0.7750" stop-color="#404546" /><stop offset="0.8000" stop-color="#3f4545" /><stop offset="0.8250" stop-color="#3f4545" /><stop offset="0.8500" stop-color="#3f4445" /><stop offset="0.8750" stop-color="#3e4444" /><stop offset="0.9000" stop-color="#3e4344" /><stop offset="0.9250" stop-color="#3e4344" /><stop offset="0.9500" stop-color="#3e4343" /><stop offset="0.9750" stop-color="#3d4343" /><stop offset="1.0000" stop-color="#3d4243" /></radialGradient>
+<radialGradient id="final-upper" gradientUnits="userSpaceOnUse" cx="46.00" cy="36.80" r="335.84"><stop offset="0.0000" stop-color="#6e7878" /><stop offset="0.0250" stop-color="#6e7878" /><stop offset="0.0500" stop-color="#6e7877" /><stop offset="0.0750" stop-color="#6e7777" /><stop offset="0.1000" stop-color="#6d7676" /><stop offset="0.1250" stop-color="#6c7675" /><stop offset="0.1500" stop-color="#6b7574" /><stop offset="0.1750" stop-color="#6a7373" /><stop offset="0.2000" stop-color="#697272" /><stop offset="0.2250" stop-color="#687171" /><stop offset="0.2500" stop-color="#666f6f" /><stop offset="0.2750" stop-color="#656e6e" /><stop offset="0.3000" stop-color="#646c6c" /><stop offset="0.3250" stop-color="#626b6b" /><stop offset="0.3500" stop-color="#616a6a" /><stop offset="0.3750" stop-color="#606868" /><stop offset="0.4000" stop-color="#5f6767" /><stop offset="0.4250" stop-color="#5d6566" /><stop offset="0.4500" stop-color="#5c6464" /><stop offset="0.4750" stop-color="#5b6363" /><stop offset="0.5000" stop-color="#5a6262" /><stop offset="0.5250" stop-color="#596161" /><stop offset="0.5500" stop-color="#586060" /><stop offset="0.5750" stop-color="#575f5f" /><stop offset="0.6000" stop-color="#565e5e" /><stop offset="0.6250" stop-color="#555d5d" /><stop offset="0.6500" stop-color="#555c5c" /><stop offset="0.6750" stop-color="#545b5c" /><stop offset="0.7000" stop-color="#535a5b" /><stop offset="0.7250" stop-color="#525a5a" /><stop offset="0.7500" stop-color="#525959" /><stop offset="0.7750" stop-color="#515859" /><stop offset="0.8000" stop-color="#515858" /><stop offset="0.8250" stop-color="#505758" /><stop offset="0.8500" stop-color="#505657" /><stop offset="0.8750" stop-color="#4f5657" /><stop offset="0.9000" stop-color="#4f5656" /><stop offset="0.9250" stop-color="#4e5556" /><stop offset="0.9500" stop-color="#4e5555" /><stop offset="0.9750" stop-color="#4e5455" /><stop offset="1.0000" stop-color="#4d5455" /></radialGradient>
+<linearGradient id="final-shadow" gradientUnits="userSpaceOnUse" x1="136.16" y1="0" x2="158.24" y2="0"><stop offset="0.000" stop-color="#000" stop-opacity="0.4200" /><stop offset="0.062" stop-color="#000" stop-opacity="0.4153" /><stop offset="0.125" stop-color="#000" stop-opacity="0.4020" /><stop offset="0.188" stop-color="#000" stop-opacity="0.3812" /><stop offset="0.250" stop-color="#000" stop-opacity="0.3544" /><stop offset="0.312" stop-color="#000" stop-opacity="0.3226" /><stop offset="0.375" stop-color="#000" stop-opacity="0.2871" /><stop offset="0.438" stop-color="#000" stop-opacity="0.2492" /><stop offset="0.500" stop-color="#000" stop-opacity="0.2100" /><stop offset="0.562" stop-color="#000" stop-opacity="0.1708" /><stop offset="0.625" stop-color="#000" stop-opacity="0.1329" /><stop offset="0.688" stop-color="#000" stop-opacity="0.0974" /><stop offset="0.750" stop-color="#000" stop-opacity="0.0656" /><stop offset="0.812" stop-color="#000" stop-opacity="0.0388" /><stop offset="0.875" stop-color="#000" stop-opacity="0.0180" /><stop offset="0.938" stop-color="#000" stop-opacity="0.0047" /><stop offset="1.000" stop-color="#000" stop-opacity="0.0000" /></linearGradient>
+</defs>
+<path class="halo" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" fill="#c6f53f" filter="url(#final-halo)" />
+<path d="M88 92H158A26 26 0 0 1 184 118V184H88ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" fill="url(#final-lower)" />
+<path d="M88 92H158A26 26 0 0 1 184 118V184H88ZM184 184H266A10 10 0 0 1 276 194V232A44 44 0 0 1 232 276H190Q184 276 184 270Z" fill="url(#final-shadow)" />
+<path d="M40 0H86Q92 0 92 6V270Q92 276 86 276H40A40 40 0 0 1 0 236V40A40 40 0 0 1 40 0Z" fill="url(#final-upper)" />
+<path fill="#d1fa55" d="M196 4H264A8 8 0 0 1 272 12V80A8 8 0 0 1 264 88H196A8 8 0 0 1 188 80V12A8 8 0 0 1 196 4Z" />
+</svg>
     </div>
     <div class="controls">
       <button type="button" id="replay">重播</button>
@@ -78,7 +78,6 @@
 
     <script type="module">
       import * as THREE from "three";
-      import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
       import { gsap } from "gsap";
 
@@ -103,51 +102,75 @@
 
       const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
       renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
       const scene = new THREE.Scene();
-      // Only a faint room reflection: enough to read as metal, not enough to add detail.
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.08).texture;
-      scene.environmentIntensity = 0.35;
-
       const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 
-      // Satin graphite: each flat face is one clean tone.
-      const metal = new THREE.MeshStandardMaterial({
-        color: 0x59615b,
-        metalness: 0.6,
-        roughness: 0.42,
-      });
-
-      // The flattening shader: a diagonal sweep (top-left → bottom-right) turns the lit metal
-      // into the logo's flat graphite, with a thin bright line at its front. The mix happens
-      // after tone mapping and colour conversion, so where the sweep has passed the pixel is
-      // exactly the SVG's #3c4440 and the switch to the vector logo cannot be seen.
-      const flattening = { sweep: { value: -0.3 } };
-      metal.onBeforeCompile = (shader) => {
-        shader.uniforms.uSweep = flattening.sweep;
-        shader.uniforms.uFlatColor = { value: new THREE.Vector3(0x3c / 255, 0x44 / 255, 0x40 / 255) };
-        shader.vertexShader = shader.vertexShader
-          .replace("#include <common>", "#include <common>\nvarying vec3 vGridPos;")
-          .replace(
-            "#include <project_vertex>",
-            "#include <project_vertex>\nvGridPos = (modelMatrix * vec4(transformed, 1.0)).xyz;",
-          );
-        shader.fragmentShader = shader.fragmentShader
-          .replace(
-            "#include <common>",
-            "#include <common>\nvarying vec3 vGridPos;\nuniform float uSweep;\nuniform vec3 uFlatColor;",
-          )
-          .replace(
-            "#include <colorspace_fragment>",
-            `#include <colorspace_fragment>
-            float along = (vGridPos.x + vGridPos.z + 3.0) / 6.0; // 0 top-left … 1 bottom-right
-            float done = smoothstep(along - 0.12, along + 0.02, uSweep);
-            float front = (1.0 - smoothstep(0.0, 0.05, abs(along - uSweep))) * step(uSweep, 1.1);
-            gl_FragColor.rgb = mix(gl_FragColor.rgb, uFlatColor, done) + front * 0.22;`,
-          );
+      // The metal is lit in its own shader so the last overhead frame can be computed exactly:
+      // a key light from the front left, a lamp above the stem, a studio reflection whose
+      // softbox slides across the walls as the camera moves, depth (lower is darker), and the shadow the tall stem
+      // throws onto the lower step. field.py evaluates the same model for the top faces
+      // seen from straight above and writes it into the SVG, so the handoff is invisible.
+      /* LIGHT:start */
+      const LIGHT = {"metal": [0.215, 0.235, 0.228], "ambient": 0.14, "sky": 0.3, "key": [-0.6, 1.0, 0.45], "keyStrength": 0.6, "lamp": [-1.0, 3.6, -1.1], "lampRange": 2.6, "lampStrength": 1.0, "depth": 0.45, "envLow": [0.02, 0.022, 0.026], "envHigh": [0.07, 0.075, 0.085], "softbox": [0.5, 0.54, 0.6], "sheenWidth": 0.24, "sheenFrom": -0.95, "sheenTo": -0.2, "spec": 0.12, "shadow": 0.42, "penumbra": 0.12};
+      /* LIGHT:end */
+      const v3 = (a) => `vec3(${a.map((n) => n.toFixed(4)).join(", ")})`;
+      const lighting = {
+        uCollapse: { value: 1 },
+        uStemTop: { value: 0 },
+        uSettle: { value: 0 },
+        uSheen: { value: LIGHT.sheenFrom },
       };
+      const metal = new THREE.ShaderMaterial({
+        uniforms: lighting,
+        vertexShader: `
+          varying vec3 vPos;
+          varying vec3 vNormal;
+          void main() {
+            vec4 world = modelMatrix * vec4(position, 1.0);
+            vPos = world.xyz;
+            vNormal = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * world;
+          }`,
+        fragmentShader: `
+          uniform float uCollapse; // heights are squashed at the very end; shading ignores it
+          uniform float uStemTop;  // current height of the stem, which casts the shadow
+          uniform float uSettle;   // 0 → 1: view direction settles to straight down
+          uniform float uSheen;    // azimuth of the studio softbox
+          varying vec3 vPos;
+          varying vec3 vNormal;
+          void main() {
+            vec3 P = vec3(vPos.x, vPos.y / uCollapse, vPos.z);
+            vec3 N = normalize(vNormal);
+            vec3 V = normalize(mix(normalize(cameraPosition - vPos), vec3(0.0, 1.0, 0.0), uSettle));
+            vec3 L = normalize(${v3(LIGHT.key)});
+            float diffuse = max(dot(N, L), 0.0);
+            float sky = 0.5 + 0.5 * N.y;
+            vec3 toLamp = ${v3(LIGHT.lamp)} - P;
+            float dist2 = dot(toLamp, toLamp);
+            float lamp = max(dot(N, toLamp * inversesqrt(dist2)), 0.0) / (1.0 + dist2 / ${(LIGHT.lampRange ** 2).toFixed(4)});
+            vec3 R = reflect(-V, N);
+            vec3 env = mix(${v3(LIGHT.envLow)}, ${v3(LIGHT.envHigh)}, smoothstep(-0.3, 1.0, R.y));
+            float band = (atan(R.x, R.z) - uSheen) / ${LIGHT.sheenWidth.toFixed(4)};
+            env += ${v3(LIGHT.softbox)} * exp(-band * band) * (1.0 - smoothstep(0.55, 0.9, R.y));
+            float spec = ${LIGHT.spec.toFixed(4)} * pow(max(dot(N, normalize(L + V)), 0.0), 48.0);
+            vec3 color = ${v3(LIGHT.metal)} * (${LIGHT.ambient.toFixed(4)} + ${LIGHT.sky.toFixed(4)} * sky
+              + ${LIGHT.keyStrength.toFixed(4)} * diffuse + ${LIGHT.lampStrength.toFixed(4)} * lamp) + env + spec;
+            // Lower surfaces sit deeper in the light: the floor is darkest, the stem's top brightest.
+            color *= 1.0 - ${LIGHT.depth.toFixed(4)} * (2.0 - clamp(P.y, 0.0, 2.0)) / 2.0;
+            // Shadow of the stem (x −1.5…−0.5, z −1.5…1.5, up to uStemTop): follow the ray
+            // towards the key light up to the stem's top and see whether it lands on it.
+            float rise = uStemTop - P.y;
+            if (rise > 0.02) {
+              vec2 hit = P.xz + ${v3(LIGHT.key)}.xz / ${LIGHT.key[1].toFixed(4)} * rise;
+              float w = ${LIGHT.penumbra.toFixed(4)};
+              vec2 inside = smoothstep(0.0, 1.0, (hit - vec2(-1.5, -1.5) + w) / (2.0 * w))
+                * smoothstep(0.0, 1.0, (vec2(-0.5, 1.5) + w - hit) / (2.0 * w));
+              color *= 1.0 - ${LIGHT.shadow.toFixed(4)} * inside.x * inside.y;
+            }
+            gl_FragColor = vec4(color, 1.0);
+          }`,
+      });
 
       // Outline (SVG units, y down) → solid of the given height; x/z centred on the grid.
       function solid(d, height) {
@@ -184,18 +207,13 @@
       tileMesh.position.copy(accentCenter);
       scene.add(tileMesh);
 
-      // Neutral light only: a sweeping key, a cool fill and light from above give each face
-      // its tone. The lime tile is an accent that arrives last; it does not light the metal.
-      const key = new THREE.DirectionalLight(0xffffff, 2.2);
-      const fill = new THREE.DirectionalLight(0xa9c2ff, 0.9);
-      fill.position.set(5, 2, -3);
-      const top = new THREE.DirectionalLight(0xffffff, 1.2);
-      top.position.set(0, 10, 0);
-      const ambient = new THREE.AmbientLight(0xffffff, 0.35);
-      scene.add(key, fill, top, ambient);
       // Camera on a sphere around the target; `frame` is how many units fill the view, so a
       // narrower lens pulls the camera back and flattens the perspective.
-      const start = { azimuth: 0.7, elevation: 0.55, fov: 30, frame: 6.2, target: 0.7, keyX: -4.5 };
+      const start = { azimuth: 0.7, elevation: 0.55, fov: 30, frame: 6.2, target: 0.7, sheen: LIGHT.sheenFrom };
+      // How far each piece has risen, and the final squash (geometry only; shading keeps
+      // the true heights, see uCollapse).
+      const rise = [{ y: 0 }, { y: 0 }, { y: 0 }];
+      const collapse = { value: 1 };
       const view = { ...start };
       const target = new THREE.Vector3();
       function place() {
@@ -211,7 +229,10 @@
         camera.far = d + 10;
         camera.lookAt(target);
         camera.updateProjectionMatrix();
-        key.position.set(view.keyX, 6, 4);
+        meshes.forEach((mesh, i) => mesh.scale.set(1, Math.max(rise[i].y, 0.001) * collapse.value, 1));
+        lighting.uCollapse.value = collapse.value;
+        lighting.uStemTop.value = pieces[0].height * rise[0].y;
+        lighting.uSheen.value = view.sheen;
       }
 
       function resize() {
@@ -225,9 +246,10 @@
       function build() {
         timeline?.kill();
         Object.assign(view, start);
-        meshes.forEach((mesh) => mesh.scale.set(1, 0.001, 1));
+        rise.forEach((piece) => (piece.y = 0));
+        collapse.value = 1;
+        lighting.uSettle.value = 0;
         tileMesh.scale.setScalar(0.001);
-        flattening.sweep.value = -0.3;
         gsap.set(canvas, { opacity: 1 });
         gsap.set(flat, { opacity: 0 });
         flat.classList.remove("on");
@@ -240,13 +262,12 @@
         timeline = gsap
           .timeline()
           // The solid rises out of the floor: the tall column first, then the two steps.
-          .to(meshes[0].scale, { y: 1, duration: 0.9, ease: "expo.out" }, 0.15)
-          .to(meshes[1].scale, { y: 1, duration: 0.7, ease: "back.out(1.6)" }, 0.5)
-          .to(meshes[2].scale, { y: 1, duration: 0.7, ease: "back.out(1.6)" }, 0.66)
-          // The camera drifts while the key light sweeps across the faces.
-          .to(view, { azimuth: 0.32, keyX: 3.5, duration: 2.3, ease: "sine.inOut" }, 0)
-          // 3D → 2D: swing overhead and narrow the lens until the perspective is gone, while
-          // the flattening sweep crosses the metal.
+          .to(rise[0], { y: 1, duration: 0.9, ease: "expo.out" }, 0.15)
+          .to(rise[1], { y: 1, duration: 0.7, ease: "back.out(1.6)" }, 0.5)
+          .to(rise[2], { y: 1, duration: 0.7, ease: "back.out(1.6)" }, 0.66)
+          // The camera drifts; the studio softbox slides across the walls with it.
+          .to(view, { azimuth: 0.32, sheen: LIGHT.sheenTo, duration: 2.3, ease: "sine.inOut" }, 0)
+          // 3D → 2D: swing overhead and narrow the lens until the perspective is gone.
           .to(
             view,
             {
@@ -260,10 +281,11 @@
             },
             2.35,
           )
-          .to(flattening.sweep, { value: 1.3, duration: 1.1, ease: "power1.inOut" }, 2.7)
-          // Now flat in colour, it becomes flat in fact: from straight above the heights
-          // collapse unseen, so every top face lies on one plane and lines up with the SVG.
-          .to(meshes.map((mesh) => mesh.scale), { y: 0.0005, duration: 0.25, ease: "none" }, 3.82)
+          // Straight above, the reflections settle to the view the SVG is drawn from.
+          .to(lighting.uSettle, { value: 1, duration: 0.55, ease: "sine.inOut" }, 3.2)
+          // From straight above the heights collapse unseen, so every top face lies on one
+          // plane and lines up with the SVG; the shading still uses the true heights.
+          .to(collapse, { value: 0.0005, duration: 0.25, ease: "none" }, 3.82)
           .to(view, { target: 0.02, duration: 0.25, ease: "none" }, 3.82)
           // The accent: the lime tile arrives last.
           .to(tileMesh.scale, { x: 1, y: 1, z: 1, duration: 0.5, ease: "back.out(2.4)" }, 3.75)
