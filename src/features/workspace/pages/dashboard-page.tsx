@@ -1,4 +1,6 @@
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
+import { Link } from "@tanstack/react-router";
+import { workspaceLinkProps } from "@/features/workspace/lib/nav";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -116,25 +118,27 @@ export function DashboardPage({
             </p>
             {summary.canManage && (
               <div className="mt-5 flex flex-wrap gap-2">
-                <a
-                  href="/workspace/content?kind=blog"
+                <Link
+                  to="/workspace/content"
+                  search={{ kind: "blog" }}
                   className="inline-flex h-10 items-center gap-2 rounded-full bg-marker px-4 text-sm font-semibold text-foreground transition-transform hover:-translate-y-px active:scale-[0.98]"
                 >
                   <PenLine className="size-4" />
                   撰寫文章
-                </a>
-                <a
-                  href="/workspace/content?kind=news"
+                </Link>
+                <Link
+                  to="/workspace/content"
+                  search={{ kind: "news" }}
                   className="inline-flex h-10 items-center gap-2 rounded-full border border-primary-foreground/25 px-4 text-sm font-medium transition-colors hover:bg-primary-foreground/10"
                 >
                   <Megaphone className="size-4" />
                   發布消息
-                </a>
+                </Link>
               </div>
             )}
           </div>
-          <a
-            href="/workspace/calendar"
+          <Link
+            to="/workspace/calendar"
             className="group flex min-w-0 items-center gap-3.5 rounded-2xl bg-primary-foreground/10 p-3.5 ring-1 ring-primary-foreground/15 backdrop-blur-sm transition-colors hover:bg-primary-foreground/15 lg:w-72"
           >
             {next ? (
@@ -171,7 +175,7 @@ export function DashboardPage({
               </>
             )}
             <ArrowRight className="size-4 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5" />
-          </a>
+          </Link>
         </div>
       </section>
 
@@ -233,13 +237,13 @@ export function DashboardPage({
                 <h2 id="home-activity" className="text-sm font-semibold">
                   近期操作
                 </h2>
-                <a
-                  href="/workspace/system"
+                <Link
+                  to="/workspace/system"
                   className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"
                 >
                   全部紀錄
                   <ArrowRight className="size-3.5" />
-                </a>
+                </Link>
               </div>
               <div className="rounded-2xl border border-border bg-card px-4 py-1.5 shadow-soft">
                 <ActivityList events={summary.history} limit={6} />
@@ -254,13 +258,13 @@ export function DashboardPage({
               <h2 id="home-upcoming" className="text-sm font-semibold">
                 接下來的安排
               </h2>
-              <a
-                href="/workspace/calendar"
+              <Link
+                to="/workspace/calendar"
                 className="inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"
               >
                 開啟行事曆
                 <ArrowRight className="size-3.5" />
-              </a>
+              </Link>
             </div>
             {summary.events.length ? (
               <ol className="grid gap-2">
@@ -268,8 +272,8 @@ export function DashboardPage({
                   const start = taipeiParts(event.startsAt);
                   return (
                     <li key={event.id}>
-                      <a
-                        href="/workspace/calendar"
+                      <Link
+                        to="/workspace/calendar"
                         aria-label={`${event.title || "已確認預約"}，${formatTaipei(event.startsAt)}`}
                         className="flex items-center gap-3.5 rounded-2xl border border-border bg-card p-3 shadow-soft transition-[border-color,transform] hover:-translate-y-px hover:border-primary/25"
                       >
@@ -287,7 +291,7 @@ export function DashboardPage({
                             {formatTaipei(event.startsAt, "weekdayTime")}
                           </span>
                         </span>
-                      </a>
+                      </Link>
                     </li>
                   );
                 })}
@@ -368,12 +372,12 @@ export function Stat({
   const card =
     "group block rounded-2xl border border-border bg-card p-3.5 shadow-soft transition-[border-color,box-shadow,transform] duration-200 sm:p-5";
   return href ? (
-    <a
-      href={href}
+    <Link
+      {...workspaceLinkProps(href)}
       className={cn(card, "hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-float")}
     >
       {body}
-    </a>
+    </Link>
   ) : (
     <div className={card}>{body}</div>
   );
@@ -391,8 +395,8 @@ export function Shortcut({
   attention?: boolean;
 }) {
   return (
-    <a
-      href={href}
+    <Link
+      {...workspaceLinkProps(href)}
       className="group relative flex h-full flex-col items-center gap-2 rounded-2xl border border-border bg-card px-2 py-4 text-center shadow-soft transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-float active:scale-[0.98] motion-reduce:hover:translate-y-0 xl:flex-row xl:px-4 xl:text-left"
     >
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent text-accent-foreground transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
@@ -402,6 +406,6 @@ export function Shortcut({
       {attention && (
         <span className="absolute top-2.5 right-2.5 size-2 rounded-full bg-primary" aria-hidden />
       )}
-    </a>
+    </Link>
   );
 }

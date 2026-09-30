@@ -1,15 +1,8 @@
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useFocusMode } from "./workspace-shell";
 
@@ -29,7 +22,7 @@ const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9
 
 /**
  * Editing workspace with sections. Wide screens: a top bar, a section rail, the section and an
- * optional live preview. Phones: a stacked navigator — an overview card with grouped rows,
+ * content. Phones: a stacked navigator — an overview card with grouped rows,
  * and each section slides in with a back header, like the settings sheet.
  */
 export function SectionWorkspace({
@@ -37,8 +30,6 @@ export function SectionWorkspace({
   subtitle,
   actions,
   sections,
-  preview,
-  previewTitle = "預覽",
   notice,
   hero,
   onBack,
@@ -48,8 +39,6 @@ export function SectionWorkspace({
   subtitle?: ReactNode;
   actions?: ReactNode;
   sections: WorkspaceSection[];
-  preview?: ReactNode;
-  previewTitle?: string;
   notice?: ReactNode;
   /** Overview card above the section list on phones and the rail on wide screens. */
   hero?: ReactNode;
@@ -63,7 +52,6 @@ export function SectionWorkspace({
     id: null,
     direction: 1,
   });
-  const [previewOpen, setPreviewOpen] = useState(false);
   useFocusMode(Boolean(onBack));
   // Wide screens always show a section; phones start on the overview.
   const activeId = picked.id ?? (desktop ? (sections[0]?.id ?? null) : null);
@@ -82,7 +70,14 @@ export function SectionWorkspace({
   const sectionBody = current && (
     <section
       aria-labelledby={`section-${current.id}`}
-      className="mx-auto w-full max-w-3xl px-4 pt-4 pb-28 sm:px-8 lg:py-8"
+      className={cn(
+        "flex w-full flex-col px-4 pt-4 sm:px-8 lg:px-10 lg:py-8",
+        current.id === "bio"
+          ? onBack
+            ? "min-h-[calc(100dvh-5rem)] pb-4 lg:min-h-full"
+            : "min-h-[calc(100dvh-11rem)] pb-4 lg:min-h-full"
+          : "min-h-full pb-28",
+      )}
     >
       <h2 id={`section-${current.id}`} className="text-lg font-semibold max-lg:sr-only">
         {current.label}
@@ -90,7 +85,9 @@ export function SectionWorkspace({
       {current.description && (
         <p className="text-sm text-pretty text-muted-foreground lg:mt-1">{current.description}</p>
       )}
-      <div className="mt-5">{current.content}</div>
+      <div className={cn("mt-5", current.id === "bio" && "flex flex-1 flex-col")}>
+        {current.content}
+      </div>
     </section>
   );
 
@@ -183,18 +180,6 @@ export function SectionWorkspace({
             </motion.div>
           </AnimatePresence>
         </motion.div>
-        {preview && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="xl:hidden"
-            onClick={() => setPreviewOpen(true)}
-            aria-label={previewTitle}
-          >
-            <Eye />
-          </Button>
-        )}
         {actions}
       </header>
       {notice && <div className="shrink-0 px-4 pt-3 lg:px-6">{notice}</div>}
@@ -249,8 +234,10 @@ export function SectionWorkspace({
             <AnimatePresence initial={false} mode="wait">
               <motion.div
                 key={current?.id}
-                initial={reduced ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
+                className="h-full"
+                // Fade only, like the page wrapper: a transform would trap fixed docks inside.
+                initial={reduced ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.08 } }}
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
               >
@@ -258,14 +245,6 @@ export function SectionWorkspace({
               </motion.div>
             </AnimatePresence>
           </main>
-          {preview && (
-            <aside
-              aria-label={previewTitle}
-              className="hidden min-h-0 w-[360px] shrink-0 overflow-y-auto border-l border-border bg-muted/30 p-5 xl:block"
-            >
-              {preview}
-            </aside>
-          )}
         </div>
       ) : (
         <div className="relative flex-1 overflow-x-clip">
@@ -335,18 +314,6 @@ export function SectionWorkspace({
             </motion.div>
           </AnimatePresence>
         </div>
-      )}
-
-      {preview && (
-        <Sheet open={previewOpen} onOpenChange={setPreviewOpen}>
-          <SheetContent side="right" className="w-[min(24rem,100vw)] overflow-y-auto">
-            <SheetHeader>
-              <SheetTitle>{previewTitle}</SheetTitle>
-              <SheetDescription className="sr-only">目前內容在公開頁的樣子</SheetDescription>
-            </SheetHeader>
-            <div className="px-4 pb-6">{preview}</div>
-          </SheetContent>
-        </Sheet>
       )}
     </div>
   );

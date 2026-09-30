@@ -371,6 +371,8 @@
 
 /* Floating filter (phones only): Great UI FloatingMenu adaptation. */
 .floating-filter {
+  display: flex;
+  gap: 8px;
   position: fixed;
   bottom: calc(20px + env(safe-area-inset-bottom));
   left: 50%;
@@ -412,21 +414,38 @@
   height: 18px;
 }
 .floating-filter__current {
-  max-width: 40vw;
+  /* Leaves room for the icon, "+N" and the clear button beside the capsule. */
+  max-width: min(calc(100vw - 216px), 220px);
   overflow: hidden;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: #2f382b;
   color: #d1fa55;
-  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.floating-filter__more {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #2f382b;
+  color: #d8dccf;
+  font:
+    500 12px "IBM Plex Mono",
+    monospace;
+}
 .floating-filter__dot {
+  display: none;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: #d1fa55;
+}
+/* Too narrow for a readable summary: fall back to the icon and a marker dot. */
+@media (max-width: 339px) {
+  .floating-filter__current,
+  .floating-filter__more {
+    display: none;
+  }
+  .floating-filter__dot {
+    display: block;
+  }
 }
 .floating-filter__panel {
   position: fixed;
@@ -480,11 +499,34 @@
   display: flex;
   gap: 8px;
 }
+.floating-filter__clear {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 1px solid #2a3326;
+  border-radius: 50%;
+  background: #171915;
+  color: #f4f5ec;
+  box-shadow: 0 14px 40px #0b160e40;
+  cursor: pointer;
+}
+.floating-filter__clear svg {
+  width: 18px;
+  height: 18px;
+}
+.floating-filter__field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
 .floating-filter__search input {
   flex: 1;
   min-width: 0;
   min-height: 46px;
-  padding: 0 16px;
+  padding: 0 44px 0 16px;
   border: 1px solid #c9ccc1;
   border-radius: 999px;
   background: #fff;
@@ -494,7 +536,30 @@
     "Noto Sans TC",
     sans-serif;
 }
-.floating-filter__search button {
+.floating-filter__search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+.floating-filter__search .floating-filter__field-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  translate: 0 -50%;
+  background: #e8eddf;
+  color: #171915;
+  cursor: pointer;
+}
+.floating-filter__field-clear svg {
+  width: 16px;
+  height: 16px;
+}
+.floating-filter__search > button {
   min-height: 46px;
   padding: 0 18px;
   border: 0;

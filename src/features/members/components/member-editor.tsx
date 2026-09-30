@@ -21,13 +21,7 @@ import {
   SectionWorkspace,
   type WorkspaceSection,
 } from "@/features/workspace/components/section-workspace";
-import {
-  MemberWorks,
-  ProfileNameFields,
-  ProfileContactFields,
-  ProfileHero,
-  ProfilePreview,
-} from "./profile-parts";
+import { MemberWorks, ProfileNameFields, ProfileContactFields, ProfileHero } from "./profile-parts";
 import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { Button } from "@/components/ui/button";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
@@ -168,7 +162,7 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
           <span id="content-body-label" className="sr-only">
             {lang === "en" ? "英文個人介紹" : "個人介紹"}
           </span>
-          <div lang={lang === "en" ? "en" : undefined}>
+          <div className="flex flex-1 flex-col" lang={lang === "en" ? "en" : undefined}>
             <ContentEditor
               key={`${item ? `${item.id}:${item.version}` : "new"}:${lang}`}
               value={lang === "en" ? fields.draft.bioHtmlEn : fields.draft.bioHtml}
@@ -292,17 +286,6 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
               listed={fields.isListed}
             />
           }
-          preview={
-            <ProfilePreview
-              lang={lang}
-              displayName={fields.displayName}
-              title={fields.title}
-              draft={fields.draft}
-              memberId={item?.id}
-              hasPhoto={Boolean(item?.avatarUpdatedAt)}
-            />
-          }
-          previewTitle="個人頁預覽"
           sections={sections}
         />
         <AnimatePresence>

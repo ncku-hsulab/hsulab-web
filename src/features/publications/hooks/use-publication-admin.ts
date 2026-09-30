@@ -275,22 +275,6 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     setMode("create");
   }
 
-  function updateAuthor(index: number, next: Author) {
-    setAuthors((previous) =>
-      previous.map((author, position) => (position === index ? next : author)),
-    );
-  }
-
-  function moveAuthor(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= authors.length) return;
-    setAuthors((previous) => {
-      const next = [...previous];
-      [next[index], next[target]] = [next[target]!, next[index]!];
-      return next;
-    });
-  }
-
   async function lookupDoi() {
     setBusy(true);
     setDoiPaper(null);
@@ -512,8 +496,6 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       lookupDoi,
       verifyDoi,
       applyDoiSuggestion,
-      updateAuthor,
-      moveAuthor,
     },
   };
 }

@@ -32,7 +32,13 @@ export function LanguageTabs({ studio }: { studio: ContentStudio }) {
             role="tab"
             aria-selected={selected}
             disabled={!selected && (status.busy || status.dirty || status.sourceOpen)}
-            title={!selected && status.dirty ? "請先等待變更儲存" : undefined}
+            title={
+              !selected && status.dirty
+                ? "請先等待變更儲存"
+                : !selected && translation
+                  ? `${localeNames[locale]}版：${translation.status === "PUBLISHED" ? "已發布" : "草稿"}`
+                  : undefined
+            }
             onClick={() => {
               if (selected) return;
               if (translation) void actions.openItem(studio.kind, translation.id);
@@ -53,14 +59,11 @@ export function LanguageTabs({ studio }: { studio: ContentStudio }) {
             <span className="relative flex items-center gap-1.5">
               {missing && <Plus className="size-3.5" aria-hidden />}
               {localeNames[locale]}
+              {/* The other version's status stays in the tooltip; a colored dot read as noise. */}
               {!selected && translation && (
-                <span
-                  className={cn(
-                    "size-1.5 rounded-full",
-                    translation.status === "PUBLISHED" ? "bg-success" : "bg-warning",
-                  )}
-                  aria-label={translation.status === "PUBLISHED" ? "已發布" : "草稿"}
-                />
+                <span className="sr-only">
+                  （{translation.status === "PUBLISHED" ? "已發布" : "草稿"}）
+                </span>
               )}
               {missing && <span className="sr-only">（建立翻譯版本）</span>}
             </span>

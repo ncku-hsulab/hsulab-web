@@ -1,7 +1,8 @@
 import { ChevronRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
-import type { NavItem } from "@/features/workspace/lib/nav";
+import { workspaceLinkProps, type NavItem } from "@/features/workspace/lib/nav";
 import { cn } from "@/lib/utils";
 
 export type DrillRow = { item: NavItem; summary?: ReactNode; highlight?: boolean };
@@ -23,8 +24,8 @@ export function DrillList({ rows, label }: { rows: DrillRow[]; label: string }) 
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, delay: index * 0.035, ease: [0.22, 1, 0.36, 1] }}
           >
-            <a
-              href={item.href}
+            <Link
+              {...workspaceLinkProps(item.href)}
               className="group flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none"
             >
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground/80">
@@ -47,7 +48,7 @@ export function DrillList({ rows, label }: { rows: DrillRow[]; label: string }) 
                 className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
                 aria-hidden
               />
-            </a>
+            </Link>
           </motion.li>
         );
       })}

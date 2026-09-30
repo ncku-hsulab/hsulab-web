@@ -220,9 +220,14 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                           <a href={path("/search")} onClick={close}>
                             {t.nav.search} <span aria-hidden="true">↗</span>
                           </a>
+                          <a href={t.home.collegeHref} onClick={close}>
+                            {t.nav.backToCollege} <span aria-hidden="true">↗</span>
+                          </a>
+                          <a href={t.home.universityHref} onClick={close}>
+                            {t.nav.backToUniversity} <span aria-hidden="true">↗</span>
+                          </a>
                         </div>
                         <div className="public-menu__foot">
-                          <span>{signedIn ? t.nav.signedIn : t.nav.labMember}</span>
                           <a
                             className="public-menu__cta"
                             href={signedIn ? "/workspace" : "/login"}
@@ -251,6 +256,8 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
               </a>
             ))}
             <a href={path("/search")}>{t.nav.search}</a>
+            <a href={t.home.collegeHref}>{t.nav.backToCollege}</a>
+            <a href={t.home.universityHref}>{t.nav.backToUniversity}</a>
             <a href="/login">{t.nav.login}</a>
           </nav>
         </noscript>

@@ -14,7 +14,7 @@ import {
   Eye,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,7 +43,7 @@ import {
   type ContentStudio,
 } from "@/features/content/hooks/use-content-studio";
 
-type View =
+export type SettingsView =
   | "slug"
   | "locale"
   | "summary"
@@ -55,7 +55,7 @@ type View =
   | "page"
   | "history";
 
-const titles: Record<View, string> = {
+const titles: Record<SettingsView, string> = {
   slug: "網址",
   locale: "語言",
   summary: "摘要",
@@ -89,7 +89,10 @@ export function SettingsNavigator({
   formId,
   onClose,
   footer,
+  request,
 }: {
+  /** A property row asked for this page: open it, or start on it when mounting. */
+  request?: { view: SettingsView | null; n: number };
   studio: ContentStudio;
   options: PostOptions | null;
   onManageTaxonomy: () => void;
@@ -99,7 +102,13 @@ export function SettingsNavigator({
 }) {
   const { kind, item, fields, status } = studio;
   const reduced = useReducedMotion();
-  const stack = useSettingsStack<View>();
+  const stack = useSettingsStack<SettingsView>(request?.view ?? null);
+  const [seen, setSeen] = useState(request?.n);
+  if (request && request.n !== seen) {
+    setSeen(request.n);
+    if (request.view) stack.open(request.view);
+    else stack.back();
+  }
   const open = stack.open;
   const locked = status.busy || item?.status === "PUBLISHED";
   const isPost = kind !== "page";
@@ -233,7 +242,7 @@ export function SettingsNavigator({
     </div>
   );
 
-  const detail = (current: View): ReactNode => {
+  const detail = (current: SettingsView): ReactNode => {
     switch (current) {
       case "slug":
         return (

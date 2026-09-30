@@ -1,0 +1,188 @@
+.brand-explorer__toolbar,
+.brand-explorer__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.brand-explorer__toolbar {
+  margin: 12px 0 24px;
+}
+.brand-explorer__toolbar > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.brand-explorer__toolbar a,
+.brand-explorer__toolbar button {
+  color: #171915;
+  font:
+    600 13px "IBM Plex Mono",
+    monospace;
+}
+.brand-explorer__toolbar button {
+  padding: 9px 13px;
+  border: 1px solid #aeb7a7;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+}
+.brand-feature {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(0, 3fr);
+  gap: 28px;
+  align-items: center;
+  padding: clamp(20px, 3vw, 42px);
+  border: 1px solid #aeb7a7;
+  border-radius: 20px;
+  background: #f4f4ef;
+}
+.brand-feature__eyebrow {
+  color: #607454;
+  font:
+    700 12px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.07em;
+}
+.brand-feature h2 {
+  margin: 12px 0;
+  font-size: clamp(22px, 2.5vw, 36px);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.brand-feature p:last-child {
+  color: #596457;
+  line-height: 1.6;
+}
+.brand-preview {
+  display: grid;
+  grid-template-rows: repeat(2, auto);
+  min-width: 0;
+}
+.brand-preview > div {
+  min-width: 0;
+}
+.brand-preview small {
+  display: block;
+  padding: 9px 14px 0;
+  background: #e6e8e1;
+  color: #4f5a4a;
+  font:
+    600 10px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.05em;
+}
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 74px;
+  overflow: hidden;
+}
+.brand-lockup__pair {
+  display: flex;
+  align-items: baseline;
+  gap: 0.05em;
+  font-size: 39px;
+}
+.brand-lockup canvas {
+  display: block;
+  width: 0.76em;
+  height: 0.76em;
+  flex: none;
+}
+.brand-lockup__word {
+  font:
+    800 1em/1 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+}
+.brand-lockup__word > span {
+  display: inline-block;
+}
+.brand-lockup--motion .brand-lockup__word {
+  display: inline-block;
+  overflow: hidden;
+}
+.brand-preview--large .brand-lockup {
+  height: 106px;
+}
+.brand-preview--large .brand-lockup__pair {
+  font-size: clamp(48px, 5vw, 64px);
+}
+.brand-explorer__heading {
+  margin: 38px 0 16px;
+}
+.brand-explorer__heading h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.brand-explorer__heading p {
+  margin: 0;
+  color: #596457;
+}
+.brand-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.brand-choice {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 15px;
+  background: #fff;
+  color: #171915;
+  text-align: left;
+  cursor: pointer;
+}
+.brand-choice:hover {
+  border-color: #8f9b86;
+}
+.brand-choice[aria-pressed="true"] {
+  border-color: #2d5836;
+  box-shadow: 0 0 0 2px #2d5836;
+}
+.brand-choice:focus-visible,
+.brand-explorer__toolbar :focus-visible {
+  outline: 3px solid #397a4a;
+  outline-offset: 3px;
+}
+.brand-choice__caption {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 13px 15px;
+  font-size: 13px;
+}
+.brand-choice__caption b {
+  font:
+    700 12px "IBM Plex Mono",
+    monospace;
+}
+.brand-choice__caption span {
+  color: #566255;
+}
+@media (max-width: 700px) {
+  .brand-feature {
+    grid-template-columns: 1fr;
+  }
+  .brand-choice-grid {
+    grid-template-columns: 1fr;
+  }
+  .brand-explorer__heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-explorer__toolbar button {
+    display: none;
+  }
+}

@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { localePath, type SiteLocale } from "@/lib/i18n/locales";
 import { format, messages, type Messages } from "@/lib/i18n/messages";
 import type { getNews } from "@/features/content/server/public-posts.functions";
@@ -6,6 +6,8 @@ import type { getPublications } from "@/features/publications/server/public-publ
 import { FooterBar } from "@/features/site/components/footer-bar";
 import { BrandLink } from "@/features/brand/components/brand-link";
 import { Logo } from "@/features/brand/components/logo";
+import { MARK_ASPECT } from "@/features/brand/lib/mark";
+import { CANVAS_SPAN } from "@/features/brand/lib/mark-intro";
 
 export type HomeData = {
   news: Awaited<ReturnType<typeof getNews>>;
@@ -61,8 +63,12 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
       <div className="loader" id="loader" role="status" aria-label={t.home.loading}>
         {/* The mark is built in 3D on the canvas and lands as the SVG on top of it; the
             wordmark follows, then the pair settles into the header logo. */}
-        <span className="loader__lockup" aria-hidden="true">
-          <Logo tone="dark" padded wordmark />
+        <span
+          className="loader__lockup"
+          aria-hidden="true"
+          style={{ "--aspect": MARK_ASPECT, "--canvas": CANVAS_SPAN } as CSSProperties}
+        >
+          <Logo tone="dark" wordmark />
           <canvas className="loader__canvas" />
         </span>
         <button className="loader__skip" type="button">

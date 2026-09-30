@@ -4,7 +4,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import "@/features/home/styles/home.css";
 import { createResearchScene } from "./hero-scene";
-import { createMarkIntro, OVERHEAD } from "@/features/brand/lib/mark-intro";
+import { createMarkIntro } from "@/features/brand/lib/mark-intro";
+import { addMarkIntroMotion } from "@/features/brand/lib/intro-timeline";
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, SplitText);
 
@@ -92,7 +93,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       let stopMarkIntro: (() => void) | undefined;
       let selectShape: (index: number) => void = () => {};
       let loaderFinished = false;
-      const loaderDeadline = window.setTimeout(finishLoader, 6000);
+      const loaderDeadline = window.setTimeout(finishLoader, 8000);
       cleanups.push(() => {
         clearTimeout(loaderDeadline);
         loaderTimeline?.kill();
@@ -123,33 +124,46 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       }
 
       /**
-       * The mark rises in 3D (the stem, then the two steps), a glint crosses the glass, the
-       * camera swings overhead and the solid lands as the flat SVG mark. The wordmark follows
-       * letter by letter, and the pair settles into the header logo. Without WebGL, or if
-       * three.js is slow to arrive, the flat mark stands in for the 3D part.
+       * The columns of the mark rise in 3D, a stair; the camera turns to straight above, where
+       * the tops lighten into a capital H; then it turns back to the logo's angle as the tops
+       * darken again, and the solid lands as the SVG logo. The wordmark follows letter by
+       * letter and the pair settles into the header logo. Without WebGL, or if three.js is
+       * slow to arrive, the SVG mark stands in for the 3D part.
        */
       async function playLogoIntro() {
         const lockup = must<HTMLElement>(".loader__lockup");
-        const logo = must<HTMLElement>(".loader .logo");
         const mark = must<SVGSVGElement>(".loader .logo__mark");
         const canvas = must<HTMLCanvasElement>(".loader__canvas");
         const word = must<HTMLElement>(".loader .logo__word");
         const letters = [...word.querySelectorAll<HTMLElement>("span")];
         const headerMark = siteHeader.querySelector<SVGSVGElement>(".logo__mark");
-        // The mark starts alone in the middle; the wordmark's room opens as its letters rise.
-        const gap = parseFloat(getComputedStyle(logo).columnGap) || 0;
-        gsap.set(lockup, { x: (word.offsetWidth + gap) / 2 });
-        gsap.set(letters, { yPercent: 110 });
+        // The mark starts alone and large in the middle of the screen (the lockup scales about
+        // its top-left corner, where the mark is); it settles to its own size as the camera
+        // turns back to the logo's angle, then the wordmark's room opens as its letters rise.
+        const base = lockup.getBoundingClientRect();
+        const { width: markWidth, height: markHeight } = mark.getBoundingClientRect();
+        const centred = (scale: number) => ({
+          x: window.innerWidth / 2 - base.left - (scale * markWidth) / 2,
+          y: window.innerHeight / 2 - base.top - (scale * markHeight) / 2,
+          scale,
+        });
+        const large = Math.max(
+          1,
+          (Math.min(window.innerWidth, window.innerHeight) * 0.34) /
+            Math.max(markWidth, markHeight),
+        );
+        // Before the renderer is created, so the canvas is sized (and sharp) at the large scale.
+        gsap.set(lockup, centred(large));
+        gsap.set(letters, { yPercent: 110, visibility: "visible" });
 
         let intro: ReturnType<typeof createMarkIntro> | undefined;
         try {
-          const modules = await Promise.race([
-            Promise.all([import("three"), import("three/addons/loaders/SVGLoader.js")]),
+          const THREE = await Promise.race([
+            import("three"),
             new Promise<never>((_, reject) => setTimeout(reject, 1200)),
           ]);
           if (loaderFinished) return;
-          const [THREE, { SVGLoader }] = modules;
-          intro = createMarkIntro(THREE, SVGLoader, canvas, "dark");
+          intro = createMarkIntro(THREE, canvas, "dark");
         } catch {
           intro = undefined;
         }
@@ -169,15 +183,9 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         }
 
         // Where the pair lands: the mark exactly over the header's mark (the wordmark keeps the
-        // header's proportions, so one uniform scale lines up both). The canvas box frames the
-        // mark with a margin of 1/8 on each side.
+        // header's proportions, so one uniform scale lines up both).
         const landing = () => {
-          const box = mark.getBoundingClientRect();
-          const from = {
-            left: box.left + box.width / 8,
-            top: box.top + box.height / 8,
-            width: (box.width * 3) / 4,
-          };
+          const from = mark.getBoundingClientRect();
           const origin = lockup.getBoundingClientRect();
           const to = headerMark?.getBoundingClientRect();
           if (!to?.width) return { x: 0, y: -24, scale: 0.6 };
@@ -191,39 +199,18 @@ export function mountHomeExperience(root: HTMLElement): () => void {
 
         const timeline = gsap.timeline({ onComplete: finishLoader });
         loaderTimeline = timeline;
-        let settled = 0.45;
+        let settled = 0.5;
         if (intro) {
-          const { state, light } = intro;
+          const { state, columns } = intro;
+          addMarkIntroMotion(timeline, state, columns);
           timeline
-            .to(state.rise[0], { y: 1, duration: 0.6, ease: "expo.out" }, 0.05)
-            .to(state.rise[1], { y: 1, duration: 0.5, ease: "back.out(1.8)" }, 0.27)
-            .to(state.rise[2], { y: 1, duration: 0.5, ease: "back.out(1.8)" }, 0.39)
-            .to(
-              state.view,
-              {
-                azimuth: 0.5,
-                elevation: 0.62,
-                frame: 6.2,
-                target: 0.7,
-                duration: 1.15,
-                ease: "power3.out",
-              },
-              0,
-            )
-            .to(state.view, { sheen: light.sheenTo, duration: 0.7, ease: "power2.inOut" }, 0.35)
-            .to(state.view, { ...OVERHEAD, duration: 0.8, ease: "power4.inOut" }, 1.2)
-            .to(state.settle, { value: 1, duration: 0.4, ease: "sine.inOut" }, 1.55)
-            // …and the light settles into the flat logo's two tones.
-            .to(state.flatten, { value: 1, duration: 0.45, ease: "power2.inOut" }, 1.55)
-            .to(state.tile, { scale: 1, duration: 0.45, ease: "back.out(2)" }, 1.7)
-            // Straight above, the heights collapse unseen so the tops line up with the SVG.
-            .to(state.collapse, { value: 0.0005, duration: 0.08, ease: "none" }, 2.02)
-            .to(state.view, { target: 0.02, duration: 0.08, ease: "none" }, 2.02)
+            .to(lockup, { ...centred(1), duration: 0.85, ease: "power3.inOut" }, 2.25)
             // Identical frames: the switch to the vector mark is invisible.
-            .set(mark, { opacity: 1 }, 2.18)
-            .set(canvas, { opacity: 0 }, 2.2);
-          settled = 2.22;
+            .set(mark, { opacity: 1 }, 3.12)
+            .set(canvas, { opacity: 0 }, 3.12);
+          settled = 3.16;
         } else {
+          gsap.set(lockup, centred(1));
           timeline.fromTo(
             mark,
             { opacity: 0, scale: 0.92 },
@@ -232,7 +219,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
           );
         }
         timeline
-          .to(lockup, { x: 0, duration: 0.6, ease: "power3.inOut" }, settled)
+          .to(lockup, { x: 0, y: 0, duration: 0.6, ease: "power3.inOut" }, settled)
           .to(
             letters,
             { yPercent: 0, duration: 0.55, stagger: 0.045, ease: "power3.out" },

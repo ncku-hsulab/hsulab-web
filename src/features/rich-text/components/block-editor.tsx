@@ -707,7 +707,7 @@ export default function BlockEditor({
 
   return (
     <div
-      className="relative flex min-h-(--editor-min-height,14rem) min-w-0 flex-col"
+      className="relative flex min-h-(--editor-min-height,14rem) min-w-0 flex-1 flex-col"
       data-readonly={disabled ? "true" : undefined}
     >
       {error && !source && !link && (
@@ -812,6 +812,7 @@ export default function BlockEditor({
           !link &&
           !dockTab &&
           editor.isEditable &&
+          editor.isFocused &&
           editor.state.selection.empty &&
           editor.isActive("link")
         }
@@ -851,6 +852,7 @@ export default function BlockEditor({
           !source &&
           !link &&
           editor.isEditable &&
+          editor.isFocused &&
           editor.state.selection instanceof TextSelection &&
           from !== to &&
           Boolean(editor.state.doc.textBetween(from, to).trim())
@@ -936,7 +938,13 @@ export default function BlockEditor({
                 menu: panelFor("format", "文字格式"),
                 mobileOnly: true,
               },
-              { id: "link", label: "連結", icon: Link2, active: state.link, onSelect: openLink },
+              {
+                id: "link",
+                label: "連結",
+                icon: Link2,
+                active: state.focused && state.link,
+                onSelect: openLink,
+              },
               {
                 id: "list",
                 label: "清單與引用",

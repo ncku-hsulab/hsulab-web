@@ -176,12 +176,14 @@ export function FilterDock({
           >
             <motion.span layout="position" className="flex items-center gap-2">
               <Search className="size-4" aria-hidden />
+              {/* Once applied, say what is filtered instead of repeating "搜尋". */}
               {query && filtered ? (
                 <span className="max-w-[9rem] truncate">「{query}」</span>
+              ) : filtered ? (
+                <span>已篩選</span>
               ) : (
                 <span>搜尋</span>
               )}
-              {filtered && <span className="size-1.5 rounded-full bg-primary-foreground/80" />}
             </motion.span>
           </motion.button>
         )}

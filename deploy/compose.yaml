@@ -1,0 +1,25 @@
+name: hsulab-web
+services:
+  app:
+    image: ${APP_IMAGE:?Use an immutable GHCR digest}
+    restart: unless-stopped
+    env_file: ${HSULAB_ROOT:?}/secrets/hsulab-web.env
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      TRUSTED_PROXY_IPS: ${TRAEFIK_APP_IP:?}
+    networks:
+      apps:
+        aliases: [hsulab-web]
+      database: {}
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging:
+      options: {max-size: "10m", max-file: "3"}
+networks:
+  apps:
+    external: true
+    name: hsulab-apps
+  database:
+    external: true
+    name: hsulab-web-data

@@ -1,4 +1,5 @@
 import type { ShellUser } from "./workspace-shell";
+import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Globe2, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { motion } from "motion/react";
 import { portalUrl } from "@/features/auth/lib/portal-link";
@@ -12,7 +13,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { type NavItem } from "@/features/workspace/lib/nav";
+import { workspaceLinkProps, type NavItem } from "@/features/workspace/lib/nav";
 import { Logo } from "@/features/brand/components/logo";
 
 /** The lab's mark, the same component as on the public site. */
@@ -35,8 +36,8 @@ export function SidebarLink({
 }) {
   const Icon = item.icon;
   const link = (
-    <a
-      href={item.href}
+    <Link
+      {...workspaceLinkProps(item.href)}
       aria-current={active ? "page" : undefined}
       className={cn(
         "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-[13.5px] transition-colors",
@@ -70,7 +71,7 @@ export function SidebarLink({
             {badge}
           </span>
         ))}
-    </a>
+    </Link>
   );
   if (!collapsed) return link;
   return (
@@ -201,7 +202,7 @@ export function AccountMenu({
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <a href="/workspace/profile">我的公開頁</a>
+          <Link to="/workspace/profile">我的公開頁</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <a href="/zh">

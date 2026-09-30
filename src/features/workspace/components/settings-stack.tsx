@@ -6,9 +6,9 @@ import { cn } from "@/lib/utils";
 const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
 
 /** Root list plus one level of detail pages; the direction drives the slide. */
-export function useSettingsStack<V extends string>() {
+export function useSettingsStack<V extends string>(initial: V | null = null) {
   const [state, setState] = useState<{ view: V | null; direction: 1 | -1 }>({
-    view: null,
+    view: initial,
     direction: 1,
   });
   return {

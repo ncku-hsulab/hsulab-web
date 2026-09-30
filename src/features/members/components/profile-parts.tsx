@@ -1,7 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import DOMPurify from "dompurify";
-import { BookOpenText, Globe, Mail, MapPin, Newspaper } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { BookOpenText, Newspaper } from "lucide-react";
+import type { ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,8 +12,8 @@ export const contactKeys = [
   "publicEmail",
   "secondaryEmail",
   "websiteUrl",
-  "researchInterests",
   "office",
+  "researchInterests",
 ] as const;
 type ContactKey = (typeof contactKeys)[number];
 /** Optional English versions; empty values fall back to Chinese on the English site. */
@@ -303,35 +302,6 @@ function WorkList({
   );
 }
 
-const allowedTags = [
-  "p",
-  "br",
-  "h2",
-  "h3",
-  "h4",
-  "strong",
-  "em",
-  "u",
-  "s",
-  "blockquote",
-  "ul",
-  "ol",
-  "li",
-  "pre",
-  "code",
-  "hr",
-  "div",
-  "span",
-  "table",
-  "thead",
-  "tbody",
-  "tr",
-  "th",
-  "td",
-  "del",
-  "a",
-];
-
 /** Who is being edited: photo, name, title and directory status. */
 export function ProfileHero({
   memberId,
@@ -378,89 +348,5 @@ export function ProfileHero({
       </div>
       {extra}
     </div>
-  );
-}
-
-export function ProfilePreview({
-  displayName,
-  title,
-  draft,
-  memberId,
-  hasPhoto,
-  lang = "zh",
-}: {
-  displayName: string;
-  title: string;
-  draft: ProfileDraft;
-  memberId?: string | null;
-  hasPhoto?: boolean;
-  lang?: EditLanguage;
-}) {
-  // The English page falls back to Chinese field by field, as the public site does.
-  const english = lang === "en";
-  const pick = (en: string, zh: string) => (english && en.trim() ? en : zh);
-  const shownName = pick(draft.displayNameEn, displayName);
-  const shownTitle = pick(draft.titleEn, title);
-  const bio = pick(draft.bioHtmlEn, draft.bioHtml);
-  const research = pick(draft.researchInterestsEn, draft.researchInterests);
-  const [html, setHtml] = useState("");
-  useEffect(() => {
-    // Browser DOMPurify is initialized only after hydration; SSR emits no draft HTML.
-    // eslint-disable-next-line react/set-state-in-effect
-    setHtml(DOMPurify.sanitize(bio, { ALLOWED_TAGS: allowedTags, ALLOWED_ATTR: [] }));
-  }, [bio]);
-  const contacts = [
-    { icon: Mail, value: draft.publicEmail },
-    { icon: Mail, value: draft.secondaryEmail },
-    { icon: Globe, value: draft.websiteUrl },
-    { icon: MapPin, value: pick(draft.officeEn, draft.office) },
-  ].filter((entry) => entry.value);
-  return (
-    <section
-      aria-label="個人頁預覽"
-      className="overflow-hidden rounded-2xl border border-border bg-card shadow-soft"
-    >
-      <div className="border-b border-border bg-muted/50 px-4 py-2 text-xs text-muted-foreground">
-        個人頁預覽 · {english ? "English" : "中文"}
-      </div>
-      <div className="p-5">
-        <div className="flex items-center gap-3">
-          <MemberAvatar
-            memberId={memberId}
-            name={displayName}
-            hasPhoto={hasPhoto}
-            className="size-12 text-lg"
-          />
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold">{shownName || "未填姓名"}</h2>
-            {shownTitle && <p className="truncate text-sm text-muted-foreground">{shownTitle}</p>}
-          </div>
-        </div>
-        {research && (
-          <p className="mt-4 text-sm">
-            <span className="text-muted-foreground">{english ? "Research: " : "研究興趣："}</span>
-            {research}
-          </p>
-        )}
-        {html ? (
-          <div
-            className="rich-text mt-4 line-clamp-[12] text-sm"
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
-        ) : (
-          <p className="mt-4 text-sm text-muted-foreground">尚未填寫個人介紹。</p>
-        )}
-        {contacts.length > 0 && (
-          <ul className="mt-4 grid gap-1.5 border-t border-border pt-4 text-[13px]">
-            {contacts.map(({ icon: Icon, value }, index) => (
-              <li key={index} className="flex min-w-0 items-center gap-2">
-                <Icon className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="truncate">{value}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
   );
 }

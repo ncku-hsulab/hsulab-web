@@ -22,7 +22,6 @@ import {
   MemberWorks,
   ProfileContactFields,
   ProfileHero,
-  ProfilePreview,
   profileDraft,
   profilePayload,
 } from "./profile-parts";
@@ -151,17 +150,6 @@ export function ProfileForm({ initial }: { initial: Item }) {
             listed={item.isListed}
           />
         }
-        preview={
-          <ProfilePreview
-            lang={lang}
-            displayName={displayName}
-            title={title}
-            draft={draft}
-            memberId={item.id}
-            hasPhoto={Boolean(item.avatarUpdatedAt)}
-          />
-        }
-        previewTitle="個人頁預覽"
         sections={[
           {
             id: "basics",
@@ -210,7 +198,7 @@ export function ProfileForm({ initial }: { initial: Item }) {
                 <span id="content-body-label" className="sr-only">
                   {lang === "en" ? "英文個人介紹" : "個人介紹"}
                 </span>
-                <div lang={lang === "en" ? "en" : undefined}>
+                <div className="flex flex-1 flex-col" lang={lang === "en" ? "en" : undefined}>
                   <ContentEditor
                     key={`${item.id}:${item.version}:${lang}`}
                     value={lang === "en" ? draft.bioHtmlEn : draft.bioHtml}

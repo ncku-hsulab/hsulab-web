@@ -1,4 +1,160 @@
 /* The brand assets page (brand/pages/brand-page.tsx). */
+.brand-hero {
+  margin: 36px 0 48px;
+  overflow: hidden;
+  border: 1px solid #d3d6cb;
+  border-radius: 18px;
+  background: #f4f4ef;
+}
+.brand-hero > div {
+  padding: 24px;
+}
+.brand-hero__motion {
+  border-bottom: 1px solid #d3d6cb;
+}
+.brand-hero__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 22px;
+}
+.brand-hero__heading p {
+  margin: 0;
+  color: #626b60;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.brand-hero__label {
+  color: #626b60;
+  font:
+    500 12px/1.4 "IBM Plex Mono",
+    monospace;
+}
+.brand-hero__static {
+  display: grid;
+  gap: 30px;
+  justify-items: center;
+  min-height: 210px;
+}
+.brand-hero__static .brand-hero__heading {
+  justify-self: start;
+}
+.brand-hero__static .logo {
+  --logo-size: clamp(52px, 7vw, 84px);
+}
+.brand-motion {
+  margin-top: 14px;
+}
+.brand-motion__stage {
+  display: grid;
+  place-items: center;
+  min-height: 240px;
+}
+.brand-motion__lockup {
+  --logo-size: clamp(52px, 7vw, 84px);
+  position: relative;
+  display: inline-block;
+}
+.brand-motion__lockup .logo__word {
+  overflow: hidden;
+}
+.brand-motion__canvas {
+  position: absolute;
+  left: calc(var(--logo-size) * (var(--aspect) - var(--canvas)) / 2);
+  top: 50%;
+  width: calc(var(--logo-size) * var(--canvas));
+  height: calc(var(--logo-size) * var(--canvas));
+  transform: translateY(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+.brand-motion__toggle {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid #bfc2b7;
+  border-radius: 50%;
+  background: transparent;
+  color: #171915;
+  cursor: pointer;
+  flex: none;
+}
+.brand-motion__toggle:focus-visible {
+  outline: 2px solid #171915;
+  outline-offset: 3px;
+}
+.brand-motion__controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 760px;
+  margin: 0 auto 22px;
+}
+.brand-motion__controls input {
+  flex: 1;
+  min-width: 0;
+  accent-color: #171915;
+}
+.brand-motion__controls output {
+  min-width: 65px;
+  color: #626b60;
+  font:
+    12px "IBM Plex Mono",
+    monospace;
+  text-align: right;
+}
+.brand-motion__steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.brand-motion__steps button {
+  display: grid;
+  grid-template-columns: 25px 1fr;
+  gap: 3px 9px;
+  width: 100%;
+  min-height: 88px;
+  padding: 13px;
+  border: 1px solid #d3d6cb;
+  border-radius: 10px;
+  background: transparent;
+  color: #171915;
+  text-align: left;
+  cursor: pointer;
+}
+.brand-motion__steps button[aria-current="step"] {
+  border-color: #75816e;
+  background: #e9eee2;
+}
+.brand-motion__steps button:focus-visible,
+.brand-motion__controls input:focus-visible {
+  outline: 2px solid #171915;
+  outline-offset: 2px;
+}
+.brand-motion__number {
+  grid-row: span 2;
+  color: #626b60;
+  font:
+    12px "IBM Plex Mono",
+    monospace;
+}
+.brand-motion__steps strong {
+  font-size: 13px;
+}
+.brand-motion__steps button > span:last-child {
+  color: #626b60;
+  font-size: 12px;
+  line-height: 1.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-motion__controls,
+  .brand-motion__steps {
+    display: none;
+  }
+}
 .brand-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
@@ -43,7 +199,7 @@
   padding: 32px;
 }
 .brand-swatch__stage .logo {
-  --logo-size: 96px;
+  --logo-size: clamp(42px, 4.2vw, 60px);
 }
 .brand-swatch figcaption {
   display: flex;
@@ -96,13 +252,11 @@
   margin: 0 auto;
   overflow: visible;
 }
-.brand-construction__mark {
+.brand-construction__cell {
   fill: #171915;
-  opacity: 0.1;
 }
-.brand-construction__accent {
+.brand-construction__lime {
   fill: #d1fa55;
-  opacity: 0.6;
 }
 .brand-construction__grid {
   fill: none;
@@ -124,13 +278,25 @@
   font-size: 14px;
 }
 @media (max-width: 760px) {
+  .brand-hero > div {
+    padding: 18px;
+  }
+  .brand-hero__heading {
+    display: block;
+  }
+  .brand-hero__heading p {
+    margin-top: 6px;
+  }
+  .brand-motion__stage {
+    min-height: 200px;
+  }
+  .brand-motion__steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .brand-section {
     grid-template-columns: 1fr;
   }
   .brand-grid {
     grid-template-columns: 1fr;
-  }
-  .brand-swatch__stage .logo {
-    --logo-size: 72px;
   }
 }

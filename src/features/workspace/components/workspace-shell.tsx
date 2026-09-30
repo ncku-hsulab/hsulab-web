@@ -185,13 +185,13 @@ export function WorkspaceShell({
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 className="flex min-w-0 flex-1 items-center"
               >
-                <a
-                  href={parent.href}
+                <Link
+                  to={parent.href}
                   className="-ml-2 flex h-10 items-center gap-0.5 rounded-full pr-2 pl-1 text-[15px] text-muted-foreground hover:bg-accent"
                 >
                   <ChevronLeft className="size-5" aria-hidden />
                   {parent.label}
-                </a>
+                </Link>
                 <span className="mx-1.5 text-border" aria-hidden>
                   /
                 </span>
@@ -228,10 +228,13 @@ export function WorkspaceShell({
                 : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] [--editor-dock-offset:calc(5rem+env(safe-area-inset-bottom))] lg:[--editor-dock-offset:1rem]",
             )}
           >
+            {/* Fade only: any transform here would become the containing block for the pages'
+                fixed docks (search/create capsule, save bar, editor toolbars), pinning them to
+                the bottom of the list until the animation ends and they jump into place. */}
             <motion.div
               key={location.pathname}
-              initial={reduced ? false : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
+              initial={reduced ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
               transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
               className="min-h-full"
             >

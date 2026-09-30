@@ -140,6 +140,17 @@ export const navItem = (key: NavKey) => allItems.find((item) => item.key === key
 /** The first-level entry a page belongs to: itself, or its parent. */
 export const sectionOf = (key: NavKey): NavKey => parentOf[key] ?? key;
 
+/** Keep the route path and its search params separate for TanStack Link. */
+export function workspaceLinkProps(href: string) {
+  const query = href.indexOf("?");
+  return query < 0
+    ? { to: href }
+    : {
+        to: href.slice(0, query),
+        search: Object.fromEntries(new URLSearchParams(href.slice(query + 1))),
+      };
+}
+
 /** Resolve the active page from the current location. */
 export function activeNavKey(pathname: string, search: string): NavKey {
   const path = pathname.replace(/\/$/, "");

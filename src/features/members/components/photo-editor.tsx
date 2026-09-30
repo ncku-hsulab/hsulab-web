@@ -37,7 +37,7 @@ const maxBytes = 8 * 1024 * 1024;
 
 const stampValue = (stamp: Stamp) => (stamp ? new Date(stamp).getTime() : null);
 
-/** Avatar and portrait tiles with upload, crop and removal. */
+/** Large, stacked photo previews with upload, crop and removal. */
 export function PhotoEditor({
   memberId,
   avatarUpdatedAt,
@@ -63,7 +63,7 @@ export function PhotoEditor({
   );
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-10">
       {(Object.keys(kinds) as Kind[]).map((kind) => (
         <PhotoTile
           key={kind}
@@ -110,98 +110,105 @@ function PhotoTile({
   // The query only defeats this browser's cached copy while editing; public URLs have none.
   const src = stamp ? `/media/members/${encodeURIComponent(memberId)}/${kind}?t=${stamp}` : null;
   return (
-    <div className="grid gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="flex items-center gap-4">
-        <div
-          className={cn(
-            "relative grid shrink-0 place-items-center overflow-hidden bg-muted text-muted-foreground",
-            kind === "avatar" ? "size-20 rounded-full" : "h-24 w-[72px] rounded-xl",
-          )}
-        >
-          <AnimatePresence mode="popLayout" initial={false}>
-            {src ? (
-              <motion.img
-                key={src}
-                src={src}
-                alt={`目前的${config.label}`}
-                initial={{ opacity: 0, scale: 1.08 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                className="size-full object-cover"
-              />
-            ) : (
-              <motion.span key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                <Camera className="size-6" aria-hidden />
-              </motion.span>
-            )}
-          </AnimatePresence>
+    <section className="grid gap-4 border-b border-border pb-10 last:border-b-0">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-semibold">{config.label}</h3>
+          <p className="text-sm text-muted-foreground">{config.hint}</p>
         </div>
-        <div className="min-w-0">
-          <p className="text-sm font-medium">{config.label}</p>
-          <p className="text-xs text-pretty text-muted-foreground">{config.hint}</p>
-        </div>
-      </div>
-      <div className="flex gap-2">
-        <input
-          ref={input}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
-          className="sr-only"
-          tabIndex={-1}
-          aria-hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = "";
-            if (!file) return;
-            if (file.size > maxBytes) return void toast.error(errors.TOO_LARGE);
-            onPick(file);
-          }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="flex-1"
-          disabled={disabled || busy}
-          onClick={() => input.current?.click()}
-        >
-          <ImageUp />
-          {src ? "更換" : "上傳"}
-        </Button>
-        {src && (
+        <div className="flex gap-2">
+          <input
+            ref={input}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+            className="sr-only"
+            tabIndex={-1}
+            aria-hidden
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              if (file.size > maxBytes) return void toast.error(errors.TOO_LARGE);
+              onPick(file);
+            }}
+          />
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             disabled={disabled || busy}
-            aria-label={`移除${config.label}`}
-            onClick={async () => {
-              if (
-                !(await confirm(`移除${config.label}？公開頁會改顯示姓名縮寫。`, {
-                  title: `移除${config.label}`,
-                  confirmLabel: "移除",
-                  destructive: true,
-                }))
-              )
-                return;
-              setBusy(true);
-              try {
-                const result = await removeMemberPhoto({ data: { memberId, kind } });
-                if (!result.ok) return void toast.error(errors[result.error] ?? errors.UNAVAILABLE);
-                toast.success(`${config.label}已移除。`);
-                onRemoved();
-              } catch {
-                toast.error(errors.UNAVAILABLE);
-              } finally {
-                setBusy(false);
-              }
-            }}
+            onClick={() => input.current?.click()}
           >
-            {busy ? <Loader2 className="animate-spin" /> : <Trash2 />}
+            <ImageUp />
+            {src ? "更換" : "上傳"}
           </Button>
-        )}
+          {src && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={disabled || busy}
+              aria-label={`移除${config.label}`}
+              onClick={async () => {
+                if (
+                  !(await confirm(`移除${config.label}？公開頁會改顯示姓名縮寫。`, {
+                    title: `移除${config.label}`,
+                    confirmLabel: "移除",
+                    destructive: true,
+                  }))
+                )
+                  return;
+                setBusy(true);
+                try {
+                  const result = await removeMemberPhoto({ data: { memberId, kind } });
+                  if (!result.ok)
+                    return void toast.error(errors[result.error] ?? errors.UNAVAILABLE);
+                  toast.success(`${config.label}已移除。`);
+                  onRemoved();
+                } catch {
+                  toast.error(errors.UNAVAILABLE);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {busy ? <Loader2 className="animate-spin" /> : <Trash2 />}
+            </Button>
+          )}
+        </div>
       </div>
-    </div>
+      <div
+        className={cn(
+          "relative grid w-full place-items-center overflow-hidden rounded-2xl bg-muted text-muted-foreground",
+          src
+            ? kind === "avatar"
+              ? "aspect-square max-w-md"
+              : "aspect-[3/4] max-w-lg"
+            : "h-56 max-w-xl border border-dashed border-border",
+        )}
+      >
+        <AnimatePresence mode="popLayout" initial={false}>
+          {src ? (
+            <motion.img
+              key={src}
+              src={src}
+              alt={`目前的${config.label}`}
+              initial={{ opacity: 0, scale: 1.03 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              className="size-full object-cover"
+            />
+          ) : (
+            <motion.span key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <span className="flex flex-col items-center gap-2 text-sm">
+                <Camera className="size-8" aria-hidden />
+                尚未上傳{config.label}
+              </span>
+            </motion.span>
+          )}
+        </AnimatePresence>
+      </div>
+    </section>
   );
 }
 

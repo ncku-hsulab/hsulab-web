@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp, Check, Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import { PeopleOrderEditor } from "@/features/workspace/components/people-order-editor";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
@@ -10,19 +10,11 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { getPostOptions } from "@/features/content/server/post-taxonomy.functions";
 import type { PostAuthorDraft } from "@/features/content/hooks/use-content-studio";
 
 export type PostOptions = Extract<Awaited<ReturnType<typeof getPostOptions>>, { state: "ready" }>;
 
-const EXTERNAL = "__external__";
 export const localeNames = { zh: "中文", en: "English" } as const;
 export const publicationTypes: Record<string, string> = {
   JOURNAL_ARTICLE: "期刊論文",
@@ -125,131 +117,16 @@ export function AuthorEditor({
   onChange: (authors: PostAuthorDraft[]) => void;
   fallbackNames: { memberId: string | null; displayName: string }[];
 }) {
-  const update = (index: number, patch: PostAuthorDraft) =>
-    onChange(authors.map((author, i) => (i === index ? patch : author)));
-  const move = (index: number, offset: number) => {
-    const next = [...authors];
-    const [entry] = next.splice(index, 1);
-    next.splice(index + offset, 0, entry!);
-    onChange(next);
-  };
   return (
-    <div className="grid gap-2">
-      {authors.length === 0 && (
-        <p className="rounded-md border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
-          尚未指定作者；建立時會預設為你。
-        </p>
-      )}
-      <ol className="grid gap-2">
-        {authors.map((author, index) => (
-          <li key={index} className="grid gap-1.5 rounded-lg border border-border p-2">
-            <div className="flex items-center gap-1.5">
-              <span className="w-5 shrink-0 text-center text-xs text-muted-foreground tabular-nums">
-                {index + 1}
-              </span>
-              <Select
-                value={author.memberId ?? EXTERNAL}
-                disabled={disabled}
-                onValueChange={(value) =>
-                  update(
-                    index,
-                    value === EXTERNAL
-                      ? { memberId: null, externalName: author.externalName ?? "" }
-                      : { memberId: value, externalName: null },
-                  )
-                }
-              >
-                <SelectTrigger className="h-9 min-w-0 flex-1" aria-label={`第 ${index + 1} 位作者`}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {members.map((member) => (
-                    <SelectItem key={member.id} value={member.id}>
-                      {member.displayName}
-                    </SelectItem>
-                  ))}
-                  {author.memberId && !members.some((member) => member.id === author.memberId) && (
-                    <SelectItem value={author.memberId}>
-                      {fallbackNames.find((entry) => entry.memberId === author.memberId)
-                        ?.displayName ?? "成員"}
-                    </SelectItem>
-                  )}
-                  <SelectItem value={EXTERNAL}>外部作者…</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                aria-label="往前移"
-                disabled={disabled || index === 0}
-                onClick={() => move(index, -1)}
-              >
-                <ArrowUp />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                aria-label="往後移"
-                disabled={disabled || index === authors.length - 1}
-                onClick={() => move(index, 1)}
-              >
-                <ArrowDown />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="size-8"
-                aria-label="移除作者"
-                disabled={disabled}
-                onClick={() => onChange(authors.filter((_, i) => i !== index))}
-              >
-                <X />
-              </Button>
-            </div>
-            {!author.memberId && (
-              <Input
-                value={author.externalName ?? ""}
-                maxLength={120}
-                disabled={disabled}
-                placeholder="外部作者姓名"
-                aria-label={`第 ${index + 1} 位外部作者姓名`}
-                onChange={(event) =>
-                  update(index, { memberId: null, externalName: event.target.value })
-                }
-                className="h-9"
-              />
-            )}
-          </li>
-        ))}
-      </ol>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={disabled || authors.length >= 30}
-        onClick={() =>
-          onChange([
-            ...authors,
-            members[0]
-              ? {
-                  memberId:
-                    members.find((member) => !authors.some((a) => a.memberId === member.id))?.id ??
-                    members[0].id,
-                  externalName: null,
-                }
-              : { memberId: null, externalName: "" },
-          ])
-        }
-      >
-        <Plus />
-        新增作者
-      </Button>
-    </div>
+    <PeopleOrderEditor
+      people={authors}
+      members={members}
+      disabled={disabled}
+      onChange={onChange}
+      fallbackNames={fallbackNames}
+      emptyText="尚未指定作者；建立時會預設為你。"
+      label="作者"
+    />
   );
 }
 

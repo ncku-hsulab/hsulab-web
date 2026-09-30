@@ -1,4 +1,10 @@
-import { navGroups, sectionOf, type NavKey } from "@/features/workspace/lib/nav";
+import { Link } from "@tanstack/react-router";
+import {
+  navGroups,
+  sectionOf,
+  workspaceLinkProps,
+  type NavKey,
+} from "@/features/workspace/lib/nav";
 
 /** Phones: the first-level pages; second-level pages are reached from their parent page. */
 export function MobileTabBar({
@@ -30,8 +36,8 @@ export function MobileTabBar({
           const count = item.badge === "pending" ? pending : item.badge === "drafts" ? drafts : 0;
           return (
             <li key={item.key} className="flex-1">
-              <a
-                href={item.href}
+              <Link
+                {...workspaceLinkProps(item.href)}
                 aria-current={item.key === section ? "page" : undefined}
                 className="relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary"
               >
@@ -44,7 +50,7 @@ export function MobileTabBar({
                   )}
                 </span>
                 {item.short}
-              </a>
+              </Link>
             </li>
           );
         })}

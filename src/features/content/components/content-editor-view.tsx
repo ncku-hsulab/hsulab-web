@@ -36,7 +36,7 @@ import {
 } from "@/features/content/hooks/use-content-studio";
 import { localeNames, usePostOptions } from "./post-settings";
 import { LanguageTabs } from "./language-tabs";
-import { publicPath, SettingsNavigator } from "./settings-navigator";
+import { publicPath, SettingsNavigator, type SettingsView } from "./settings-navigator";
 import { TaxonomyManager } from "./taxonomy-manager";
 
 const panelKey = "hsulab.workspace.editor-panel";
@@ -46,6 +46,11 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   const { kind, item, fields, status, actions, notice, previewState } = studio;
   const [panelOpen, setPanelOpen] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Which settings page to show; `n` changes on every request so repeating one still opens it.
+  const [request, setRequest] = useState<{ view: SettingsView | null; n: number }>({
+    view: null,
+    n: 0,
+  });
   const reduced = useReducedMotion();
   const desktop = useMediaQuery("(min-width: 1024px)");
   const locked = status.busy || item?.status === "PUBLISHED";
@@ -80,9 +85,15 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       options={isPost ? postOptions.options : null}
       onManageTaxonomy={() => setTaxonomyOpen(true)}
       formId={formId}
+      request={request}
     />
   );
-  const openSettings = () => (desktop ? setPanelOpen(true) : setSheetOpen(true));
+  /** Opens the panel or sheet on `view`'s page (the list when omitted). */
+  const openSettings = (view: SettingsView | null = null) => {
+    setRequest((current) => ({ view, n: current.n + 1 }));
+    if (desktop) setPanelOpen(true);
+    else setSheetOpen(true);
+  };
   const post = fields.post;
   const categoryName = postOptions.options?.categories.find(
     (entry) => entry.id === post.categoryId,
@@ -169,7 +180,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
           variant="outline"
           size="icon"
           className="lg:hidden"
-          onClick={() => setSheetOpen(true)}
+          onClick={() => openSettings()}
           aria-label="開啟設定"
         >
           <SlidersHorizontal />
@@ -228,31 +239,31 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 <StatusBadge status={item?.status ?? "DRAFT"} />
               </PropertyRow>
               <PropertyRow label="網址">
-                <PropertyButton onClick={openSettings} mono>
+                <PropertyButton onClick={() => openSettings("slug")} mono>
                   {fields.slug ? publicPath(kind, fields.slug, post.locale) : "設定網址代稱…"}
                 </PropertyButton>
               </PropertyRow>
               {isPost && (
                 <>
                   <PropertyRow label="語言">
-                    <PropertyButton onClick={openSettings}>
+                    <PropertyButton onClick={() => openSettings("locale")}>
                       {localeNames[post.locale]}
                     </PropertyButton>
                   </PropertyRow>
                   <PropertyRow label="作者">
-                    <PropertyButton onClick={openSettings} muted={!authorNames}>
+                    <PropertyButton onClick={() => openSettings("authors")} muted={!authorNames}>
                       {authorNames || (item ? "未指定" : "你（建立後可調整）")}
                     </PropertyButton>
                   </PropertyRow>
                   <PropertyRow label="分類">
-                    <PropertyButton onClick={openSettings} muted={!categoryName}>
+                    <PropertyButton onClick={() => openSettings("category")} muted={!categoryName}>
                       {categoryName ?? "未分類"}
                       {seriesName ? ` · 系列：${seriesName}` : ""}
                     </PropertyButton>
                   </PropertyRow>
                   {post.tags.length > 0 && (
                     <PropertyRow label="標籤">
-                      <PropertyButton onClick={openSettings}>
+                      <PropertyButton onClick={() => openSettings("tags")}>
                         {post.tags.map((tag) => `#${tag}`).join(" ")}
                       </PropertyButton>
                     </PropertyRow>
@@ -261,7 +272,9 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
               )}
               {kind === "page" && (
                 <PropertyRow label="閱讀權限">
-                  <span>{fields.visibility === "INTERNAL" ? "內部成員" : "公開"}</span>
+                  <PropertyButton onClick={() => openSettings("page")}>
+                    {fields.visibility === "INTERNAL" ? "內部成員" : "公開"}
+                  </PropertyButton>
                 </PropertyRow>
               )}
               {item && (
@@ -329,6 +342,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
             options={isPost ? postOptions.options : null}
             onManageTaxonomy={() => setTaxonomyOpen(true)}
             formId={formId}
+            request={request}
             onClose={() => setSheetOpen(false)}
             footer={
               <Button

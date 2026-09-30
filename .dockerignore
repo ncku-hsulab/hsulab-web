@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+node_modules
+dist
+src/generated
+.agents
+.codex
+.DS_Store
+coverage
+*.log

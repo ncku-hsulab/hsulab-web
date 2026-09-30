@@ -3,19 +3,19 @@
 實驗室公開網站（中英雙語、SSR）與登入後的網站管理區（`/workspace`）。帳號與登入由兄弟 repo `portal` 以 OIDC 提供；網站只保存自己的成員、內容、成果與預約資料。
 
 - 技術：TanStack Start（React 19、Vite 8）、TypeScript strict、PostgreSQL + Prisma 7、Tiptap 3、GSAP／Three.js（首頁）、Motion、Tailwind CSS v4 + shadcn/ui（僅管理區）。
-- 套件管理：npm（`package-lock.json`）；工具版本由 `mise.toml` 固定。
+- 套件管理：Bun 1.3.14（`bun.lock`）；工具版本由 `mise.toml` 固定。
 - 功能規格與待決事項：`REQUIREMENTS.md`；視覺基準：`design.md`；共同開發規則：`../portal/devtools/`。
 
 ## 快速開始
 
 ```sh
 mise install
-npm ci
+bun install --frozen-lockfile
 cp .env.example .env.local   # 填入唯一的本機密碼與 secret，不要提交
 docker compose -p hsulab-website --env-file .env.local up -d postgres rustfs s3-init
-npm run db:migrate
-npm run db:seed
-npm run dev                   # http://localhost:5173
+bun run db:migrate
+bun run db:seed
+bun run dev                   # http://localhost:5173
 ```
 
 - 資料庫是網站專用的 PostgreSQL 17（`127.0.0.1:55433`），不與 portal 共用。`db:migrate` 可重跑；`db:seed` 只新增三篇已核對論文，不建立或猜測成員。
@@ -27,14 +27,14 @@ npm run dev                   # http://localhost:5173
 
 | 指令                                             | 用途                                                 |
 | ------------------------------------------------ | ---------------------------------------------------- |
-| `npm run dev`                                    | 開發伺服器                                           |
-| `npm run check`                                  | 格式、lint、型別與單元測試（提交前跑）               |
-| `npm run test:integration`                       | 整合測試（需本機資料庫）                             |
-| `npm run test:ssr`                               | 建置後的 SSR 冒煙測試（需資料庫、migration 與 seed） |
-| `npm run build`                                  | 正式建置                                             |
-| `npm run db:migrate` / `db:seed` / `db:generate` | Prisma migration、種子資料、產生 client              |
+| `bun run dev`                                    | 開發伺服器                                           |
+| `bun run check`                                  | 格式、lint、型別與單元測試（提交前跑）               |
+| `bun run test:integration`                       | 整合測試（需本機資料庫）                             |
+| `bun run test:ssr`                               | 建置後的 SSR 冒煙測試（需資料庫、migration 與 seed） |
+| `bun run build`                                  | 正式建置                                             |
+| `bun run db:migrate` / `db:seed` / `db:generate` | Prisma migration、種子資料、產生 client              |
 
-個別指令：`npm test`、`npm run typecheck`、`npm run lint`、`npm run format:check`。整合與 SSR 測試只新增並清理自己的 fixture。
+個別指令：`bun run test`、`bun run typecheck`、`bun run lint`、`bun run format:check`。整合與 SSR 測試只新增並清理自己的 fixture。
 
 ## 專案結構
 
@@ -114,9 +114,13 @@ test/              單元（*.test.mjs）、整合（*.integration.mjs）、SSR 
 - 預約通知只寫入資料庫 outbox，**沒有寄信 worker，不會寄 email**；外部行事曆同步、週期行程與改期尚未完成。
 - 媒體庫、內容版本還原、多人協作、分享圖片、出版品 `ScholarlyArticle` 結構化資料。
 - 搜尋為資料庫字串比對，尚未加大型資料索引與入口限流；Crossref 限流為單一程序。
-- `npm audit` 回報 Prisma 工具鏈帶入的 `deepmerge-ts`／`mysql2` 上游警示；自動修復會降級 Prisma，正式交付前須升級或審核。
+- `bun audit` 回報 Prisma 工具鏈帶入的 `deepmerge-ts`／`mysql2` 上游警示；自動修復會降級 Prisma，正式交付前須升級或審核。
 - 未操作任何正式基礎設施，也尚未完成正式部署驗收。
 
 ## 第三方改作
 
 Floating Menu、Curtain Page Transition、Pixel Swipe Text、Floating Dock、Animated Link 等改作自 [Great UI](https://www.great-ui.com/)；Accordion 與 TextReveal 參考其互動方式。來源與授權記錄在各元件檔頭。
+
+## NAS 發佈
+
+私有 repo：`ncku-hsulab/hsulab-web`。乾淨且已推送的 checkout 用 `./release.sh v0.1.0` 發佈新版本；可先加 `--dry-run`。Actions 快取 Bun 下載與 Docker layers，CI 通過後推送 GHCR，再由 NAS runner 備份、migrate 與更新。正式服務用 Bun；現有 Node module hooks 測試仍使用 Node 24。NAS 部署細節見 `../portal/DEPLOYMENT.md` 或 [hsulab-protal 部署文件](https://github.com/ncku-hsulab/hsulab-protal/blob/main/DEPLOYMENT.md)。NAS 尚須管理員權限、Tunnel 與正式秘密設定才能上線。

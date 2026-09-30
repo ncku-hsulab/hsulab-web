@@ -6,6 +6,8 @@
  * A bottom capsule that morphs into the filter panel on phones, where a toolbar above the
  * list would push the articles below the fold. Radix Dialog owns focus and dismissal.
  */
+import { useState } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useI18n } from "@/lib/i18n/use-i18n";
@@ -36,8 +38,22 @@ export function FloatingFilter({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t, format } = useI18n();
+  const router = useRouter();
   const setOpen = onOpenChange;
+  const [draft, setDraft] = useState(query);
+  const [wasOpen, setWasOpen] = useState(open);
+  // Each opening starts from the query in the URL, not a draft left from last time.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setDraft(query);
+  }
   const filtered = Boolean(current.category || current.tag || query);
+  // Once a filter is on, the capsule says what it is instead of repeating "Search".
+  const applied = [
+    query && `“${query}”`,
+    current.tag && `#${current.tag}`,
+    categories.find((category) => category.slug === current.category)?.name,
+  ].filter((part): part is string => Boolean(part));
   return (
     <MotionConfig reducedMotion="user" transition={morph}>
       <div className="floating-filter">
@@ -50,6 +66,7 @@ export function FloatingFilter({
             // The real radius (half of 52px): morphing from a clamped 999px looks round until the end.
             style={{ borderRadius: 26 }}
             aria-haspopup="dialog"
+            aria-label={applied.length ? `${t.posts.filters}: ${applied.join(", ")}` : undefined}
             onClick={() => setOpen(true)}
           >
             <motion.span layout="position" className="floating-filter__pill-inner">
@@ -69,11 +86,48 @@ export function FloatingFilter({
                   strokeLinecap="round"
                 />
               </svg>
-              <span>{t.search.title}</span>
-              {filtered && <span className="floating-filter__dot" aria-hidden="true" />}
+              {applied.length ? (
+                <>
+                  <span className="floating-filter__current">{applied[0]}</span>
+                  {applied.length > 1 && (
+                    <span className="floating-filter__more">+{applied.length - 1}</span>
+                  )}
+                  {/* Only shown when the viewport is too narrow for the summary. */}
+                  <span className="floating-filter__dot" aria-hidden="true" />
+                </>
+              ) : (
+                <span>{t.search.title}</span>
+              )}
             </motion.span>
           </motion.button>
         )}
+        {/* Server HTML shows it outright; only a filter applied later animates it in. */}
+        <AnimatePresence initial={false}>
+          {filtered && !open && (
+            <motion.button
+              type="button"
+              key="clear"
+              className="floating-filter__clear"
+              aria-label={t.posts.clearFilters}
+              title={t.posts.clearFilters}
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              onClick={() => {
+                setDraft("");
+                void router.navigate({ href: base, resetScroll: false });
+              }}
+            >
+              <svg viewBox="0 0 20 20" aria-hidden="true">
+                <path
+                  d="m6 6 8 8m0-8-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </motion.button>
+          )}
+        </AnimatePresence>
       </div>
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <AnimatePresence>
@@ -106,6 +160,12 @@ export function FloatingFilter({
                   <motion.div
                     layout
                     className="floating-filter__body"
+                    // Chips and "clear" navigate in place (SiteNavigation); fold the panel
+                    // back into the capsule instead of leaving it open over the new list.
+                    onClickCapture={(event) => {
+                      if (event.target instanceof Element && event.target.closest("a"))
+                        setOpen(false);
+                    }}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1, transition: { delay: 0.08, duration: 0.2 } }}
                     exit={{ opacity: 0, transition: { duration: 0.06 } }}
@@ -116,21 +176,60 @@ export function FloatingFilter({
                       <Dialog.Close className="floating-filter__close">{t.nav.close}</Dialog.Close>
                     </div>
                     <search>
-                      <form className="floating-filter__search" action={base} method="get">
+                      <form
+                        className="floating-filter__search"
+                        action={base}
+                        method="get"
+                        // The GET form stays as the no-JS path; with JS, morph closed and
+                        // swap only the query instead of reloading the document.
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
+                          setOpen(false);
+                          void router.navigate({
+                            href: hrefFor({ q, category: current.category }),
+                            resetScroll: false,
+                          });
+                        }}
+                      >
                         <label htmlFor="floating-filter-q" className="sr-only">
                           {t.search.label}
                         </label>
                         {current.category && (
                           <input type="hidden" name="category" value={current.category} />
                         )}
-                        <input
-                          id="floating-filter-q"
-                          name="q"
-                          type="search"
-                          defaultValue={query}
-                          maxLength={80}
-                          placeholder={t.search.placeholder}
-                        />
+                        <span className="floating-filter__field">
+                          <input
+                            id="floating-filter-q"
+                            name="q"
+                            type="search"
+                            value={draft}
+                            onChange={(event) => setDraft(event.target.value)}
+                            maxLength={80}
+                            enterKeyHint="search"
+                            placeholder={t.search.placeholder}
+                          />
+                          {draft && (
+                            <button
+                              type="button"
+                              className="floating-filter__field-clear"
+                              aria-label={t.posts.clearQuery}
+                              onClick={() => {
+                                setDraft("");
+                                document.getElementById("floating-filter-q")?.focus();
+                              }}
+                            >
+                              <svg viewBox="0 0 20 20" aria-hidden="true">
+                                <path
+                                  d="m6 6 8 8m0-8-8 8"
+                                  stroke="currentColor"
+                                  strokeWidth="1.8"
+                                  strokeLinecap="round"
+                                />
+                              </svg>
+                            </button>
+                          )}
+                        </span>
                         <button type="submit">{t.search.submit}</button>
                       </form>
                     </search>
