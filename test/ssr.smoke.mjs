@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { stripVTControlCharacters } from "node:util";
 import { config } from "dotenv";
 import pg from "pg";
 
@@ -15,7 +16,7 @@ async function startPreview(env = {}) {
   const origin = await new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error("Preview server did not start")), 10_000);
     server.stdout.on("data", (chunk) => {
-      const match = String(chunk).match(/http:\/\/127\.0\.0\.1:\d+/);
+      const match = stripVTControlCharacters(String(chunk)).match(/http:\/\/127\.0\.0\.1:\d+/);
       if (match) {
         clearTimeout(timeout);
         resolve(match[0]);
