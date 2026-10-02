@@ -2,16 +2,11 @@ import { useId, useState } from "react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import type { getPublications } from "@/features/publications/server/public-publications.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
+import { doiHref } from "@/features/publications/lib/structured-data";
 
 type Listing = Awaited<ReturnType<typeof getPublications>>;
 type Output = Listing["items"][number];
 type Author = Output["authors"][number];
-
-function doiHref(doi: string | null): string | null {
-  if (!doi) return null;
-  const value = doi.trim();
-  return /^10\.\d{4,9}\/\S+$/i.test(value) ? `https://doi.org/${encodeURIComponent(value)}` : null;
-}
 
 /** First three authors, lab members emphasised; the rest behind "+N more". */
 export function AuthorNames({ authors }: { authors: Author[] }) {
