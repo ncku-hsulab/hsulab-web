@@ -118,7 +118,7 @@ test/              單元（*.test.mjs）、整合（*.integration.mjs）、SSR 
 - **預約期限工作**：`bun run booking:expire` 在 `.env.local` 的網站 DB 處理一批到期預約；正式建置的 `dist/workers/booking-expiry.mjs` 由 NAS Compose 的獨立 `booking-expiry` 服務每分鐘處理最多 50 筆。使用 DB 時鐘與列鎖，將 EXPIRED 狀態及雙方通知同交易提交；GET 不執行到期變更。正式 worker bundle 的併發、回滾、重播、停止及健康檢查已通過隔離 DB 驗證；沒有近期成功心跳、心跳在未來或 DB 故障時不能持續宣稱健康。Linux/amd64 正式 Dockerfile 映像已在獨立 PostgreSQL／internal network 驗證 migrations、逾期及雙方通知、健康、正常停止與重啟不重複；沒有開放 host port，測試資源清理無錯誤。NAS 部署與 email 寄送仍待完成。
 - 媒體庫、內容版本還原、多人協作與分享圖片仍待完成。出版品頁已在首個 SSR HTML 輸出期刊／會議論文的 `ScholarlyArticle` JSON-LD：沿用公開語言、作者排序與已驗證 DOI，只為列出的成員建立個人頁連結，年份保留來源精度；草稿、非論文成果及 DB 故障不輸出論文 metadata。單元與 SSR 檢查涵蓋中英文、腳本逸出、未驗證 DOI 與草稿排除，不代表搜尋排名／特殊版位或整體 SEO 已驗收。
 - 搜尋為資料庫字串比對，尚未加大型資料索引與入口限流；Crossref 限流為單一程序。
-- `bun audit` 回報 Prisma 工具鏈帶入的 `deepmerge-ts`／`mysql2` 上游警示；自動修復會降級 Prisma，正式交付前須升級或審核。
+- **依賴稽核**：保留 Prisma 7.10.0，以 Bun overrides 固定其工具鏈的 `deepmerge-ts` 8.0.2／`mysql2` 3.23.1；2026-10-02 `bun audit` 零警示。`bun run check` 與 release／CI 現在包含原生 audit，遇到漏洞或查詢失敗會中止。Prisma 使用 plain-object 配置，未使用 v8 改變的 Map 合併行為；工具鏈與 migrate／還原另驗證。此結果不代表完成整體威脅分析、容器／OS 掃描或獨立安全審查，詳見共用發佈清單。
 - NAS 資料服務、Traefik、Tunnel 與 runner 已安裝；正式應用、帳號、DNS 切換及部署驗收仍待完成。
 
 ## 第三方改作
