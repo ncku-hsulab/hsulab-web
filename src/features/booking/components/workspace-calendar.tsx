@@ -164,7 +164,7 @@ export function WorkspaceCalendar() {
                   [
                     ["incoming", "收到的預約", Inbox, incoming],
                     ["outgoing", "我送出的", Send, outgoing],
-                    ["history", "紀錄與動態", History, 0],
+                    ["history", "紀錄與動態", History, calendar.unreadCount],
                   ] as const
                 ).map(([view, label, Icon, count]) => {
                   const selected =
@@ -228,7 +228,7 @@ export function WorkspaceCalendar() {
                       value={tab}
                       options={[
                         { value: "history", label: "預約紀錄" },
-                        { value: "activity", label: "通知動態" },
+                        { value: "activity", label: `通知動態 · ${calendar.unreadCount} 未讀` },
                       ]}
                       onChange={(next) => state.setTab(next)}
                     />

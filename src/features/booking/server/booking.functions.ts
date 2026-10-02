@@ -16,6 +16,10 @@ import {
 } from "./booking.server";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import {
+  listBookingNotifications,
+  markBookingNotificationRead,
+} from "./booking-notifications.server";
 
 const windowSchema = z.object({
   startsAt: z.iso.datetime(),
@@ -28,6 +32,7 @@ const requestSchema = windowSchema.extend({
   purpose: z.string().trim().min(1).max(200),
   location: z.string().trim().max(300).optional(),
 });
+const recordId = z.string().min(8).max(128);
 const bookingIdSchema = z.object({ bookingId: z.uuid() });
 const personalEventSchema = windowSchema.extend({ title: z.string().trim().min(1).max(200) });
 
@@ -103,12 +108,7 @@ export const getCalendar = createServerFn({ method: "GET" })
           take: 100,
         }),
         listBookableRecipients(memberId, now, window),
-        db.notificationOutbox.findMany({
-          where: { recipientId: memberId },
-          orderBy: { createdAt: "desc" },
-          take: 10,
-          select: { id: true, kind: true, createdAt: true, sentAt: true },
-        }),
+        listBookingNotifications(memberId),
         listBookingHistory(memberId, now),
       ]);
     if (events.length > 1000) throw new BookingError("UNAVAILABLE");
@@ -152,14 +152,24 @@ export const getCalendar = createServerFn({ method: "GET" })
         timeZone: window.timeZone,
       })),
       recipients,
-      notifications: notifications.map((item) => ({
-        id: item.id,
-        kind: item.kind,
-        createdAt: item.createdAt.toISOString(),
-        delivery: item.sentAt ? ("sent" as const) : ("queued" as const),
-      })),
+      ...notifications,
       history,
     };
+  });
+
+export const getBookingNotificationsFn = createServerFn({ method: "GET" })
+  .validator(z.object({ id: recordId, createdAt: z.iso.datetime() }).optional())
+  .handler(async ({ data }) => listBookingNotifications(await requireMember(), data));
+
+export const markBookingNotificationReadFn = createServerFn({ method: "POST" })
+  .validator(z.object({ id: recordId }))
+  .handler(async ({ data }) => {
+    try {
+      const readAt = await markBookingNotificationRead(await requireMember(), data.id);
+      return { ok: true as const, readAt };
+    } catch (error) {
+      return result(error);
+    }
   });
 
 export const addAvailabilityFn = createServerFn({ method: "POST" })

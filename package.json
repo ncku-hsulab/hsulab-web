@@ -9,7 +9,7 @@
     "preview": "bun --bun vite preview --host 127.0.0.1",
     "start": "bun deploy/server.mjs",
     "test": "node --import tsx --test test/*.test.mjs",
-    "test:integration": "node --env-file=.env.local --import tsx --test test/*.integration.mjs",
+    "test:integration": "node --env-file=.env.local --import tsx --test --test-concurrency=1 test/*.integration.mjs",
     "test:ssr": "node test/ssr.smoke.mjs",
     "db:generate": "bun --bun prisma generate",
     "db:migrate": "bun --bun prisma migrate deploy",

@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { registerHooks } from "node:module";
+import { after, test } from "node:test";
+import { websiteDb } from "../src/server/db.server.ts";
+import { requestBooking } from "../src/features/booking/server/booking.server.ts";
+
+// Real handlers, Zod and PostgreSQL; only request identity/headers and Start's
+// builder are supplied by this test. HTTP CSRF rejection stays in ssr.smoke.mjs.
+const dbUrl = new URL(process.env.DATABASE_URL);
+assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
+assert.equal(dbUrl.port, "55433", "fixture writes are restricted to the local/CI website DB");
+const state = { identity: null, headers: {}, methods: [] };
+globalThis[Symbol.for("booking-notifications-test")] = state;
+const source = 'const state = globalThis[Symbol.for("booking-notifications-test")];';
+const stubs = {
+  "@tanstack/react-start": `${source} export function createServerFn({method}) { state.methods.push(method); let schema; return { validator(value) { schema=value; return this; }, handler(fn) { return args => fn({data:schema.parse(args?.data)}); } }; }`,
+  "@tanstack/react-start/server": `${source} export function setResponseHeader(name,value) { state.headers[name]=value; }`,
+  "@/features/auth/server/identity.server": `${source} export async function currentIdentity() { return state.identity; }`,
+};
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    if (context.parentURL?.endsWith("/booking.functions.ts") && specifier in stubs)
+      return { url: `booking-notifications-test:${specifier}`, shortCircuit: true };
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    const prefix = "booking-notifications-test:";
+    if (url.startsWith(prefix))
+      return { format: "module", source: stubs[url.slice(prefix.length)], shortCircuit: true };
+    return next(url, context);
+  },
+});
+const {
+  getCalendar,
+  getBookingNotificationsFn,
+  markBookingNotificationReadFn,
+  acceptBookingFn,
+  cancelBookingFn,
+  declineBookingFn,
+  withdrawBookingFn,
+} = await import("../src/features/booking/server/booking.functions.ts");
+const db = websiteDb();
+const members = Array.from({ length: 3 }, () => randomUUID());
+const [requester, recipient, stranger] = members;
+const login = (id) => {
+  state.identity = { state: "authenticated", member: { id } };
+};
+after(async () => {
+  try {
+    await db.notificationOutbox.deleteMany({ where: { recipientId: { in: members } } });
+    await db.memberEvent.deleteMany({ where: { memberId: { in: members } } });
+    await db.booking.deleteMany({ where: { requesterId: { in: members } } });
+    await db.member.deleteMany({ where: { id: { in: members } } });
+  } finally {
+    hooks.deregister();
+    delete globalThis[Symbol.for("booking-notifications-test")];
+    await db.$disconnect();
+  }
+});
+
+test("recipient inbox pagination, atomic reads, live booking actions and authenticated handlers", async () => {
+  await db.member.createMany({
+    data: members.map((id) => ({ id, displayName: "Notification fixture", isListed: false })),
+  });
+  const input = {
+    requesterId: requester,
+    recipientId: recipient,
+    startsAt: new Date(Date.now() + 3 * 86_400_000),
+    endsAt: new Date(Date.now() + 3 * 86_400_000 + 1_800_000),
+    timeZone: "Asia/Taipei",
+    expiresAt: new Date(Date.now() + 86_400_000),
+    purpose: "Private notification fixture",
+    requestKey: randomUUID(),
+  };
+  const booking = await requestBooking(input);
+  assert.match(booking.id, /^[a-f0-9-]{36}$/);
+  const original = await db.notificationOutbox.findFirstOrThrow({
+    where: { bookingId: booking.id },
+  });
+  assert.equal(original.readAt, null);
+  assert.match(original.id, /^c/);
+  const sameTime = new Date("2026-01-01T00:00:00Z");
+  // More than one page, including identical timestamps, plus a different inbox.
+  await db.notificationOutbox.createMany({
+    data: Array.from({ length: 26 }, (_, i) => ({
+      id: randomUUID(),
+      bookingId: booking.id,
+      recipientId: i === 25 ? requester : recipient,
+      kind: "REQUESTED",
+      dedupeKey: randomUUID(),
+      createdAt: sameTime,
+    })),
+  });
+  login(recipient);
+  const first = await getCalendar();
+  assert.equal(first.notifications.length, 20);
+  assert.equal(first.unreadCount, 26);
+  assert.equal(state.headers["Cache-Control"], "private, no-store");
+  const second = await getBookingNotificationsFn({ data: first.nextCursor });
+  assert.equal(second.notifications.length, 6);
+  assert.equal(second.nextCursor, null);
+  const ids = [...first.notifications, ...second.notifications].map((item) => item.id);
+  assert.equal(new Set(ids).size, 26, "equal-time cursors must not skip or duplicate rows");
+  assert.equal(
+    await db.notificationOutbox.count({ where: { recipientId: recipient, readAt: null } }),
+    26,
+  );
+  for (const item of [...first.notifications, ...second.notifications]) {
+    assert.equal(item.booking.id, booking.id);
+    assert.equal(item.booking.status, "PENDING");
+    assert.equal(item.readAt, null, "GET must never mark a notification read");
+  }
+  const strangerInbox = (login(stranger), await getBookingNotificationsFn());
+  assert.deepEqual(strangerInbox.notifications, []);
+  assert.equal(strangerInbox.unreadCount, 0);
+  assert.deepEqual(await markBookingNotificationReadFn({ data: { id: original.id } }), {
+    ok: false,
+    error: "NOT_FOUND",
+  });
+  login(recipient);
+  const readResults = await Promise.all(
+    Array.from({ length: 6 }, () => markBookingNotificationReadFn({ data: { id: original.id } })),
+  );
+  assert.ok(readResults.every((result) => result.ok));
+  assert.equal(new Set(readResults.map((result) => result.readAt)).size, 1);
+  assert.deepEqual(
+    await markBookingNotificationReadFn({ data: { id: original.id } }),
+    readResults[0],
+  );
+  const readRow = await db.notificationOutbox.findUniqueOrThrow({ where: { id: original.id } });
+  assert.equal(readRow.sentAt, null, "reading must not claim email was sent");
+  assert.equal(
+    (await db.booking.findUniqueOrThrow({ where: { id: booking.id } })).status,
+    "PENDING",
+  );
+  assert.equal((await getBookingNotificationsFn()).unreadCount, 25);
+  assert.deepEqual(await markBookingNotificationReadFn({ data: { id: randomUUID() } }), {
+    ok: false,
+    error: "NOT_FOUND",
+  });
+  for (const identity of [
+    null,
+    { state: "authenticated", member: null },
+    { state: "unavailable" },
+  ]) {
+    state.identity = identity;
+    const code = identity?.state === "unavailable" ? "UNAVAILABLE" : "FORBIDDEN";
+    assert.deepEqual(await markBookingNotificationReadFn({ data: { id: original.id } }), {
+      ok: false,
+      error: code,
+    });
+    await assert.rejects(getBookingNotificationsFn(), (error) => error.code === code);
+  }
+  assert.throws(() => markBookingNotificationReadFn({ data: { id: "short" } }));
+  assert.throws(() => getBookingNotificationsFn({ data: { id: original.id, createdAt: "bad" } }));
+  assert.equal(state.methods[2], "POST", "mark-read handler must be a POST");
+  login(stranger);
+  assert.deepEqual(await acceptBookingFn({ data: { bookingId: booking.id } }), {
+    ok: false,
+    error: "FORBIDDEN",
+  });
+  login(recipient);
+  assert.deepEqual(await acceptBookingFn({ data: { bookingId: booking.id } }), { ok: true });
+  assert.equal(
+    (await getBookingNotificationsFn()).notifications.find((item) => item.id === original.id)
+      .booking.status,
+    "CONFIRMED",
+  );
+  login(requester);
+  assert.deepEqual(await cancelBookingFn({ data: { bookingId: booking.id } }), { ok: true });
+  login(recipient);
+  assert.equal(
+    (await getBookingNotificationsFn()).notifications.find((item) => item.id === original.id)
+      .booking.status,
+    "CANCELED",
+  );
+  const declined = await requestBooking({ ...input, requestKey: randomUUID() });
+  assert.deepEqual(await declineBookingFn({ data: { bookingId: declined.id } }), { ok: true });
+  const withdrawn = await requestBooking({ ...input, requestKey: randomUUID() });
+  login(requester);
+  assert.deepEqual(await withdrawBookingFn({ data: { bookingId: withdrawn.id } }), { ok: true });
+  login(recipient);
+  await db.notificationOutbox.update({ where: { id: original.id }, data: { sentAt: new Date() } });
+  const delivered = (await getBookingNotificationsFn()).notifications.find(
+    (item) => item.id === original.id,
+  );
+  assert.equal(delivered.readAt, readResults[0].readAt);
+  assert.equal(delivered.delivery, "sent", "email and in-app read state are independent");
+});

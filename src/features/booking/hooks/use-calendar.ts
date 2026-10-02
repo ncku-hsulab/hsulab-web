@@ -8,6 +8,8 @@ import {
   cancelPersonalEventFn,
   declineBookingFn,
   getCalendar,
+  getBookingNotificationsFn,
+  markBookingNotificationReadFn,
   removeAvailabilityFn,
   requestBookingFn,
   withdrawBookingFn,
@@ -31,6 +33,7 @@ export const messages: Record<string, string> = {
   UNAVAILABLE: "暫時無法完成操作，請稍後再試。",
 };
 export const statusNames: Record<string, string> = {
+  PENDING: "待回覆",
   WITHDRAWN: "已撤回",
   DECLINED: "已婉拒",
   CANCELED: "已取消",
@@ -128,7 +131,11 @@ export function useWorkspaceCalendar() {
     if (!loading && timeline.current) timeline.current.scrollTop = 8 * 48;
   }, [loading, tab, view]);
 
-  async function run(action: () => Promise<ActionResult>, success: string): Promise<boolean> {
+  async function run(
+    action: () => Promise<ActionResult>,
+    success: string,
+    refreshAfter = true,
+  ): Promise<boolean> {
     if (actionPending.current) return false;
     actionPending.current = true;
     setBusy(true);
@@ -140,7 +147,7 @@ export function useWorkspaceCalendar() {
         setMessage(messages[result.error] ?? messages.UNAVAILABLE);
         return false;
       }
-      const updated = await refresh();
+      const updated = refreshAfter ? await refresh() : true;
       if (updated) reportSuccess(success);
       else reportSuccess(`${success} 最新行事曆讀取失敗，請重試。`, true);
       return true;
@@ -253,6 +260,56 @@ export function useWorkspaceCalendar() {
   const maxDate = localInput(shiftDay(now, 359)).slice(0, 10);
 
   const actions = {
+    readNotification: (id: string) =>
+      run(
+        async () => {
+          const result = await markBookingNotificationReadFn({ data: { id } });
+          if (result.ok) {
+            setCalendar((previous) => {
+              if (!previous) return previous;
+              const unread = previous.notifications.some((item) => item.id === id && !item.readAt);
+              return {
+                ...previous,
+                notifications: previous.notifications.map((item) =>
+                  item.id === id ? { ...item, readAt: result.readAt } : item,
+                ),
+                unreadCount: Math.max(0, previous.unreadCount - Number(unread)),
+              };
+            });
+          }
+          return result;
+        },
+        "通知已標為已讀。",
+        false,
+      ),
+    moreNotifications: () =>
+      run(
+        async () => {
+          if (!calendar?.nextCursor) return { ok: true };
+          const current = generation.current;
+          const page = await getBookingNotificationsFn({ data: calendar.nextCursor });
+          if (current === generation.current) {
+            setCalendar((previous) =>
+              previous
+                ? {
+                    ...previous,
+                    ...page,
+                    notifications: [
+                      ...previous.notifications,
+                      ...page.notifications.filter(
+                        (item) =>
+                          !previous.notifications.some((existing) => existing.id === item.id),
+                      ),
+                    ],
+                  }
+                : previous,
+            );
+          }
+          return { ok: true };
+        },
+        "已載入較早通知。",
+        false,
+      ),
     accept: (bookingId: string) =>
       run(() => acceptBookingFn({ data: { bookingId } }), "預約已確認，雙方行事曆已更新。"),
     decline: (bookingId: string) =>

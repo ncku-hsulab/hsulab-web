@@ -327,6 +327,9 @@ model NotificationOutbox {
   dedupeKey   String                  @unique
   createdAt   DateTime                @default(now()) @db.Timestamptz(3)
   sentAt      DateTime?               @db.Timestamptz(3)
+  readAt      DateTime?               @db.Timestamptz(3)
 
   @@index([sentAt, createdAt])
+  @@index([recipientId, createdAt, id])
+  @@index([recipientId, readAt])
 }
