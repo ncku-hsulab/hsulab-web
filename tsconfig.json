@@ -14,5 +14,11 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "prisma/seed.ts", "prisma7.config.ts", "vite.config.ts"]
+  "include": [
+    "src",
+    "deploy/bootstrap-member.ts",
+    "prisma/seed.ts",
+    "prisma7.config.ts",
+    "vite.config.ts"
+  ]
 }

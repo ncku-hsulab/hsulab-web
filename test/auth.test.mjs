@@ -7,7 +7,23 @@ import {
   LoginCallbackError,
   loginCallbackReason,
   safeReturnPath,
+  websiteRoles,
 } from "../src/features/auth/server/identity.server.ts";
+
+test("website permissions require explicit app roles, never a central admin role", () => {
+  for (const value of [
+    undefined,
+    "website:admin",
+    ["admin"],
+    ["member"],
+    ["website:owner"],
+    ["website:admin", null],
+  ])
+    assert.deepEqual(websiteRoles(value), []);
+  assert.deepEqual(websiteRoles(["admin", "website:member"]), ["member"]);
+  assert.deepEqual(websiteRoles(["website:editor"]), ["editor"]);
+  assert.deepEqual(websiteRoles(["website:admin", "website:admin"]), ["admin"]);
+});
 
 test("SSO return path cannot redirect outside this website", () => {
   assert.equal(safeReturnPath("/workspace"), "/workspace");

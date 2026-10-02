@@ -256,7 +256,7 @@ export async function completeLogin(callbackUrl: URL): Promise<string> {
   } catch (error) {
     throw new LoginCallbackError(isRejectedUserInfoCredential(error) ? "expired" : "unavailable");
   }
-  if (info.email_verified !== true || !allowedRoles(info.hsulab_roles))
+  if (info.email_verified !== true || websiteRoles(info.hsulab_roles).length === 0)
     throw new LoginCallbackError("forbidden");
   const session = await websiteSession(config);
   await session.update({
@@ -269,11 +269,11 @@ export async function completeLogin(callbackUrl: URL): Promise<string> {
   return safeReturnPath(returnTo ?? null);
 }
 
-function allowedRoles(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.every((role) => typeof role === "string") &&
-    (value.includes("member") || value.includes("admin"))
+/** Only explicitly assigned website roles grant permissions here. */
+export function websiteRoles(value: unknown): ("member" | "editor" | "admin")[] {
+  if (!Array.isArray(value) || !value.every((role) => typeof role === "string")) return [];
+  return (["member", "editor", "admin"] as const).filter((role) =>
+    value.includes(`website:${role}`),
   );
 }
 
@@ -315,11 +315,13 @@ export async function currentIdentity() {
       }
       return { state: "unavailable" as const };
     }
-    if (info.email_verified !== true || !allowedRoles(info.hsulab_roles)) {
+    const roles = websiteRoles(info.hsulab_roles);
+    if (info.email_verified !== true || roles.length === 0) {
+      verifiedUsers.delete(accessToken);
       await session.clear();
       return null;
     }
-    checked = { subject, roles: info.hsulab_roles, until: Date.now() + 60_000 };
+    checked = { subject, roles, until: Date.now() + 60_000 };
     if (verifiedUsers.size >= 1000) verifiedUsers.clear();
     verifiedUsers.set(accessToken, checked);
   }

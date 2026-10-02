@@ -112,7 +112,7 @@ test/              單元（*.test.mjs）、整合（*.integration.mjs）、SSR 
 
 發佈前工作順序與 2026-10-02 已核定的 Cloudflare Free 寄信方向，見 [RELEASE-READINESS.md](https://github.com/ncku-hsulab/hsulab-protal/blob/main/RELEASE-READINESS.md)。此清單保留兩個 REQUIREMENTS 的完整範圍；仍未完成正式上線。
 
-- **權限**：網站目前把 portal 的全域 `admin` 視為網站管理員，兩者尚未隔離，不能直接用於正式資料管理。
+- **權限**：只接受中央明確授予的 `website:member/editor/admin`，轉為本站角色；全域 `admin` 不授權。既有身份查核最多快取 60 秒，Member 綁定每次重查。編輯者的完整內容類別授權與正式瀏覽器驗收仍待完成。
 - 預約通知只寫入資料庫 outbox，**沒有寄信 worker，不會寄 email**；外部行事曆同步、週期行程與改期尚未完成。
 - 媒體庫、內容版本還原、多人協作、分享圖片、出版品 `ScholarlyArticle` 結構化資料。
 - 搜尋為資料庫字串比對，尚未加大型資料索引與入口限流；Crossref 限流為單一程序。
