@@ -115,7 +115,7 @@ test/              單元（*.test.mjs）、整合（*.integration.mjs）、SSR 
 - **權限**：只接受中央明確授予的 `website:member/editor/admin`，轉為本站角色；全域 `admin` 不授權。既有身份查核最多快取 60 秒，Member 綁定每次重查。編輯者的完整內容類別授權與正式瀏覽器驗收仍待完成。
 - **通知信箱快照**：受保護操作重新取得 UserInfo 時，按已驗證的 issuer／subject 保存私有 `notificationEmail` 與 `notificationEmailObservedAt`；只接受布林 `email_verified: true` 和合法地址，不用公開聯絡欄位替代。解除／改綁帳號會在同一交易清空快照；延遲舊回應不能覆蓋較新觀察值，同步不改公開 profile 版本／更新時間，也不向成員頁輸出私有地址。這是 UserInfo 觀察時間，**不是信箱驗證時間或中央事件版本**；無使用者請求時不會自動同步，離線信箱／停權事件、失敗補同步與寄信時效規則仍待完成。
 - 站內通知已提供收件人隔離、未讀數、逐筆 POST 標為已讀與每頁 20 筆的游標翻頁；「前往處理」展開最新預約狀態，舊通知也能查看結果。GET／已讀不接受或取消預約，已讀時間與 email 寄送狀態獨立；沒有寄信 worker，**不會寄 email**。外部行事曆同步、週期行程與改期尚未完成。
-- **預約期限工作**：`bun run booking:expire` 在 `.env.local` 的網站 DB 處理一批到期預約；正式建置的 `dist/workers/booking-expiry.mjs` 由 NAS Compose 的獨立 `booking-expiry` 服務每分鐘處理最多 50 筆。使用 DB 時鐘與列鎖，將 EXPIRED 狀態及雙方通知同交易提交；GET 不執行到期變更。正式 worker bundle 的併發、回滾、重播、停止及健康檢查已通過隔離 DB 驗證；沒有近期成功心跳、心跳在未來或 DB 故障時不能持續宣稱健康。尚未在 NAS／Linux 容器驗收，也不代表通知已寄出。
+- **預約期限工作**：`bun run booking:expire` 在 `.env.local` 的網站 DB 處理一批到期預約；正式建置的 `dist/workers/booking-expiry.mjs` 由 NAS Compose 的獨立 `booking-expiry` 服務每分鐘處理最多 50 筆。使用 DB 時鐘與列鎖，將 EXPIRED 狀態及雙方通知同交易提交；GET 不執行到期變更。正式 worker bundle 的併發、回滾、重播、停止及健康檢查已通過隔離 DB 驗證；沒有近期成功心跳、心跳在未來或 DB 故障時不能持續宣稱健康。Linux/amd64 正式 Dockerfile 映像已在獨立 PostgreSQL／internal network 驗證 migrations、逾期及雙方通知、健康、正常停止與重啟不重複；沒有開放 host port，測試資源清理無錯誤。NAS 部署與 email 寄送仍待完成。
 - 媒體庫、內容版本還原、多人協作與分享圖片仍待完成。出版品頁已在首個 SSR HTML 輸出期刊／會議論文的 `ScholarlyArticle` JSON-LD：沿用公開語言、作者排序與已驗證 DOI，只為列出的成員建立個人頁連結，年份保留來源精度；草稿、非論文成果及 DB 故障不輸出論文 metadata。單元與 SSR 檢查涵蓋中英文、腳本逸出、未驗證 DOI 與草稿排除，不代表搜尋排名／特殊版位或整體 SEO 已驗收。
 - 搜尋為資料庫字串比對，尚未加大型資料索引與入口限流；Crossref 限流為單一程序。
 - `bun audit` 回報 Prisma 工具鏈帶入的 `deepmerge-ts`／`mysql2` 上游警示；自動修復會降級 Prisma，正式交付前須升級或審核。
