@@ -136,4 +136,4 @@ Floating Menu、Curtain Page Transition、Pixel Swipe Text、Floating Dock、Ani
 
 ## NAS 發佈
 
-私有 repo：`ncku-hsulab/hsulab-web`。乾淨且已推送的 checkout 用 `./release.sh v0.1.0` 發佈新版本；可先加 `--dry-run`。指令要求同一 commit 的最新 main push CI 已通過，不重跑本機安裝／全套檢查／建置。Actions 驗證 release、快取 Bun 下載與 Docker layers、推送 GHCR，再由 NAS runner 備份、migrate 與更新。正式服務用 Bun；現有 Node module hooks 測試仍使用 Node 24。NAS 部署細節見 `../portal/DEPLOYMENT.md` 或 [hsulab-protal 部署文件](https://github.com/ncku-hsulab/hsulab-protal/blob/main/DEPLOYMENT.md)。NAS 管理權限、Tunnel 與正式秘密已配置；`NAS_DEPLOY_ENABLED=false`，完整發佈門檻仍須完成。
+私有 repo：`ncku-hsulab/hsulab-web`。乾淨且已推送的 checkout 用 `./release.sh v0.1.1` 發佈新版本；可先加 `--dry-run`。指令要求同一 commit 的最新 main push CI 已通過，不重跑本機安裝／全套檢查／建置。Actions 驗證 release、快取 Bun 下載與 Docker layers、推送 GHCR，再由 NAS runner 備份、migrate 與更新。正式服務用 Bun；現有 Node module hooks 測試仍使用 Node 24。NAS 部署細節見 `../portal/DEPLOYMENT.md` 或 [hsulab-protal 部署文件](https://github.com/ncku-hsulab/hsulab-protal/blob/main/DEPLOYMENT.md)。NAS 管理權限、Tunnel 與正式秘密已配置；`NAS_DEPLOY_ENABLED=false`，完整發佈門檻仍須完成。
