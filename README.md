@@ -113,6 +113,7 @@ test/              單元（*.test.mjs）、整合（*.integration.mjs）、SSR 
 發佈前工作順序與 2026-10-02 已核定的 Cloudflare Free 寄信方向，見 [RELEASE-READINESS.md](https://github.com/ncku-hsulab/hsulab-protal/blob/main/RELEASE-READINESS.md)。此清單保留兩個 REQUIREMENTS 的完整範圍；仍未完成正式上線。
 
 - **權限**：只接受中央明確授予的 `website:member/editor/admin`，轉為本站角色；全域 `admin` 不授權。既有身份查核最多快取 60 秒，Member 綁定每次重查。編輯者的完整內容類別授權與正式瀏覽器驗收仍待完成。
+- **通知信箱快照**：受保護操作重新取得 UserInfo 時，按已驗證的 issuer／subject 保存私有 `notificationEmail` 與 `notificationEmailObservedAt`；只接受布林 `email_verified: true` 和合法地址，不用公開聯絡欄位替代。解除／改綁帳號會在同一交易清空快照；延遲舊回應不能覆蓋較新觀察值，同步不改公開 profile 版本／更新時間，也不向成員頁輸出私有地址。這是 UserInfo 觀察時間，**不是信箱驗證時間或中央事件版本**；無使用者請求時不會自動同步，離線信箱／停權事件、失敗補同步與寄信時效規則仍待完成。
 - 站內通知已提供收件人隔離、未讀數、逐筆 POST 標為已讀與每頁 20 筆的游標翻頁；「前往處理」展開最新預約狀態，舊通知也能查看結果。GET／已讀不接受或取消預約，已讀時間與 email 寄送狀態獨立；沒有寄信 worker，**不會寄 email**。外部行事曆同步、週期行程與改期尚未完成。
 - 媒體庫、內容版本還原、多人協作與分享圖片仍待完成。出版品頁已在首個 SSR HTML 輸出期刊／會議論文的 `ScholarlyArticle` JSON-LD：沿用公開語言、作者排序與已驗證 DOI，只為列出的成員建立個人頁連結，年份保留來源精度；草稿、非論文成果及 DB 故障不輸出論文 metadata。單元與 SSR 檢查涵蓋中英文、腳本逸出、未驗證 DOI 與草稿排除，不代表搜尋排名／特殊版位或整體 SEO 已驗收。
 - 搜尋為資料庫字串比對，尚未加大型資料索引與入口限流；Crossref 限流為單一程序。

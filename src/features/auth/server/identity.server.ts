@@ -2,6 +2,7 @@ import * as oidc from "openid-client";
 import { getCookie, useSession } from "@tanstack/react-start/server";
 import { websiteDb } from "@/server/db.server";
 import { z } from "zod";
+import { syncNotificationEmail } from "./notification-email.server";
 
 type LoginTransaction = {
   verifier?: string;
@@ -305,8 +306,19 @@ export async function currentIdentity() {
   let checked = verifiedUsers.get(accessToken);
   if (!checked || checked.until <= Date.now()) {
     let info: Awaited<ReturnType<typeof oidc.fetchUserInfo>>;
+    const observedAt = new Date(Date.now());
     try {
       info = await oidc.fetchUserInfo(await provider(config), accessToken, subject);
+      await syncNotificationEmail(
+        issuer,
+        subject,
+        {
+          email: info.email,
+          email_verified:
+            info.email_verified === true && websiteRoles(info.hsulab_roles).length > 0,
+        },
+        observedAt,
+      );
     } catch (error) {
       if (isRejectedUserInfoCredential(error)) {
         verifiedUsers.delete(accessToken);

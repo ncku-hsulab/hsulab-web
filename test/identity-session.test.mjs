@@ -12,12 +12,14 @@ const state = {
     accessToken: "token",
     expiresAt: now + 300000,
   },
-  info: { email_verified: true, hsulab_roles: ["website:admin"] },
+  info: { email: "verified@hsulab.test", email_verified: true, hsulab_roles: ["website:admin"] },
   member: { id: "member", displayName: "Test", title: null },
   calls: 0,
   clears: 0,
   rejected: false,
   outage: false,
+  snapshots: [],
+  dbFailure: false,
 };
 globalThis[key] = state;
 Object.assign(process.env, {
@@ -38,11 +40,19 @@ const stubs = {
   "@tanstack/react-start/server": `${source}
     export const getCookie = () => 'cookie';
     export async function useSession() { return {data:state.data, async clear(){state.clears++;}, async update(value){state.data=value;}}; }`,
-  "@/server/db.server": `${source} export function websiteDb(){return {member:{async findUnique(){return state.member;}}};}`,
+  "@/server/db.server": `${source} export function websiteDb(){return {
+    async $executeRaw(sql,...values) { if(state.dbFailure) throw new Error('database outage'); state.snapshots.push(values); return 1; },
+    member:{async findUnique(){return state.member;}}
+  };}`,
 };
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (context.parentURL?.endsWith("/identity.server.ts") && specifier in stubs)
+    if (
+      ["/identity.server.ts", "/notification-email.server.ts"].some((path) =>
+        context.parentURL?.endsWith(path),
+      ) &&
+      specifier in stubs
+    )
       return { url: `identity-test:${specifier}`, shortCircuit: true };
     return next(specifier, context);
   },
@@ -61,6 +71,13 @@ after(() => {
 
 test("identity cache ends at 60 seconds; unlinks and provider failures cannot keep admin access", async () => {
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
+  assert.deepEqual(state.snapshots[0], [
+    "verified@hsulab.test",
+    new Date(now),
+    state.data.issuer,
+    state.data.subject,
+    new Date(now),
+  ]);
   state.member = null;
   assert.equal(
     (await currentIdentity()).member,
@@ -71,6 +88,7 @@ test("identity cache ends at 60 seconds; unlinks and provider failures cannot ke
   now += 59999;
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
   assert.equal(state.calls, 1);
+  assert.equal(state.snapshots.length, 1, "cached identity does not write another snapshot");
   now++;
   assert.deepEqual((await currentIdentity()).roles, ["member"]);
   assert.equal(state.calls, 2);
@@ -78,6 +96,7 @@ test("identity cache ends at 60 seconds; unlinks and provider failures cannot ke
   now += 60000;
   assert.equal(await currentIdentity(), null, "global admin does not renew site access");
   assert.equal(state.clears, 1);
+  assert.equal(state.snapshots.at(-1)[0], null, "removed website roles clear the contact snapshot");
   state.info.hsulab_roles = ["website:admin"];
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
   state.outage = true;
@@ -87,4 +106,15 @@ test("identity cache ends at 60 seconds; unlinks and provider failures cannot ke
   state.rejected = true;
   assert.equal(await currentIdentity(), null);
   assert.equal(state.clears, 2);
+  state.rejected = false;
+  state.dbFailure = true;
+  assert.deepEqual(
+    await currentIdentity(),
+    { state: "unavailable" },
+    "snapshot write failures remain observable",
+  );
+  state.dbFailure = false;
+  state.info.email_verified = "true";
+  assert.equal(await currentIdentity(), null);
+  assert.equal(state.snapshots.at(-1)[0], null, "only the boolean verified claim is trusted");
 });

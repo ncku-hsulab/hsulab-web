@@ -46,6 +46,8 @@ export const linkMemberAccount = createServerFn({ method: "POST" })
           data: {
             centralIssuer: data.subject ? identity.issuer : null,
             centralSubject: data.subject,
+            notificationEmail: null,
+            notificationEmailObservedAt: null,
             version: { increment: 1 },
           },
         });

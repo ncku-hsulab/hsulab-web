@@ -82,6 +82,9 @@ model Member {
   // Set only after verifying the central OIDC issuer and subject; never link by email.
   centralIssuer     String?
   centralSubject    String?
+  // Private OIDC contact snapshot; never use the editable public contact fields for delivery.
+  notificationEmail String?              @db.VarChar(254)
+  notificationEmailObservedAt DateTime?  @db.Timestamptz(3)
   authorships       PublicationAuthor[]
   postAuthorships   PostAuthor[]
   availability      MemberAvailability[]
