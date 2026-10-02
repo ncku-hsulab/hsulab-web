@@ -277,7 +277,7 @@ email 寄送規則：
 | 內容 | Tiptap + 共用靜態內容渲染 | 第一版不引入多人即時協作或商業雲端服務 |
 | 動效 | 原生 CSS／Great UI 選定元件 + GSAP | 少量有目的的互動，不讓多套引擎控制同一元素 |
 | 工具 | Oxlint + Oxfmt + TypeScript 型別檢查 | 無 ESLint；相依版本依專案鎖檔固定，runtime 由 mise 管理 |
-| 登入／寄信 | A 的 OIDC + 本地網站 session + 交易郵件服務 | 第三方綁定與驗證信箱由 A 管理；B 可獨立寄送自己的預約通知，供應商與部署地點尚未選定 |
+| 登入／寄信 | A 的 OIDC + 本地網站 session + Cloudflare Free Worker | 第三方綁定與驗證信箱由 A 管理；已於 2026-10-02 核定 B 的 NAS outbox／worker 以獨立 token 呼叫 Cloudflare，固定 noreply@hsulab.net、逐一驗證收件人；通知 worker 與實際投遞仍待完成 |
 
 不因喜歡 TanStack 而預先加入 DB、Virtual 或 Pacer。TanStack DB 不取代伺服器關聯式資料庫；前端節流／debounce 不提供真正 API 防濫用保護。部署優先維持單一應用與一個關聯式資料庫，安全需求以實際邊界與驗收達成，不預先拆微服務。
 
