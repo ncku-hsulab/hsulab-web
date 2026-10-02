@@ -2,6 +2,8 @@
 
 ## 2026-09-30 已確認的部署方向
 
+2026-10-02：使用者已選 Cloudflare Free Worker 寄信，寄件地址 `noreply@hsulab.net`，接受每位收件人逐一完成 Cloudflare destination 驗證；任意未驗證訪客不能直接收到信。網站擁有自己的預約 outbox／worker，以獨立後端 token 經 HTTPS 呼叫同一寄信 Worker，不使用 NAS SMTP、不依賴成大 IP 的 PTR。不購買 Workers Paid。中央驗證信箱、網站角色隔離、通知 worker 與實際投遞仍須驗收；完整發佈前清單見 `../portal/RELEASE-READINESS.md`，不是已上線宣告。
+
 私有 GitHub repo `ncku-hsulab/hsulab-web`；統一 Bun 套件管理，公開網站由 Bun 提供 SSR。GitHub Actions 在雲端建置與快取，NAS `10.70.0.46` 的 self-hosted runner 於版本發佈後備份、migrate 並更新 immutable image digest。NAS 保存 PostgreSQL 與私有 RustFS bucket；Cloudflare Tunnel container 經 Traefik 接入 `hsulab.net`。白名單代理還原 `CF-Connecting-IP`，不信任任意來源 header。安裝與權限／秘密前置條件見 `../portal/DEPLOYMENT.md`；提供部署程式不代表 NAS 已上線或原有產品／安全缺口已驗收。
 
 ## 2026-09-27 已確認的管理區方向
