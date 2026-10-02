@@ -5,6 +5,7 @@
 - 技術：TanStack Start（React 19、Vite 8）、TypeScript strict、PostgreSQL + Prisma 7、Tiptap 3、GSAP／Three.js（首頁）、Motion、Tailwind CSS v4 + shadcn/ui（僅管理區）。
 - 套件管理：Bun 1.3.14（`bun.lock`）；工具版本由 `mise.toml` 固定。
 - 功能規格與待決事項：`REQUIREMENTS.md`；視覺基準：`design.md`；共同開發規則：`../portal/devtools/`。
+- 文章、新聞與公開自訂頁的已發佈網址保留歷史；改 slug 後舊網址以 301 直接導向最新網址。翻譯版本一起改 slug；下架或轉為內部頁後，歷史網址回 404。詳情與轉址使用 `private, no-store`。
 
 ## 快速開始
 
@@ -35,6 +36,14 @@ bun run dev                   # http://localhost:5173
 | `bun run db:migrate` / `db:seed` / `db:generate` | Prisma migration、種子資料、產生 client              |
 
 個別指令：`bun run test`、`bun run typecheck`、`bun run lint`、`bun run format:check`。整合與 SSR 測試只新增並清理自己的 fixture。
+
+只檢查網址歷史（需本機 DB，會清理自己的合成資料）：
+
+```sh
+SLUG_HTTP_ORIGIN=http://localhost:5173 mise exec -- node --env-file=.env.local --import tsx --test test/content-slugs.integration.mjs
+```
+
+不檢查 HTTP 時可省略 `SLUG_HTTP_ORIGIN`。`20261002162000_published_slug_history` migration 只回填當時公開的網址；已遺失的舊 slug 無法自動復原。後續由 CMS 發佈／下架與更名交易保存歷史，不手動修改資料表的 slug。
 
 ## 專案結構
 

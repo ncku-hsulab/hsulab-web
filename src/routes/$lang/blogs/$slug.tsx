@@ -5,6 +5,9 @@ import { loadPost, postHead } from "@/features/content/lib/post-route";
 import { PublicLayout } from "@/features/site/components/public-layout";
 
 export const Route = createFileRoute("/$lang/blogs/$slug")({
+  staleTime: 0,
+  gcTime: 0,
+  headers: () => ({ "Cache-Control": "private, no-store" }),
   loader: ({ params }) => loadPost("blog", params.lang, params.slug),
   head: ({ params, loaderData }) => postHead("blog", params.lang, loaderData),
   errorComponent: PostError,

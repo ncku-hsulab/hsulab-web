@@ -23,10 +23,24 @@ export function detailDescription(title: string, body: string): string {
 
 export const readPublishedPage = createServerOnlyFn(
   async (slug: string, identity: Awaited<ReturnType<typeof currentIdentity>>) => {
-    const item = await websiteDb().customPage.findFirst({
-      where: { slug, status: "PUBLISHED" },
-      select: { title: true, body: true, bodyFormat: true, publishedAt: true, visibility: true },
-    });
+    const db = websiteDb();
+    const select = {
+      slug: true,
+      title: true,
+      body: true,
+      bodyFormat: true,
+      publishedAt: true,
+      visibility: true,
+    } as const;
+    const item =
+      (await db.customPage.findFirst({
+        where: { slug, status: "PUBLISHED" },
+        select,
+      })) ??
+      (await db.customPage.findFirst({
+        where: { status: "PUBLISHED", visibility: "PUBLIC", slugHistory: { some: { slug } } },
+        select,
+      }));
     if (!item) return { state: "not-found" as const };
     if (item.visibility === "INTERNAL") {
       if (!identity) return { state: "login" as const };
@@ -66,13 +80,14 @@ export const getPublicDetail = createServerFn({ method: "GET" })
       let canonicalUrl: string | null = null;
       try {
         // Custom pages are written in Chinese; the Chinese URL is canonical.
-        canonicalUrl = `${publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN)}/zh/pages/${encodeURIComponent(data.slug)}`;
+        canonicalUrl = `${publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN)}/zh/pages/${encodeURIComponent(item.slug)}`;
       } catch {
         // Content remains readable when the optional public-origin setting is absent locally.
       }
       return {
         state: "ready" as const,
         item: {
+          slug: item.slug,
           title: item.title,
           visibility: page?.state === "ready" ? page.item.visibility : ("PUBLIC" as const),
           body: rich?.html ?? item.body,

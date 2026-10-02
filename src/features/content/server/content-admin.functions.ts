@@ -447,6 +447,30 @@ export const readAdminContent = createServerOnlyFn(async (identity: Identity, in
   };
 });
 
+async function rememberPublishedSlugs(tx: Prisma.TransactionClient, kind: Kind, ids: string[]) {
+  if (kind === "page") {
+    const pages = await tx.customPage.findMany({
+      where: { id: { in: ids }, status: "PUBLISHED", visibility: "PUBLIC" },
+      select: { id: true, slug: true },
+    });
+    if (pages.length)
+      await tx.pageSlugHistory.createMany({
+        data: pages.map((page) => ({ pageId: page.id, slug: page.slug })),
+        skipDuplicates: true,
+      });
+  } else {
+    const posts = await tx.post.findMany({
+      where: { kind: postKinds[kind], id: { in: ids }, status: "PUBLISHED" },
+      select: { id: true, slug: true },
+    });
+    if (posts.length)
+      await tx.postSlugHistory.createMany({
+        data: posts.map((post) => ({ postId: post.id, slug: post.slug })),
+        skipDuplicates: true,
+      });
+  }
+}
+
 export const applyContentChange = createServerOnlyFn(async (identity: Identity, input: unknown) => {
   const actor = admin(identity);
   const change: Change = validated(changeSchema, input);
@@ -457,6 +481,61 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
     throw new ContentError("INVALID");
   try {
     return await db.$transaction(async (tx) => {
+      // ponytail: serialize CMS slug ownership per kind; finer locks if concurrent editing grows.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`hsulab-content-slugs:${kind}`}, 0))::text`;
+      let renamed: { id: string; version: number }[] = [];
+      if ("slug" in change) {
+        if (kind === "page") {
+          const history = await tx.pageSlugHistory.findUnique({ where: { slug: change.slug } });
+          if (history && (change.action === "create" || history.pageId !== change.id))
+            throw new ContentError("DUPLICATE_SLUG");
+        } else {
+          const original =
+            change.action === "update"
+              ? await tx.post.findFirst({
+                  where: {
+                    id: change.id,
+                    kind: postKinds[kind],
+                    version: change.version,
+                    status: "DRAFT",
+                  },
+                  select: { slug: true },
+                })
+              : null;
+          if (change.action === "update" && !original) throw new ContentError("CONFLICT");
+          const group = original
+            ? await tx.post.findMany({
+                where: { kind: postKinds[kind], slug: original.slug },
+                select: { id: true, version: true },
+              })
+            : [];
+          const history = await tx.postSlugHistory.findMany({
+            where: { slug: change.slug, post: { kind: postKinds[kind] } },
+            select: { postId: true, post: { select: { slug: true } } },
+          });
+          if (
+            history.some((entry) =>
+              change.action === "create"
+                ? entry.post.slug !== change.slug
+                : !group.some((row) => row.id === entry.postId),
+            )
+          )
+            throw new ContentError("DUPLICATE_SLUG");
+          if (change.action === "update" && original && original.slug !== change.slug) {
+            if (
+              await tx.post.count({
+                where: {
+                  kind: postKinds[kind],
+                  slug: change.slug,
+                  id: { notIn: group.map((row) => row.id) },
+                },
+              })
+            )
+              throw new ContentError("DUPLICATE_SLUG");
+            renamed = group.filter((row) => row.id !== change.id);
+          }
+        }
+      }
       if (change.action === "create") {
         const data = {
           slug: change.slug,
@@ -556,6 +635,9 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         safeBody(row.bodyFormat, row.body);
       }
 
+      const historyIds = [id, ...renamed.map((row) => row.id)];
+      // Also preserve public rows created by the existing seed/import tooling after migration.
+      await rememberPublishedSlugs(tx, kind, historyIds);
       const where = {
         id,
         version,
@@ -607,7 +689,24 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
               },
             });
       if (result.count !== 1) throw new ContentError("CONFLICT");
+      if (change.action === "update" && kind !== "page" && renamed.length) {
+        // A translation group retains one slug. Bump sibling versions so stale editors conflict.
+        await tx.post.updateMany({
+          where: { id: { in: renamed.map((row) => row.id) } },
+          data: { slug: change.slug, version: { increment: 1 } },
+        });
+        await tx.contentAudit.createMany({
+          data: renamed.map((row) => ({
+            ...actor,
+            kind,
+            contentId: row.id,
+            action: "update",
+            version: row.version + 1,
+          })),
+        });
+      }
       if (change.action === "update" && kind !== "page") await writePostRelations(tx, id, change);
+      await rememberPublishedSlugs(tx, kind, historyIds);
       await tx.contentAudit.create({
         data: { ...actor, kind, contentId: id, action: change.action, version: version + 1 },
       });

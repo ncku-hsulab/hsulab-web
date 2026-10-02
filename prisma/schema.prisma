@@ -161,12 +161,23 @@ model Post {
   authors        PostAuthor[]
   tags           PostTag[]
   publications   PostPublication[]
+  slugHistory    PostSlugHistory[]
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
   @@unique([kind, slug, locale])
   @@index([kind, status, publishedAt])
   @@index([seriesId, seriesPosition])
+}
+
+// Published addresses point to stable rows, so multiple renames never form redirect chains.
+model PostSlugHistory {
+  postId String
+  slug   String
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([postId, slug])
+  @@index([slug])
 }
 
 model PostCategory {
@@ -236,8 +247,17 @@ model CustomPage {
   status      ContentStatus @default(DRAFT)
   version     Int           @default(1)
   publishedAt DateTime?
+  slugHistory PageSlugHistory[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+}
+
+model PageSlugHistory {
+  slug   String @id
+  pageId String
+  page   CustomPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
+
+  @@index([pageId])
 }
 
 enum PageVisibility {

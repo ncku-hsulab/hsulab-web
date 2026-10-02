@@ -226,6 +226,7 @@ try {
   const paperId = randomUUID();
   const paperAuthorId = randomUUID();
   const memberId = randomUUID();
+  const pageId = randomUUID();
   const slug = `html-escape-${id}`;
   const blogSlug = `jsonld-${blogId}`;
   await db.connect();
@@ -286,6 +287,54 @@ try {
     assert.equal(blogData.headline, blogTitle);
     assert.equal(blogData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/blogs/${blogSlug}`);
     assert.ok(blogData.datePublished);
+    // Published addresses remain permanent redirects to the latest canonical slug.
+    for (const [postId, oldSlug, section] of [
+      [id, slug, "news"],
+      [blogId, blogSlug, "blogs"],
+    ]) {
+      await db.query('INSERT INTO "PostSlugHistory" ("postId", "slug") VALUES ($1, $2)', [
+        postId,
+        oldSlug,
+      ]);
+      await db.query('UPDATE "Post" SET "slug" = $2 WHERE "id" = $1', [postId, `${oldSlug}-moved`]);
+      for (const locale of ["zh", "en"]) {
+        const moved = await fetch(`${origin}/${locale}/${section}/${oldSlug}`, {
+          redirect: "manual",
+        });
+        assert.equal(moved.status, 301);
+        assert.equal(
+          new URL(moved.headers.get("location"), origin).pathname,
+          `/${locale}/${section}/${oldSlug}-moved`,
+        );
+        assert.equal(moved.headers.get("cache-control"), "private, no-store");
+        await moved.body?.cancel();
+      }
+    }
+    const pageSlug = `page-${pageId}`;
+    await db.query(
+      `INSERT INTO "CustomPage" ("id", "slug", "title", "body", "status", "updatedAt") VALUES ($1, $2, 'Synthetic moved page', 'Synthetic body', 'PUBLISHED', NOW())`,
+      [pageId, pageSlug],
+    );
+    await db.query('INSERT INTO "PageSlugHistory" ("pageId", "slug") VALUES ($1, $2)', [
+      pageId,
+      `${pageSlug}-old`,
+    ]);
+    const movedPage = await fetch(`${origin}/en/pages/${pageSlug}-old`, { redirect: "manual" });
+    assert.equal(movedPage.status, 301);
+    assert.equal(
+      new URL(movedPage.headers.get("location"), origin).pathname,
+      `/en/pages/${pageSlug}`,
+    );
+    await movedPage.body?.cancel();
+    await db.query(
+      `UPDATE "CustomPage" SET "visibility" = 'INTERNAL', "body" = $2 WHERE "id" = $1`,
+      [pageId, `Private ${pageId}`],
+    );
+    const privateHistory = await fetch(`${origin}/zh/pages/${pageSlug}-old`, {
+      redirect: "manual",
+    });
+    assert.equal(privateHistory.status, 404);
+    assert.ok(!(await privateHistory.text()).includes(`Private ${pageId}`));
     await db.query(`UPDATE "Post" SET "status" = 'DRAFT' WHERE "id" = $1`, [blogId]);
     const draftBlogResponse = await fetch(origin + `/zh/blogs/${blogSlug}`);
     assert.equal(draftBlogResponse.status, 404);
@@ -403,6 +452,7 @@ try {
     assert.equal(hiddenMemberResponse.status, 404);
     assert.doesNotMatch(await hiddenMemberResponse.text(), /"@type":"Person"/);
   } finally {
+    await db.query('DELETE FROM "CustomPage" WHERE "id" = $1', [pageId]);
     try {
       await db.query('DELETE FROM "Post" WHERE "id" = $1', [id]);
       await db.query('DELETE FROM "Post" WHERE "id" = $1', [blogId]);

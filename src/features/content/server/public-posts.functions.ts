@@ -1,4 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { siteLocales, type SiteLocale } from "@/lib/i18n/locales";
@@ -196,14 +197,27 @@ export const listPublicPosts = createServerOnlyFn(async (input: unknown) => {
 export const readPublicPost = createServerOnlyFn(
   async (input: { kind: "blog" | "news"; slug: string; locale: SiteLocale }) => {
     const db = websiteDb();
-    const versions = await db.post.findMany({
-      where: { kind: kinds[input.kind], slug: input.slug, status: ContentStatus.PUBLISHED },
+    const published = { kind: kinds[input.kind], status: ContentStatus.PUBLISHED };
+    let versions = await db.post.findMany({
+      where: { ...published, slug: input.slug },
       select: { id: true, locale: true, slug: true },
     });
+    if (!versions.length) {
+      const history = await db.postSlugHistory.findMany({
+        where: { slug: input.slug, post: { kind: kinds[input.kind] } },
+        select: { post: { select: { slug: true } } },
+      });
+      const destinations = [...new Set(history.map((entry) => entry.post.slug))];
+      if (destinations.length !== 1 || destinations[0] === input.slug) return null;
+      versions = await db.post.findMany({
+        where: { ...published, slug: destinations[0]! },
+        select: { id: true, locale: true, slug: true },
+      });
+    }
     const chosen = preferLocale(versions, input.locale)[0];
     if (!chosen) return null;
-    const post = await db.post.findUniqueOrThrow({
-      where: { id: chosen.id },
+    const post = await db.post.findFirst({
+      where: { id: chosen.id, slug: chosen.slug, status: ContentStatus.PUBLISHED },
       select: {
         slug: true,
         locale: true,
@@ -227,6 +241,7 @@ export const readPublicPost = createServerOnlyFn(
         },
       },
     });
+    if (!post) return null;
     const seriesPosts = post.series
       ? preferLocale(
           await db.post.findMany({
@@ -312,6 +327,7 @@ export const getPublicPosts = createServerFn({ method: "GET" })
 export const getPublicPost = createServerFn({ method: "GET" })
   .validator(z.object({ kind: kindSchema, slug: z.string().min(1).max(512), locale: localeSchema }))
   .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
     try {
       const post = await readPublicPost(data);
       return post ? { state: "ready" as const, post } : { state: "not-found" as const };

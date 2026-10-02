@@ -1,4 +1,4 @@
-import { notFound } from "@tanstack/react-router";
+import { notFound, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import { isLocale, type SiteLocale } from "@/lib/i18n/locales";
 import { messages } from "@/lib/i18n/messages";
@@ -56,6 +56,13 @@ export async function loadPost(kind: Kind, lang: string, slug: string) {
   const result = await getPublicPost({ data: { kind, slug, locale: langOf(lang) } });
   if (result.state === "not-found") throw notFound();
   if (result.state === "unavailable") throw new Error("Public post unavailable");
+  if (result.post.slug !== slug)
+    throw redirect({
+      to: kind === "blog" ? "/$lang/blogs/$slug" : "/$lang/news/$slug",
+      params: { lang: langOf(lang), slug: result.post.slug },
+      statusCode: 301,
+      headers: { "Cache-Control": "private, no-store" },
+    });
   return result.post;
 }
 

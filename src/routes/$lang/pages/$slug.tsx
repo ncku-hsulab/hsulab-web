@@ -19,6 +19,13 @@ export const Route = createFileRoute("/$lang/pages/$slug")({
       });
     if (result.state === "not-found") throw notFound();
     if (result.state === "unavailable") throw new Error("Public detail unavailable");
+    if (result.item.slug !== params.slug)
+      throw redirect({
+        to: "/$lang/pages/$slug",
+        params: { lang: langOf(params.lang), slug: result.item.slug },
+        statusCode: 301,
+        headers: { "Cache-Control": "private, no-store" },
+      });
     return result.item;
   },
   head: ({ loaderData, params }) => {
