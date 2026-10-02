@@ -16,6 +16,24 @@ services:
     cap_drop: [ALL]
     logging:
       options: {max-size: "10m", max-file: "3"}
+  booking-expiry:
+    image: ${APP_IMAGE:?Use an immutable GHCR digest}
+    restart: unless-stopped
+    command: [bun, dist/workers/booking-expiry.mjs]
+    environment:
+      DATABASE_URL: postgresql://hsulab_web:${WEB_DB_PASSWORD:?}@hsulab-web-postgres:5432/hsulab_web
+    networks: [database]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, bun, dist/workers/booking-expiry.mjs, --healthcheck]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      options: {max-size: "10m", max-file: "3"}
 networks:
   apps:
     external: true

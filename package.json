@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "bun --bun vite --host 127.0.0.1",
-    "build": "bun --bun vite build",
+    "build": "bun --bun vite build && bun build src/features/booking/server/booking-expiry-worker.ts --target bun --packages external --outfile dist/workers/booking-expiry.mjs",
+    "booking:expire": "bun src/features/booking/server/booking-expiry-worker.ts --once",
     "preview": "bun --bun vite preview --host 127.0.0.1",
     "start": "bun deploy/server.mjs",
     "test": "node --import tsx --test test/*.test.mjs",

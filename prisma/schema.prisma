@@ -41,6 +41,7 @@ enum BookingStatus {
   WITHDRAWN
   DECLINED
   CANCELED
+  EXPIRED
 }
 
 enum EventStatus {
@@ -54,6 +55,7 @@ enum BookingNotificationKind {
   WITHDRAWN
   DECLINED
   CANCELED
+  EXPIRED
 }
 
 model Member {
@@ -300,6 +302,7 @@ model Booking {
 
   @@index([recipientId, status, startsAt])
   @@index([requesterId, status, startsAt])
+  @@index([status, expiresAt, id])
 }
 
 model MemberEvent {

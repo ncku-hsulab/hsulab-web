@@ -442,7 +442,12 @@ export async function listBookingHistory(memberId: string, now: Date) {
           OR: [
             {
               status: {
-                in: [BookingStatus.WITHDRAWN, BookingStatus.DECLINED, BookingStatus.CANCELED],
+                in: [
+                  BookingStatus.WITHDRAWN,
+                  BookingStatus.DECLINED,
+                  BookingStatus.CANCELED,
+                  BookingStatus.EXPIRED,
+                ],
               },
             },
             { status: BookingStatus.PENDING, expiresAt: { lte: now } },
