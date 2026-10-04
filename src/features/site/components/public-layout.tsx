@@ -9,7 +9,7 @@ export function PublicLayout({
   children,
   current,
 }: Readonly<{ children: ReactNode; current?: (typeof publicSections)[number]["current"] }>) {
-  const { t, path } = useI18n();
+  const { locale, t, path } = useI18n();
   return (
     <div className="inner-page" id="top">
       <a className="skip-link" href="#main-content">
@@ -30,26 +30,7 @@ export function PublicLayout({
       <main id="main-content" tabIndex={-1}>
         {children}
       </main>
-      <footer className="inner-footer">
-        <FooterBar
-          brand={
-            <a className="footer-bar__brand" href={path("/")}>
-              <Logo tone="lime" wordmark className="footer-bar__logo" />
-            </a>
-          }
-          links={publicSections
-            .filter(({ current }) => current !== "home")
-            .map(({ href, current: page }) => (
-              <a key={href} href={path(href)}>
-                {t.nav[page]}
-              </a>
-            ))}
-          navLabel={t.site.footerNav}
-          affiliation={t.home.affiliation}
-          assets={{ href: path("/brand"), label: t.site.brandAssets }}
-          backToTop={t.site.backToTop}
-        />
-      </footer>
+      <FooterBar locale={locale} />
     </div>
   );
 }

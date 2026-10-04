@@ -14,7 +14,8 @@
 .public-menu--home {
   position: fixed;
   top: 19px;
-  right: 4.2vw;
+  /* Radix preserves the body's scrollbar space; fixed elements need the same offset. */
+  right: calc(4.2vw + var(--removed-body-scroll-bar-size, 0px));
   z-index: 55;
 }
 .site-header[data-public-menu-ready="true"] .site-nav {
@@ -132,11 +133,12 @@
 }
 .public-menu__dialog {
   position: fixed;
-  inset: calc(var(--dialog-viewport-top, 0px) + 19px) 4.2vw auto auto;
+  inset: calc(var(--dialog-viewport-top, 0px) + 19px)
+    calc(4.2vw + var(--removed-body-scroll-bar-size, 0px)) auto auto;
   display: flex;
   margin: 0;
   padding: 14px;
-  width: min(400px, calc(100vw - 32px));
+  width: min(400px, calc(100vw - var(--removed-body-scroll-bar-size, 0px) - 32px));
   max-width: none;
   max-height: calc(var(--dialog-viewport-height, 100dvh) - 40px);
   overflow: clip;
@@ -249,7 +251,9 @@
 @media (max-width: 640px) {
   .public-menu--home {
     top: max(12px, env(safe-area-inset-top, 0px));
-    right: max(12px, env(safe-area-inset-right, 0px));
+    right: calc(
+      max(12px, env(safe-area-inset-right, 0px)) + var(--removed-body-scroll-bar-size, 0px)
+    );
     gap: 8px;
   }
   /* Phones show only the pills: no label beside them, so no outer white shell. */
@@ -274,7 +278,8 @@
     display: none;
   }
   .public-menu__dialog {
-    inset: calc(var(--dialog-viewport-top, 0px) + 16px) 16px auto auto;
+    inset: calc(var(--dialog-viewport-top, 0px) + 16px)
+      calc(16px + var(--removed-body-scroll-bar-size, 0px)) auto auto;
     max-height: calc(var(--dialog-viewport-height, 100dvh) - 32px);
   }
 }

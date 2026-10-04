@@ -75,6 +75,12 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
         <button className="loader__skip" type="button">
           {t.home.skipIntro}
         </button>
+        <p className="loader__status">{t.home.loading}</p>
+        <a className="loader__retry" href={path("/")}>
+          {locale === "en"
+            ? "Taking longer than expected. Reload the page."
+            : "載入時間較長，點此重新載入。"}
+        </a>
       </div>
 
       <header className="site-header" id="site-header" data-public-menu-ready="true">
@@ -268,20 +274,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
           </a>
         </section>
 
-        <footer className="site-footer">
-          <span className="site-footer__brand">
-            HSULAB<span>.</span>
-          </span>
-          <div className="site-footer__bar">
-            <FooterBar
-              links={sections}
-              navLabel={t.site.footerNav}
-              affiliation={t.home.affiliation}
-              assets={{ href: path("/brand"), label: t.site.brandAssets }}
-              backToTop={t.site.backToTop}
-            />
-          </div>
-        </footer>
+        <FooterBar locale={locale} />
       </main>
     </>
   );

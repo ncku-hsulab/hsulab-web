@@ -15,13 +15,15 @@ function loadHead(path = "/zh", reducedMotion = false) {
   return { dom, timers, classes: dom.window.document.documentElement.classList };
 }
 
-test("a delayed motion download reveals the homepage without replaying the intro", () => {
+test("a delayed interaction download keeps the loading screen and offers a reload", () => {
   const { dom, timers, classes } = loadHead();
   try {
     assert.ok(classes.contains("intro"));
-    timers.get(1500)();
-    assert.ok(!classes.contains("intro"));
-    assert.ok(!classes.contains("loading"));
+    assert.ok(classes.contains("home-booting"));
+    timers.get(8000)();
+    timers.get(15000)();
+    assert.ok(classes.contains("intro"));
+    assert.ok(classes.contains("home-boot-slow"));
   } finally {
     dom.window.close();
   }
@@ -31,7 +33,7 @@ test("the shared deadline ends the overlay and hidden header together during a s
   const { dom, timers, classes } = loadHead("/en/");
   try {
     classes.add("loading");
-    timers.get(1500)();
+    classes.remove("home-booting");
     assert.ok(classes.contains("intro"));
     let finished = false;
     dom.window.document.addEventListener(HOME_INTRO_END, () => {
@@ -39,14 +41,14 @@ test("the shared deadline ends the overlay and hidden header together during a s
       assert.ok(!classes.contains("intro"));
       assert.ok(!classes.contains("loading"));
     });
-    timers.get(6000)();
+    timers.get(15000)();
     assert.ok(finished);
   } finally {
     dom.window.close();
   }
 });
 
-test("reduced motion and inner pages never wait for the homepage intro", () => {
+test("reduced motion skips animation but still waits for interactions; inner pages skip both", () => {
   for (const [path, reducedMotion] of [
     ["/zh", true],
     ["/zh/research", false],
@@ -54,7 +56,8 @@ test("reduced motion and inner pages never wait for the homepage intro", () => {
     const { dom, timers, classes } = loadHead(path, reducedMotion);
     try {
       assert.ok(!classes.contains("intro"));
-      assert.equal(timers.size, 0);
+      assert.equal(classes.contains("home-booting"), path === "/zh");
+      assert.equal(timers.size, path === "/zh" ? 2 : 0);
     } finally {
       dom.window.close();
     }

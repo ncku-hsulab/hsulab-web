@@ -1,41 +1,39 @@
-import type { ReactNode } from "react";
+import { localePath, type SiteLocale } from "@/lib/i18n/locales";
+import { messages } from "@/lib/i18n/messages";
+import { Logo } from "@/features/brand/components/logo";
 import { copyright } from "@/features/site/lib/copyright";
 
-/**
- * The part every public footer shares: brand and links, then the copyright line with the
- * brand assets and the way back to the top. The homepage adds its large wordmark above it.
- */
-export function FooterBar({
-  brand,
-  links,
-  navLabel,
-  affiliation,
-  assets,
-  backToTop,
-}: {
-  brand?: ReactNode;
-  links: ReactNode;
-  navLabel: string;
-  affiliation: string;
-  /** The brand assets page: its link and label. */
-  assets: { href: string; label: string };
-  backToTop: string;
-}) {
+/** One public footer for the homepage and every public content page. */
+export function FooterBar({ locale }: { locale: SiteLocale }) {
+  const t = messages[locale];
+  const path = (href: string) => localePath(locale, href);
+  const pages = ["research", "publications", "news", "blogs", "members"] as const;
   return (
-    <>
+    <footer className="site-footer inner-footer">
       <div className="footer-bar__main">
-        {brand}
-        <nav aria-label={navLabel} className="footer-bar__nav">
-          {links}
+        <a
+          className="footer-bar__brand site-footer__brand"
+          href={path("/")}
+          aria-label={t.site.homeLabel}
+        >
+          <Logo tone="lime" wordmark className="footer-bar__logo" />
+        </a>
+        <nav aria-label={t.site.footerNav} className="footer-bar__nav">
+          {pages.map((page) => (
+            <a key={page} href={path(`/${page}`)}>
+              {t.nav[page]}
+            </a>
+          ))}
         </nav>
       </div>
       <div className="footer-bar__legal">
-        <small>{copyright(affiliation)}</small>
+        <small>{copyright(t.home.affiliation)}</small>
         <span className="footer-bar__legal-links">
-          <a href={assets.href}>{assets.label}</a>
-          <a href="#top">{backToTop}</a>
+          <a href="mailto:contact@hsulab.net">{t.site.contactUs} · contact@hsulab.net</a>
+          <a href={path("/brand")}>{t.site.brandAssets}</a>
+          <a href="#top">{t.site.backToTop}</a>
         </span>
       </div>
-    </>
+    </footer>
   );
 }
