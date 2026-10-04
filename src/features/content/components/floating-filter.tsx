@@ -6,13 +6,13 @@
  * A bottom capsule that morphs into the filter panel on phones, where a toolbar above the
  * list would push the articles below the fold. Radix Dialog owns focus and dismissal.
  */
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useI18n } from "@/lib/i18n/use-i18n";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
 
-const surface = "post-filter-surface";
 const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 };
 
 export function FloatingFilter({
@@ -40,6 +40,9 @@ export function FloatingFilter({
   const { t, format } = useI18n();
   const router = useRouter();
   const setOpen = onOpenChange;
+  const surface = `${useId()}-${base}-filter`;
+  const input = useRef<HTMLInputElement>(null);
+  const viewportStyle = useVisualViewport(open);
   const [draft, setDraft] = useState(query);
   const [wasOpen, setWasOpen] = useState(open);
   // Each opening starts from the query in the URL, not a draft left from last time.
@@ -148,17 +151,22 @@ export function FloatingFilter({
                 onOpenAutoFocus={(event) => {
                   // Opening search means the visitor wants to type.
                   event.preventDefault();
-                  document.getElementById("floating-filter-q")?.focus();
+                  input.current?.focus({ preventScroll: true });
                 }}
               >
                 <motion.div
-                  layoutId={surface}
-                  layoutCrossfade={false}
+                  layoutRoot
                   className="floating-filter__panel"
-                  style={{ borderRadius: 28 }}
+                  style={{ ...viewportStyle, borderRadius: 28 }}
                 >
                   <motion.div
-                    layout
+                    aria-hidden="true"
+                    layoutId={surface}
+                    layoutCrossfade={false}
+                    className="floating-filter__surface"
+                    style={{ borderRadius: 28 }}
+                  />
+                  <div
                     className="floating-filter__body"
                     // Chips and "clear" navigate in place (SiteNavigation); fold the panel
                     // back into the capsule instead of leaving it open over the new list.
@@ -166,9 +174,6 @@ export function FloatingFilter({
                       if (event.target instanceof Element && event.target.closest("a"))
                         setOpen(false);
                     }}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1, transition: { delay: 0.08, duration: 0.2 } }}
-                    exit={{ opacity: 0, transition: { duration: 0.06 } }}
                   >
                     <div className="floating-filter__head">
                       <Dialog.Title>{t.posts.filters}</Dialog.Title>
@@ -200,6 +205,7 @@ export function FloatingFilter({
                         )}
                         <span className="floating-filter__field">
                           <input
+                            ref={input}
                             id="floating-filter-q"
                             name="q"
                             type="search"
@@ -216,7 +222,7 @@ export function FloatingFilter({
                               aria-label={t.posts.clearQuery}
                               onClick={() => {
                                 setDraft("");
-                                document.getElementById("floating-filter-q")?.focus();
+                                input.current?.focus({ preventScroll: true });
                               }}
                             >
                               <svg viewBox="0 0 20 20" aria-hidden="true">
@@ -260,7 +266,7 @@ export function FloatingFilter({
                       )}
                       {filtered && <a href={base}>{t.posts.clearFilters}</a>}
                     </div>
-                  </motion.div>
+                  </div>
                 </motion.div>
               </Dialog.Content>
             </Dialog.Portal>

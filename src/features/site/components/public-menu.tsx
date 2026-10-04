@@ -6,7 +6,7 @@
  * Retains the capsule, grouped links and Motion spring/stagger; the capsule now morphs into
  * the panel (shared layout) and Radix Dialog owns modal accessibility.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
@@ -14,6 +14,7 @@ import { getPublicPageLinks } from "@/features/site/server/page-navigation.funct
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { LanguageSwitch } from "./language-switch";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import "@/features/site/styles/public-menu.css";
 
 export const publicSections = [
@@ -26,13 +27,16 @@ export const publicSections = [
 ] as const;
 
 const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 };
-const surface = "public-menu-surface";
-const title = "public-menu-title";
-const toggle = "public-menu-toggle";
 
 export function PublicMenu({ current }: { current?: (typeof publicSections)[number]["current"] }) {
   const { t, path } = useI18n();
   const [open, setOpen] = useState(false);
+  // Shared elements belong to one page, never to a menu left behind by navigation.
+  const instance = `${useId()}-${current ?? "page"}`;
+  const surface = `${instance}-surface`;
+  const title = `${instance}-title`;
+  const toggle = `${instance}-toggle`;
+  const viewportStyle = useVisualViewport(open);
   // Radii are half of the rendered heights, so the morph starts from the true shape.
   // Home desktop: 50px capsule, 38px toggle. Inner header and phones: 44px capsule.
   const phone = useMediaQuery("(max-width: 640px)");
@@ -100,7 +104,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
 
   return (
     <MotionConfig reducedMotion="user" transition={morph}>
-      <div className={`public-menu${current === "home" ? " public-menu--home" : ""}`}>
+      <motion.div layoutRoot={home} className={`public-menu${home ? " public-menu--home" : ""}`}>
         <LanguageSwitch />
         <span className="public-menu__slot">
           {/* Keeps the header layout stable while the capsule is morphed into the panel. */}
@@ -143,17 +147,22 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                   onCloseAutoFocus={(event) => {
                     // The capsule re-mounts after the morph; return focus to it then.
                     event.preventDefault();
-                    requestAnimationFrame(() => trigger.current?.focus());
+                    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
                   }}
                 >
                   <motion.div
-                    layoutId={surface}
-                    layoutCrossfade={false}
+                    layoutRoot
                     className="public-menu__dialog"
-                    style={{ borderRadius: 32 }}
+                    style={{ ...viewportStyle, borderRadius: 32 }}
                   >
-                    {/* layout keeps the content at its final size while the surface grows. */}
-                    <motion.div layout className="public-menu__inner">
+                    <motion.div
+                      aria-hidden="true"
+                      layoutId={surface}
+                      layoutCrossfade={false}
+                      className="public-menu__surface"
+                      style={{ borderRadius: 32 }}
+                    />
+                    <div className="public-menu__inner">
                       <div className="public-menu__top">
                         <Dialog.Title asChild>
                           <motion.span layoutId={title}>
@@ -178,6 +187,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                         </Dialog.Close>
                       </div>
                       <motion.div
+                        layoutScroll
                         className="public-menu__body"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1, transition: { delay: 0.06, duration: 0.2 } }}
@@ -241,7 +251,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                           </a>
                         </div>
                       </motion.div>
-                    </motion.div>
+                    </div>
                   </motion.div>
                 </Dialog.Content>
               </Dialog.Portal>
@@ -261,7 +271,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
             <a href="/login">{t.nav.login}</a>
           </nav>
         </noscript>
-      </div>
+      </motion.div>
     </MotionConfig>
   );
 }
