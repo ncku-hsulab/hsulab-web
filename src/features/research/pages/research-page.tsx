@@ -1,130 +1,176 @@
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, animate, motion, useReducedMotion } from "motion/react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { PublicLayout } from "@/features/site/components/public-layout";
+import { FigureFrame, researchFigures } from "@/features/research/components/research-figures";
 
-/** Line drawings in the same vocabulary as the homepage figure; decorative only. */
-function VisionFigure() {
-  return (
-    <svg viewBox="0 0 320 200" aria-hidden="true">
-      <path className="figure-line" d="M40 160 L100 70 L270 70 L300 160 Z" />
-      <path className="figure-line figure-line--soft" d="M170 160 L185 70 M80 115 L285 115" />
-      <path className="figure-line figure-line--soft" d="M185 70 L185 40 M168 160 L168 118" />
-      <path className="figure-accent" d="M60 130 Q150 -10 250 120" strokeDasharray="4 6" />
-      {[
-        [96, 76],
-        [150, 48],
-        [206, 62],
-      ].map(([x, y]) => (
-        <rect key={`${x}`} className="figure-box" x={x! - 7} y={y! - 7} width="14" height="14" />
-      ))}
-      <rect className="figure-box figure-box--live" x="236" y="100" width="20" height="20" />
-    </svg>
-  );
+/** The field whose heading has passed the middle of the viewport. */
+function useCurrentField(count: number) {
+  const [current, setCurrent] = useState(0);
+  useEffect(() => {
+    const update = () => {
+      const line = window.innerHeight * 0.5;
+      let next = 0;
+      for (let index = 0; index < count; index++) {
+        const field = document.getElementById(`field-${index + 1}`);
+        if (field && field.getBoundingClientRect().top <= line) next = index;
+      }
+      setCurrent(next);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [count]);
+  return current;
 }
 
-function LanguageFigure() {
-  const tokens = [30, 78, 126, 174, 222, 270];
-  return (
-    <svg viewBox="0 0 320 200" aria-hidden="true">
-      {tokens.map((x) => (
-        <rect key={x} className="figure-line" x={x - 18} y="130" width="36" height="16" rx="3" />
-      ))}
-      {tokens.map((x) => (
-        <path
-          key={`d${x}`}
-          className="figure-line figure-line--soft"
-          d={`M${x - 12} 160 H${x + 12} M${x - 8} 168 H${x + 6}`}
-        />
-      ))}
-      <path
-        className="figure-line figure-line--soft"
-        d="M30 128 Q78 60 126 128 M78 128 Q150 30 222 128 M174 128 Q222 70 270 128"
-      />
-      <path className="figure-accent" d="M30 128 Q150 -20 270 128" />
-      <circle className="figure-dot" cx="270" cy="128" r="4" />
-    </svg>
-  );
-}
-
-function CrossFigure() {
-  const slices = [0, 1, 2, 3, 4, 5, 6];
-  return (
-    <svg viewBox="0 0 320 200" aria-hidden="true">
-      {slices.map((index) => {
-        const y = 40 + index * 20;
-        const rx = 50 + Math.sin(((index + 0.5) / slices.length) * Math.PI) * 70;
-        return (
-          <ellipse
-            key={index}
-            className={index === 3 ? "figure-accent" : "figure-line figure-line--soft"}
-            cx="160"
-            cy={y}
-            rx={rx}
-            ry={rx * 0.22}
-          />
-        );
-      })}
-      <path className="figure-line" d="M40 100 H280 M40 96 V104 M280 96 V104" />
-      <ellipse className="figure-fill" cx="160" cy="100" rx="120" ry="26" />
-    </svg>
-  );
+/**
+ * Glides to an in-page target, landing below the sticky header and index (scroll-margin).
+ * Wheel, touch or keys cancel it; with reduced motion it jumps.
+ */
+function useGlide() {
+  const reduced = useReducedMotion();
+  const running = useRef<{ stop: () => void } | null>(null);
+  useEffect(() => () => running.current?.stop(), []);
+  return (id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    running.current?.stop();
+    const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+    const to = target.getBoundingClientRect().top + window.scrollY - margin;
+    history.replaceState(history.state, "", `#${id}`);
+    const land = () => target.focus({ preventScroll: true });
+    if (reduced) {
+      window.scrollTo(0, to);
+      land();
+      return;
+    }
+    const cancel = () => running.current?.stop();
+    const events = ["wheel", "touchstart", "keydown"] as const;
+    const controls = animate(window.scrollY, to, {
+      duration: Math.min(1.2, 0.5 + Math.abs(to - window.scrollY) / 2600),
+      ease: [0.65, 0, 0.35, 1],
+      onUpdate: (y) => window.scrollTo(0, y),
+      onComplete: land,
+    });
+    events.forEach((name) => window.addEventListener(name, cancel, { passive: true, once: true }));
+    running.current = {
+      stop: () => {
+        controls.stop();
+        events.forEach((name) => window.removeEventListener(name, cancel));
+        running.current = null;
+      },
+    };
+  };
 }
 
 export function ResearchPage() {
   const { t, path } = useI18n();
+  const reduced = useReducedMotion();
   const fields = [
-    {
-      name: t.research.vision,
-      text: t.research.visionText,
-      tags: t.research.visionTags,
-      Figure: VisionFigure,
-    },
-    {
-      name: t.research.language,
-      text: t.research.languageText,
-      tags: t.research.languageTags,
-      Figure: LanguageFigure,
-    },
-    {
-      name: t.research.cross,
-      text: t.research.crossText,
-      tags: t.research.crossTags,
-      Figure: CrossFigure,
-    },
+    { name: t.research.vision, text: t.research.visionText, tags: t.research.visionTags },
+    { name: t.research.language, text: t.research.languageText, tags: t.research.languageTags },
+    { name: t.research.cross, text: t.research.crossText, tags: t.research.crossTags },
   ];
+  const current = useCurrentField(fields.length);
+  const glide = useGlide();
+  const Stage = researchFigures[current]!;
+
   return (
     <PublicLayout current="research">
-      <div className="inner-meta">{t.research.meta}</div>
-      <h1>{t.nav.research}</h1>
-      <p className="research-lede">{t.meta.researchDescription}</p>
-      <nav className="research-index" aria-label={t.nav.research}>
-        {fields.map((field, index) => (
-          <a key={field.name} href={`#field-${index + 1}`}>
-            <span>{String(index + 1).padStart(2, "0")}</span>
-            {field.name}
-          </a>
-        ))}
-      </nav>
-      <ol className="research-fields">
-        {fields.map(({ name, text, tags, Figure }, index) => (
-          <li key={name} id={`field-${index + 1}`} className="research-field">
-            <div className="research-field__figure">
-              <Figure />
-            </div>
-            <div className="research-field__text">
-              <span className="research-field__number">{String(index + 1).padStart(2, "0")}</span>
-              <h2>{name}</h2>
-              <p>{text}</p>
-              <p className="research-field__tags">{tags}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <a className="research-cta" href={path("/publications")}>
-        <span>{t.research.outputs}</span>
-        <span className="research-cta__arrow" aria-hidden="true">
-          →
-        </span>
-      </a>
+      <MotionConfig reducedMotion="user">
+        <div className="inner-meta">{t.research.meta}</div>
+        <h1>{t.nav.research}</h1>
+        <p className="research-lede">{t.meta.researchDescription}</p>
+        <nav className="research-index" aria-label={t.nav.research}>
+          {fields.map((field, index) => (
+            <a
+              key={field.name}
+              href={`#field-${index + 1}`}
+              aria-current={current === index ? "true" : undefined}
+              onClick={(event) => {
+                if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                glide(`field-${index + 1}`);
+              }}
+            >
+              {current === index && (
+                <motion.span
+                  layoutId="research-index-current"
+                  className="research-index__current"
+                  transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                />
+              )}
+              <span className="research-index__number">{String(index + 1).padStart(2, "0")}</span>
+              <span className="research-index__name">{field.name}</span>
+            </a>
+          ))}
+        </nav>
+
+        <div className="research-story">
+          {/* Wide screens: one pinned stage that redraws for the field being read. */}
+          <div className="research-stage" aria-hidden="true">
+            <AnimatePresence mode="popLayout">
+              <FigureFrame
+                key={current}
+                initial={reduced ? false : "hidden"}
+                animate="shown"
+                exit={{ opacity: 0, transition: { duration: 0.2 } }}
+              >
+                <Stage />
+              </FigureFrame>
+            </AnimatePresence>
+            <span className="research-stage__caption">
+              FIG. {String(current + 1).padStart(2, "0")} / {String(fields.length).padStart(2, "0")}
+            </span>
+          </div>
+
+          <ol className="research-fields">
+            {fields.map(({ name, text, tags }, index) => {
+              const Figure = researchFigures[index]!;
+              return (
+                <li
+                  key={name}
+                  id={`field-${index + 1}`}
+                  tabIndex={-1}
+                  className="research-field"
+                  data-current={current === index || undefined}
+                >
+                  {/* Narrow screens: each field carries its own figure, drawn on entry. */}
+                  <div className="research-field__figure" aria-hidden="true">
+                    <FigureFrame
+                      initial={reduced ? false : "hidden"}
+                      whileInView="shown"
+                      viewport={{ once: true, amount: 0.5 }}
+                    >
+                      <Figure />
+                    </FigureFrame>
+                  </div>
+                  <div className="research-field__text">
+                    <span className="research-field__number">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <h2>{name}</h2>
+                    <p>{text}</p>
+                    <p className="research-field__tags">{tags}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+
+        <a className="research-cta" href={path("/publications")}>
+          <span>{t.research.outputs}</span>
+          <span className="research-cta__arrow" aria-hidden="true">
+            →
+          </span>
+        </a>
+      </MotionConfig>
     </PublicLayout>
   );
 }

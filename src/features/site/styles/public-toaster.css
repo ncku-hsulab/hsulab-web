@@ -1,0 +1,9 @@
+/* Sonner's light theme greys the description; on the dark public toast it needs contrast. */
+.public-toast__description {
+  color: #c9d1bf !important;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.public-toast__title {
+  font-weight: 650;
+}

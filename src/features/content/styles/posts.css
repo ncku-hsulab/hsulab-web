@@ -455,22 +455,32 @@
   left: max(12px, calc(50vw - 260px));
   z-index: 160;
   max-height: calc(var(--dialog-viewport-height, 100dvh) - 24px - env(safe-area-inset-bottom));
-  overflow: clip;
+  overflow: visible;
   isolation: isolate;
   box-sizing: border-box;
   border-radius: 28px;
-  padding: 18px;
   color: #171915;
   font-family: "DM Sans", "Noto Sans TC", sans-serif;
 }
+/* The morphing surface clips its content to its animated box in both directions. */
 .floating-filter__surface {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  max-height: inherit;
+  box-sizing: border-box;
+  padding: 18px;
+  overflow: hidden;
   border: 1px solid #d9ded2;
   background: #fbfcf5;
   box-shadow: 0 24px 90px #0b160e40;
+}
+.floating-filter__inner {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
 }
 .floating-filter__body {
   display: grid;
@@ -1005,8 +1015,10 @@
   bottom: calc(12px + env(safe-area-inset-bottom));
   left: max(12px, calc(50vw - 240px));
   z-index: 160;
+  display: flex;
+  box-sizing: border-box;
   max-height: calc(100dvh - 96px);
-  overflow-y: auto;
+  overflow: hidden;
   padding: 18px 14px 14px;
   border: 1px solid #d9ded2;
   background: #fbfcf5;
@@ -1014,7 +1026,22 @@
   box-shadow: 0 24px 90px #0b160e40;
   font-family: "DM Sans", "Noto Sans TC", sans-serif;
 }
+.floating-outline__inner {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.floating-outline__scroll {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
 .floating-outline__head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1162,6 +1189,85 @@
   color: #171915;
   font-weight: 600;
   line-height: 1.5;
+}
+
+/* Article rail: series, related research and citation tools. It follows the article on
+   narrower screens and becomes a sticky right column once there is room beside 760px. */
+.article-tools {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.article-tools :is(button, a) {
+  min-height: 36px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #2f382b;
+  font:
+    500 14px "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  text-decoration: underline;
+  text-decoration-color: #b7c0ab;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+@media (max-width: 1179px) {
+  .article-tools :is(button, a) {
+    min-height: 44px;
+  }
+}
+.article-tools :is(button, a):hover {
+  color: #171915;
+  text-decoration-color: currentColor;
+}
+@media (min-width: 1180px) {
+  .article-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 760px) minmax(220px, 280px);
+    gap: clamp(48px, 6vw, 112px);
+    align-items: start;
+    max-width: none;
+  }
+  .article-rail {
+    position: sticky;
+    top: 88px;
+    display: grid;
+    gap: 36px;
+    max-height: calc(100dvh - 112px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    /* Room for focus rings inside the scroll box. */
+    padding: 4px;
+    margin: -4px;
+  }
+  .article-rail .post-aside {
+    margin-top: 0;
+    padding-top: 16px;
+    border-top-color: #c9ccc1;
+  }
+  .article-rail .post-aside h2 {
+    margin-bottom: 14px;
+    font-size: 15px;
+  }
+  .article-rail .post-series-list li {
+    grid-template-columns: 28px 1fr;
+    padding: 7px 10px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .article-rail .post-related {
+    gap: 14px;
+  }
+  .article-rail .post-related a {
+    font-size: 14px;
+  }
+  /* The rail lists the whole series; the header bar would repeat it. */
+  .article:has(.article-rail .post-series-list) .series-bar {
+    display: none;
+  }
 }
 
 /* Series index: cards that stay tidy however many series there are. */

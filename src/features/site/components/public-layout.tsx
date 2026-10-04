@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { PublicMenu, publicSections } from "./public-menu";
 import { FooterBar } from "./footer-bar";
+import { PublicToaster } from "./public-toaster";
 import { BrandLink } from "@/features/brand/components/brand-link";
 import { Logo } from "@/features/brand/components/logo";
 
@@ -31,6 +32,7 @@ export function PublicLayout({
         {children}
       </main>
       <FooterBar locale={locale} />
+      <PublicToaster />
     </div>
   );
 }

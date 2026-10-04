@@ -162,8 +162,13 @@ export function FloatingOutline({ outline }: { outline: OutlineEntry[] }) {
                   className="floating-outline__panel"
                   style={{ borderRadius: 28 }}
                 >
+                  {/* The panel only clips (no scrollbars while it is scaled); this layer
+                      undoes the scale, anchored bottom-centre like the capsule, and the
+                      list scrolls in its own box. */}
                   <motion.div
-                    layout
+                    layout="position"
+                    layoutAnchor={{ x: 0.5, y: 1 }}
+                    className="floating-outline__inner"
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1, transition: { delay: 0.08, duration: 0.2 } }}
                     exit={{ opacity: 0, transition: { duration: 0.06 } }}
@@ -172,7 +177,13 @@ export function FloatingOutline({ outline }: { outline: OutlineEntry[] }) {
                       <Dialog.Title>{t.posts.outlineLabel}</Dialog.Title>
                       <Dialog.Close className="floating-outline__close">{t.nav.close}</Dialog.Close>
                     </div>
-                    <OutlineList outline={outline} active={active} onPick={() => setOpen(false)} />
+                    <motion.div layoutScroll className="floating-outline__scroll">
+                      <OutlineList
+                        outline={outline}
+                        active={active}
+                        onPick={() => setOpen(false)}
+                      />
+                    </motion.div>
                   </motion.div>
                 </motion.div>
               </Dialog.Content>

@@ -52,23 +52,54 @@
   color: #b9c2b0;
 }
 
+/* A year owns its group: the heavy rule spans the page only between years, and a thin
+   bracket runs beside every item of that year. Items part with a short hairline. */
 .output-year {
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr);
   gap: 0 40px;
+  padding-bottom: 28px;
   border-top: 1px solid #171915;
 }
-.output-year__label {
+.output-year__head {
   position: sticky;
-  top: 24px;
+  /* Below the 64px sticky site header. */
+  top: 88px;
   align-self: start;
-  margin: 0;
+  display: grid;
+  gap: 10px;
   padding: 26px 0;
+}
+.output-year__label {
+  margin: 0;
   font:
     800 clamp(44px, 5vw, 64px)/0.9 "Barlow Condensed",
     sans-serif;
   letter-spacing: -0.01em;
   color: #171915;
+}
+.output-year__count {
+  margin: 0;
+  color: #647956;
+  font:
+    500 12px "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  letter-spacing: 0.04em;
+}
+.output-year__body {
+  position: relative;
+  min-width: 0;
+  padding-left: 32px;
+}
+.output-year__rule {
+  position: absolute;
+  top: 30px;
+  bottom: 4px;
+  left: 0;
+  width: 1px;
+  background: #b5bdab;
+  transform-origin: top;
 }
 .output-items {
   min-width: 0;
@@ -77,11 +108,18 @@
   list-style: none;
 }
 .output-item {
+  position: relative;
   padding: 30px 0 32px;
-  scroll-margin-top: 24px;
+  scroll-margin-top: 96px;
 }
-.output-item + .output-item {
-  border-top: 1px solid #c9ccc1;
+.output-item + .output-item::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 1px;
+  background: #c9ccc1;
 }
 .output-item:target {
   box-shadow: inset 3px 0 #b5d64a;
@@ -213,29 +251,55 @@
   border-top: 0;
   font-size: 15px;
 }
+/* Articles about a paper: a quiet tinted strip under the actions. Clearly a link to
+   follow, but smaller and lighter than the paper title it belongs to. */
 .output-related {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 6px 16px;
-  margin: 18px 0 0;
+  align-items: center;
+  gap: 6px 18px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 20px 0 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #e3e6d8;
   font-size: 14px;
 }
 .output-related__label {
-  color: #7a8672;
+  color: #647956;
   font:
-    500 11px "IBM Plex Mono",
+    600 11px "IBM Plex Mono",
     "Noto Sans TC",
     monospace;
   letter-spacing: 0.06em;
 }
 .output-related a {
-  color: #465d3b;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: #171915;
+  font-weight: 600;
+  line-height: 1.5;
   text-decoration: none;
 }
-.output-related a:hover {
+.output-related a > span:first-child {
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: #b5d64a;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.2s ease;
+}
+.output-related a:hover > span:first-child {
+  text-decoration-color: #171915;
+}
+.output-related__arrow {
+  color: #4f6b2f;
+  transition: transform 0.2s ease;
+}
+.output-related a:hover .output-related__arrow {
+  transform: translateX(3px);
 }
 
 @media (max-width: 760px) {
@@ -256,20 +320,27 @@
     grid-template-columns: minmax(0, 1fr);
     border-top: 0;
   }
-  /* The year becomes a slim sticky label under the header. */
-  .output-year__label {
-    position: sticky;
+  /* The year becomes a slim sticky band under the header, its count beside it. */
+  .output-year__head {
     top: 60px;
     z-index: 5;
     display: flex;
-    align-items: center;
-    gap: 10px;
+    align-items: baseline;
+    gap: 12px;
     margin: 0 -6vw;
     padding: 10px 6vw;
     border-top: 1px solid #171915;
     background: #ecebe5eb;
     backdrop-filter: blur(10px);
+  }
+  .output-year__label {
     font-size: 28px;
+  }
+  .output-year__body {
+    padding-left: 0;
+  }
+  .output-year__rule {
+    display: none;
   }
   .output-item {
     padding: 18px 0 20px;
@@ -323,7 +394,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .output-actions__chevron {
+  .output-actions__chevron,
+  .output-related__arrow {
     transition: none;
+  }
+  .output-related a:hover .output-related__arrow {
+    transform: none;
   }
 }

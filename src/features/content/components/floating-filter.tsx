@@ -159,114 +159,131 @@ export function FloatingFilter({
                   className="floating-filter__panel"
                   style={{ ...viewportStyle, borderRadius: 28 }}
                 >
+                  {/* Content lives inside the projected surface, so overflow clips it to the
+                      surface's animated bounds; the inner layer only undoes the scale and is
+                      anchored bottom-centre, where the capsule grows from. */}
                   <motion.div
-                    aria-hidden="true"
                     layoutId={surface}
                     layoutCrossfade={false}
                     className="floating-filter__surface"
                     style={{ borderRadius: 28 }}
-                  />
-                  <div
-                    className="floating-filter__body"
-                    // Chips and "clear" navigate in place (SiteNavigation); fold the panel
-                    // back into the capsule instead of leaving it open over the new list.
-                    onClickCapture={(event) => {
-                      if (event.target instanceof Element && event.target.closest("a"))
-                        setOpen(false);
-                    }}
                   >
-                    <div className="floating-filter__head">
-                      <Dialog.Title>{t.posts.filters}</Dialog.Title>
-                      <span>{format(t.posts.count, { n: total })}</span>
-                      <Dialog.Close className="floating-filter__close">{t.nav.close}</Dialog.Close>
-                    </div>
-                    <search>
-                      <form
-                        className="floating-filter__search"
-                        action={base}
-                        method="get"
-                        // The GET form stays as the no-JS path; with JS, morph closed and
-                        // swap only the query instead of reloading the document.
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
-                          setOpen(false);
-                          void router.navigate({
-                            href: hrefFor({ q, category: current.category }),
-                            resetScroll: false,
-                          });
+                    <motion.div
+                      layout="position"
+                      layoutAnchor={{ x: 0.5, y: 1 }}
+                      className="floating-filter__inner"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1, transition: { delay: 0.06, duration: 0.2 } }}
+                    >
+                      <div
+                        className="floating-filter__body"
+                        // Chips and "clear" navigate in place (SiteNavigation); fold the panel
+                        // back into the capsule instead of leaving it open over the new list.
+                        onClickCapture={(event) => {
+                          if (event.target instanceof Element && event.target.closest("a"))
+                            setOpen(false);
                         }}
                       >
-                        <label htmlFor="floating-filter-q" className="sr-only">
-                          {t.search.label}
-                        </label>
-                        {current.category && (
-                          <input type="hidden" name="category" value={current.category} />
-                        )}
-                        <span className="floating-filter__field">
-                          <input
-                            ref={input}
-                            id="floating-filter-q"
-                            name="q"
-                            type="search"
-                            value={draft}
-                            onChange={(event) => setDraft(event.target.value)}
-                            maxLength={80}
-                            enterKeyHint="search"
-                            placeholder={t.search.placeholder}
-                          />
-                          {draft && (
-                            <button
-                              type="button"
-                              className="floating-filter__field-clear"
-                              aria-label={t.posts.clearQuery}
-                              onClick={() => {
-                                setDraft("");
-                                input.current?.focus({ preventScroll: true });
-                              }}
-                            >
-                              <svg viewBox="0 0 20 20" aria-hidden="true">
-                                <path
-                                  d="m6 6 8 8m0-8-8 8"
-                                  stroke="currentColor"
-                                  strokeWidth="1.8"
-                                  strokeLinecap="round"
-                                />
-                              </svg>
-                            </button>
-                          )}
-                        </span>
-                        <button type="submit">{t.search.submit}</button>
-                      </form>
-                    </search>
-                    {categories.length > 0 && (
-                      <nav className="floating-filter__chips" aria-label={t.posts.categories}>
-                        <a
-                          href={hrefFor({ q: query })}
-                          aria-current={!current.category && !current.tag ? "true" : undefined}
-                        >
-                          {t.posts.all}
-                        </a>
-                        {categories.map((category) => (
-                          <a
-                            key={category.slug}
-                            href={hrefFor({ q: query, category: category.slug })}
-                            aria-current={current.category === category.slug ? "true" : undefined}
+                        <div className="floating-filter__head">
+                          <Dialog.Title>{t.posts.filters}</Dialog.Title>
+                          <span>{format(t.posts.count, { n: total })}</span>
+                          <Dialog.Close className="floating-filter__close">
+                            {t.nav.close}
+                          </Dialog.Close>
+                        </div>
+                        <search>
+                          <form
+                            className="floating-filter__search"
+                            action={base}
+                            method="get"
+                            // The GET form stays as the no-JS path; with JS, morph closed and
+                            // swap only the query instead of reloading the document.
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              const q = String(
+                                new FormData(event.currentTarget).get("q") ?? "",
+                              ).trim();
+                              setOpen(false);
+                              void router.navigate({
+                                href: hrefFor({ q, category: current.category }),
+                                resetScroll: false,
+                              });
+                            }}
                           >
-                            {category.name}
-                          </a>
-                        ))}
-                      </nav>
-                    )}
-                    <div className="floating-filter__foot">
-                      {seriesHref && (
-                        <a href={seriesHref}>
-                          {t.posts.browseSeries} <span aria-hidden="true">→</span>
-                        </a>
-                      )}
-                      {filtered && <a href={base}>{t.posts.clearFilters}</a>}
-                    </div>
-                  </div>
+                            <label htmlFor="floating-filter-q" className="sr-only">
+                              {t.search.label}
+                            </label>
+                            {current.category && (
+                              <input type="hidden" name="category" value={current.category} />
+                            )}
+                            <span className="floating-filter__field">
+                              <input
+                                ref={input}
+                                id="floating-filter-q"
+                                name="q"
+                                type="search"
+                                value={draft}
+                                onChange={(event) => setDraft(event.target.value)}
+                                maxLength={80}
+                                enterKeyHint="search"
+                                placeholder={t.search.placeholder}
+                              />
+                              {draft && (
+                                <button
+                                  type="button"
+                                  className="floating-filter__field-clear"
+                                  aria-label={t.posts.clearQuery}
+                                  onClick={() => {
+                                    setDraft("");
+                                    input.current?.focus({ preventScroll: true });
+                                  }}
+                                >
+                                  <svg viewBox="0 0 20 20" aria-hidden="true">
+                                    <path
+                                      d="m6 6 8 8m0-8-8 8"
+                                      stroke="currentColor"
+                                      strokeWidth="1.8"
+                                      strokeLinecap="round"
+                                    />
+                                  </svg>
+                                </button>
+                              )}
+                            </span>
+                            <button type="submit">{t.search.submit}</button>
+                          </form>
+                        </search>
+                        {categories.length > 0 && (
+                          <nav className="floating-filter__chips" aria-label={t.posts.categories}>
+                            <a
+                              href={hrefFor({ q: query })}
+                              aria-current={!current.category && !current.tag ? "true" : undefined}
+                            >
+                              {t.posts.all}
+                            </a>
+                            {categories.map((category) => (
+                              <a
+                                key={category.slug}
+                                href={hrefFor({ q: query, category: category.slug })}
+                                aria-current={
+                                  current.category === category.slug ? "true" : undefined
+                                }
+                              >
+                                {category.name}
+                              </a>
+                            ))}
+                          </nav>
+                        )}
+                        <div className="floating-filter__foot">
+                          {seriesHref && (
+                            <a href={seriesHref}>
+                              {t.posts.browseSeries} <span aria-hidden="true">→</span>
+                            </a>
+                          )}
+                          {filtered && <a href={base}>{t.posts.clearFilters}</a>}
+                        </div>
+                      </div>
+                    </motion.div>
+                  </motion.div>
                 </motion.div>
               </Dialog.Content>
             </Dialog.Portal>

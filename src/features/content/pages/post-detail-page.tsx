@@ -6,7 +6,7 @@ import { Kind, Post, sections, htmlLang } from "@/features/content/lib/post-view
 import { Authors } from "@/features/content/components/post-authors";
 import { EditShortcut } from "@/features/content/components/edit-shortcut";
 import { LanguageBadge } from "@/features/content/components/language-badge";
-import { SideSection } from "@/features/content/components/side-section";
+import { ArticleRail } from "@/features/content/components/article-rail";
 
 export function PostDetailPage({ kind, post }: { kind: Kind; post: Post }) {
   const { t, format, path, locale } = useI18n();
@@ -133,47 +133,8 @@ export function PostDetailPage({ kind, post }: { kind: Kind; post: Post }) {
                 )}
               </nav>
             )}
-            {post.series && post.series.posts.length > 1 && (
-              <SideSection title={t.posts.seriesContents} kicker={post.series.title}>
-                <ol className="post-series-list">
-                  {post.series.posts.map((entry, index) => (
-                    <li
-                      key={`${entry.kind}:${entry.slug}`}
-                      aria-current={entry.current ? "page" : undefined}
-                    >
-                      <span>{String(index + 1).padStart(2, "0")}</span>
-                      {entry.current ? (
-                        <strong>{entry.title}</strong>
-                      ) : (
-                        <a href={seriesHref(entry)}>{entry.title}</a>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </SideSection>
-            )}
-            {post.publications.length > 0 && (
-              <SideSection title={t.posts.relatedOutputs}>
-                <ul className="post-related">
-                  {post.publications.map((publication) => (
-                    <li key={publication.id}>
-                      <span>
-                        {publication.year} · {t.publications.types[publication.type]}
-                      </span>
-                      <a
-                        href={path(
-                          `/publications#publication-${encodeURIComponent(publication.id)}`,
-                        )}
-                      >
-                        {publication.title}
-                      </a>
-                      <small>{publication.venue}</small>
-                    </li>
-                  ))}
-                </ul>
-              </SideSection>
-            )}
           </div>
+          <ArticleRail kind={kind} post={post} />
         </div>
       </article>
       <FloatingOutline outline={post.outline} />

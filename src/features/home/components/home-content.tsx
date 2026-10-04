@@ -9,6 +9,7 @@ import { BrandLink } from "@/features/brand/components/brand-link";
 import { Logo } from "@/features/brand/components/logo";
 import { MARK_ASPECT } from "@/features/brand/lib/mark";
 import { CANVAS_SPAN } from "@/features/brand/lib/mark-intro";
+import { HomeNews } from "./home-news";
 
 export type HomeData = {
   news: Awaited<ReturnType<typeof getNews>>;
@@ -230,26 +231,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
           </a>
         </section>
 
-        <section
-          className="news editorial-section"
-          id="news"
-          tabIndex={-1}
-          aria-labelledby="news-title"
-        >
-          <div className="section-meta">
-            <span>{t.home.newsMeta}</span>
-            <span>NEWS</span>
-          </div>
-          <div className="editorial-heading">
-            <h2 id="news-title" className="reveal-heading">
-              <span>{t.home.newsTitle}</span>
-            </h2>
-          </div>
-          <LatestNews news={data.news} locale={locale} t={t} />
-          <a className="section-archive-link" href={path("/news")}>
-            {t.home.newsMore} <ArrowUpRight size={20} aria-hidden="true" />
-          </a>
-        </section>
+        <HomeNews news={data.news} locale={locale} />
 
         <section
           className="publications editorial-section"
@@ -267,7 +249,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
             </h2>
           </div>
           <ol className="publication-list">
-            <SelectedPublications publications={data.publications} t={t} />
+            <SelectedPublications publications={data.publications} locale={locale} t={t} />
           </ol>
           <a className="section-archive-link" href={path("/publications")}>
             {t.home.publicationsMore} <ArrowUpRight size={20} aria-hidden="true" />
@@ -280,50 +262,17 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
   );
 }
 
-function LatestNews({
-  news,
+/**
+ * An editorial index rather than cards: a big year, the venue, the title linking to its
+ * entry on the publications page and the DOI as a separate external arrow.
+ */
+function SelectedPublications({
+  publications,
   locale,
   t,
 }: {
-  news: HomeData["news"];
-  locale: SiteLocale;
-  t: Messages;
-}) {
-  if (news.state === "unavailable" || news.items.length === 0)
-    return (
-      <div className="empty-news">
-        <span className="empty-news__symbol" aria-hidden="true">
-          ○
-        </span>
-        <div>
-          <h3>{news.state === "unavailable" ? t.home.newsUnavailable : t.home.newsEmpty}</h3>
-        </div>
-      </div>
-    );
-  return (
-    <ol className="home-news-list">
-      {news.items.slice(0, 3).map((item) => (
-        <li key={item.slug}>
-          <a
-            href={localePath(locale, `/news/${encodeURIComponent(item.slug)}`)}
-            // A missing translation is listed in its own language.
-            lang={item.locale === locale ? undefined : item.locale === "en" ? "en" : "zh-Hant"}
-          >
-            <span>{item.publishedAt ? item.publishedAt.slice(0, 10) : t.nav.news}</span>
-            <h3>{item.title}</h3>
-            <ArrowUpRight size={20} aria-hidden="true" />
-          </a>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function SelectedPublications({
-  publications,
-  t,
-}: {
   publications: HomeData["publications"];
+  locale: SiteLocale;
   t: Messages;
 }) {
   if (publications.state === "unavailable")
@@ -341,23 +290,36 @@ function SelectedPublications({
       <li key={item.id}>
         <article className="publication">
           <span className="publication__year">{item.year}</span>
-          <div>
+          <div className="publication__body">
             <p className="publication__type">
               {typeLabel} / {item.venue}
             </p>
-            <h3>{item.title}</h3>
+            <h3>
+              <a
+                href={localePath(
+                  locale,
+                  `/publications#publication-${encodeURIComponent(item.id)}`,
+                )}
+              >
+                {item.title}
+              </a>
+            </h3>
             <p className="publication__authors">
               <AuthorLine authors={item.authors} t={t} />
             </p>
           </div>
           {href && (
             <a
+              className="publication__doi"
               href={href}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={format(t.home.openDoi, { title: item.title })}
             >
-              DOI <ArrowUpRight size={20} aria-hidden="true" />
+              <span>DOI</span>
+              <span className="publication__doi-icon" aria-hidden="true">
+                <ArrowUpRight size={18} />
+              </span>
             </a>
           )}
         </article>

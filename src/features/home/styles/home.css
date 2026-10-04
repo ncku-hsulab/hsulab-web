@@ -584,39 +584,57 @@ a {
 .reveal-heading > span {
   display: block;
 }
+/* Full screen like the sections around it: heading on top, the list in the middle and
+   the archive link at the bottom, so a short (or empty) list never leaves a gap. */
 .news {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
   background: radial-gradient(ellipse at 78% 65%, #4a5a3b55, transparent 50%), #171a15;
   color: #f2f3ea;
 }
-.news:after {
-  content: "NEWS";
-  position: absolute;
-  right: 4%;
-  bottom: 0;
-  opacity: 0.055;
-  font:
-    800 clamp(200px, 34vw, 550px)/0.7 "Barlow Condensed",
-    sans-serif;
-  pointer-events: none;
+.news .editorial-heading h2 {
+  margin-bottom: clamp(32px, 5vw, 58px);
+}
+/* The list sits under the heading; an empty state fills and centres in the spare height.
+   Either way the archive link ends up at the bottom. */
+.news > .home-news-list {
+  margin-bottom: auto;
+}
+.news > .empty-news {
+  flex: 1 0 auto;
+}
+.news .section-archive-link {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  margin-top: 48px;
 }
 .empty-news {
   position: relative;
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 28px;
-  margin: 4vw 0 0 40%;
-  color: #d0d9c7;
+  justify-content: center;
+  gap: clamp(14px, 1.6vw, 22px);
+  padding: 24px 0;
 }
-.empty-news__symbol {
-  font-size: 53px;
-  color: #d1fa55;
+.empty-news__dot {
+  flex: none;
+  width: clamp(12px, 1.2vw, 16px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #d1fa55;
+  box-shadow: 0 0 0 6px #d1fa551f;
 }
 .empty-news h3 {
   margin: 0;
+  color: #e4e9dc;
   font:
-    700 25px "Noto Sans TC",
+    700 clamp(26px, 3.4vw, 48px) / 1.2 "Noto Sans TC",
+    "DM Sans",
     sans-serif;
+  letter-spacing: -0.02em;
 }
 .home-news-list {
   position: relative;
@@ -624,9 +642,6 @@ a {
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.home-news-list li + li {
-  border-top: 1px solid #f2f3ea44;
 }
 .home-news-list a {
   display: grid;
@@ -659,64 +674,113 @@ a {
 .publications {
   background: #ecebe5;
 }
+/* Selected publications: a journal-style index, hairlines instead of cards. The GSAP
+   reveal owns each row's transform and opacity; hover only uses the ::before tint. */
 .publication-list {
   list-style: none;
-  display: grid;
-  gap: 13px;
   margin: 0;
   padding: 0;
+  border-top: 1px solid #171915;
+}
+.publication-list > li {
+  border-bottom: 1px solid #c9ccc1;
 }
 .publication {
+  position: relative;
+  isolation: isolate;
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr) auto;
-  gap: 30px;
+  grid-template-columns: clamp(96px, 11vw, 150px) minmax(0, 1fr) auto;
+  gap: 0 clamp(24px, 3vw, 48px);
   align-items: start;
-  padding: 35px 38px;
-  background: #f5f5ef;
-  border-radius: 20px;
+  padding: clamp(26px, 3vw, 38px) 20px;
+}
+.publication::before {
+  content: "";
+  position: absolute;
+  inset: 8px 0;
+  z-index: -1;
+  border-radius: 16px;
+  background: #e3e6d8;
+  opacity: 0;
+  transform: scaleX(0.96);
+  transform-origin: left center;
   transition:
-    background 0.2s,
-    transform 0.2s;
+    opacity 0.3s ease,
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.publication:hover {
-  background: #e3eadb;
-  transform: translateY(-2px);
+.publication:is(:hover, :focus-within)::before {
+  opacity: 1;
+  transform: none;
 }
-.publication__year {
-  color: #6b7565;
-  padding-top: 5px;
+.publication .publication__year {
+  padding-top: 0;
+  color: #171915;
+  font:
+    800 clamp(36px, 3.6vw, 52px)/0.9 "Barlow Condensed",
+    sans-serif;
+  letter-spacing: -0.01em;
 }
 .publication__type {
-  margin: 0 0 14px;
+  margin: 4px 0 12px;
   color: #647956;
 }
 .publication :is(h2, h3) {
-  max-width: 850px;
-  margin: 0 0 16px;
+  max-width: 880px;
+  margin: 0 0 14px;
   font:
-    700 clamp(18px, 1.55vw, 24px)/1.42 "DM Sans",
+    700 clamp(19px, 1.8vw, 27px)/1.36 "DM Sans",
     sans-serif;
   letter-spacing: -0.025em;
+  text-wrap: pretty;
+}
+.publication h3 a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  transition: text-decoration-color 0.2s ease;
+}
+.publication h3 a:is(:hover, :focus-visible) {
+  text-decoration-color: #b5d64a;
 }
 .publication__authors {
   margin: 0;
-  color: #6b7565;
-  font-size: 13px;
+  color: #5f6b59;
+  font-size: 14px;
 }
-.publication > a {
+.publication__doi {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 13px;
-  background: #d1fa55;
-  border-radius: 20px;
+  gap: 12px;
+  margin-top: 2px;
+  color: #171915;
   font:
-    600 11px "IBM Plex Mono",
+    600 12px "IBM Plex Mono",
     monospace;
-  white-space: nowrap;
+  letter-spacing: 0.06em;
+  text-decoration: none;
 }
-.publication > a:hover {
-  background: #b7e239;
+.publication__doi-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #171915;
+  border-radius: 50%;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease;
+}
+.publication__doi-icon svg {
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.publication__doi:is(:hover, :focus-visible) .publication__doi-icon {
+  border-color: #b5d64a;
+  background: #d1fa55;
+}
+.publication__doi:is(:hover, :focus-visible) .publication__doi-icon svg {
+  transform: translate(2px, -2px);
 }
 @media (max-width: 900px) {
   .hero-panel__copy {
@@ -822,10 +886,7 @@ a {
     font-size: min(100px, 14cqi);
   }
   .empty-news {
-    margin-left: 0;
-  }
-  .empty-news h3 {
-    font-size: 20px;
+    justify-content: flex-start;
   }
   .home-news-list a {
     grid-template-columns: 1fr 24px;
@@ -835,20 +896,25 @@ a {
     grid-column: 1 / -1;
   }
   .publication {
-    grid-template-columns: 1fr auto;
-    gap: 12px;
-    padding: 25px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 10px 16px;
+    padding: 24px 4px;
   }
-  .publication__year {
-    grid-column: 1/-1;
+  .publication .publication__year {
+    grid-column: 1 / -1;
+    font-size: 30px;
   }
-  .publication > div {
+  .publication__body {
     grid-column: 1;
     grid-row: 2;
   }
-  .publication > a {
+  .publication__doi {
     grid-column: 2;
     grid-row: 2;
+  }
+  /* Only the arrow on phones; the accessible name stays on the link. */
+  .publication__doi > span:first-child {
+    display: none;
   }
   .publication :is(h2, h3) {
     font-size: 18px;

@@ -1,4 +1,4 @@
-/* Research directions: editorial panels with line figures from the homepage vocabulary. */
+/* Research directions: a pinned figure stage beside the fields, figures drawn in Motion. */
 .research-lede {
   max-width: 46ch;
   margin: -12px 0 28px;
@@ -6,78 +6,129 @@
   font-size: clamp(17px, 1.6vw, 21px);
   line-height: 1.7;
 }
+/* The index stays under the header while reading; a pill slides to the current field. */
 .research-index {
+  position: sticky;
+  top: 64px;
+  z-index: 20;
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: clamp(32px, 5vw, 56px);
+  gap: 4px;
+  margin: 0 0 clamp(24px, 4vw, 48px);
+  padding: 10px 0;
+  border-bottom: 1px solid #c9ccc1;
+  background: #ecebe5eb;
+  backdrop-filter: blur(10px);
 }
 .research-index a {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 10px;
   min-height: 40px;
   padding: 0 16px 0 12px;
-  border: 1px solid #c9ccc1;
   border-radius: 999px;
-  color: #171915;
+  color: #3f4a3b;
   font:
     500 14px/1 "DM Sans",
     "Noto Sans TC",
     sans-serif;
   text-decoration: none;
-  transition: border-color 0.2s ease;
+  isolation: isolate;
+  transition: color 0.2s ease;
 }
 .research-index a:hover {
-  border-color: #171915;
+  color: #171915;
 }
-.research-index span {
+.research-index a[aria-current] {
+  color: #f4f5ec;
+}
+.research-index__current {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: #171915;
+}
+.research-index__number {
   color: #7a8672;
   font:
     600 11px "IBM Plex Mono",
     monospace;
 }
+.research-index a[aria-current] .research-index__number {
+  color: #d1fa55;
+}
 
-.research-fields {
+/* Wide screens: a pinned figure stage beside the fields being read. */
+.research-story {
   display: grid;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(32px, 5vw, 88px);
+  align-items: start;
+}
+.research-stage {
+  position: sticky;
+  top: calc(64px + 61px + 24px);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 11;
+  max-height: calc(100dvh - 64px - 61px - 48px);
+  border-radius: 24px;
+  background: #0b0d0b;
+  overflow: hidden;
+}
+.research-stage > svg {
+  grid-area: 1 / 1;
+  width: 84%;
+}
+.research-stage__caption {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  color: #8b9883;
+  font:
+    500 11px "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.09em;
+}
+.research-fields {
   margin: 0;
   padding: 0;
   list-style: none;
+  border-top: 1px solid #171915;
 }
 .research-field {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  align-items: center;
-  gap: clamp(24px, 4vw, 64px);
-  padding: clamp(24px, 4vw, 48px);
-  border-radius: 28px;
-  background: #f4f3ee;
-  scroll-margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: min(72vh, 640px);
+  padding: 48px 0;
+  border-bottom: 1px solid #c9ccc1;
+  scroll-margin-top: calc(64px + 61px);
 }
-.research-field:nth-child(even) .research-field__figure {
-  order: 2;
+.research-field:focus {
+  outline: none;
 }
 .research-field__figure {
-  display: grid;
-  place-items: center;
-  aspect-ratio: 16 / 10;
-  border-radius: 20px;
-  background: #0b0d0b;
+  display: none;
 }
-.research-field__figure svg {
-  width: 88%;
+.research-figure {
   height: auto;
   overflow: visible;
+}
+.research-figure :is(rect, circle) {
+  transform-box: fill-box;
+  transform-origin: center;
 }
 .figure-line {
   fill: none;
   stroke: #dcebd4;
   stroke-width: 1.4;
-  opacity: 0.7;
+  stroke-opacity: 0.7;
 }
 .figure-line--soft {
-  opacity: 0.3;
+  stroke-opacity: 0.3;
 }
 .figure-accent {
   fill: none;
@@ -88,10 +139,10 @@
   fill: none;
   stroke: #d1fa55;
   stroke-width: 1.4;
-  opacity: 0.55;
+  stroke-opacity: 0.55;
 }
 .figure-box--live {
-  opacity: 1;
+  stroke-opacity: 1;
   stroke-width: 2;
 }
 .figure-dot {
@@ -99,13 +150,18 @@
 }
 .figure-fill {
   fill: #d1fa55;
-  opacity: 0.08;
+  fill-opacity: 0.08;
 }
 .research-field__number {
   color: #b2b9a9;
   font:
     800 clamp(48px, 6vw, 80px)/0.85 "Barlow Condensed",
     sans-serif;
+  transition: color 0.4s ease;
+}
+/* The field on the stage: its number takes the accent so the pairing is visible. */
+.research-field[data-current] .research-field__number {
+  color: #557a3c;
 }
 .research-field h2 {
   margin: 14px 0 14px;
@@ -116,7 +172,7 @@
   letter-spacing: -0.02em;
 }
 .research-field__text p {
-  max-width: 48ch;
+  max-width: 44ch;
   margin: 0;
   color: #3f4a3b;
   font-size: clamp(16px, 1.4vw, 18px);
@@ -135,7 +191,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 16px;
+  margin-top: clamp(32px, 5vw, 64px);
   padding: clamp(22px, 3vw, 32px) clamp(24px, 4vw, 48px);
   border-radius: 28px;
   background: #171915;
@@ -161,23 +217,36 @@
   transform: translateX(4px);
 }
 
-@media (max-width: 800px) {
+/* Narrow screens: no pinned stage; each field shows its own figure above the text. */
+@media (max-width: 900px) {
+  .research-story {
+    display: block;
+  }
+  .research-stage {
+    display: none;
+  }
   .research-field {
-    grid-template-columns: 1fr;
-    gap: 20px;
-    padding: 16px 16px 24px;
-    border-radius: 22px;
+    min-height: 0;
+    padding: 28px 0 32px;
   }
-  .research-field:nth-child(even) .research-field__figure {
-    order: 0;
+  .research-field__figure {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    margin-bottom: 22px;
+    border-radius: 20px;
+    background: #0b0d0b;
   }
-  .research-field__text {
-    padding: 0 6px;
+  .research-field__figure svg {
+    width: 86%;
   }
   .research-field__number {
     font-size: 40px;
   }
+}
+@media (max-width: 760px) {
   .research-index {
+    top: 60px;
     flex-wrap: nowrap;
     overflow-x: auto;
     margin-inline: -6vw;
@@ -190,13 +259,17 @@
   .research-index a {
     flex: none;
   }
+  .research-field {
+    scroll-margin-top: calc(60px + 61px);
+  }
   .research-cta__arrow {
     width: 44px;
     height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .research-cta__arrow {
+  .research-cta__arrow,
+  .research-field__number {
     transition: none;
   }
 }
