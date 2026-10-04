@@ -124,16 +124,16 @@ test/              單元（*.test.mjs）、整合（*.integration.mjs）、SSR 
 - **權限**：只接受中央明確授予的 `website:member/editor/admin`，轉為本站角色；全域 `admin` 不授權。既有身份查核最多快取 60 秒，Member 綁定每次重查。編輯者的完整內容類別授權與正式瀏覽器驗收仍待完成。
 - **通知信箱快照**：受保護操作重新取得 UserInfo 時，按已驗證的 issuer／subject 保存私有 `notificationEmail` 與 `notificationEmailObservedAt`；只接受布林 `email_verified: true` 和合法地址，不用公開聯絡欄位替代。解除／改綁帳號會在同一交易清空快照；延遲舊回應不能覆蓋較新觀察值，同步不改公開 profile 版本／更新時間，也不向成員頁輸出私有地址。這是 UserInfo 觀察時間，**不是信箱驗證時間或中央事件版本**；無使用者請求時不會自動同步，離線信箱／停權事件、失敗補同步與寄信時效規則仍待完成。
 - 站內通知已提供收件人隔離、未讀數、逐筆 POST 標為已讀與每頁 20 筆的游標翻頁；「前往處理」展開最新預約狀態，舊通知也能查看結果。GET／已讀不接受或取消預約，已讀時間與 email 寄送狀態獨立；沒有寄信 worker，**不會寄 email**。外部行事曆同步、週期行程與改期尚未完成。
-- **預約期限工作**：`bun run booking:expire` 在 `.env.local` 的網站 DB 處理一批到期預約；正式建置的 `dist/workers/booking-expiry.mjs` 由 NAS Compose 的獨立 `booking-expiry` 服務每分鐘處理最多 50 筆。使用 DB 時鐘與列鎖，將 EXPIRED 狀態及雙方通知同交易提交；GET 不執行到期變更。正式 worker bundle 的併發、回滾、重播、停止及健康檢查已通過隔離 DB 驗證；沒有近期成功心跳、心跳在未來或 DB 故障時不能持續宣稱健康。Linux/amd64 正式 Dockerfile 映像已在獨立 PostgreSQL／internal network 驗證 migrations、逾期及雙方通知、健康、正常停止與重啟不重複；沒有開放 host port，測試資源清理無錯誤。NAS 部署與 email 寄送仍待完成。
+- **預約期限工作**：`bun run booking:expire` 在 `.env.local` 的網站 DB 處理一批到期預約；正式建置的 `dist/workers/booking-expiry.mjs` 由 K8s 的獨立 `booking-expiry` 服務每分鐘處理最多 50 筆。使用 DB 時鐘與列鎖，將 EXPIRED 狀態及雙方通知同交易提交；GET 不執行到期變更。正式 worker bundle 的併發、回滾、重播、停止及健康檢查已通過隔離 DB 驗證；沒有近期成功心跳、心跳在未來或 DB 故障時不能持續宣稱健康。Linux/amd64 正式 Dockerfile 映像已在獨立 PostgreSQL／internal network 驗證 migrations、逾期及雙方通知、健康、正常停止與重啟不重複；沒有開放 host port，測試資源清理無錯誤。NAS 部署與 email 寄送仍待完成。
 - 媒體庫、內容版本還原、多人協作與分享圖片仍待完成。出版品頁已在首個 SSR HTML 輸出期刊／會議論文的 `ScholarlyArticle` JSON-LD：沿用公開語言、作者排序與已驗證 DOI，只為列出的成員建立個人頁連結，年份保留來源精度；草稿、非論文成果及 DB 故障不輸出論文 metadata。單元與 SSR 檢查涵蓋中英文、腳本逸出、未驗證 DOI 與草稿排除，不代表搜尋排名／特殊版位或整體 SEO 已驗收。
 - 搜尋為資料庫字串比對，尚未加大型資料索引與入口限流；Crossref 限流為單一程序。
 - **依賴稽核**：保留 Prisma 7.10.0，以 Bun overrides 固定其工具鏈的 `deepmerge-ts` 8.0.2／`mysql2` 3.23.1；2026-10-02 `bun audit` 零警示。`bun run check` 與 release／CI 現在包含原生 audit，遇到漏洞或查詢失敗會中止。Prisma 使用 plain-object 配置，未使用 v8 改變的 Map 合併行為；工具鏈與 migrate／還原另驗證。此結果不代表完成整體威脅分析、容器／OS 掃描或獨立安全審查，詳見共用發佈清單。
-- NAS 資料服務、Traefik、Tunnel 與 runner 已安裝；正式應用、帳號、DNS 切換及部署驗收仍待完成。
+- 2026-10-04 正式網站與 Portal 已搬至 PVE K3s；DB／S3 主資料在專用磁碟，NAS 保存加密副本。真人帳號驗證、郵件投遞與產品安全缺口仍依 RELEASE-READINESS.md 完成。
 
 ## 第三方改作
 
 Floating Menu、Curtain Page Transition、Pixel Swipe Text、Floating Dock、Animated Link 等改作自 [Great UI](https://www.great-ui.com/)；Accordion 與 TextReveal 參考其互動方式。來源與授權記錄在各元件檔頭。
 
-## NAS 發佈
+## 正式 K8s 發佈
 
-私有 repo：`ncku-hsulab/hsulab-web`。乾淨且已推送的 checkout 用 `./release.sh v0.1.1` 發佈新版本；可先加 `--dry-run`。指令要求同一 commit 的最新 main push CI 已通過，不重跑本機安裝／全套檢查／建置。Actions 驗證 release、快取 Bun 下載與 Docker layers、推送 GHCR，再由 GitHub hosted runner 經受限 SSH 呼叫 NAS 備份、migrate 與更新。正式服務用 Bun；現有 Node module hooks 測試仍使用 Node 24。NAS 部署細節見 `../portal/DEPLOYMENT.md` 或 [hsulab-protal 部署文件](https://github.com/ncku-hsulab/hsulab-protal/blob/main/DEPLOYMENT.md)。NAS 管理權限、Tunnel 與正式秘密已配置；`NAS_DEPLOY_ENABLED=false`，完整發佈門檻仍須完成。
+私有 repo：`ncku-hsulab/hsulab-web`。乾淨且已推送的 checkout 用 `./release.sh v0.1.1` 發佈新版本；可先加 `--dry-run`。指令要求同一 commit 的最新 main push CI 已通過，不重跑本機安裝／全套檢查／建置。Actions 驗證 release、快取 Bun 下載與 Docker layers、推送 GHCR，再由 GitHub hosted runner 經受限 NAS SSH bridge 呼叫 K8s 停寫、備份回 NAS、migrate 與更新。正式服務用 Bun；現有 Node module hooks 測試仍使用 Node 24。NAS 部署細節見 `../portal/DEPLOYMENT.md` 或 [hsulab-protal 部署文件](https://github.com/ncku-hsulab/hsulab-protal/blob/main/DEPLOYMENT.md)。NAS 管理權限、Tunnel 與正式秘密已配置；現行發佈用 `PRODUCTION_DEPLOY_ENABLED`；完整產品驗收仍見發佈清單。

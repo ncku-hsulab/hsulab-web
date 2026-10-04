@@ -64,7 +64,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=hsulab-web
   deploy:
     needs: image
-    if: vars.NAS_DEPLOY_ENABLED == 'true' && !github.event.release.prerelease
+    if: vars.PRODUCTION_DEPLOY_ENABLED == 'true' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: nas
@@ -72,7 +72,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      - name: Back up, migrate and deploy over restricted SSH
+      - name: Back up to NAS, migrate and deploy K8s over restricted SSH
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ github.event.release.tag_name }}
