@@ -1,4 +1,5 @@
 import { Fragment, type CSSProperties } from "react";
+import { ArrowDown, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { localePath, type SiteLocale } from "@/lib/i18n/locales";
 import { format, messages, type Messages } from "@/lib/i18n/messages";
 import type { getNews } from "@/features/content/server/public-posts.functions";
@@ -106,7 +107,9 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
               <p className="hero-panel__lede">{t.home.lede}</p>
               <a className="round-link" href="#about" aria-label={t.home.exploreLabel}>
                 <span>EXPLORE RESEARCH</span>
-                <b aria-hidden="true">↘</b>
+                <b aria-hidden="true">
+                  <ArrowDownRight size={24} />
+                </b>
               </a>
             </div>
             <div className="hero-panel__visual">
@@ -137,7 +140,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
                 ))}
               </div>
               <span className="scroll-cue">
-                {t.home.scroll} <span aria-hidden="true">↓</span>
+                {t.home.scroll} <ArrowDown size={17} aria-hidden="true" />
               </span>
             </div>
           </div>
@@ -163,7 +166,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
             </div>
           </div>
           <a className="section-next" href="#research">
-            {t.home.overviewNext} <span aria-hidden="true">↘</span>
+            {t.home.overviewNext} <ArrowDownRight size={20} aria-hidden="true" />
           </a>
         </section>
 
@@ -217,7 +220,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
             </div>
           </div>
           <a className="section-next" href={path("/research")}>
-            {t.home.fieldsMore} <span aria-hidden="true">↗</span>
+            {t.home.fieldsMore} <ArrowUpRight size={20} aria-hidden="true" />
           </a>
         </section>
 
@@ -238,7 +241,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
           </div>
           <LatestNews news={data.news} locale={locale} t={t} />
           <a className="section-archive-link" href={path("/news")}>
-            {t.home.newsMore} <span aria-hidden="true">↗</span>
+            {t.home.newsMore} <ArrowUpRight size={20} aria-hidden="true" />
           </a>
         </section>
 
@@ -261,7 +264,7 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
             <SelectedPublications publications={data.publications} t={t} />
           </ol>
           <a className="section-archive-link" href={path("/publications")}>
-            {t.home.publicationsMore} <span aria-hidden="true">↗</span>
+            {t.home.publicationsMore} <ArrowUpRight size={20} aria-hidden="true" />
           </a>
         </section>
 
@@ -315,7 +318,7 @@ function LatestNews({
           >
             <span>{item.publishedAt ? item.publishedAt.slice(0, 10) : t.nav.news}</span>
             <h3>{item.title}</h3>
-            <span aria-hidden="true">↗</span>
+            <ArrowUpRight size={20} aria-hidden="true" />
           </a>
         </li>
       ))}
@@ -361,7 +364,7 @@ function SelectedPublications({
               rel="noopener noreferrer"
               aria-label={format(t.home.openDoi, { title: item.title })}
             >
-              DOI <span aria-hidden="true">↗</span>
+              DOI <ArrowUpRight size={20} aria-hidden="true" />
             </a>
           )}
         </article>

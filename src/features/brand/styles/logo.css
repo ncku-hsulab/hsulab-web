@@ -5,6 +5,16 @@
  * H015-01: dark tops, sage front faces, transparent sides and a lime accent.
  * A context retheme uses the same face assignment with contrast-aware colours.
  */
+/* The approved Barlow Condensed wordmark ships with the logo instead of waiting for
+   Google Fonts. Copyright 2017 The Barlow Project Authors (github.com/jpt/barlow).
+   SIL Open Font License 1.1: /licenses/barlow-condensed-OFL.txt. */
+@font-face {
+  font-family: "Barlow Condensed";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("../assets/barlow-condensed-latin-800.woff2") format("woff2");
+}
 .logo {
   --logo-top: #171915;
   --logo-lit: #929e8d;

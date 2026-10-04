@@ -152,7 +152,6 @@ a {
   place-items: center;
   background: #0b0d0b;
   color: #f4f5ec;
-  animation: loader-fallback 0s 8s forwards;
 }
 .loader__lockup {
   position: relative;
@@ -160,13 +159,13 @@ a {
   transform-origin: 0 0;
 }
 .loader .logo__mark {
-  opacity: 0;
+  opacity: 1;
 }
 /* The letters rise into view from below their own baseline. */
 .loader .logo__word {
   overflow: hidden;
 }
-.intro .loader .logo__word span {
+.loading .loader .logo__word span {
   visibility: hidden;
 }
 /* The canvas is square and centred on the mark: --canvas is its side and --aspect the
@@ -379,9 +378,9 @@ a {
 .scroll-cue {
   color: #bec7b8;
 }
-.scroll-cue span {
+.scroll-cue svg {
   margin-left: 8px;
-  font-size: 17px;
+  vertical-align: middle;
 }
 
 .full-section {
@@ -444,9 +443,10 @@ a {
     700 16px "Noto Sans TC",
     sans-serif;
 }
-.section-next span {
+.section-next svg {
   margin-left: 25px;
   color: #65894f;
+  vertical-align: middle;
 }
 .home-research {
   background: #c7d1bd;
@@ -682,6 +682,9 @@ a {
   font-size: 13px;
 }
 .publication > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 6px 13px;
   background: #d1fa55;
   border-radius: 20px;
@@ -719,13 +722,6 @@ a {
 .site-footer .footer-bar__main {
   justify-content: flex-end;
 }
-@keyframes loader-fallback {
-  to {
-    visibility: hidden;
-    pointer-events: none;
-  }
-}
-
 @media (max-width: 900px) {
   .hero-panel__copy {
     top: auto;
@@ -749,10 +745,16 @@ a {
 @media (max-width: 640px) {
   /* Phones: 44px tall at the same top as the language switch and menu. */
   .brand {
-    top: 12px;
-    left: 18px;
+    top: max(12px, env(safe-area-inset-top, 0px));
+    left: max(12px, env(safe-area-inset-left, 0px));
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 8px;
+  }
+  .site-header .logo {
+    --logo-size: clamp(18px, 6vw, 24px);
+  }
+  .site-header:is(.is-paper, .is-sage, .is-dark, .is-lime) .brand {
+    box-shadow: none;
   }
   .hero-panel {
     min-height: 600px;

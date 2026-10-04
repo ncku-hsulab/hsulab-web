@@ -4,16 +4,14 @@ import { languageAlternates } from "@/lib/i18n/seo";
 import homeCss from "@/features/home/styles/home.css?url";
 import publicCss from "@/features/site/styles/public.css?url";
 import logoCss from "@/features/brand/styles/logo.css?url";
+import logoFont from "@/features/brand/assets/barlow-condensed-latin-800.woff2?url";
 import { getPublicOrigin } from "@/features/site/server/public-origin.functions";
 import { jsonLd } from "@/features/site/lib/structured-data";
 import { PageViewTracker } from "@/features/site/components/page-view-tracker";
 import { SiteNavigation } from "@/app/components/site-navigation";
 import { markDataUri } from "@/features/brand/lib/mark";
+import { HOME_INTRO_SCRIPT } from "@/features/home/lib/intro-lifecycle";
 
-// Runs before the first paint of a full page load (never on in-site navigation): the
-// homepage intro plays only then, so its dark overlay can show from the first frame without
-// ever flashing when you navigate back to the homepage.
-const introScript = `(function(){if(/^\\/(zh|en)\\/?$/.test(location.pathname)&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro")})()`;
 const favicon = markDataUri("light");
 
 export const Route = createRootRoute({
@@ -64,10 +62,17 @@ export const Route = createRootRoute({
         { rel: "preconnect", href: "https://fonts.googleapis.com" },
         // Every page shows the logo, the workspace included.
         { rel: "stylesheet", href: logoCss },
+        {
+          rel: "preload",
+          as: "font",
+          type: "font/woff2",
+          href: logoFont,
+          crossOrigin: "anonymous",
+        },
         { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
         {
           rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap",
+          href: "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;900&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap",
         },
         ...(inWorkspace
           ? []
@@ -104,7 +109,7 @@ function Root() {
     <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"} suppressHydrationWarning>
       <head>
         {/* oxlint-disable-next-line react/no-danger -- a constant, no user input */}
-        <script dangerouslySetInnerHTML={{ __html: introScript }} />
+        <script dangerouslySetInnerHTML={{ __html: HOME_INTRO_SCRIPT }} />
         <HeadContent />
       </head>
       <body>

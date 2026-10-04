@@ -6,6 +6,7 @@ import "@/features/home/styles/home.css";
 import { createResearchScene } from "./hero-scene";
 import { createMarkIntro } from "@/features/brand/lib/mark-intro";
 import { addMarkIntroMotion } from "@/features/brand/lib/intro-timeline";
+import { HOME_INTRO_END } from "./intro-lifecycle";
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, SplitText);
 
@@ -91,25 +92,25 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       if (playIntro) gsap.set(heroCopy, { y: 22, opacity: 0 });
       let loaderTimeline: gsap.core.Timeline | undefined;
       let stopMarkIntro: (() => void) | undefined;
+      let startHero: (() => void) | undefined;
       let selectShape: (index: number) => void = () => {};
       let loaderFinished = false;
-      const loaderDeadline = window.setTimeout(finishLoader, 8000);
       cleanups.push(() => {
-        clearTimeout(loaderDeadline);
         loaderTimeline?.kill();
         stopMarkIntro?.();
       });
+      document.addEventListener(HOME_INTRO_END, finishLoader, { signal });
 
       function finishLoader() {
         if (loaderFinished || signal.aborted) return;
         loaderFinished = true;
-        clearTimeout(loaderDeadline);
         loaderTimeline?.kill();
+        document.documentElement.classList.remove("loading", "intro");
+        loader.hidden = true;
         stopMarkIntro?.();
         stopMarkIntro = undefined;
-        loader.hidden = true;
-        document.documentElement.classList.remove("loading", "intro");
         gsap.set(heroCopy, { clearProps: "transform,opacity,visibility" });
+        startHero?.();
       }
 
       if (!playIntro) {
@@ -117,10 +118,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       } else {
         introPlayedInDocument = true;
         document.documentElement.classList.add("loading");
-        must<HTMLButtonElement>(".loader__skip").addEventListener("click", finishLoader, {
-          signal,
-        });
-        void playLogoIntro();
+        void playLogoIntro().catch(finishLoader);
       }
 
       /**
@@ -155,17 +153,25 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         // Before the renderer is created, so the canvas is sized (and sharp) at the large scale.
         gsap.set(lockup, centred(large));
         gsap.set(letters, { yPercent: 110, visibility: "visible" });
+        // The inline SVG is already painted while the optional WebGL code downloads.
+        gsap.set(mark, { opacity: 1 });
+        gsap.set(canvas, { opacity: 0 });
 
         let intro: ReturnType<typeof createMarkIntro> | undefined;
+        let threeDeadline = 0;
         try {
           const THREE = await Promise.race([
             import("three"),
-            new Promise<never>((_, reject) => setTimeout(reject, 1200)),
+            new Promise<never>((_, reject) => {
+              threeDeadline = window.setTimeout(reject, 600);
+            }),
           ]);
           if (loaderFinished) return;
           intro = createMarkIntro(THREE, canvas, "dark");
         } catch {
           intro = undefined;
+        } finally {
+          clearTimeout(threeDeadline);
         }
         if (loaderFinished || signal.aborted) {
           intro?.dispose();
@@ -198,22 +204,25 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         };
 
         const timeline = gsap.timeline({ onComplete: finishLoader });
+        timeline.timeScale(1.25);
         loaderTimeline = timeline;
         let settled = 0.5;
         if (intro) {
           const { state, columns } = intro;
           addMarkIntroMotion(timeline, state, columns);
           timeline
+            .set(canvas, { opacity: 1 }, 0)
+            .to(mark, { opacity: 0, duration: 0.12 }, 0)
             .to(lockup, { ...centred(1), duration: 0.85, ease: "power3.inOut" }, 2.25)
             // Identical frames: the switch to the vector mark is invisible.
             .set(mark, { opacity: 1 }, 3.12)
-            .set(canvas, { opacity: 0 }, 3.12);
+            .to(canvas, { opacity: 0, duration: 0.15 }, 3.12);
           settled = 3.16;
         } else {
           gsap.set(lockup, centred(1));
           timeline.fromTo(
             mark,
-            { opacity: 0, scale: 0.92 },
+            { opacity: 1, scale: 0.92 },
             { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" },
             0,
           );
@@ -255,7 +264,13 @@ export function mountHomeExperience(root: HTMLElement): () => void {
               clearProps: "transform,opacity,visibility",
             },
             "<",
-          );
+          )
+          // Paint the header SVG underneath before removing the last overlay frame.
+          .to(loader, {
+            opacity: 0,
+            duration: 0.15,
+            onStart: () => document.documentElement.classList.remove("loading"),
+          });
       }
       reduceMotion.addEventListener(
         "change",
@@ -659,10 +674,14 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         signal.addEventListener("abort", disposeParticles, { once: true });
       }
 
-      startParticles().catch(() => {
-        if (signal.aborted) return;
-        must<HTMLElement>(".hero-panel__visual").classList.add("no-webgl");
-      });
+      // A phone should not compile and draw two WebGL scenes during the logo intro.
+      startHero = () => {
+        startParticles().catch(() => {
+          if (signal.aborted) return;
+          must<HTMLElement>(".hero-panel__visual").classList.add("no-webgl");
+        });
+      };
+      if (loaderFinished) startHero();
     });
   } catch (error) {
     dispose();

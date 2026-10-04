@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { PublicMenu } from "@/features/site/components/public-menu";
 import { useLocale } from "@/lib/i18n/use-i18n";
 import { HomeContent, type HomeData } from "@/features/home/components/home-content";
+import { endHomeIntro } from "@/features/home/lib/intro-lifecycle";
 
 /**
  * The homepage. Motion, the 3D figure and the accordion are loaded after hydration and
@@ -14,6 +15,10 @@ export function HomePage({ data }: { data: HomeData }) {
     document.documentElement.classList.add("js");
     let active = true;
     let cleanup: (() => void) | undefined;
+    const events = new AbortController();
+    home.current?.querySelector(".loader__skip")?.addEventListener("click", endHomeIntro, {
+      signal: events.signal,
+    });
     void import("@/features/home/lib/home-motion")
       .then(({ mountHomeExperience }) => {
         if (active && home.current) cleanup = mountHomeExperience(home.current);
@@ -22,11 +27,13 @@ export function HomePage({ data }: { data: HomeData }) {
         if (!active) return;
         const loader = home.current?.querySelector<HTMLElement>("#loader");
         if (loader) loader.hidden = true;
-        document.documentElement.classList.remove("loading", "intro");
+        endHomeIntro();
       });
     return () => {
       active = false;
+      events.abort();
       cleanup?.();
+      endHomeIntro();
     };
   }, [data, locale]);
 
