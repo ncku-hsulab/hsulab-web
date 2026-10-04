@@ -42,6 +42,7 @@
 }
 .public-menu__trigger {
   min-width: clamp(210px, 23vw, 300px);
+  overflow: hidden;
   white-space: nowrap;
   box-shadow: 0 4px 18px #101a1012;
   font: inherit;
@@ -71,6 +72,12 @@
   min-height: 50px;
   padding: 0 0 0 8px;
 }
+.public-menu__label,
+.public-menu__top > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
 .public-menu__toggle-text {
   display: inline-flex;
   align-items: center;
@@ -90,6 +97,7 @@
   color: inherit;
   font: inherit;
   white-space: nowrap;
+  overflow: hidden;
 }
 .public-menu__toggle i {
   font-style: normal;
@@ -141,7 +149,7 @@
   width: min(400px, calc(100vw - var(--removed-body-scroll-bar-size, 0px) - 32px));
   max-width: none;
   max-height: calc(var(--dialog-viewport-height, 100dvh) - 40px);
-  overflow: clip;
+  overflow: hidden;
   isolation: isolate;
   box-sizing: border-box;
   z-index: 160;

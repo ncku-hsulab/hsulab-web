@@ -8,7 +8,7 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
 import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
 import { getPublicPageLinks } from "@/features/site/server/page-navigation.functions";
 import { useI18n } from "@/lib/i18n/use-i18n";
@@ -31,6 +31,9 @@ const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 
 export function PublicMenu({ current }: { current?: (typeof publicSections)[number]["current"] }) {
   const { t, path } = useI18n();
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const reduced = useReducedMotion();
+  const reveal = expanded || reduced;
   // Shared elements belong to one page, never to a menu left behind by navigation.
   const instance = `${useId()}-${current ?? "page"}`;
   const surface = `${instance}-surface`;
@@ -74,7 +77,11 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
       transition: { type: "spring" as const, stiffness: 320, damping: 26 },
     },
   };
-  const close = () => setOpen(false);
+  const changeOpen = (next: boolean) => {
+    setExpanded(false);
+    setOpen(next);
+  };
+  const close = () => changeOpen(false);
   const capsule = (
     <>
       <span className="public-menu__label">{t.nav.explore}</span>
@@ -121,13 +128,13 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
               style={{ borderRadius: capsuleRadius }}
               aria-haspopup="dialog"
               aria-expanded={false}
-              onClick={() => setOpen(true)}
+              onClick={() => changeOpen(true)}
             >
               <span className="public-menu__capsule">{liveCapsule}</span>
             </motion.button>
           )}
         </span>
-        <Dialog.Root open={open} onOpenChange={setOpen}>
+        <Dialog.Root open={open} onOpenChange={changeOpen}>
           <AnimatePresence>
             {open && (
               <Dialog.Portal forceMount>
@@ -161,11 +168,20 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                       layoutCrossfade={false}
                       className="public-menu__surface"
                       style={{ borderRadius: 32 }}
+                      onLayoutAnimationComplete={() => setExpanded(true)}
                     />
                     <div className="public-menu__inner">
                       <div className="public-menu__top">
                         <Dialog.Title asChild>
-                          <motion.span layoutId={title}>
+                          <motion.span
+                            // Phones have no capsule title to morph from. Reveal it only
+                            // after the surface expands; keep the desktop shared transition.
+                            layoutId={phone ? undefined : title}
+                            initial={phone ? { opacity: 0 } : false}
+                            animate={{ opacity: !phone || reveal ? 1 : 0 }}
+                            exit={phone ? { opacity: 0 } : undefined}
+                            transition={{ duration: 0.14 }}
+                          >
                             <motion.span layout="position">{t.nav.explore}</motion.span>
                           </motion.span>
                         </Dialog.Title>
@@ -190,16 +206,16 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                         layoutScroll
                         className="public-menu__body"
                         initial={{ opacity: 0 }}
-                        animate={{ opacity: 1, transition: { delay: 0.06, duration: 0.2 } }}
+                        animate={{ opacity: reveal ? 1 : 0, transition: { duration: 0.16 } }}
                         exit={{ opacity: 0, transition: { duration: 0.06 } }}
                       >
                         <motion.nav
                           className="public-menu__links"
                           aria-label={t.site.siteNav}
                           initial="closed"
-                          animate="open"
+                          animate={reveal ? "open" : "closed"}
                           variants={{
-                            open: { transition: { staggerChildren: 0.025, delayChildren: 0.1 } },
+                            open: { transition: { staggerChildren: 0.025 } },
                           }}
                         >
                           {publicSections.map(({ href, current: page }, index) => (
