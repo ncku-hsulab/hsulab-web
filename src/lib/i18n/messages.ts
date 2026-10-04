@@ -21,7 +21,7 @@ const zh = {
   },
   brand: {
     title: "品牌素材",
-    description: "HsuLab 的標誌、標誌與字標組合，以及可下載的 SVG 檔案。",
+    description: "HsuLab 的標誌、字標組合、SVG 與 PNG 素材，以及淺色與深色背景動畫影片。",
     intro:
       "標誌由大寫 H 的七個方格構成。左柱兩層，右柱與橫槓一層；頂面深色、正面淺灰、側面透明，萊姆色標出橫槓。",
     mark: "標誌",
@@ -47,7 +47,13 @@ const zh = {
     constructionText: "3×3 方格上的高度：左柱兩層，其餘一層；萊姆色是橫槓。",
     onLight: "淺色背景",
     onDark: "深色背景",
-    download: "下載 SVG",
+    onLime: "萊姆綠背景",
+    background: "動畫背景",
+    download: "下載",
+    downloadVideo: "下載 MP4",
+    videoDetails:
+      "1920 × 1080 · 30 fps · 5.4 秒 · 無聲。PNG 保留透明背景；影片及動畫影格包含背景。",
+    frame: "動畫影格",
     hint: "在任何頁面長按左上角的標誌，也能來到這裡。",
   },
   nav: {
@@ -262,7 +268,8 @@ const en: Widen<Messages> = {
   },
   brand: {
     title: "Brand assets",
-    description: "The HsuLab mark, the mark with its wordmark, and SVG files to download.",
+    description:
+      "The HsuLab mark, lockups, SVG and PNG assets, and entrance videos for light and dark backgrounds.",
     intro:
       "Seven square cells form an H. The left column is two levels high; the right column and crossbar are one. Dark tops, sage fronts, transparent sides and a lime accent define the mark.",
     mark: "Mark",
@@ -293,7 +300,13 @@ const en: Widen<Messages> = {
       "Heights on the 3×3 grid: two levels on the left, one elsewhere; lime marks the crossbar.",
     onLight: "On light",
     onDark: "On dark",
-    download: "Download SVG",
+    onLime: "On lime",
+    background: "Animation background",
+    download: "Download",
+    downloadVideo: "Download MP4",
+    videoDetails:
+      "1920 × 1080 · 30 fps · 5.4 seconds · silent. PNG artwork has a transparent background; videos and animation frames include the background.",
+    frame: "Animation frame",
     hint: "Press and hold the logo in the top-left corner of any page to come back here.",
   },
   nav: {

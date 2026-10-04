@@ -2,25 +2,43 @@ import { useI18n } from "@/lib/i18n/use-i18n";
 import { PublicLayout } from "@/features/site/components/public-layout";
 import { Logo } from "@/features/brand/components/logo";
 import { BrandIntroPreview } from "@/features/brand/components/brand-intro-preview";
-import {
-  MARK_CELLS,
-  MARK_LIME_CELL,
-  lockupDataUri,
-  type MarkTone,
-} from "@/features/brand/lib/mark";
+import { MARK_CELLS, MARK_LIME_CELL, type MarkTone } from "@/features/brand/lib/mark";
 import "@/features/brand/styles/brand.css";
 
-function Swatch({ tone, label, download }: { tone: MarkTone; label: string; download: string }) {
+function Downloads({ name, label }: { name: string; label: string }) {
+  const { t } = useI18n();
+  return (
+    <span className="brand-downloads">
+      {(["svg", "png"] as const).map((format) => (
+        <a
+          key={format}
+          href={`/brand/${name}.${format}`}
+          download
+          aria-label={`${t.brand.download} ${label} ${format.toUpperCase()}`}
+        >
+          {format.toUpperCase()}
+        </a>
+      ))}
+    </span>
+  );
+}
+
+function Swatch({ tone, label, kind }: { tone: MarkTone; label: string; kind: "mark" | "lockup" }) {
+  const name = `hsulab-${kind}-on-${tone}`;
   return (
     <figure className={`brand-swatch brand-swatch--${tone}`}>
-      <div className="brand-swatch__stage">
-        <Logo tone={tone} wordmark />
+      <div className={`brand-swatch__stage brand-swatch__stage--${kind}`}>
+        <img
+          src={`/brand/${name}.svg`}
+          alt=""
+          width={kind === "mark" ? 104 : 420}
+          height={kind === "mark" ? 104 : 74}
+          loading="lazy"
+        />
       </div>
       <figcaption>
         <span>{label}</span>
-        <a href={lockupDataUri(tone)} download={`hsulab-logo-on-${tone}.svg`}>
-          {download} <span aria-hidden="true">↓</span>
-        </a>
+        <Downloads name={name} label={`${kind} · ${label}`} />
       </figcaption>
     </figure>
   );
@@ -29,6 +47,11 @@ function Swatch({ tone, label, download }: { tone: MarkTone; label: string; down
 export function BrandPage() {
   const { t } = useI18n();
   const b = t.brand;
+  const variants = [
+    { tone: "light", label: b.onLight },
+    { tone: "dark", label: b.onDark },
+    { tone: "lime", label: b.onLime },
+  ] as const;
   return (
     <PublicLayout>
       <p className="inner-meta">BRAND ASSETS / HSULAB</p>
@@ -43,13 +66,6 @@ export function BrandPage() {
           </div>
           <BrandIntroPreview />
         </div>
-        <div className="brand-hero__static">
-          <div className="brand-hero__heading">
-            <span className="brand-hero__label">{b.lockup}</span>
-            <p>{b.lockupText}</p>
-          </div>
-          <Logo wordmark />
-        </div>
       </section>
 
       <section className="brand-section" aria-labelledby="brand-variants">
@@ -58,8 +74,21 @@ export function BrandPage() {
           <p>{b.markText}</p>
         </header>
         <div className="brand-grid">
-          <Swatch tone="light" label={b.onLight} download={b.download} />
-          <Swatch tone="dark" label={b.onDark} download={b.download} />
+          {variants.map(({ tone, label }) => (
+            <Swatch key={tone} tone={tone} label={label} kind="mark" />
+          ))}
+        </div>
+      </section>
+
+      <section className="brand-section" aria-labelledby="brand-lockups">
+        <header>
+          <h2 id="brand-lockups">{b.lockup}</h2>
+          <p>{b.lockupText}</p>
+        </header>
+        <div className="brand-grid">
+          {variants.map(({ tone, label }) => (
+            <Swatch key={tone} tone={tone} label={label} kind="lockup" />
+          ))}
         </div>
       </section>
 
@@ -68,12 +97,25 @@ export function BrandPage() {
           <h2 id="brand-sizes">{b.small}</h2>
           <p>{b.smallText}</p>
         </header>
-        <div className="brand-sizes">
-          {[16, 24, 32, 48].map((size) => (
-            <figure key={size}>
-              <Logo size={size} />
-              <figcaption>{size}px</figcaption>
-            </figure>
+        <div className="brand-size-groups">
+          {variants.map(({ tone, label }) => (
+            <div className={`brand-swatch brand-swatch--${tone}`} key={tone}>
+              <h3>{label}</h3>
+              <div className="brand-sizes">
+                {[16, 24, 32, 48, 64, 128, 256].map((size) => (
+                  <figure key={size}>
+                    <Logo size={Math.min(size, 64)} tone={tone} />
+                    <figcaption>
+                      {size} × {size} px
+                    </figcaption>
+                    <Downloads
+                      name={`hsulab-icon-on-${tone}-${size}`}
+                      label={`${b.small} · ${label} · ${size} px`}
+                    />
+                  </figure>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </section>
@@ -100,7 +142,15 @@ export function BrandPage() {
                       width="92"
                       height="92"
                     />
-                    <text x={x * 92 + 46} y={z * 92 + 46}>
+                    <text
+                      className={
+                        x === MARK_LIME_CELL.x && z === MARK_LIME_CELL.z
+                          ? "brand-construction__number--lime"
+                          : undefined
+                      }
+                      x={x * 92 + 46}
+                      y={z * 92 + 46}
+                    >
                       {height}
                     </text>
                   </g>

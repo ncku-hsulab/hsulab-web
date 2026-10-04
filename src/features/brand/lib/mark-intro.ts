@@ -130,9 +130,19 @@ export function columnGeometry(THREE: Three, height: number, front: boolean) {
  * The mark in 3D on `canvas` (square, centred on the mark, CANVAS_SPAN of its height).
  * Throws if WebGL is unavailable.
  */
-export function createMarkIntro(THREE: Three, canvas: HTMLCanvasElement, tone: MarkTone) {
+export function createMarkIntro(
+  THREE: Three,
+  canvas: HTMLCanvasElement,
+  tone: MarkTone,
+  { preserveDrawingBuffer = false } = {},
+) {
   const colours = MARK_TONES[tone];
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: true,
+    preserveDrawingBuffer,
+  });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
@@ -170,8 +180,8 @@ export function createMarkIntro(THREE: Three, canvas: HTMLCanvasElement, tone: M
     rise: columns.map(() => ({ y: 0 })),
     tops: { reveal: 0 },
   };
-  const base = srgb(colours.top);
-  const revealed = srgb(colours.reveal);
+  let base = srgb(colours.top);
+  let revealed = srgb(colours.reveal);
   const target = new THREE.Vector3();
 
   function render() {
@@ -228,6 +238,14 @@ export function createMarkIntro(THREE: Three, canvas: HTMLCanvasElement, tone: M
     columns: columns.map(({ x, z }) => ({ x, z })),
     render,
     resize,
+    setTone(nextTone: MarkTone) {
+      const next = MARK_TONES[nextTone];
+      base = srgb(next.top);
+      revealed = srgb(next.reveal);
+      solid.uniforms.uLit!.value.set(...srgb(next.lit));
+      lime.uniforms.uTop!.value.set(...srgb(next.accent));
+      lime.uniforms.uLit!.value.set(...srgb(next.accent));
+    },
     dispose() {
       geometries.forEach((geometry) => geometry.dispose());
       solid.dispose();

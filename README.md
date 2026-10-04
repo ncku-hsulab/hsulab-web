@@ -90,6 +90,19 @@ Structured content and imported HTML use server-side sanitization. Published slu
 
 Bookings, notifications and expiry changes use transactional state transitions. GET and email link previews never accept or cancel appointments. The expiry worker runs independently in production; website notification email delivery remains a TODO.
 
+## Brand downloads
+
+The public brand page provides outlined SVG and transparent PNG artwork for light, dark and lime backgrounds, including the standalone mark, horizontal lockup and 16–256 px icons. It also provides light/dark entrance videos (H.264 MP4, 1920 × 1080, 30 fps, 5.4 seconds, silent) and SVG/PNG snapshots of all six animation stages. Videos and animation snapshots include their background.
+
+Generated files live in `public/brand/` and ship with the application. They do not require WebGL, video rendering or an external service when downloaded. Regenerate them after changing the approved artwork or entrance timeline:
+
+```sh
+# Requires FFmpeg on PATH; BRAND_FFMPEG can select an existing executable.
+mise exec -- bun run brand:export
+```
+
+The exporter uses the shared mark geometry, palette and GSAP entrance timeline, plus the existing Sharp dependency. FFmpeg is needed only by maintainers regenerating the assets; normal development, CI builds and production serve the committed exports directly. Small-icon previews are capped at 64 px; their download labels give the actual file dimensions.
+
 ## Release and operations
 
 Follow the shared [CI/CD guide](https://github.com/ncku-hsulab/hsulab-protal/blob/main/docs/CI-CD.md) and [Kubernetes runbook](https://github.com/ncku-hsulab/hsulab-protal/blob/main/deploy/k8s/README.md).

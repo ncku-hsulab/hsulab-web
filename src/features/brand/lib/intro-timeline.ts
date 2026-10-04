@@ -2,6 +2,7 @@ import gsap from "gsap";
 import { INTRO_VIEWS, type MarkIntroState } from "./mark-intro";
 
 type Column = { x: number; z: number };
+export const INTRO_MOMENTS = [0.35, 1.2, 1.65, 2.7, 3.35, 4.05] as const;
 
 /** The homepage loader and logo studies use the same camera, lift and top reveal tweens. */
 export function addMarkIntroMotion(

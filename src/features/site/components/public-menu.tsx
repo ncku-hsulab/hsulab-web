@@ -8,7 +8,7 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
 import { getPublicPageLinks } from "@/features/site/server/page-navigation.functions";
 import { useI18n } from "@/lib/i18n/use-i18n";
@@ -31,9 +31,6 @@ const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 
 export function PublicMenu({ current }: { current?: (typeof publicSections)[number]["current"] }) {
   const { t, path } = useI18n();
   const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
-  const reduced = useReducedMotion();
-  const reveal = expanded || reduced;
   // Shared elements belong to one page, never to a menu left behind by navigation.
   const instance = `${useId()}-${current ?? "page"}`;
   const surface = `${instance}-surface`;
@@ -77,11 +74,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
       transition: { type: "spring" as const, stiffness: 320, damping: 26 },
     },
   };
-  const changeOpen = (next: boolean) => {
-    setExpanded(false);
-    setOpen(next);
-  };
-  const close = () => changeOpen(false);
+  const close = () => setOpen(false);
   const capsule = (
     <>
       <span className="public-menu__label">{t.nav.explore}</span>
@@ -128,13 +121,13 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
               style={{ borderRadius: capsuleRadius }}
               aria-haspopup="dialog"
               aria-expanded={false}
-              onClick={() => changeOpen(true)}
+              onClick={() => setOpen(true)}
             >
               <span className="public-menu__capsule">{liveCapsule}</span>
             </motion.button>
           )}
         </span>
-        <Dialog.Root open={open} onOpenChange={changeOpen}>
+        <Dialog.Root open={open} onOpenChange={setOpen}>
           <AnimatePresence>
             {open && (
               <Dialog.Portal forceMount>
@@ -162,112 +155,122 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                     className="public-menu__dialog"
                     style={{ ...viewportStyle, borderRadius: 32 }}
                   >
+                    {/* Content belongs inside the projected surface, so overflow clips
+                        to its current animated bounds rather than the final dialog box.
+                        The inner layer only undoes the surface's scale; anchored to the
+                        top-right corner the capsule grows from, text stays in place while
+                        the surface reveals it instead of sliding with the left edge. */}
                     <motion.div
-                      aria-hidden="true"
                       layoutId={surface}
                       layoutCrossfade={false}
                       className="public-menu__surface"
                       style={{ borderRadius: 32 }}
-                      onLayoutAnimationComplete={() => setExpanded(true)}
-                    />
-                    <div className="public-menu__inner">
-                      <div className="public-menu__top">
-                        <Dialog.Title asChild>
-                          <motion.span
-                            // Phones have no capsule title to morph from. Reveal it only
-                            // after the surface expands; keep the desktop shared transition.
-                            layoutId={phone ? undefined : title}
-                            initial={phone ? { opacity: 0 } : false}
-                            animate={{ opacity: !phone || reveal ? 1 : 0 }}
-                            exit={phone ? { opacity: 0 } : undefined}
-                            transition={{ duration: 0.14 }}
-                          >
-                            <motion.span layout="position">{t.nav.explore}</motion.span>
-                          </motion.span>
-                        </Dialog.Title>
-                        <Dialog.Close asChild aria-label={t.nav.closeMenu}>
-                          <motion.button
-                            layoutId={toggle}
-                            type="button"
-                            style={{ borderRadius: 20 }}
-                          >
-                            <motion.span
-                              layout="position"
-                              className="public-menu__toggle-text"
-                              initial={{ opacity: 0 }}
-                              animate={{ opacity: 1, transition: { delay: 0.1, duration: 0.18 } }}
-                            >
-                              {t.nav.close} <span aria-hidden="true">×</span>
-                            </motion.span>
-                          </motion.button>
-                        </Dialog.Close>
-                      </div>
+                    >
                       <motion.div
-                        layoutScroll
-                        className="public-menu__body"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: reveal ? 1 : 0, transition: { duration: 0.16 } }}
-                        exit={{ opacity: 0, transition: { duration: 0.06 } }}
+                        layout="position"
+                        layoutAnchor={{ x: 1, y: 0 }}
+                        className="public-menu__inner"
                       >
-                        <motion.nav
-                          className="public-menu__links"
-                          aria-label={t.site.siteNav}
-                          initial="closed"
-                          animate={reveal ? "open" : "closed"}
-                          variants={{
-                            open: { transition: { staggerChildren: 0.025 } },
-                          }}
+                        <div className="public-menu__top">
+                          <Dialog.Title asChild>
+                            <motion.span
+                              // Phones have no capsule title; fade it in with the links.
+                              // Desktop retains the title's shared position transition.
+                              layoutId={phone ? undefined : title}
+                              initial={phone ? { opacity: 0 } : false}
+                              animate={{ opacity: 1 }}
+                              exit={phone ? { opacity: 0 } : undefined}
+                              transition={{ delay: phone ? 0.06 : 0, duration: 0.14 }}
+                            >
+                              <motion.span layout="position">{t.nav.explore}</motion.span>
+                            </motion.span>
+                          </Dialog.Title>
+                          <Dialog.Close asChild aria-label={t.nav.closeMenu}>
+                            <motion.button
+                              layoutId={toggle}
+                              type="button"
+                              style={{ borderRadius: 20 }}
+                            >
+                              <motion.span
+                                layout="position"
+                                className="public-menu__toggle-text"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1, transition: { delay: 0.1, duration: 0.18 } }}
+                              >
+                                {t.nav.close} <span aria-hidden="true">×</span>
+                              </motion.span>
+                            </motion.button>
+                          </Dialog.Close>
+                        </div>
+                        <motion.div
+                          layoutScroll
+                          className="public-menu__body"
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: 1, transition: { delay: 0.06, duration: 0.2 } }}
+                          exit={{ opacity: 0, transition: { duration: 0.06 } }}
                         >
-                          {publicSections.map(({ href, current: page }, index) => (
-                            <motion.a
-                              key={href}
-                              href={path(href)}
-                              aria-current={current === page ? "page" : undefined}
-                              variants={item}
-                              onClick={close}
-                            >
-                              <small aria-hidden="true">{String(index + 1).padStart(2, "0")}</small>
-                              <span>{t.nav[page]}</span>
-                              <b aria-hidden="true">↗</b>
-                            </motion.a>
-                          ))}
-                        </motion.nav>
-                        <div className="public-menu__secondary">
-                          {pages.map((page) => (
+                          <motion.nav
+                            className="public-menu__links"
+                            aria-label={t.site.siteNav}
+                            initial="closed"
+                            animate="open"
+                            variants={{
+                              open: { transition: { staggerChildren: 0.025, delayChildren: 0.1 } },
+                            }}
+                          >
+                            {publicSections.map(({ href, current: page }, index) => (
+                              <motion.a
+                                key={href}
+                                href={path(href)}
+                                aria-current={current === page ? "page" : undefined}
+                                variants={item}
+                                onClick={close}
+                              >
+                                <small aria-hidden="true">
+                                  {String(index + 1).padStart(2, "0")}
+                                </small>
+                                <span>{t.nav[page]}</span>
+                                <b aria-hidden="true">↗</b>
+                              </motion.a>
+                            ))}
+                          </motion.nav>
+                          <div className="public-menu__secondary">
+                            {pages.map((page) => (
+                              <a
+                                key={page.slug}
+                                href={path(`/pages/${encodeURIComponent(page.slug)}`)}
+                                onClick={close}
+                              >
+                                {page.navigationLabel || page.title}
+                                <span aria-hidden="true">↗</span>
+                              </a>
+                            ))}
+                            <a href={path("/search")} onClick={close}>
+                              {t.nav.search} <span aria-hidden="true">↗</span>
+                            </a>
+                            <a href={t.home.collegeHref} onClick={close}>
+                              {t.nav.backToCollege} <span aria-hidden="true">↗</span>
+                            </a>
+                            <a href={t.home.universityHref} onClick={close}>
+                              {t.nav.backToUniversity} <span aria-hidden="true">↗</span>
+                            </a>
+                          </div>
+                          <div className="public-menu__foot">
                             <a
-                              key={page.slug}
-                              href={path(`/pages/${encodeURIComponent(page.slug)}`)}
+                              className="public-menu__cta"
+                              href={signedIn ? "/workspace" : "/login"}
                               onClick={close}
                             >
-                              {page.navigationLabel || page.title}
+                              {signedIn && (
+                                <span className="public-menu__cta-dot" aria-hidden="true" />
+                              )}
+                              {signedIn ? t.nav.workspace : t.nav.login}
                               <span aria-hidden="true">↗</span>
                             </a>
-                          ))}
-                          <a href={path("/search")} onClick={close}>
-                            {t.nav.search} <span aria-hidden="true">↗</span>
-                          </a>
-                          <a href={t.home.collegeHref} onClick={close}>
-                            {t.nav.backToCollege} <span aria-hidden="true">↗</span>
-                          </a>
-                          <a href={t.home.universityHref} onClick={close}>
-                            {t.nav.backToUniversity} <span aria-hidden="true">↗</span>
-                          </a>
-                        </div>
-                        <div className="public-menu__foot">
-                          <a
-                            className="public-menu__cta"
-                            href={signedIn ? "/workspace" : "/login"}
-                            onClick={close}
-                          >
-                            {signedIn && (
-                              <span className="public-menu__cta-dot" aria-hidden="true" />
-                            )}
-                            {signedIn ? t.nav.workspace : t.nav.login}
-                            <span aria-hidden="true">↗</span>
-                          </a>
-                        </div>
+                          </div>
+                        </motion.div>
                       </motion.div>
-                    </div>
+                    </motion.div>
                   </motion.div>
                 </Dialog.Content>
               </Dialog.Portal>

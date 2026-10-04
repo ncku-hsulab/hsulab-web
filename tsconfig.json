@@ -17,6 +17,7 @@
   "include": [
     "src",
     "deploy/bootstrap-member.ts",
+    "deploy/generate-brand-assets.ts",
     "prisma/seed.ts",
     "prisma7.config.ts",
     "vite.config.ts"
