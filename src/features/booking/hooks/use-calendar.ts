@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   acceptBookingFn,
@@ -69,9 +69,12 @@ export function firstCalendarDay(date: string, view: "week" | "day"): Date {
 }
 
 export function useWorkspaceCalendar() {
-  const [calendar, setCalendar] = useState<Calendar | null>(null);
+  const [snapshot, setSnapshot] = useState<{ calendar: Calendar; window: string } | null>(null);
+  const calendar = snapshot?.calendar ?? null;
   const [date, setDate] = useState(() => localInput(new Date()).slice(0, 10));
+  // Keep hydration markup stable; resolve the viewport before starting the first read.
   const [view, setView] = useState<"week" | "day">("week");
+  const [viewportReady, setViewportReady] = useState(false);
   const [tab, setTab] = useState<Tab>("calendar");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -93,6 +96,7 @@ export function useWorkspaceCalendar() {
   const generation = useRef(0);
   const actionPending = useRef(false);
   const timeline = useRef<HTMLDivElement>(null);
+  const hasCalendar = calendar !== null;
   const firstDay = firstCalendarDay(date, view);
   const days = Array.from({ length: view === "week" ? 7 : 1 }, (_, index) =>
     shiftDay(firstDay, index),
@@ -109,14 +113,18 @@ export function useWorkspaceCalendar() {
       const endsAt = shiftDay(from, view === "week" ? 7 : 1).toISOString();
       const next = await getCalendar({ data: { startsAt, endsAt } });
       if (current !== generation.current) return false;
-      setCalendar(next);
+      setSnapshot({ calendar: next, window: `${date}:${view}` });
       setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
       setNow(new Date());
       return true;
-    } catch {
+    } catch (error) {
       if (current === generation.current) {
-        setCalendar(null);
-        setMessage("無法取得行事曆；請確認登入狀態並重試。");
+        // Retain a failed refresh only for the same window; never present old days as new data.
+        const denied = error instanceof Error && error.message === "FORBIDDEN";
+        setSnapshot((previous) =>
+          denied || previous?.window !== `${date}:${view}` ? null : previous,
+        );
+        setMessage(denied ? messages.FORBIDDEN : "更新行事曆失敗，請重新整理後再試。");
       }
       return false;
     } finally {
@@ -124,12 +132,28 @@ export function useWorkspaceCalendar() {
     }
   }, [date, view]);
 
+  useLayoutEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- synchronize viewport after hydration
+    setView(window.matchMedia("(max-width: 767px)").matches ? "day" : "week");
+    setTimeZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    setViewportReady(true);
+  }, []);
+
   useEffect(() => {
-    void Promise.resolve().then(refresh);
-  }, [refresh]);
-  useEffect(() => {
-    if (!loading && timeline.current) timeline.current.scrollTop = 8 * 48;
-  }, [loading, tab, view]);
+    if (!viewportReady) return;
+    let canceled = false;
+    void Promise.resolve().then(() => {
+      if (!canceled) return refresh();
+    });
+    return () => {
+      canceled = true;
+      generation.current += 1;
+    };
+  }, [date, view, refresh, viewportReady]);
+  // Set the initial scroll before painting, and preserve it during data refreshes.
+  useLayoutEffect(() => {
+    if (timeline.current) timeline.current.scrollTop = 8 * 48;
+  }, [hasCalendar, tab, view]);
 
   async function run(
     action: () => Promise<ActionResult>,
@@ -265,15 +289,20 @@ export function useWorkspaceCalendar() {
         async () => {
           const result = await markBookingNotificationReadFn({ data: { id } });
           if (result.ok) {
-            setCalendar((previous) => {
+            setSnapshot((previous) => {
               if (!previous) return previous;
-              const unread = previous.notifications.some((item) => item.id === id && !item.readAt);
+              const unread = previous.calendar.notifications.some(
+                (item) => item.id === id && !item.readAt,
+              );
               return {
                 ...previous,
-                notifications: previous.notifications.map((item) =>
-                  item.id === id ? { ...item, readAt: result.readAt } : item,
-                ),
-                unreadCount: Math.max(0, previous.unreadCount - Number(unread)),
+                calendar: {
+                  ...previous.calendar,
+                  notifications: previous.calendar.notifications.map((item) =>
+                    item.id === id ? { ...item, readAt: result.readAt } : item,
+                  ),
+                  unreadCount: Math.max(0, previous.calendar.unreadCount - Number(unread)),
+                },
               };
             });
           }
@@ -289,18 +318,23 @@ export function useWorkspaceCalendar() {
           const current = generation.current;
           const page = await getBookingNotificationsFn({ data: calendar.nextCursor });
           if (current === generation.current) {
-            setCalendar((previous) =>
+            setSnapshot((previous) =>
               previous
                 ? {
                     ...previous,
-                    ...page,
-                    notifications: [
-                      ...previous.notifications,
-                      ...page.notifications.filter(
-                        (item) =>
-                          !previous.notifications.some((existing) => existing.id === item.id),
-                      ),
-                    ],
+                    calendar: {
+                      ...previous.calendar,
+                      ...page,
+                      notifications: [
+                        ...previous.calendar.notifications,
+                        ...page.notifications.filter(
+                          (item) =>
+                            !previous.calendar.notifications.some(
+                              (existing) => existing.id === item.id,
+                            ),
+                        ),
+                      ],
+                    },
                   }
                 : previous,
             );
@@ -332,7 +366,7 @@ export function useWorkspaceCalendar() {
 
   return {
     calendar,
-    loading,
+    loading: loading || (calendar !== null && snapshot?.window !== `${date}:${view}`),
     busy,
     message,
     setMessage,

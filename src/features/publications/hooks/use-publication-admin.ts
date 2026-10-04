@@ -166,15 +166,19 @@ export function usePublicationAdmin(initial: Listing, people: People) {
 
   async function loadFirst(next: { query: string; status: Status; type: FilterType }) {
     const request = ++requestNumber.current;
-    setApplied(next);
     setLoading(true);
     setNotice(null);
     try {
       const result = await getAdminPublications({ data: { ...next, cursor: null } });
-      if (request === requestNumber.current) setListing(result);
+      if (request === requestNumber.current) {
+        if (result.state === "UNAVAILABLE") fail("更新失敗，仍顯示上次取得的成果，請重試。");
+        else {
+          setApplied(next);
+          setListing(result);
+        }
+      }
     } catch {
-      if (request === requestNumber.current)
-        setListing({ state: "UNAVAILABLE", items: [], nextCursor: null });
+      if (request === requestNumber.current) fail("更新失敗，仍顯示上次取得的成果，請重試。");
     } finally {
       if (request === requestNumber.current) setLoading(false);
     }

@@ -7,6 +7,7 @@ import { PublicationEditor } from "@/features/publications/components/publicatio
 import { PublicationList } from "@/features/publications/components/publication-list";
 import { usePublicationAdmin } from "@/features/publications/hooks/use-publication-admin";
 import { Button } from "@/components/ui/button";
+import { ViewTransition } from "@/features/workspace/components/view-transition";
 
 /** Outputs admin: the list, or the editor for one output. */
 export function PublicationsAdminPage({
@@ -41,9 +42,10 @@ export function PublicationsAdminPage({
         />
       </Page>
     );
-  return admin.mode === "list" ? (
-    <PublicationList admin={admin} />
-  ) : (
-    <PublicationEditor admin={admin} />
+  const editing = admin.mode !== "list";
+  return (
+    <ViewTransition viewKey={editing ? "editor" : "list"} depth={editing ? 1 : 0}>
+      {editing ? <PublicationEditor admin={admin} /> : <PublicationList admin={admin} />}
+    </ViewTransition>
   );
 }

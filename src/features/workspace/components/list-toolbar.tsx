@@ -4,8 +4,14 @@
  * (adapted from Great UI FloatingMenu, see src/posts/floating-filter.tsx for the license).
  */
 import { Plus, Search, X } from "lucide-react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { Dialog } from "radix-ui";
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useIsPresent,
+  useReducedMotion,
+} from "motion/react";
+import { Dialog, Portal } from "radix-ui";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
@@ -154,6 +160,7 @@ export function FilterDock({
   children?: ReactNode;
 }) {
   const surface = useId();
+  const present = useIsPresent();
   const inputId = useId();
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -162,46 +169,52 @@ export function FilterDock({
   };
   return (
     <MotionConfig reducedMotion="user" transition={morph}>
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center gap-2 px-4 lg:hidden">
-        {!open && (
-          <motion.button
-            type="button"
-            layoutId={surface}
-            layoutCrossfade={false}
-            aria-haspopup="dialog"
-            onClick={() => onOpenChange(true)}
-            // The real radius (half the 48px height) so the morph keeps its corners.
-            style={{ borderRadius: 24 }}
-            className="pointer-events-auto flex h-12 items-center bg-foreground px-5 text-sm font-medium text-background shadow-float"
-          >
-            <motion.span layout="position" className="flex items-center gap-2">
-              <Search className="size-4" aria-hidden />
-              {/* Once applied, say what is filtered instead of repeating "搜尋". */}
-              {query && filtered ? (
-                <span className="max-w-[9rem] truncate">「{query}」</span>
-              ) : filtered ? (
-                <span>已篩選</span>
-              ) : (
-                <span>搜尋</span>
-              )}
-            </motion.span>
-          </motion.button>
-        )}
-        {create && !open && (
-          <motion.button
-            type="button"
-            aria-label={create.label}
-            title={create.label}
-            disabled={create.disabled}
-            onClick={create.onClick}
-            initial={{ scale: 0.6, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            className="pointer-events-auto grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-float active:scale-95 disabled:opacity-50"
-          >
-            <Plus className="size-5" aria-hidden />
-          </motion.button>
-        )}
-      </div>
+      <Portal.Root asChild>
+        <div
+          inert={!present}
+          aria-hidden={!present || undefined}
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center gap-2 px-4 lg:hidden"
+        >
+          {!open && (
+            <motion.button
+              type="button"
+              layoutId={surface}
+              layoutCrossfade={false}
+              aria-haspopup="dialog"
+              onClick={() => onOpenChange(true)}
+              // The real radius (half the 48px height) so the morph keeps its corners.
+              style={{ borderRadius: 24 }}
+              className="pointer-events-auto flex h-12 items-center bg-foreground px-5 text-sm font-medium text-background shadow-float"
+            >
+              <motion.span layout="position" className="flex items-center gap-2">
+                <Search className="size-4" aria-hidden />
+                {/* Once applied, say what is filtered instead of repeating "搜尋". */}
+                {query && filtered ? (
+                  <span className="max-w-[9rem] truncate">「{query}」</span>
+                ) : filtered ? (
+                  <span>已篩選</span>
+                ) : (
+                  <span>搜尋</span>
+                )}
+              </motion.span>
+            </motion.button>
+          )}
+          {create && !open && (
+            <motion.button
+              type="button"
+              aria-label={create.label}
+              title={create.label}
+              disabled={create.disabled}
+              onClick={create.onClick}
+              initial={{ scale: 0.6, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              className="pointer-events-auto grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-float active:scale-95 disabled:opacity-50"
+            >
+              <Plus className="size-5" aria-hidden />
+            </motion.button>
+          )}
+        </div>
+      </Portal.Root>
       <Dialog.Root open={open} onOpenChange={onOpenChange}>
         <AnimatePresence>
           {open && (

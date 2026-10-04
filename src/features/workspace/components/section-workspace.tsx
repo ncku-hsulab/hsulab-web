@@ -235,7 +235,7 @@ export function SectionWorkspace({
               <motion.div
                 key={current?.id}
                 className="h-full"
-                // Fade only, like the page wrapper: a transform would trap fixed docks inside.
+                // Keep desktop section changes subtle; mobile retains its directional spring.
                 initial={reduced ? false : { opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0, transition: { duration: 0.08 } }}

@@ -1,4 +1,4 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
@@ -13,6 +13,7 @@ import {
 } from "@/features/workspace/lib/nav";
 import { MobileTabBar } from "./mobile-tab-bar";
 import { BrandMark, SidebarLink, SiteCard, CollapseButton, AccountMenu } from "./sidebar";
+import { ViewTransition } from "./view-transition";
 
 export type ShellUser = {
   displayName: string;
@@ -45,6 +46,12 @@ export function WorkspaceShell({
   const [collapsed, setCollapsed] = useState(false);
   const [focused, setFocused] = useState(false);
   const reduced = useReducedMotion();
+  const pageKey = useRouterState({ select: (state) => state.matches.at(-1)?.id });
+  const pagePath = useRouterState({
+    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+  });
+  const pageDepth = parentOf[activeNavKey(pagePath, "")] ? 1 : 0;
+  const navigating = useRouterState({ select: (state) => state.isLoading });
   const groups = visibleGroups(Boolean(user?.canManage));
   const activeItem = navItem(active);
   const parent = parentOf[active] ? navItem(parentOf[active]) : null;
@@ -220,6 +227,7 @@ export function WorkspaceShell({
           <main
             id="main-content"
             tabIndex={-1}
+            aria-busy={navigating}
             className={cn(
               "min-w-0 flex-1 outline-none lg:pb-0",
               // Editor docks float above the mobile tab bar unless the editor hides it.
@@ -228,18 +236,33 @@ export function WorkspaceShell({
                 : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] [--editor-dock-offset:calc(5rem+env(safe-area-inset-bottom))] lg:[--editor-dock-offset:1rem]",
             )}
           >
-            {/* Fade only: any transform here would become the containing block for the pages'
-                fixed docks (search/create capsule, save bar, editor toolbars), pinning them to
-                the bottom of the list until the animation ends and they jump into place. */}
-            <motion.div
-              key={location.pathname}
-              initial={reduced ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            {/* Animate committed matches only. Viewport docks render in body portals so
+                the page's slide cannot change their fixed-position containing block. */}
+            <AnimatePresence>
+              {navigating && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.12, delay: 0 } }}
+                  transition={{ duration: reduced ? 0 : 0.12, delay: reduced ? 0 : 0.15 }}
+                  className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-accent"
+                >
+                  <progress aria-label="正在載入頁面" className="sr-only" />
+                  <div
+                    aria-hidden
+                    className="h-full w-1/3 bg-primary motion-safe:animate-[calendar-progress_1s_ease-in-out_infinite]"
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
+            <ViewTransition
+              viewKey={pageKey ?? pagePath}
+              depth={pageDepth}
+              retainExit={false}
               className="min-h-full"
             >
               {children}
-            </motion.div>
+            </ViewTransition>
           </main>
         </div>
 

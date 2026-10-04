@@ -4,6 +4,7 @@ import { useMemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { Button } from "@/components/ui/button";
 import { MemberEditor } from "@/features/members/components/member-editor";
 import { MemberList, type MemberTab } from "@/features/members/components/member-list";
+import { ViewTransition } from "@/features/workspace/components/view-transition";
 
 /** Members admin: account management or the public directory, or one member's editor. */
 export function MembersAdminPage({
@@ -40,9 +41,10 @@ export function MembersAdminPage({
         />
       </Page>
     );
-  return admin.mode === "list" ? (
-    <MemberList admin={admin} tab={tab} />
-  ) : (
-    <MemberEditor admin={admin} />
+  const editing = admin.mode !== "list";
+  return (
+    <ViewTransition viewKey={editing ? "editor" : "list"} depth={editing ? 1 : 0}>
+      {editing ? <MemberEditor admin={admin} /> : <MemberList admin={admin} tab={tab} />}
+    </ViewTransition>
   );
 }

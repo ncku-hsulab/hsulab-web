@@ -8,7 +8,7 @@ import {
   Send,
   SlidersHorizontal,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -36,12 +36,6 @@ export function WorkspaceCalendar() {
   const desktop = useMediaQuery("(min-width: 1024px)");
   const [mode, setMode] = useState<Mode>("personal");
   const [mobileDetail, setMobileDetail] = useState(false);
-  const setView = state.setView;
-
-  // Seven columns do not fit a phone; start small screens on the day view.
-  useEffect(() => {
-    if (window.matchMedia("(max-width: 767px)").matches) setView("day");
-  }, [setView]);
 
   const switchMode = (next: Mode) => {
     setMode(next);
@@ -118,7 +112,11 @@ export function WorkspaceCalendar() {
             </>
           ) : (
             recipient && (
-              <Button size="sm" disabled={busy} onClick={() => state.openForm("booking")}>
+              <Button
+                size="sm"
+                disabled={busy || loading}
+                onClick={() => state.openForm("booking")}
+              >
                 <CalendarPlus />
                 <span className="hidden sm:inline">指定時間</span>
               </Button>

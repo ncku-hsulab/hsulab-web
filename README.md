@@ -73,6 +73,10 @@ Features include authentication, site navigation, home, content, publications, m
 
 Public page styles ship together to avoid unstyled client navigation. Workspace styles load separately, and crossing between public pages and the workspace loads a new document. GSAP and Motion must not control the same property; respect reduced motion.
 
+Workspace transitions use `features/workspace/components/view-transition.tsx`, following Portal's hierarchy: forward from the right, back from the left, and a subtle rise between siblings. Entrances take 260 ms and respect reduced motion. Pass a stable `viewKey` and hierarchy `depth`; API response changes must not change that key. Use `retainExit={false}` around a live router Outlet, keyed by its committed match, so the outgoing Outlet cannot mount the incoming page a second time. List/editor transitions can retain their outgoing view, which becomes inert during its exit. Fixed search and save docks render in body portals; portalled submit buttons explicitly name their form.
+
+Navigation links preload on pointer or keyboard intent, without delaying a click. Content kind and initial list data come from the same loader result. Refreshes retain successful lists on transient failures, while permission failures clear them. The calendar selects its mobile view before its first request and initializes its timeline scroll before paint; background refreshes preserve the current scroll position. Keep the existing section, card and editor animations.
+
 ## Configuration and data boundaries
 
 The complete configuration contract is in `.env.example`.

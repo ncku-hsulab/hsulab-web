@@ -144,9 +144,10 @@ export const sectionOf = (key: NavKey): NavKey => parentOf[key] ?? key;
 export function workspaceLinkProps(href: string) {
   const query = href.indexOf("?");
   return query < 0
-    ? { to: href }
+    ? { to: href, preload: "intent" as const }
     : {
         to: href.slice(0, query),
+        preload: "intent" as const,
         search: Object.fromEntries(new URLSearchParams(href.slice(query + 1))),
       };
 }

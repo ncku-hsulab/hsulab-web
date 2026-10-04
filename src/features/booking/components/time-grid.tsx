@@ -15,10 +15,17 @@ export function TimeGrid({ state }: { state: WorkspaceCalendarState }) {
   if (!calendar) return null;
   const nowKey = localInput(now).slice(0, 10);
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-soft">
+    <div
+      aria-busy={loading}
+      className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-soft"
+    >
       {loading && (
         <div className="absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-accent">
-          <div className="h-full w-1/3 animate-[calendar-progress_1s_ease-in-out_infinite] bg-primary" />
+          <progress aria-label="正在更新行事曆" className="sr-only" />
+          <div
+            aria-hidden
+            className="h-full w-1/3 motion-safe:animate-[calendar-progress_1s_ease-in-out_infinite] bg-primary"
+          />
         </div>
       )}
       <div
@@ -109,7 +116,7 @@ export function TimeGrid({ state }: { state: WorkspaceCalendarState }) {
                       type="button"
                       key={slotStart.toISOString()}
                       style={{ height: `${100 / intervals}%` }}
-                      disabled={!available || busy}
+                      disabled={!available || busy || loading}
                       data-open={Boolean(available)}
                       aria-label={`${formatDate(available?.startsAt ?? slotStart)}，${available ? (recipient ? `預約 ${recipient.displayName}` : "新增私人行程") : occupied ? "忙碌" : "不可選"}`}
                       onClick={() => {

@@ -124,15 +124,21 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
 
   async function loadFirst(next: { query: string; visibility: Visibility }) {
     const request = ++requestNumber.current;
-    setApplied(next);
     setLoading(true);
     setError("");
     try {
       const result = await getAdminMembers({ data: { ...next, cursor: null } });
-      if (request === requestNumber.current) setListing(result);
+      if (request === requestNumber.current) {
+        if (result.state === "UNAVAILABLE")
+          setError("更新失敗，仍顯示上次取得的成員資料，請重試。");
+        else {
+          setApplied(next);
+          setListing(result);
+        }
+      }
     } catch {
       if (request === requestNumber.current)
-        setListing({ state: "UNAVAILABLE", items: [], nextCursor: null });
+        setError("更新失敗，仍顯示上次取得的成員資料，請重試。");
     } finally {
       if (request === requestNumber.current) setLoading(false);
     }

@@ -38,13 +38,7 @@ export const Route = createFileRoute("/workspace/content")({
 
 function ContentRoute() {
   const search = Route.useSearch();
-  const kind = search.kind ?? "blog";
-  return (
-    <ContentStudioPage
-      key={kind}
-      kind={kind}
-      openId={search.id}
-      result={Route.useLoaderData().result}
-    />
-  );
+  // Search updates optimistically; pair the editor with the committed loader's kind and data.
+  const { kind, result } = Route.useLoaderData();
+  return <ContentStudioPage key={kind} kind={kind} openId={search.id} result={result} />;
 }

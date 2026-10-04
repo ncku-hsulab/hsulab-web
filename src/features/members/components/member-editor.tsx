@@ -11,8 +11,9 @@ import {
   Link2Off,
   Loader2,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useState } from "react";
+import { AnimatePresence, motion, useIsPresent, useReducedMotion } from "motion/react";
+import { useId, useState } from "react";
+import { Portal } from "radix-ui";
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { PhotoEditor } from "./photo-editor";
 import { Notice } from "@/features/workspace/components/page-layout";
@@ -90,6 +91,8 @@ function VisibilityChoice({
 }
 
 export function MemberEditor({ admin }: { admin: MemberAdmin }) {
+  const editorForm = useId();
+  const present = useIsPresent();
   const { item, mode, fields, busy, dirty, error, actions, account } = admin;
   const reduced = useReducedMotion();
   const saveDisabled = busy || account.busy || fields.sourceOpen || Boolean(item && !dirty);
@@ -248,7 +251,7 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
   ];
   return (
     <>
-      <form onSubmit={(event) => void actions.save(event)}>
+      <form id={editorForm} onSubmit={(event) => void actions.save(event)}>
         <SectionWorkspace
           onBack={() => void actions.backToList()}
           backLabel="返回成員列表"
@@ -288,27 +291,30 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
           }
           sections={sections}
         />
-        <AnimatePresence>
-          {dirty && item && (
-            <motion.div
-              initial={reduced ? false : { opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 16 }}
-              transition={{ duration: 0.2 }}
-              className="fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full bg-foreground py-2 pr-2 pl-5 text-sm text-background shadow-float lg:bottom-6"
-            >
-              <span>有尚未儲存的變更</span>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={saveDisabled}
-                className="rounded-full bg-marker text-foreground hover:bg-marker/85"
+        <Portal.Root inert={!present} aria-hidden={!present || undefined}>
+          <AnimatePresence>
+            {dirty && item && (
+              <motion.div
+                initial={reduced ? false : { opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 16 }}
+                transition={{ duration: 0.2 }}
+                className="fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-md items-center justify-between gap-3 rounded-full bg-foreground py-2 pr-2 pl-5 text-sm text-background shadow-float lg:bottom-6"
               >
-                儲存
-              </Button>
-            </motion.div>
-          )}
-        </AnimatePresence>
+                <span>有尚未儲存的變更</span>
+                <Button
+                  type="submit"
+                  form={editorForm}
+                  size="sm"
+                  disabled={saveDisabled}
+                  className="rounded-full bg-marker text-foreground hover:bg-marker/85"
+                >
+                  儲存
+                </Button>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </Portal.Root>
       </form>
       <form id="member-account-search" hidden onSubmit={(event) => void account.search(event)} />
     </>

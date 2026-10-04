@@ -298,15 +298,20 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
 
   async function loadFirst(next: ListFilters) {
     const request = ++listRequest.current;
-    setApplied(next);
     setListLoading(true);
     setListError("");
     try {
       const result = await getAdminContent({ data: { ...next, cursor: null } });
-      if (request === listRequest.current) setListing(result);
+      if (request === listRequest.current) {
+        if (result.state === "UNAVAILABLE")
+          setListError("更新失敗，仍顯示上次取得的內容，請重試。");
+        else {
+          setApplied(next);
+          setListing(result);
+        }
+      }
     } catch {
-      if (request === listRequest.current)
-        setListing({ state: "UNAVAILABLE", items: [], nextCursor: null });
+      if (request === listRequest.current) setListError("更新失敗，仍顯示上次取得的內容，請重試。");
     } finally {
       if (request === listRequest.current) setListLoading(false);
     }

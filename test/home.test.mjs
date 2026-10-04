@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { registerHooks } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { HomeContent } from "../src/features/home/components/home-content.tsx";
 import { messages } from "../src/lib/i18n/messages.ts";
+
+const hooks = registerHooks({
+  load(url, context, nextLoad) {
+    if (url.endsWith(".module.css"))
+      return { format: "module", source: "export default {}", shortCircuit: true };
+    return nextLoad(url, context);
+  },
+});
+const { HomeContent } = await import("../src/features/home/components/home-content.tsx");
+hooks.deregister();
 
 const empty = {
   news: { state: "ready", items: [] },
