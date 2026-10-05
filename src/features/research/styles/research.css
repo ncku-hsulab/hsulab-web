@@ -62,6 +62,8 @@
 
 /* Wide screens: a pinned figure stage beside the fields being read. */
 .research-story {
+  /* The pinned figure and each field share a height, so their centres align. */
+  --research-field-height: min(72svh, 640px, calc(100dvh - 64px - 61px - 48px));
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
   gap: clamp(32px, 5vw, 88px);
@@ -72,8 +74,7 @@
   top: calc(64px + 61px + 24px);
   display: grid;
   place-items: center;
-  aspect-ratio: 16 / 11;
-  max-height: calc(100dvh - 64px - 61px - 48px);
+  height: var(--research-field-height);
   border-radius: 24px;
   background: #0b0d0b;
   overflow: hidden;
@@ -96,16 +97,15 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  border-top: 1px solid #171915;
 }
 .research-field {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: min(72vh, 640px);
+  min-height: var(--research-field-height);
   padding: 48px 0;
   border-bottom: 1px solid #c9ccc1;
-  scroll-margin-top: calc(64px + 61px);
+  scroll-margin-top: calc(64px + 61px + 24px);
 }
 .research-field:focus {
   outline: none;

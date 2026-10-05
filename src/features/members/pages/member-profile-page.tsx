@@ -1,5 +1,7 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+import { ArrowUpRight, Building2, Copy, Globe, Mail } from "lucide-react";
 import { useI18n } from "@/lib/i18n/use-i18n";
+import { CopyButton } from "@/components/copy-button";
 import { bodyParagraphs } from "@/features/content/server/public-detail.functions";
 import type { getPublicMember } from "@/features/members/server/public-members.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
@@ -10,12 +12,35 @@ export type Member = Extract<
   { state: "ready" }
 >["member"];
 
-export function Aside({ title, children }: { title: string; children: ReactNode }) {
+/** One labelled block; the label sits in a sticky column on wide screens. */
+function Section({
+  id,
+  title,
+  count,
+  children,
+}: {
+  id: string;
+  title: string;
+  count?: number;
+  children: ReactNode;
+}) {
   return (
-    <section className="profile-aside">
-      <h2>{title}</h2>
-      {children}
+    <section className="profile-section" aria-labelledby={id}>
+      <h2 id={id} className="profile-section__label">
+        {title}
+        {count !== undefined && <span>{String(count).padStart(2, "0")}</span>}
+      </h2>
+      <div className="profile-section__body">{children}</div>
     </section>
+  );
+}
+
+function Fact({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={wide ? "profile-fact profile-fact--wide" : "profile-fact"}>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </div>
   );
 }
 
@@ -23,124 +48,162 @@ export function MemberProfilePage({ member }: { member: Member }) {
   const { t, path, locale, format } = useI18n();
   const bioLang = member.bioLocale === "en" ? "en" : "zh-Hant";
   const hasBio = Boolean(member.bioHtml || member.bio);
-  const contact = [
-    member.publicEmail && { href: `mailto:${member.publicEmail}`, label: member.publicEmail },
-    member.secondaryEmail && {
-      href: `mailto:${member.secondaryEmail}`,
-      label: member.secondaryEmail,
-    },
-    member.websiteUrl && { href: member.websiteUrl, label: t.members.website, external: true },
-  ].filter(Boolean) as { href: string; label: string; external?: boolean }[];
+  const emails = [member.publicEmail, member.secondaryEmail].filter(Boolean) as string[];
+  const hasFacts = Boolean(
+    member.researchInterests || emails.length || member.websiteUrl || member.office,
+  );
+  const date = new Intl.DateTimeFormat(locale === "en" ? "en" : "zh-TW", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+  let step = 0;
+  const reveal = () => ({ "--reveal": step++ }) as CSSProperties;
+
   return (
     <PublicLayout current="members">
       <a className="public-detail__back" href={path("/members")}>
         {t.members.back}
       </a>
-      <header className="profile-head">
-        {member.portraitUrl ? (
-          <img className="profile-portrait" src={member.portraitUrl} alt={member.displayName} />
-        ) : (
-          <Monogram name={member.displayName} size="lg" src={member.avatarUrl} />
-        )}
-        <div className="profile-head__text">
-          <p className="inner-meta">{t.members.detailMeta}</p>
-          <h1>{member.displayName}</h1>
-          {member.title && <p className="profile-head__title">{member.title}</p>}
-          {contact.length > 0 && (
-            <ul className="profile-contact">
-              {contact.map((entry) => (
-                <li key={entry.href}>
-                  <a href={entry.href} {...(entry.external ? { rel: "noopener noreferrer" } : {})}>
-                    {entry.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+      <header className="profile-hero">
+        <div className="profile-hero__face" style={reveal()}>
+          {member.portraitUrl ? (
+            <img className="profile-portrait" src={member.portraitUrl} alt={member.displayName} />
+          ) : (
+            <Monogram name={member.displayName} size="lg" src={member.avatarUrl} />
+          )}
+        </div>
+        <div className="profile-hero__text">
+          <p className="inner-meta" style={reveal()}>
+            {t.members.detailMeta}
+          </p>
+          <h1 style={reveal()}>{member.displayName}</h1>
+          {member.title && (
+            <p className="profile-hero__role" style={reveal()}>
+              {member.title}
+            </p>
           )}
         </div>
       </header>
 
-      <div className="profile-layout">
-        <div className="profile-main">
-          {member.bioLocale !== locale && hasBio && (
-            <p className="profile-note" role="note">
-              {format(t.site.onlyIn, { language: t.site.languageName[member.bioLocale] })}
-            </p>
+      {hasFacts && (
+        <dl className="profile-facts" style={reveal()}>
+          {member.researchInterests && (
+            <Fact label={t.members.interests} wide>
+              <p className="profile-fact__lead">{member.researchInterests}</p>
+            </Fact>
           )}
-          {member.bioHtml ? (
-            <div
-              lang={bioLang}
-              className="public-detail__body profile-bio"
-              dangerouslySetInnerHTML={{ __html: member.bioHtml }}
-            />
-          ) : (
-            member.bio && (
+          {emails.length > 0 && (
+            <Fact label={t.members.email}>
+              {emails.map((email) => (
+                <span key={email} className="profile-fact__line">
+                  <Mail aria-hidden />
+                  <a className="profile-link" href={`mailto:${email}`}>
+                    {email}
+                  </a>
+                  <CopyButton
+                    className="profile-fact__copy"
+                    label={t.members.copyEmail}
+                    text={() => email}
+                  >
+                    <Copy aria-hidden />
+                  </CopyButton>
+                </span>
+              ))}
+            </Fact>
+          )}
+          {member.websiteUrl && (
+            <Fact label={t.members.website.replace(" ↗", "")}>
+              <span className="profile-fact__line">
+                <Globe aria-hidden />
+                <a className="profile-link" href={member.websiteUrl} rel="noopener noreferrer">
+                  {member.websiteUrl.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+                </a>
+                <ArrowUpRight className="profile-fact__out" aria-hidden />
+              </span>
+            </Fact>
+          )}
+          {member.office && (
+            <Fact label={t.members.office}>
+              <span className="profile-fact__line">
+                <Building2 aria-hidden />
+                <span>{member.office}</span>
+              </span>
+            </Fact>
+          )}
+        </dl>
+      )}
+
+      <div className="profile-sections">
+        {hasBio && (
+          <Section id="member-about-title" title={t.members.about}>
+            {member.bioLocale !== locale && (
+              <p className="profile-note" role="note">
+                {format(t.site.onlyIn, { language: t.site.languageName[member.bioLocale] })}
+              </p>
+            )}
+            {member.bioHtml ? (
+              <div
+                lang={bioLang}
+                className="public-detail__body profile-bio"
+                dangerouslySetInnerHTML={{ __html: member.bioHtml }}
+              />
+            ) : (
               <div lang={bioLang} className="public-detail__body profile-bio">
-                {bodyParagraphs(member.bio).map((paragraph, index) => (
+                {bodyParagraphs(member.bio ?? "").map((paragraph, index) => (
                   <p key={index}>{paragraph}</p>
                 ))}
               </div>
-            )
-          )}
+            )}
+          </Section>
+        )}
 
-          {member.publications.length > 0 && (
-            <section className="profile-works" aria-labelledby="member-publications-title">
-              <h2 id="member-publications-title">
-                {t.members.publications}
-                <span>{member.publications.length}</span>
-              </h2>
-              <ol>
-                {member.publications.map((publication) => (
-                  <li key={publication.id}>
-                    <span className="profile-works__year">{publication.year}</span>
-                    <span>
-                      <a
-                        href={path(
-                          `/publications#publication-${encodeURIComponent(publication.id)}`,
-                        )}
-                      >
-                        {publication.title}
-                      </a>
+        {member.publications.length > 0 && (
+          <Section
+            id="member-publications-title"
+            title={t.members.publications}
+            count={member.publications.length}
+          >
+            <ol className="profile-works">
+              {member.publications.map((publication, index) => {
+                const firstOfYear = member.publications[index - 1]?.year !== publication.year;
+                return (
+                  <li key={publication.id} data-first={firstOfYear || undefined}>
+                    <span className="profile-works__year" aria-hidden={!firstOfYear || undefined}>
+                      {firstOfYear ? publication.year : ""}
+                    </span>
+                    <a
+                      className="profile-works__item"
+                      href={path(`/publications#publication-${encodeURIComponent(publication.id)}`)}
+                    >
+                      <span className="profile-link">{publication.title}</span>
                       {publication.venue && <small>{publication.venue}</small>}
-                    </span>
+                    </a>
                   </li>
-                ))}
-              </ol>
-            </section>
-          )}
-          {member.posts.length > 0 && (
-            <section className="profile-works" aria-labelledby="member-posts-title">
-              <h2 id="member-posts-title">
-                {t.members.posts}
-                <span>{member.posts.length}</span>
-              </h2>
-              <ol>
-                {member.posts.map((post) => (
-                  <li key={post.id}>
-                    <span className="profile-works__year" aria-hidden="true">
-                      →
-                    </span>
-                    <a href={path(`/blogs/${encodeURIComponent(post.slug)}`)}>{post.title}</a>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          )}
-        </div>
+                );
+              })}
+            </ol>
+          </Section>
+        )}
 
-        {(member.researchInterests || member.office) && (
-          <aside className="profile-side">
-            {member.researchInterests && (
-              <Aside title={t.members.interests}>
-                <p>{member.researchInterests}</p>
-              </Aside>
-            )}
-            {member.office && (
-              <Aside title={t.members.contact}>
-                <p>{member.office}</p>
-              </Aside>
-            )}
-          </aside>
+        {member.posts.length > 0 && (
+          <Section id="member-posts-title" title={t.members.posts} count={member.posts.length}>
+            <ol className="profile-posts">
+              {member.posts.map((post) => (
+                <li key={post.id}>
+                  <a href={path(`/blogs/${encodeURIComponent(post.slug)}`)}>
+                    <span className="profile-link">{post.title}</span>
+                    {post.publishedAt && (
+                      <time dateTime={new Date(post.publishedAt).toISOString()}>
+                        {date.format(new Date(post.publishedAt))}
+                      </time>
+                    )}
+                    <ArrowUpRight className="profile-posts__arrow" aria-hidden />
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </Section>
         )}
       </div>
     </PublicLayout>

@@ -43,11 +43,14 @@ export function PhotoEditor({
   avatarUpdatedAt,
   portraitUpdatedAt,
   disabled,
+  compact = false,
 }: {
   memberId: string;
   avatarUpdatedAt: Stamp;
   portraitUpdatedAt: Stamp;
   disabled?: boolean;
+  /** Both photos side by side and small, beside the name (profile editor). */
+  compact?: boolean;
 }) {
   // Local copies so a change shows immediately, before the page reloads its data.
   const [stamps, setStamps] = useState<Record<Kind, number | null>>({
@@ -63,10 +66,11 @@ export function PhotoEditor({
   );
 
   return (
-    <div className="grid gap-10">
+    <div className={compact ? "flex items-end gap-4" : "grid gap-10"}>
       {(Object.keys(kinds) as Kind[]).map((kind) => (
         <PhotoTile
           key={kind}
+          compact={compact}
           kind={kind}
           memberId={memberId}
           stamp={stamps[kind]}
@@ -95,7 +99,9 @@ function PhotoTile({
   disabled,
   onPick,
   onRemoved,
+  compact,
 }: {
+  compact?: boolean;
   kind: Kind;
   memberId: string;
   stamp: number | null;
@@ -109,6 +115,88 @@ function PhotoTile({
   const config = kinds[kind];
   // The query only defeats this browser's cached copy while editing; public URLs have none.
   const src = stamp ? `/media/members/${encodeURIComponent(memberId)}/${kind}?t=${stamp}` : null;
+  const remove = async () => {
+    if (
+      !(await confirm(`移除${config.label}？公開頁會改顯示姓名縮寫。`, {
+        title: `移除${config.label}`,
+        confirmLabel: "移除",
+        destructive: true,
+      }))
+    )
+      return;
+    setBusy(true);
+    try {
+      const result = await removeMemberPhoto({ data: { memberId, kind } });
+      if (!result.ok) return void toast.error(errors[result.error] ?? errors.UNAVAILABLE);
+      toast.success(`${config.label}已移除。`);
+      onRemoved();
+    } catch {
+      toast.error(errors.UNAVAILABLE);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const picker = (
+    <input
+      ref={input}
+      type="file"
+      accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+      className="sr-only"
+      tabIndex={-1}
+      aria-hidden
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (!file) return;
+        if (file.size > maxBytes) return void toast.error(errors.TOO_LARGE);
+        onPick(file);
+      }}
+    />
+  );
+  if (compact)
+    return (
+      <div className="grid justify-items-center gap-1.5">
+        {picker}
+        <button
+          type="button"
+          disabled={disabled || busy}
+          onClick={() => input.current?.click()}
+          aria-label={`${src ? "更換" : "上傳"}${config.label}`}
+          className={cn(
+            "group relative grid place-items-center overflow-hidden bg-muted text-muted-foreground transition-shadow hover:ring-2 hover:ring-ring/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            kind === "avatar" ? "size-24 rounded-full" : "h-32 w-24 rounded-2xl",
+          )}
+        >
+          {src ? (
+            <motion.img
+              key={src}
+              src={src}
+              alt=""
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="size-full object-cover"
+            />
+          ) : (
+            <Camera className="size-6" aria-hidden />
+          )}
+          <span className="absolute inset-x-0 bottom-0 bg-black/45 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            {src ? "更換" : "上傳"}
+          </span>
+          {busy && <Loader2 className="absolute size-5 animate-spin text-white" />}
+        </button>
+        <span className="text-[12px] text-muted-foreground">{config.label}</span>
+        {src && (
+          <button
+            type="button"
+            disabled={disabled || busy}
+            onClick={() => void remove()}
+            className="text-[12px] text-muted-foreground hover:text-destructive"
+          >
+            移除
+          </button>
+        )}
+      </div>
+    );
   return (
     <section className="grid gap-4 border-b border-border pb-10 last:border-b-0">
       <div className="flex flex-wrap items-start justify-between gap-3">

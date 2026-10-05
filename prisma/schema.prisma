@@ -56,46 +56,76 @@ enum BookingNotificationKind {
   DECLINED
   CANCELED
   EXPIRED
+  // A participant accepted or declined; sent to the organizer of a group booking.
+  RESPONDED
+  // An event alert (e.g. 15 minutes before); see NotificationOutbox.eventId.
+  REMINDER
+}
+
+enum ParticipantResponse {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
+enum EventShowAs {
+  BUSY
+  FREE
+}
+
+enum DeliveryState {
+  PENDING
+  SENT
+  SKIPPED
+  FAILED
 }
 
 model Member {
-  id                String               @id @default(cuid())
-  displayName       String
-  title             String?
-  bio               String?              @db.Text
-  bioHtml           String?              @db.Text
-  publicEmail       String?
-  secondaryEmail    String?
-  websiteUrl        String?
-  researchInterests String?
-  office            String?
+  id                          String                  @id @default(cuid())
+  displayName                 String
+  title                       String?
+  bio                         String?                 @db.Text
+  bioHtml                     String?                 @db.Text
+  publicEmail                 String?
+  secondaryEmail              String?
+  websiteUrl                  String?
+  researchInterests           String?
+  office                      String?
   // Optional English versions; the Chinese value is shown when empty.
-  displayNameEn       String?
-  titleEn             String?
-  bioEn               String?              @db.Text
-  bioHtmlEn           String?              @db.Text
-  researchInterestsEn String?
-  officeEn            String?
+  displayNameEn               String?
+  titleEn                     String?
+  bioEn                       String?                 @db.Text
+  bioHtmlEn                   String?                 @db.Text
+  researchInterestsEn         String?
+  officeEn                    String?
   // Set when a photo is stored in S3 (members/<id>/avatar.webp, portrait.webp); also the ETag.
-  avatarUpdatedAt     DateTime?
-  portraitUpdatedAt   DateTime?
-  isListed          Boolean              @default(false)
-  version           Int                  @default(1)
+  avatarUpdatedAt             DateTime?
+  portraitUpdatedAt           DateTime?
+  isListed                    Boolean                 @default(false)
+  version                     Int                     @default(1)
   // Set only after verifying the central OIDC issuer and subject; never link by email.
-  centralIssuer     String?
-  centralSubject    String?
+  centralIssuer               String?
+  centralSubject              String?
   // Private OIDC contact snapshot; never use the editable public contact fields for delivery.
-  notificationEmail String?              @db.VarChar(254)
-  notificationEmailObservedAt DateTime?  @db.Timestamptz(3)
-  authorships       PublicationAuthor[]
-  postAuthorships   PostAuthor[]
-  availability      MemberAvailability[]
-  requestedBookings Booking[]            @relation("BookingRequester")
-  receivedBookings  Booking[]            @relation("BookingRecipient")
-  events            MemberEvent[]
-  notifications     NotificationOutbox[]
-  createdAt         DateTime             @default(now())
-  updatedAt         DateTime             @updatedAt
+  notificationEmail           String?                 @db.VarChar(254)
+  notificationEmailObservedAt DateTime?               @db.Timestamptz(3)
+  authorships                 PublicationAuthor[]
+  postAuthorships             PostAuthor[]
+  availability                MemberAvailability[]
+  availabilityRules           AvailabilityRule[]
+  availabilityExceptions      AvailabilityException[]
+  bookingSettings             BookingSettings?
+  requestedBookings           Booking[]               @relation("BookingRequester")
+  participations              BookingParticipant[]    @relation("BookingParticipantMember")
+  invitationsSent             BookingParticipant[]    @relation("BookingParticipantInviter")
+  events                      MemberEvent[]
+  notifications               NotificationOutbox[]
+  notificationPreference      NotificationPreference?
+  pushSubscriptions           PushSubscription[]
+  calendarFeed                CalendarFeed?
+  createdAt                   DateTime                @default(now())
+  updatedAt                   DateTime                @updatedAt
 
   @@unique([centralIssuer, centralSubject])
 }
@@ -174,7 +204,7 @@ model Post {
 model PostSlugHistory {
   postId String
   slug   String
-  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@id([postId, slug])
   @@index([slug])
@@ -236,24 +266,24 @@ model PostPublication {
 }
 
 model CustomPage {
-  id          String        @id @default(cuid())
-  slug        String        @unique
-  title       String
-  visibility  PageVisibility @default(PUBLIC)
-  navigationLabel String?
-  showInNavigation Boolean @default(false)
-  body        String        @db.Text
-  bodyFormat  ContentBodyFormat @default(PLAIN)
-  status      ContentStatus @default(DRAFT)
-  version     Int           @default(1)
-  publishedAt DateTime?
-  slugHistory PageSlugHistory[]
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
+  id               String            @id @default(cuid())
+  slug             String            @unique
+  title            String
+  visibility       PageVisibility    @default(PUBLIC)
+  navigationLabel  String?
+  showInNavigation Boolean           @default(false)
+  body             String            @db.Text
+  bodyFormat       ContentBodyFormat @default(PLAIN)
+  status           ContentStatus     @default(DRAFT)
+  version          Int               @default(1)
+  publishedAt      DateTime?
+  slugHistory      PageSlugHistory[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 }
 
 model PageSlugHistory {
-  slug   String @id
+  slug   String     @id
   pageId String
   page   CustomPage @relation(fields: [pageId], references: [id], onDelete: Cascade)
 
@@ -280,9 +310,10 @@ model ContentAudit {
 }
 
 model PageViewDaily {
-  day DateTime @db.Date
-  section String @db.VarChar(32)
-  views Int @default(1)
+  day     DateTime @db.Date
+  section String   @db.VarChar(32)
+  views   Int      @default(1)
+
   @@id([day, section])
 }
 
@@ -301,61 +332,198 @@ model MemberAvailability {
 model Booking {
   id            String               @id @default(cuid())
   requestKey    String               @unique
+  // The organizer. Invitees are BookingParticipant rows, each answering on their own.
   requesterId   String
   requester     Member               @relation("BookingRequester", fields: [requesterId], references: [id], onDelete: Restrict)
-  recipientId   String
-  recipient     Member               @relation("BookingRecipient", fields: [recipientId], references: [id], onDelete: Restrict)
   purpose       String               @db.VarChar(200)
   location      String?              @db.VarChar(300)
+  url           String?              @db.VarChar(2000)
+  notes         String?              @db.VarChar(4000)
   startsAt      DateTime             @db.Timestamptz(3)
   endsAt        DateTime             @db.Timestamptz(3)
   timeZone      String
+  // The first answer is due by then; later invitees carry their own deadline.
   expiresAt     DateTime             @db.Timestamptz(3)
+  // PENDING until the first invitee accepts; CONFIRMED while anyone has accepted.
   status        BookingStatus        @default(PENDING)
   icsUid        String               @unique @default(uuid())
+  // Bumped on every change that external calendars should see (ICS SEQUENCE).
+  sequence      Int                  @default(0)
   confirmedAt   DateTime?            @db.Timestamptz(3)
   canceledAt    DateTime?            @db.Timestamptz(3)
   createdAt     DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
+  participants  BookingParticipant[]
   events        MemberEvent[]
   notifications NotificationOutbox[]
 
-  @@index([recipientId, status, startsAt])
   @@index([requesterId, status, startsAt])
   @@index([status, expiresAt, id])
 }
 
+model BookingParticipant {
+  id          String              @id @default(cuid())
+  bookingId   String
+  booking     Booking             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  memberId    String
+  member      Member              @relation("BookingParticipantMember", fields: [memberId], references: [id], onDelete: Restrict)
+  invitedById String
+  invitedBy   Member              @relation("BookingParticipantInviter", fields: [invitedById], references: [id], onDelete: Restrict)
+  response    ParticipantResponse @default(PENDING)
+  expiresAt   DateTime            @db.Timestamptz(3)
+  invitedAt   DateTime            @default(now()) @db.Timestamptz(3)
+  respondedAt DateTime?           @db.Timestamptz(3)
+
+  @@unique([bookingId, memberId])
+  @@index([memberId, response, expiresAt])
+  @@index([response, expiresAt, id])
+}
+
 model MemberEvent {
-  id        String      @id @default(cuid())
-  memberId  String
-  member    Member      @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  bookingId String?
-  booking   Booking?    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  title     String?     @db.VarChar(200)
-  startsAt  DateTime    @db.Timestamptz(3)
-  endsAt    DateTime    @db.Timestamptz(3)
-  timeZone  String
-  status    EventStatus @default(CONFIRMED)
-  createdAt DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime    @updatedAt @db.Timestamptz(3)
+  id            String               @id @default(cuid())
+  memberId      String
+  member        Member               @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  bookingId     String?
+  booking       Booking?             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  title         String?              @db.VarChar(200)
+  location      String?              @db.VarChar(300)
+  url           String?              @db.VarChar(2000)
+  notes         String?              @db.VarChar(4000)
+  // All-day events span whole local days in timeZone: [startsAt, endsAt) at local midnight.
+  allDay        Boolean              @default(false)
+  showAs        EventShowAs          @default(BUSY)
+  startsAt      DateTime             @db.Timestamptz(3)
+  endsAt        DateTime             @db.Timestamptz(3)
+  timeZone      String
+  // RRULE subset (FREQ, INTERVAL, UNTIL or COUNT); null for a single event.
+  recurrence    String?              @db.VarChar(200)
+  // Last instant any occurrence can end, for range queries; null repeats forever.
+  recurrenceEnd DateTime?            @db.Timestamptz(3)
+  // Start times of occurrences deleted from a series.
+  exdates       DateTime[]           @default([]) @db.Timestamptz(3)
+  // Minutes before the start; at most two, like Apple Calendar.
+  alerts        Int[]                @default([])
+  icsUid        String               @unique @default(uuid())
+  sequence      Int                  @default(0)
+  status        EventStatus          @default(CONFIRMED)
+  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
+  reminders     NotificationOutbox[]
 
   @@unique([bookingId, memberId])
   @@index([memberId, status, startsAt])
+  @@index([status, recurrenceEnd])
 }
 
 model NotificationOutbox {
-  id          String                  @id @default(cuid())
-  bookingId   String
-  booking     Booking                 @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  recipientId String
-  recipient   Member                  @relation(fields: [recipientId], references: [id], onDelete: Restrict)
-  kind        BookingNotificationKind
-  dedupeKey   String                  @unique
-  createdAt   DateTime                @default(now()) @db.Timestamptz(3)
-  sentAt      DateTime?               @db.Timestamptz(3)
-  readAt      DateTime?               @db.Timestamptz(3)
+  id            String                  @id @default(cuid())
+  bookingId     String?
+  booking       Booking?                @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  eventId       String?
+  event         MemberEvent?            @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  // Reminders: the occurrence they announce (recurring events have many).
+  occurrenceAt  DateTime?               @db.Timestamptz(3)
+  // Who caused it, e.g. the participant who accepted.
+  actorId       String?
+  recipientId   String
+  recipient     Member                  @relation(fields: [recipientId], references: [id], onDelete: Restrict)
+  kind          BookingNotificationKind
+  dedupeKey     String                  @unique
+  createdAt     DateTime                @default(now()) @db.Timestamptz(3)
+  // Email delivery; sentAt is when the Worker (or local Mailpit) accepted it.
+  sentAt        DateTime?               @db.Timestamptz(3)
+  emailState    DeliveryState           @default(PENDING)
+  emailAttempts Int                     @default(0)
+  emailNextAt   DateTime                @default(now()) @db.Timestamptz(3)
+  pushState     DeliveryState           @default(PENDING)
+  pushAttempts  Int                     @default(0)
+  pushNextAt    DateTime                @default(now()) @db.Timestamptz(3)
+  pushSentAt    DateTime?               @db.Timestamptz(3)
+  readAt        DateTime?               @db.Timestamptz(3)
 
   @@index([sentAt, createdAt])
+  @@index([emailState, emailNextAt])
+  @@index([pushState, pushNextAt])
   @@index([recipientId, createdAt, id])
   @@index([recipientId, readAt])
+}
+
+// What reaches a member and how; defaults keep important booking news on.
+model NotificationPreference {
+  memberId       String   @id
+  member         Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  emailRequests  Boolean  @default(true)
+  emailUpdates   Boolean  @default(true)
+  emailReminders Boolean  @default(false)
+  pushRequests   Boolean  @default(true)
+  pushUpdates    Boolean  @default(true)
+  pushReminders  Boolean  @default(true)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+}
+
+// One per browser/device that granted push permission. Keys are the browser's public
+// subscription keys, not secrets of this site.
+model PushSubscription {
+  id            String    @id @default(cuid())
+  memberId      String
+  member        Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  endpoint      String    @unique @db.VarChar(2000)
+  p256dh        String    @db.VarChar(200)
+  auth          String    @db.VarChar(100)
+  label         String    @db.VarChar(100)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  lastSuccessAt DateTime? @db.Timestamptz(3)
+  failures      Int       @default(0)
+
+  @@index([memberId])
+}
+
+// A private read-only ICS subscription. The token is looked up by hash and kept
+// encrypted (never in logs) so its owner can see the link again; regenerating revokes it.
+model CalendarFeed {
+  memberId    String    @id
+  member      Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  tokenHash   String    @unique @db.VarChar(64)
+  tokenSealed String    @db.VarChar(200)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  lastReadAt  DateTime? @db.Timestamptz(3)
+}
+
+// How others may book a member. Absent means the defaults below.
+model BookingSettings {
+  memberId         String   @id
+  member           Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  accepting        Boolean  @default(true)
+  timeZone         String   @default("Asia/Taipei")
+  // Durations requesters may choose, in minutes.
+  durations        Int[]    @default([30, 60])
+  bufferMinutes    Int      @default(0)
+  minNoticeMinutes Int      @default(60)
+  maxDaysAhead     Int      @default(60)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+}
+
+// Weekly working hours in the member's booking time zone; several ranges per day allowed.
+model AvailabilityRule {
+  id          String @id @default(cuid())
+  memberId    String
+  member      Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  weekday     Int // 0 = Sunday … 6 = Saturday
+  startMinute Int
+  endMinute   Int
+
+  @@index([memberId, weekday])
+}
+
+// Time off: nothing is bookable inside, whatever the weekly hours say.
+model AvailabilityException {
+  id        String   @id @default(cuid())
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  startsAt  DateTime @db.Timestamptz(3)
+  endsAt    DateTime @db.Timestamptz(3)
+  note      String?  @db.VarChar(100)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([memberId, startsAt, endsAt])
 }

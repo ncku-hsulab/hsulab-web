@@ -15,8 +15,16 @@ export const Route = createFileRoute("/workspace")({
     meta: [
       { name: "robots", content: "noindex" },
       { name: "theme-color", content: "#f6f5f0" },
+      // Installed from the Home Screen, iOS opens the workspace without browser chrome.
+      { name: "mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "HsuLab" },
+      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
     ],
-    links: [{ rel: "stylesheet", href: adminCss }],
+    links: [
+      { rel: "stylesheet", href: adminCss },
+      { rel: "manifest", href: "/app/manifest.json" },
+      { rel: "apple-touch-icon", href: "/app/apple-touch-icon.png" },
+    ],
   }),
   // The shell summary (name, role, badges) changes rarely; avoid refetching on every tab switch.
   staleTime: 30_000,

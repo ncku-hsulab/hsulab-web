@@ -2,9 +2,16 @@ import { UserRoundX } from "lucide-react";
 import { getOwnProfile } from "@/features/members/server/member-admin.functions";
 import { EmptyState, ErrorState, Page } from "@/features/workspace/components/page-layout";
 import { ProfileForm } from "@/features/members/components/profile-form";
+import type { ProfileSection } from "@/features/members/lib/profile-sections";
 
-/** The signed-in member's own public profile editor. */
-export function ProfilePage({ profile }: { profile: Awaited<ReturnType<typeof getOwnProfile>> }) {
+/** The signed-in member's own public profile: an overview and one sub-page per category. */
+export function ProfilePage({
+  profile,
+  section,
+}: {
+  profile: Awaited<ReturnType<typeof getOwnProfile>>;
+  section?: ProfileSection;
+}) {
   if (profile.state === "FORBIDDEN")
     return (
       <Page width="narrow">
@@ -21,5 +28,5 @@ export function ProfilePage({ profile }: { profile: Awaited<ReturnType<typeof ge
         <ErrorState title="個人資料暫時無法讀取" onRetry={() => window.location.reload()} />
       </Page>
     );
-  return <ProfileForm initial={profile.item} />;
+  return <ProfileForm initial={profile.item} section={section} />;
 }

@@ -8,6 +8,7 @@
     "build": "bun --bun vite build && bun build src/features/booking/server/booking-expiry-worker.ts --target bun --packages external --outfile dist/workers/booking-expiry.mjs",
     "booking:expire": "bun src/features/booking/server/booking-expiry-worker.ts --once",
     "brand:export": "bun deploy/generate-brand-assets.ts",
+    "brand:app-icons": "bun deploy/generate-app-icons.ts",
     "preview": "bun --bun vite preview --host 127.0.0.1",
     "start": "bun deploy/server.mjs",
     "test": "node --import tsx --test test/*.test.mjs",
@@ -19,7 +20,7 @@
     "postinstall": "bun --bun prisma generate",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --react-plugin --jsx-a11y-plugin src",
-    "format:check": "oxfmt --check src test deploy/generate-brand-assets.ts prisma/seed.ts prisma7.config.ts package.json tsconfig.json vite.config.ts README.md '!src/routeTree.gen.ts' '!src/generated/**'",
+    "format:check": "oxfmt --check src test deploy/generate-brand-assets.ts deploy/generate-app-icons.ts prisma/seed.ts prisma7.config.ts package.json tsconfig.json vite.config.ts README.md '!src/routeTree.gen.ts' '!src/generated/**'",
     "check": "bun audit && bun run format:check && bun run lint && bun run typecheck && bun run test"
   },
   "dependencies": {
@@ -65,6 +66,7 @@
     "sonner": "2.0.8",
     "tailwind-merge": "3.7.0",
     "three": "0.180.0",
+    "web-push": "3.6.7",
     "zod": "4.6.5"
   },
   "devDependencies": {
@@ -75,6 +77,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.180.0",
+    "@types/web-push": "3.6.4",
     "@vitejs/plugin-react": "6.1.1",
     "oxfmt": "0.70.0",
     "oxlint": "1.85.0",

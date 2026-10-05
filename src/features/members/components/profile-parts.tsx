@@ -160,16 +160,19 @@ export function ProfileContactFields({
   disabled,
   idPrefix = "profile",
   lang = "zh",
+  only = contactKeys,
 }: {
   draft: ProfileDraft;
   onChange: (draft: ProfileDraft) => void;
   disabled: boolean;
   idPrefix?: string;
   lang?: EditLanguage;
+  /** A subset, e.g. research interests beside the name and contact details below. */
+  only?: readonly ContactKey[];
 }) {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      {contactKeys.map((base) => {
+      {only.map((base) => {
         const english = lang === "en" ? localized[base] : undefined;
         const key: ContactKey | EnglishKey = english ?? base;
         const field = contactFields[base];

@@ -14,13 +14,19 @@ const state = { identity: null, headers: {}, methods: [] };
 globalThis[Symbol.for("booking-notifications-test")] = state;
 const source = 'const state = globalThis[Symbol.for("booking-notifications-test")];';
 const stubs = {
-  "@tanstack/react-start": `${source} export function createServerFn({method}) { state.methods.push(method); let schema; return { validator(value) { schema=value; return this; }, handler(fn) { return args => fn({data:schema.parse(args?.data)}); } }; }`,
+  "@tanstack/react-start": `${source} export function createServerFn({method}) { let schema; return { validator(value) { schema=value; return this; }, handler(fn) { const call = args => fn({data:schema ? schema.parse(args?.data) : undefined}); call.method = method; return call; } }; }`,
   "@tanstack/react-start/server": `${source} export function setResponseHeader(name,value) { state.headers[name]=value; }`,
   "@/features/auth/server/identity.server": `${source} export async function currentIdentity() { return state.identity; }`,
 };
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (context.parentURL?.endsWith("/booking.functions.ts") && specifier in stubs)
+    const parent = context.parentURL ?? "";
+    if (
+      ["/booking.functions.ts", "/notification.functions.ts", "/member-guard.server.ts"].some(
+        (file) => parent.endsWith(file),
+      ) &&
+      specifier in stubs
+    )
       return { url: `booking-notifications-test:${specifier}`, shortCircuit: true };
     return next(specifier, context);
   },
@@ -31,15 +37,10 @@ const hooks = registerHooks({
     return next(url, context);
   },
 });
-const {
-  getCalendar,
-  getBookingNotificationsFn,
-  markBookingNotificationReadFn,
-  acceptBookingFn,
-  cancelBookingFn,
-  declineBookingFn,
-  withdrawBookingFn,
-} = await import("../src/features/booking/server/booking.functions.ts");
+const { acceptBookingFn, cancelBookingFn, declineBookingFn, withdrawBookingFn } =
+  await import("../src/features/booking/server/booking.functions.ts");
+const { getBookingNotificationsFn, markBookingNotificationReadFn } =
+  await import("../src/features/booking/server/notification.functions.ts");
 const db = websiteDb();
 const members = Array.from({ length: 3 }, () => randomUUID());
 const [requester, recipient, stranger] = members;
@@ -50,6 +51,7 @@ after(async () => {
   try {
     await db.notificationOutbox.deleteMany({ where: { recipientId: { in: members } } });
     await db.memberEvent.deleteMany({ where: { memberId: { in: members } } });
+    await db.bookingParticipant.deleteMany({ where: { memberId: { in: members } } });
     await db.booking.deleteMany({ where: { requesterId: { in: members } } });
     await db.member.deleteMany({ where: { id: { in: members } } });
   } finally {
@@ -65,7 +67,7 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
   });
   const input = {
     requesterId: requester,
-    recipientId: recipient,
+    participantIds: [recipient],
     startsAt: new Date(Date.now() + 3 * 86_400_000),
     endsAt: new Date(Date.now() + 3 * 86_400_000 + 1_800_000),
     timeZone: "Asia/Taipei",
@@ -93,7 +95,7 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
     })),
   });
   login(recipient);
-  const first = await getCalendar();
+  const first = await getBookingNotificationsFn();
   assert.equal(first.notifications.length, 20);
   assert.equal(first.unreadCount, 26);
   assert.equal(state.headers["Cache-Control"], "private, no-store");
@@ -154,7 +156,8 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
   }
   assert.throws(() => markBookingNotificationReadFn({ data: { id: "short" } }));
   assert.throws(() => getBookingNotificationsFn({ data: { id: original.id, createdAt: "bad" } }));
-  assert.equal(state.methods[2], "POST", "mark-read handler must be a POST");
+  assert.equal(markBookingNotificationReadFn.method, "POST", "mark-read handler must be a POST");
+  assert.equal(getBookingNotificationsFn.method, "GET");
   login(stranger);
   assert.deepEqual(await acceptBookingFn({ data: { bookingId: booking.id } }), {
     ok: false,

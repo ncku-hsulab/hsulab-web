@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { currentIdentity, isIdentityConfigured } from "@/features/auth/server/identity.server";
 import { websiteDb } from "@/server/db.server";
+import { eventOccurrences } from "@/features/booking/server/calendar-time.server";
 
 export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -13,14 +14,33 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
   const memberId = identity.member.id;
   const canManage = identity.roles.includes("admin");
   const [events, pending, drafts, pages, members, history] = await Promise.all([
-    db.memberEvent.findMany({
-      where: { memberId, status: "CONFIRMED", endsAt: { gt: new Date() } },
-      orderBy: { startsAt: "asc" },
-      take: 4,
-      select: { id: true, title: true, startsAt: true },
+    // The next occurrences (repeats expanded); meetings are named by their purpose.
+    eventOccurrences(
+      db,
+      { memberId },
+      { startsAt: new Date(), endsAt: new Date(Date.now() + 30 * 86_400_000) },
+    ).then(async (found) => {
+      const next = found.sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime()).slice(0, 4);
+      const bookingIds = next.map((item) => item.event.bookingId).filter(Boolean) as string[];
+      const purposes = bookingIds.length
+        ? await db.booking.findMany({
+            where: { id: { in: bookingIds } },
+            select: { id: true, purpose: true },
+          })
+        : [];
+      return next.map(({ event, startsAt }) => ({
+        id: `${event.id}:${startsAt.getTime()}`,
+        title: purposes.find((row) => row.id === event.bookingId)?.purpose ?? event.title,
+        startsAt,
+      }));
     }),
-    db.booking.count({
-      where: { recipientId: memberId, status: "PENDING", expiresAt: { gt: new Date() } },
+    db.bookingParticipant.count({
+      where: {
+        memberId,
+        response: "PENDING",
+        expiresAt: { gt: new Date() },
+        booking: { status: { in: ["PENDING", "CONFIRMED"] } },
+      },
     }),
     canManage
       ? Promise.all([

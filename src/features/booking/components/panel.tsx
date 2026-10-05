@@ -1,0 +1,230 @@
+import { ChevronLeft, X } from "lucide-react";
+import { AnimatePresence, motion, useDragControls, useReducedMotion } from "motion/react";
+import { Dialog } from "radix-ui";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { cn } from "@/lib/utils";
+import { InfoTip } from "./info-tip";
+
+const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
+
+export type PanelPage = {
+  key: string;
+  title: string;
+  content: ReactNode;
+  footer?: ReactNode;
+  /** The page's explanation, behind an ⓘ beside the title. */
+  info?: ReactNode;
+};
+
+/**
+ * The calendar's one overlay: a bottom sheet on phones (drag the handle down to close)
+ * and a side panel on wide screens. It holds a stack of pages; pushing slides the next
+ * page in from the right, going back slides it out, and the header title follows.
+ */
+export function Panel({
+  open,
+  onClose,
+  pages,
+  onBack,
+  label,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** The stack, root first; the last page is shown. */
+  pages: PanelPage[];
+  onBack: () => void;
+  label: string;
+}) {
+  const desktop = useMediaQuery("(min-width: 1024px)");
+  const reduced = useReducedMotion();
+  const drag = useDragControls();
+  const page = pages.at(-1);
+  // Pages slide by depth: deeper pages come from the right, going back from the left.
+  const [last, setLast] = useState({ depth: pages.length, direction: 1 });
+  if (last.depth !== pages.length)
+    setLast({ depth: pages.length, direction: pages.length > last.depth ? 1 : -1 });
+  const direction = last.direction;
+  const offset = reduced ? 0 : 36;
+
+  return (
+    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+      <AnimatePresence>
+        {open && page && (
+          <Dialog.Portal forceMount>
+            <Dialog.Overlay asChild forceMount>
+              <motion.div
+                className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px]"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: reduced ? 0 : 0.2 }}
+              />
+            </Dialog.Overlay>
+            <Dialog.Content asChild forceMount aria-describedby={undefined}>
+              <motion.div
+                className={cn(
+                  "fixed z-50 flex flex-col bg-background shadow-[0_24px_80px_-20px_rgb(16_26_16/0.35)] outline-none",
+                  desktop
+                    ? "inset-y-3 right-3 w-[26rem] rounded-3xl"
+                    : "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]",
+                )}
+                initial={
+                  desktop ? { x: reduced ? 0 : 48, opacity: 0 } : { y: reduced ? 0 : "100%" }
+                }
+                animate={desktop ? { x: 0, opacity: 1 } : { y: 0 }}
+                exit={
+                  desktop
+                    ? { x: reduced ? 0 : 48, opacity: 0, transition: { duration: 0.16 } }
+                    : {
+                        y: reduced ? 0 : "100%",
+                        transition: { duration: 0.22, ease: [0.4, 0, 1, 1] },
+                      }
+                }
+                transition={reduced ? { duration: 0 } : spring}
+                drag={desktop || reduced ? false : "y"}
+                dragControls={drag}
+                dragListener={false}
+                dragConstraints={{ top: 0, bottom: 0 }}
+                dragElastic={{ top: 0, bottom: 0.6 }}
+                onDragEnd={(_, info) => {
+                  if (info.offset.y > 120 || info.velocity.y > 600) onClose();
+                }}
+                aria-label={label}
+              >
+                {!desktop && (
+                  <div
+                    className="flex h-6 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+                    onPointerDown={(event) => drag.start(event)}
+                    aria-hidden
+                  >
+                    <span className="h-1.5 w-10 rounded-full bg-muted-foreground/25" />
+                  </div>
+                )}
+                <header
+                  className={cn(
+                    "flex h-12 shrink-0 items-center gap-1 px-4",
+                    desktop && "h-16 px-5",
+                  )}
+                  onPointerDown={desktop ? undefined : (event) => drag.start(event)}
+                >
+                  <AnimatePresence initial={false} mode="popLayout">
+                    {pages.length > 1 && (
+                      <motion.button
+                        key="back"
+                        type="button"
+                        onClick={onBack}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        aria-label={`返回${pages.at(-2)?.title ?? ""}`}
+                        initial={{ opacity: 0, scale: 0.6 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.6 }}
+                        transition={spring}
+                        className="-ml-2 grid size-9 shrink-0 place-items-center rounded-full hover:bg-muted"
+                      >
+                        <ChevronLeft className="size-5" aria-hidden />
+                      </motion.button>
+                    )}
+                  </AnimatePresence>
+                  <motion.div
+                    layout="position"
+                    transition={spring}
+                    className="relative min-w-0 flex-1 overflow-hidden"
+                  >
+                    <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+                      <motion.div
+                        key={page.key}
+                        custom={direction}
+                        initial={{ opacity: 0, x: direction * (offset / 2) }}
+                        animate={{ opacity: 1, x: 0 }}
+                        exit={{ opacity: 0, x: -direction * (offset / 2) }}
+                        transition={spring}
+                      >
+                        <span className="flex min-w-0 items-center gap-0.5">
+                          <Dialog.Title className="truncate text-[15px] font-semibold">
+                            {page.title}
+                          </Dialog.Title>
+                          {page.info && <InfoTip label={`${page.title}說明`}>{page.info}</InfoTip>}
+                        </span>
+                      </motion.div>
+                    </AnimatePresence>
+                  </motion.div>
+                  <Dialog.Close
+                    aria-label="關閉"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+                  >
+                    <X className="size-4" aria-hidden />
+                  </Dialog.Close>
+                </header>
+                <AutoHeight disabled={desktop}>
+                  <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+                    <motion.div
+                      key={page.key}
+                      custom={direction}
+                      initial={{ opacity: 0, x: direction * offset }}
+                      animate={{ opacity: 1, x: 0 }}
+                      exit={{ opacity: 0, x: -direction * offset }}
+                      transition={spring}
+                      className="flex min-h-0 w-full flex-auto flex-col"
+                    >
+                      <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-4 lg:px-5">
+                        {page.content}
+                      </div>
+                      {page.footer && (
+                        <div className="shrink-0 border-t border-border/60 bg-background px-4 py-3 lg:px-5">
+                          {page.footer}
+                        </div>
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </AutoHeight>
+              </motion.div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        )}
+      </AnimatePresence>
+    </Dialog.Root>
+  );
+}
+
+/** On phones the sheet follows its page's height with a spring; desktop panels are full height. */
+function AutoHeight({ children, disabled }: { children: ReactNode; disabled: boolean }) {
+  const inner = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | "auto">("auto");
+  const reduced = useReducedMotion();
+  useLayoutEffect(() => {
+    const element = inner.current;
+    if (!element || disabled) return;
+    const observer = new ResizeObserver(() => setHeight(element.offsetHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [disabled]);
+  if (disabled)
+    return <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>;
+  return (
+    <motion.div
+      initial={false}
+      animate={{ height }}
+      transition={reduced ? { duration: 0 } : spring}
+      className="relative max-h-[calc(92dvh-4.5rem)] overflow-hidden"
+    >
+      {/* Capped like the sheet, so a long page scrolls inside instead of growing past it. */}
+      <div ref={inner} className="flex max-h-[calc(92dvh-4.5rem)] min-h-0 flex-col">
+        {children}
+      </div>
+    </motion.div>
+  );
+}
+
+/** A small stack hook for panels: push a page, go back, reset. */
+export function usePanelStack<K extends string>() {
+  const [stack, setStack] = useState<K[]>([]);
+  return {
+    stack,
+    open: (key: K) => setStack([key]),
+    push: (key: K) => setStack((current) => [...current, key]),
+    back: () => setStack((current) => current.slice(0, -1)),
+    close: () => setStack([]),
+  };
+}

@@ -45,7 +45,7 @@ export function EditorToolbar({
       ref={bar}
       role="toolbar"
       aria-label={label}
-      className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar overflow-y-hidden rounded-[14px] border border-border bg-popover/95 p-1 shadow-float backdrop-blur"
+      className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto no-scrollbar overflow-y-hidden rounded-[16px] bg-popover/95 p-1 shadow-float backdrop-blur"
     >
       {items.map((item) => {
         const Icon = item.icon;
@@ -66,7 +66,7 @@ export function EditorToolbar({
                   }
             }
             className={cn(
-              "flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] transition-colors disabled:opacity-35 pointer-coarse:h-10",
+              "flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] px-2.5 text-[13px] transition-colors disabled:opacity-35 pointer-coarse:h-11 pointer-coarse:min-w-11 pointer-coarse:justify-center",
               open
                 ? "bg-muted text-foreground"
                 : item.active

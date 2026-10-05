@@ -1,0 +1,354 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { after, before, test } from "node:test";
+
+// Group meetings, weekly hours, repeats, delivery and the private feed against the local
+// website database. Email goes to a fake Mailpit on a random port; nothing leaves the host.
+const dbUrl = new URL(process.env.DATABASE_URL);
+assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
+const sent = [];
+const mailpit = createServer((request, response) => {
+  let body = "";
+  request.on("data", (chunk) => (body += chunk));
+  request.on("end", () => {
+    sent.push(JSON.parse(body));
+    response.writeHead(200, { "content-type": "application/json" }).end("{}");
+  });
+});
+await new Promise((resolve) => mailpit.listen(0, "127.0.0.1", resolve));
+process.env.MAILPIT_URL = `http://127.0.0.1:${mailpit.address().port}`;
+delete process.env.MAIL_WORKER_URL;
+delete process.env.WEB_PUSH_PRIVATE_KEY;
+
+const { websiteDb } = await import("../src/server/db.server.ts");
+const booking = await import("../src/features/booking/server/booking.server.ts");
+const settings = await import("../src/features/booking/server/availability-settings.server.ts");
+const events = await import("../src/features/booking/server/events.server.ts");
+const { listBookableRecipients } =
+  await import("../src/features/booking/server/booking-availability.server.ts");
+const { deliverNotifications, queueReminders } =
+  await import("../src/features/booking/server/delivery.server.ts");
+const feed = await import("../src/features/booking/server/calendar-feed.server.ts");
+const { saveNotificationPreferences, savePushSubscription } =
+  await import("../src/features/booking/server/notification-settings.server.ts");
+const { zonedInstant } = await import("../src/features/booking/lib/zoned-time.ts");
+
+const db = websiteDb();
+const ids = Array.from({ length: 6 }, () => randomUUID());
+const [organizer, alice, bob, carol, prof, dave] = ids;
+const day = 86_400_000;
+const hour = 3_600_000;
+const base = Math.ceil((Date.now() + 4 * day) / hour) * hour;
+const slot = (offsetHours, lengthHours = 1) => ({
+  startsAt: new Date(base + offsetHours * hour),
+  endsAt: new Date(base + (offsetHours + lengthHours) * hour),
+  timeZone: "Asia/Taipei",
+});
+const request = (participantIds, offsetHours, extra = {}) =>
+  booking.requestBooking({
+    ...slot(offsetHours),
+    requesterId: organizer,
+    participantIds,
+    expiresAt: new Date(Date.now() + day),
+    requestKey: randomUUID(),
+    purpose: "Group meeting",
+    ...extra,
+  });
+const rejectsWith = (code) => (error) =>
+  error instanceof booking.BookingError && error.code === code;
+
+before(async () => {
+  await db.member.createMany({
+    data: ids.map((id, index) => ({
+      id,
+      displayName: `Overhaul ${index}`,
+      isListed: true,
+      notificationEmail: `member${index}@hsulab.test`,
+    })),
+  });
+});
+
+after(async () => {
+  try {
+    await db.notificationOutbox.deleteMany({ where: { recipientId: { in: ids } } });
+    await db.memberEvent.deleteMany({ where: { memberId: { in: ids } } });
+    await db.bookingParticipant.deleteMany({ where: { memberId: { in: ids } } });
+    await db.booking.deleteMany({ where: { requesterId: { in: ids } } });
+    await db.memberAvailability.deleteMany({ where: { memberId: { in: ids } } });
+    await db.member.deleteMany({ where: { id: { in: ids } } });
+  } finally {
+    await db.$disconnect();
+    mailpit.close();
+  }
+});
+
+test("group meetings: each invitee answers alone, more can be invited, the meeting ends when all leave", async () => {
+  const meeting = await request([alice, bob, carol], 1);
+  assert.equal(meeting.status, "PENDING");
+  assert.equal(await db.bookingParticipant.count({ where: { bookingId: meeting.id } }), 3);
+  assert.equal(
+    await db.notificationOutbox.count({ where: { bookingId: meeting.id, kind: "REQUESTED" } }),
+    3,
+  );
+  // A decline alone does not end it while others may still accept.
+  await booking.declineBooking({ bookingId: meeting.id, memberId: carol });
+  assert.equal(
+    (await db.booking.findUniqueOrThrow({ where: { id: meeting.id } })).status,
+    "PENDING",
+  );
+  const confirmed = await booking.acceptBooking({ bookingId: meeting.id, memberId: alice });
+  assert.equal(confirmed.status, "CONFIRMED");
+  // Alice and the organizer now hold the event; Bob's invitation is still open.
+  assert.deepEqual(
+    (await db.memberEvent.findMany({ where: { bookingId: meeting.id, status: "CONFIRMED" } }))
+      .map((event) => event.memberId)
+      .sort(),
+    [alice, organizer].sort(),
+  );
+  await booking.acceptBooking({ bookingId: meeting.id, memberId: bob });
+  assert.equal(
+    await db.notificationOutbox.count({
+      where: { bookingId: meeting.id, kind: "RESPONDED", recipientId: organizer },
+    }),
+    1,
+    "later acceptances tell the organizer",
+  );
+  // Only the organizer invites; nobody twice; then the newcomer answers on their own.
+  await assert.rejects(
+    booking.inviteToBooking({ bookingId: meeting.id, memberId: alice, participantIds: [dave] }),
+    rejectsWith("FORBIDDEN"),
+  );
+  await booking.inviteToBooking({
+    bookingId: meeting.id,
+    memberId: organizer,
+    participantIds: [dave, bob],
+  });
+  assert.equal(await db.bookingParticipant.count({ where: { bookingId: meeting.id } }), 4);
+  await booking.acceptBooking({ bookingId: meeting.id, memberId: dave });
+  // People leave one by one; the last departure cancels the meeting for the organizer too.
+  for (const memberId of [alice, bob])
+    assert.equal(
+      (await booking.cancelBooking({ bookingId: meeting.id, memberId })).status,
+      "CONFIRMED",
+    );
+  const ended = await booking.cancelBooking({ bookingId: meeting.id, memberId: dave });
+  assert.equal(ended.status, "CANCELED");
+  assert.equal(
+    await db.memberEvent.count({ where: { bookingId: meeting.id, status: "CONFIRMED" } }),
+    0,
+  );
+});
+
+test("weekly hours, time off and pausing decide what others can book", async () => {
+  // Professor: weekdays 09:00–12:00 Taipei, 30-minute buffer.
+  await settings.saveBookingPolicy(prof, {
+    accepting: true,
+    timeZone: "Asia/Taipei",
+    durations: [30, 60],
+    bufferMinutes: 30,
+    minNoticeMinutes: 60,
+    maxDaysAhead: 60,
+  });
+  await settings.saveWeeklyRules(
+    prof,
+    [1, 2, 3, 4, 5].map((weekday) => ({ weekday, startMinute: 540, endMinute: 720 })),
+  );
+  await assert.rejects(
+    settings.saveWeeklyRules(prof, [
+      { weekday: 1, startMinute: 540, endMinute: 720 },
+      { weekday: 1, startMinute: 600, endMinute: 660 },
+    ]),
+    rejectsWith("INVALID"),
+    "overlapping hours on one day are refused",
+  );
+  // Find the next weekday at least four days away (so notice/horizon never interfere).
+  let date = new Date(Date.now() + 4 * day);
+  while (
+    [0, 6].includes(new Date(date.toLocaleString("en-US", { timeZone: "Asia/Taipei" })).getDay())
+  )
+    date = new Date(date.getTime() + day);
+  const local = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Taipei" })
+    .format(date)
+    .split("-");
+  const ymd = { year: +local[0], month: +local[1], day: +local[2] };
+  const at = (minutes) => zonedInstant(ymd, minutes, "Asia/Taipei");
+  const ask = (start, end) =>
+    booking.requestBooking({
+      startsAt: at(start),
+      endsAt: at(end),
+      timeZone: "Asia/Taipei",
+      requesterId: organizer,
+      participantIds: [prof],
+      expiresAt: new Date(Date.now() + day),
+      requestKey: randomUUID(),
+      purpose: "Office hours",
+    });
+  await assert.rejects(ask(13 * 60, 14 * 60), rejectsWith("CONFLICT"), "outside working hours");
+  const ok = await ask(9 * 60, 10 * 60);
+  await booking.acceptBooking({ bookingId: ok.id, memberId: prof });
+  await assert.rejects(ask(10 * 60, 10 * 60 + 30), rejectsWith("CONFLICT"), "inside the buffer");
+  const listed = (
+    await listBookableRecipients(organizer, new Date(), { startsAt: at(0), endsAt: at(1440) })
+  ).recipients.find((entry) => entry.id === prof);
+  assert.deepEqual(
+    listed.availability.map((range) => [range.startsAt, range.endsAt]),
+    [[at(10 * 60 + 30).toISOString(), at(12 * 60).toISOString()]],
+  );
+  const off = await settings.addTimeOff(prof, { startsAt: at(0), endsAt: at(1440), note: "Leave" });
+  await assert.rejects(ask(11 * 60, 12 * 60), rejectsWith("CONFLICT"), "time off blocks the day");
+  await settings.removeTimeOff(prof, off.id);
+  await settings.saveBookingPolicy(prof, {
+    accepting: false,
+    timeZone: "Asia/Taipei",
+    durations: [30],
+    bufferMinutes: 0,
+    minNoticeMinutes: 60,
+    maxDaysAhead: 60,
+  });
+  await assert.rejects(
+    ask(11 * 60, 12 * 60),
+    rejectsWith("CONFLICT"),
+    "paused members cannot be booked",
+  );
+});
+
+test("recurring personal events are busy on every occurrence except deleted ones", async () => {
+  const weekly = await events.createEvent(dave, {
+    title: "Weekly lab meeting",
+    ...slot(30),
+    allDay: false,
+    recurrence: { freq: "WEEKLY", interval: 1, count: 3 },
+    alerts: [10],
+    showAs: "BUSY",
+    location: "Room 101",
+    url: "https://example.org/meet",
+    notes: "Bring updates",
+  });
+  assert.equal(weekly.recurrenceEnd.getTime(), slot(30).endsAt.getTime() + 14 * day);
+  await assert.rejects(
+    request([dave], 30 + 7 * 24),
+    rejectsWith("CONFLICT"),
+    "the second occurrence is busy",
+  );
+  await events.deleteEvent(dave, weekly.id, new Date(slot(30).startsAt.getTime() + 7 * day));
+  const free = await request([dave], 30 + 7 * 24);
+  assert.equal(free.status, "PENDING", "a deleted occurrence frees the time");
+  // A "free" event does not block bookings.
+  await events.createEvent(dave, {
+    title: "Reading",
+    ...slot(60),
+    allDay: false,
+    recurrence: null,
+    alerts: [],
+    showAs: "FREE",
+  });
+  assert.equal((await request([dave], 60)).status, "PENDING");
+  await assert.rejects(
+    events.createEvent(dave, {
+      title: "Bad",
+      ...slot(70),
+      allDay: false,
+      recurrence: null,
+      alerts: [7],
+      showAs: "BUSY",
+    }),
+    rejectsWith("INVALID"),
+    "alerts come from the menu",
+  );
+});
+
+test("delivery honours preferences, records each channel and queues reminders once", async () => {
+  sent.length = 0;
+  await saveNotificationPreferences(bob, {
+    emailRequests: false,
+    emailUpdates: true,
+    emailReminders: false,
+    pushRequests: true,
+    pushUpdates: true,
+    pushReminders: true,
+  });
+  const meeting = await request([alice, bob], 90);
+  await deliverNotifications(new Date(), 200);
+  const rows = await db.notificationOutbox.findMany({ where: { bookingId: meeting.id } });
+  const of = (memberId) => rows.find((row) => row.recipientId === memberId);
+  assert.equal(of(alice).emailState, "SENT");
+  assert.equal(of(bob).emailState, "SKIPPED", "Bob turned request emails off");
+  assert.equal(of(alice).pushState, "SKIPPED", "no browser subscribed");
+  // This pass also delivers earlier tests' notifications: pick the one for this meeting.
+  const mail = sent.find(
+    (message) =>
+      message.To[0].Email === "member1@hsulab.test" &&
+      message.Text.includes(`booking=${meeting.id}`),
+  );
+  assert.ok(mail);
+  assert.match(mail.Subject, /^\[HsuLab\] Overhaul 0邀請你參加「Group meeting」$/);
+  assert.match(mail.Text, /\/workspace\/calendar\?booking=/);
+  assert.doesNotMatch(JSON.stringify(sent), /Bring updates/, "private notes never leave");
+  // Old backlog is not sent late.
+  const stale = await db.notificationOutbox.create({
+    data: {
+      bookingId: meeting.id,
+      recipientId: alice,
+      kind: "CONFIRMED",
+      dedupeKey: randomUUID(),
+      createdAt: new Date(Date.now() - 2 * day),
+    },
+  });
+  await deliverNotifications(new Date(), 200);
+  assert.equal(
+    (await db.notificationOutbox.findUniqueOrThrow({ where: { id: stale.id } })).emailState,
+    "SKIPPED",
+  );
+  // A reminder fires once in its 15-minute window and never twice.
+  const soon = new Date(Math.ceil((Date.now() + 10 * 60_000) / 60_000) * 60_000);
+  const reminded = await events.createEvent(carol, {
+    title: "Seminar",
+    startsAt: soon,
+    endsAt: new Date(soon.getTime() + hour),
+    timeZone: "Asia/Taipei",
+    allDay: false,
+    recurrence: null,
+    alerts: [10, 60],
+    showAs: "BUSY",
+  });
+  const now = new Date(soon.getTime() - 10 * 60_000 + 1000);
+  assert.equal(await queueReminders(now), 1, "only the 10-minute alert is due");
+  assert.equal(await queueReminders(now), 0, "deduplicated");
+  const reminder = await db.notificationOutbox.findFirstOrThrow({
+    where: { eventId: reminded.id, kind: "REMINDER" },
+  });
+  assert.equal(reminder.occurrenceAt.getTime(), soon.getTime());
+  // Push endpoints are limited to browser push services.
+  await assert.rejects(
+    savePushSubscription(carol, {
+      endpoint: "https://attacker.example/collect",
+      p256dh: "B".repeat(87),
+      auth: "A".repeat(22),
+      label: "x",
+    }),
+    rejectsWith("INVALID"),
+  );
+});
+
+test("the private feed serves confirmed events only and stops when revoked", async () => {
+  const meeting = await request([alice], 120);
+  const pending = await request([bob], 124);
+  await booking.acceptBooking({ bookingId: meeting.id, memberId: alice });
+  const path = await feed.rotateCalendarFeed(alice);
+  const token = path.match(/\/calendar-feed\/(.+)\.ics$/)[1];
+  assert.equal((await feed.getCalendarFeed(alice)).path, path, "the owner can see the link again");
+  const ics = await feed.calendarFeedIcs(token);
+  assert.match(ics, /X-WR-CALNAME:HsuLab 行事曆/);
+  // One live meeting; the one Alice left earlier stays listed as CANCELLED for clients.
+  assert.ok(ics.includes(meeting.icsUid));
+  assert.equal((ics.match(/STATUS:CONFIRMED/g) ?? []).length, 1);
+  assert.ok(!ics.includes(pending.icsUid), "pending invitations are never in the feed");
+  await booking.cancelBooking({ bookingId: meeting.id, memberId: organizer });
+  assert.match(await feed.calendarFeedIcs(token), /STATUS:CANCELLED/, "cancellations propagate");
+  const next = await feed.rotateCalendarFeed(alice);
+  assert.equal(await feed.calendarFeedIcs(token), null, "rotating revokes the old link");
+  await feed.revokeCalendarFeed(alice);
+  assert.equal(await feed.calendarFeedIcs(next.match(/\/calendar-feed\/(.+)\.ics$/)[1]), null);
+  assert.equal(await feed.calendarFeedIcs("not-a-token"), null);
+});

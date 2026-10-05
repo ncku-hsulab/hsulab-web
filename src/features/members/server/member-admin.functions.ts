@@ -122,7 +122,7 @@ export const memberWorks = createServerOnlyFn(async (memberId: string, locale?: 
       where: { kind: "BLOG", status: "PUBLISHED", authors: { some: { memberId } } },
       orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
       take: 30,
-      select: { id: true, slug: true, title: true, locale: true },
+      select: { id: true, slug: true, title: true, locale: true, publishedAt: true },
     }),
   ]);
   const wanted = locale === "en" ? "EN" : "ZH";

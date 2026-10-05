@@ -1,6 +1,7 @@
 import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { CalendarPage } from "@/features/booking/pages/calendar-page";
+import { preloadCalendar } from "@/features/booking/hooks/use-calendar";
 
 const layout = getRouteApi("/workspace");
 
@@ -8,10 +9,15 @@ export const Route = createFileRoute("/workspace/calendar")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/calendar", "member"),
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "行事曆與預約 — HsuLab 網站管理" }] }),
+  // The opening week/day arrives with the navigation (and hover preloading); server renders
+  // leave it to the page because the window depends on the viewer's time zone.
+  loader: () => preloadCalendar(),
   component: CalendarRoute,
 });
 
 function CalendarRoute() {
   const { identity, configured } = layout.useLoaderData();
-  return <CalendarPage identity={identity} configured={configured} />;
+  return (
+    <CalendarPage identity={identity} configured={configured} preloaded={Route.useLoaderData()} />
+  );
 }

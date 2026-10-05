@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/use-i18n";
 
@@ -26,12 +27,15 @@ export function CopyButton({
   label,
   preview,
   className,
+  children,
 }: {
   text: () => string;
   label: string;
   /** Toast description when the copied text's first line says little (e.g. BibTeX). */
   preview?: string;
   className?: string;
+  /** Icon-only content; `label` then becomes the accessible name. */
+  children?: ReactNode;
 }) {
   const { t } = useI18n();
   const copy = async () => {
@@ -47,8 +51,13 @@ export function CopyButton({
     }
   };
   return (
-    <button type="button" className={className} onClick={() => void copy()}>
-      {label}
+    <button
+      type="button"
+      className={className}
+      onClick={() => void copy()}
+      {...(children ? { "aria-label": label, title: label } : {})}
+    >
+      {children ?? label}
     </button>
   );
 }

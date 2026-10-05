@@ -1,80 +1,202 @@
+import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { cn } from "@/lib/utils";
 import {
-  formatDate,
-  localInput,
-  shiftDay,
+  addDays,
+  dayKey,
+  dayStart,
+  layoutDay,
   timeLabel,
-  type WorkspaceCalendarState,
-} from "@/features/booking/hooks/use-calendar";
+} from "@/features/booking/lib/calendar-view";
 
-const slotHeight = 24; // px per 30 minutes; the hook scrolls to 08:00 at 8 × 48px.
+export type GridItem = {
+  key: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  allDay: boolean;
+  location?: string | null;
+  tone: "booking" | "busy" | "free" | "tentative";
+};
 
-export function TimeGrid({ state }: { state: WorkspaceCalendarState }) {
-  const { calendar, days, today, recipient, recipientId, free, busy, now, loading, timeline } =
-    state;
-  if (!calendar) return null;
-  const nowKey = localInput(now).slice(0, 10);
+const hourHeight = 48;
+const snap = 15 * 60_000;
+type Selection = { day: string; anchor: number; current: number };
+
+function minutesAt(event: PointerEvent<HTMLElement>, day: string) {
+  const rect = event.currentTarget.getBoundingClientRect();
+  const ratio = Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1);
+  const start = dayStart(day).getTime();
+  const end = dayStart(addDays(day, 1)).getTime();
+  return Math.floor((start + ratio * (end - start)) / snap) * snap;
+}
+
+/**
+ * Day and week timeline. Mouse: drag over empty time to select, or double-click for an
+ * hour. Touch: press and hold (≈0.3 s) on empty time, then drag; scrolling stays
+ * normal until the hold is recognised. Selections snap to 15 minutes.
+ */
+export function TimeGrid({
+  days,
+  items,
+  now,
+  onOpen,
+  onCreate,
+  busy,
+  showDayHeader = true,
+}: {
+  days: string[];
+  items: GridItem[];
+  now: Date;
+  onOpen: (key: string) => void;
+  onCreate: (range: { startsAt: Date; endsAt: Date }) => void;
+  busy?: boolean;
+  /** Off when a week strip above already names the day. */
+  showDayHeader?: boolean;
+}) {
+  const reduced = useReducedMotion();
+  const scroller = useRef<HTMLDivElement>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const hold = useRef<{ timer: number; x: number; y: number; day: string; at: number } | null>(
+    null,
+  );
+  const selecting = useRef(false);
+  const today = dayKey(now);
+
+  // Open at 08:00 (or just before now, if today is visible) and keep the position after.
+  const scrolled = useRef(false);
+  useLayoutEffect(() => {
+    if (!scroller.current || scrolled.current) return;
+    scrolled.current = true;
+    const hour = days.includes(today) ? Math.max(now.getHours() - 1, 0) : 8;
+    // A little short of the hour, so its label is not cut off at the top edge.
+    scroller.current.scrollTop = Math.max(0, Math.min(hour, 16) * hourHeight - 12);
+  }, [days, now, today]);
+
+  // While a touch selection is active, the page must not scroll under the finger.
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const block = (event: TouchEvent) => {
+      if (selecting.current) event.preventDefault();
+    };
+    element.addEventListener("touchmove", block, { passive: false });
+    return () => element.removeEventListener("touchmove", block);
+  }, []);
+
+  const finish = () => {
+    if (!selection) return;
+    const from = Math.min(selection.anchor, selection.current);
+    const to = Math.max(selection.anchor, selection.current) + snap;
+    // A held tap without dragging gives a one-hour event, as on the iPhone.
+    const end = to - from <= snap ? from + 4 * snap : to;
+    selecting.current = false;
+    setSelection(null);
+    onCreate({ startsAt: new Date(from), endsAt: new Date(end) });
+  };
+
+  const allDay = items.filter(
+    (item) =>
+      item.allDay ||
+      new Date(item.endsAt).getTime() - new Date(item.startsAt).getTime() >= 86_400_000,
+  );
+  const timed = items.filter((item) => !allDay.includes(item));
+  const columns = `3.25rem repeat(${days.length}, minmax(${days.length > 1 ? "5.5rem" : "0"}, 1fr))`;
+
   return (
-    <div
-      aria-busy={loading}
-      className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card shadow-soft"
-    >
-      {loading && (
-        <div className="absolute inset-x-0 top-0 z-20 h-0.5 overflow-hidden bg-accent">
-          <progress aria-label="正在更新行事曆" className="sr-only" />
+    <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background lg:rounded-2xl lg:bg-card lg:shadow-soft">
+      {busy && (
+        <div className="absolute inset-x-0 top-0 z-30 h-0.5 overflow-hidden bg-accent">
           <div
             aria-hidden
-            className="h-full w-1/3 motion-safe:animate-[calendar-progress_1s_ease-in-out_infinite] bg-primary"
+            className="h-full w-1/3 bg-primary motion-safe:animate-[calendar-progress_1s_ease-in-out_infinite]"
           />
         </div>
       )}
       <div
-        ref={timeline}
-        // Keyboard users must be able to scroll past disabled/past slots.
-        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        ref={scroller}
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the timeline scrolls by keyboard
         tabIndex={0}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="region"
-        aria-label="全天時間表，可捲動查看"
-        className="min-h-0 flex-1 overflow-auto overscroll-contain focus-visible:outline-offset-[-2px]"
+        aria-label="時間表，可捲動；按住空白處並拖曳可新增"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain outline-none"
       >
-        <div
-          className="grid min-w-full"
-          style={{
-            gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(${days.length > 1 ? "5.5rem" : "0"}, 1fr))`,
-          }}
-        >
-          <div className="sticky top-0 left-0 z-20 border-r border-b border-border bg-card" />
-          {days.map((day) => {
-            const isToday = localInput(day).slice(0, 10) === today;
-            return (
-              <div
-                key={day.toISOString()}
-                className="sticky top-0 z-10 flex flex-col items-center justify-center border-b border-l border-border bg-card/95 py-2 backdrop-blur"
-                data-today={isToday}
-              >
-                <span
-                  className={cn("text-[11px]", isToday ? "text-primary" : "text-muted-foreground")}
+        <div className="grid min-w-full" style={{ gridTemplateColumns: columns }}>
+          {/* Day headers */}
+          {showDayHeader && <div className="sticky top-0 left-0 z-20 bg-background lg:bg-card" />}
+          {showDayHeader &&
+            days.map((day) => {
+              const isToday = day === today;
+              const date = dayStart(day);
+              return (
+                <div
+                  key={day}
+                  className="sticky top-0 z-10 flex flex-col items-center justify-center bg-background/95 py-2 lg:bg-card/95 backdrop-blur"
                 >
-                  {new Intl.DateTimeFormat("zh-TW", { weekday: "short" }).format(day)}
-                </span>
-                <strong
-                  className={cn(
-                    "mt-0.5 grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-sm tabular-nums",
-                    isToday && "bg-primary text-primary-foreground",
-                  )}
-                >
-                  {day.getMonth() + 1}/{day.getDate()}
-                </strong>
+                  <span
+                    className={cn(
+                      "text-[11px]",
+                      isToday ? "text-primary" : "text-muted-foreground",
+                    )}
+                  >
+                    {new Intl.DateTimeFormat("zh-TW", { weekday: "short" }).format(date)}
+                  </span>
+                  <strong
+                    className={cn(
+                      "mt-0.5 grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-sm tabular-nums",
+                      isToday && "bg-primary text-primary-foreground",
+                    )}
+                  >
+                    {date.getDate()}
+                  </strong>
+                </div>
+              );
+            })}
+          {/* All-day row */}
+          {allDay.length > 0 && (
+            <>
+              <div className="sticky left-0 z-10 flex items-center justify-end bg-background pr-2 lg:bg-card text-[10.5px] text-muted-foreground">
+                全天
               </div>
-            );
-          })}
-          <div className="sticky left-0 z-10 border-r border-border bg-card">
+              {days.map((day) => {
+                const start = dayStart(day).getTime();
+                const end = dayStart(addDays(day, 1)).getTime();
+                const here = allDay.filter(
+                  (item) =>
+                    new Date(item.startsAt).getTime() < end &&
+                    new Date(item.endsAt).getTime() > start,
+                );
+                return (
+                  <div
+                    key={day}
+                    className="grid min-h-8 content-start gap-0.5 border-b border-border/60 p-0.5"
+                  >
+                    {here.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => onOpen(item.key)}
+                        className={cn(
+                          "truncate rounded-md px-1.5 py-0.5 text-left text-[11.5px] font-medium",
+                          tone(item.tone),
+                        )}
+                      >
+                        {item.title}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+            </>
+          )}
+          {/* Hours */}
+          <div className="sticky left-0 z-10 bg-background lg:bg-card">
             {Array.from({ length: 24 }, (_, hour) => (
               <span
                 key={hour}
                 className="block pr-2 text-right font-mono text-[10.5px] text-muted-foreground"
-                style={{ height: slotHeight * 2 }}
+                style={{ height: hourHeight }}
               >
                 <span className="relative -top-1.5">
                   {hour === 0 ? "" : `${String(hour).padStart(2, "0")}:00`}
@@ -83,119 +205,129 @@ export function TimeGrid({ state }: { state: WorkspaceCalendarState }) {
             ))}
           </div>
           {days.map((day) => {
-            const next = shiftDay(day, 1);
-            const span = next.getTime() - day.getTime();
-            const intervals = Math.round(span / 1_800_000);
-            const events = !recipientId
-              ? calendar.events.filter(
-                  (event) => new Date(event.startsAt) < next && new Date(event.endsAt) > day,
-                )
-              : [];
-            const showNow = localInput(day).slice(0, 10) === nowKey;
+            const placed = layoutDay(timed, day);
+            const start = dayStart(day).getTime();
+            const span = dayStart(addDays(day, 1)).getTime() - start;
+            const chosen = selection?.day === day ? selection : null;
             return (
               <div
-                key={day.toISOString()}
-                className="relative border-l border-border"
-                style={{ height: slotHeight * 48 }}
+                key={day}
+                data-day={day}
+                className={cn(
+                  "relative border-l border-border/70 select-none",
+                  "bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,color-mix(in_oklab,var(--border)_80%,transparent)_47px,color-mix(in_oklab,var(--border)_80%,transparent)_48px)]",
+                )}
+                style={{ height: hourHeight * 24 }}
+                onDoubleClick={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  const at = minutesAt(event as unknown as PointerEvent<HTMLElement>, day);
+                  onCreate({ startsAt: new Date(at), endsAt: new Date(at + 3_600_000) });
+                }}
+                onPointerDown={(event) => {
+                  if (event.target !== event.currentTarget || event.button !== 0) return;
+                  const at = minutesAt(event, day);
+                  if (event.pointerType === "mouse") {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    selecting.current = true;
+                    setSelection({ day, anchor: at, current: at });
+                    return;
+                  }
+                  const element = event.currentTarget;
+                  const pointerId = event.pointerId;
+                  hold.current = {
+                    x: event.clientX,
+                    y: event.clientY,
+                    day,
+                    at,
+                    timer: window.setTimeout(() => {
+                      if (!hold.current) return;
+                      selecting.current = true;
+                      navigator.vibrate?.(8);
+                      try {
+                        element.setPointerCapture(pointerId);
+                      } catch {
+                        // The pointer may already be gone.
+                      }
+                      setSelection({ day, anchor: at, current: at });
+                    }, 320),
+                  };
+                }}
+                onPointerMove={(event) => {
+                  if (hold.current && !selecting.current) {
+                    const moved = Math.hypot(
+                      event.clientX - hold.current.x,
+                      event.clientY - hold.current.y,
+                    );
+                    // Moving before the hold completes means the finger is scrolling.
+                    if (moved > 8) {
+                      window.clearTimeout(hold.current.timer);
+                      hold.current = null;
+                    }
+                    return;
+                  }
+                  if (selecting.current && chosen)
+                    setSelection({ ...chosen, current: minutesAt(event, day) });
+                }}
+                onPointerUp={() => {
+                  if (hold.current) window.clearTimeout(hold.current.timer);
+                  hold.current = null;
+                  if (selecting.current) finish();
+                }}
+                onPointerCancel={() => {
+                  if (hold.current) window.clearTimeout(hold.current.timer);
+                  hold.current = null;
+                  selecting.current = false;
+                  setSelection(null);
+                }}
               >
-                {Array.from({ length: intervals }, (_, index) => {
-                  const slotStart = new Date(day.getTime() + index * 1_800_000);
-                  const slotEnd = new Date(slotStart.getTime() + 1_800_000);
-                  const available = free
-                    .map((range) => ({
-                      startsAt: new Date(Math.max(range.startsAt.getTime(), slotStart.getTime())),
-                      endsAt: new Date(Math.min(range.endsAt.getTime(), slotEnd.getTime())),
-                    }))
-                    .find((range) => range.endsAt.getTime() - range.startsAt.getTime() >= 900_000);
-                  const occupied = (recipient?.busy ?? calendar.events).some(
-                    (event) =>
-                      new Date(event.startsAt) < slotEnd && new Date(event.endsAt) > slotStart,
-                  );
-                  return (
-                    <button
-                      type="button"
-                      key={slotStart.toISOString()}
-                      style={{ height: `${100 / intervals}%` }}
-                      disabled={!available || busy || loading}
-                      data-open={Boolean(available)}
-                      aria-label={`${formatDate(available?.startsAt ?? slotStart)}，${available ? (recipient ? `預約 ${recipient.displayName}` : "新增私人行程") : occupied ? "忙碌" : "不可選"}`}
-                      onClick={() => {
-                        if (available)
-                          state.openForm(
-                            recipient ? "booking" : "personal",
-                            available.startsAt,
-                            available.endsAt,
-                          );
-                      }}
-                      className={cn(
-                        "group/slot relative block w-full text-left text-[10.5px] outline-none",
-                        index % 2 === 1
-                          ? "border-b border-border"
-                          : "border-b border-dashed border-border/60",
-                        available
-                          ? "cursor-pointer hover:bg-success-soft focus-visible:bg-success-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-                          : "cursor-not-allowed bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--border)_55%,transparent)_0_2px,transparent_2px_7px)]",
-                        available && recipient && "bg-success-soft/50",
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          "pointer-events-none absolute inset-x-1.5 top-0.5 truncate",
-                          intervals !== 48
-                            ? "text-muted-foreground"
-                            : "hidden group-hover/slot:block group-focus-visible/slot:block",
-                          available ? "text-success" : "text-muted-foreground",
-                          occupied && "block",
-                        )}
-                      >
-                        {intervals !== 48 ? `${timeLabel(slotStart)} ` : ""}
-                        {occupied
-                          ? "忙碌"
-                          : available && intervals === 48
-                            ? `＋ ${timeLabel(available.startsAt)}`
-                            : ""}
-                      </span>
-                    </button>
-                  );
-                })}
-                {events.map((event) => {
-                  const from = Math.max(new Date(event.startsAt).getTime(), day.getTime());
-                  const to = Math.min(new Date(event.endsAt).getTime(), next.getTime());
-                  const booking = Boolean(event.bookingId);
-                  return (
-                    <button
-                      type="button"
-                      key={event.id}
-                      style={{
-                        top: `${((from - day.getTime()) / span) * 100}%`,
-                        height: `${((to - from) / span) * 100}%`,
-                      }}
-                      onClick={() => {
-                        state.setMessage("");
-                        state.setEditor(event);
-                      }}
-                      aria-label={`${event.purpose ?? event.title ?? "私人行程"}，${formatDate(event.startsAt)}，查看詳情`}
-                      className={cn(
-                        "absolute inset-x-1 z-[5] min-h-6 overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 text-left text-[11.5px] leading-tight shadow-soft transition-transform hover:z-10 hover:scale-[1.02] motion-reduce:hover:scale-100",
-                        booking
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-primary/60 bg-accent text-accent-foreground",
-                      )}
-                    >
-                      <strong className="block truncate font-medium">
-                        {event.purpose ?? event.title ?? "私人行程"}
-                      </strong>
-                      <span className="block truncate opacity-80 tabular-nums">
-                        {timeLabel(new Date(event.startsAt))}–{timeLabel(new Date(event.endsAt))}
-                      </span>
-                    </button>
-                  );
-                })}
-                {showNow && (
+                {placed.map(({ item, top, height, column, columns }) => (
+                  <motion.button
+                    key={item.key}
+                    type="button"
+                    layout={!reduced}
+                    initial={reduced ? false : { opacity: 0, scale: 0.96 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ type: "spring", stiffness: 500, damping: 40 }}
+                    onClick={() => onOpen(item.key)}
+                    style={{
+                      top: `${top * 100}%`,
+                      height: `${height * 100}%`,
+                      left: `calc(${(column / columns) * 100}% + 2px)`,
+                      width: `calc(${100 / columns}% - 4px)`,
+                    }}
+                    aria-label={`${item.title}，${timeLabel(item.startsAt)} 至 ${timeLabel(item.endsAt)}`}
+                    className={cn(
+                      "absolute z-[5] overflow-hidden rounded-lg px-1.5 py-1 text-left text-[11.5px] leading-tight hover:z-10 focus-visible:z-10",
+                      tone(item.tone),
+                    )}
+                  >
+                    <strong className="block truncate font-semibold">{item.title}</strong>
+                    <span className="block truncate opacity-80 tabular-nums">
+                      {timeLabel(item.startsAt)}
+                      {item.location ? ` · ${item.location}` : ""}
+                    </span>
+                  </motion.button>
+                ))}
+                {chosen && (
+                  <motion.div
+                    aria-hidden
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="pointer-events-none absolute inset-x-1 z-20 rounded-lg border-2 border-primary bg-primary/15 px-1.5 py-1 text-[11px] font-semibold text-primary tabular-nums"
+                    style={{
+                      top: `${((Math.min(chosen.anchor, chosen.current) - start) / span) * 100}%`,
+                      height: `${((Math.abs(chosen.current - chosen.anchor) + snap) / span) * 100}%`,
+                    }}
+                  >
+                    {timeLabel(new Date(Math.min(chosen.anchor, chosen.current)))}–
+                    {timeLabel(new Date(Math.max(chosen.anchor, chosen.current) + snap))}
+                  </motion.div>
+                )}
+                {day === today && (
                   <div
                     aria-hidden
                     className="pointer-events-none absolute inset-x-0 z-[6] h-px bg-destructive"
-                    style={{ top: `${((now.getTime() - day.getTime()) / span) * 100}%` }}
+                    style={{ top: `${((now.getTime() - start) / span) * 100}%` }}
                   >
                     <span className="absolute -top-[3px] -left-1 size-[7px] rounded-full bg-destructive" />
                   </div>
@@ -207,4 +339,14 @@ export function TimeGrid({ state }: { state: WorkspaceCalendarState }) {
       </div>
     </div>
   );
+}
+
+export function tone(kind: GridItem["tone"]) {
+  return {
+    booking: "bg-primary text-primary-foreground shadow-soft",
+    busy: "bg-accent text-accent-foreground shadow-soft",
+    free: "bg-card text-foreground ring-1 ring-inset ring-border",
+    tentative:
+      "bg-[repeating-linear-gradient(135deg,var(--warning-soft)_0_6px,transparent_6px_10px)] text-foreground ring-1 ring-inset ring-warning/60",
+  }[kind];
 }

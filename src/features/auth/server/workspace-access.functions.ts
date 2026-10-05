@@ -1,16 +1,16 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { z } from "zod";
 import { currentIdentity } from "./identity.server";
 
-export const getWorkspaceAccess = createServerFn({ method: "GET" })
-  .validator(z.enum(["member", "admin"]))
-  .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control", "private, no-store");
-    const identity = await currentIdentity();
-    if (!identity) return "login" as const;
-    if (identity.state === "unavailable") return "unavailable" as const;
-    if (!identity.member || (data === "admin" && !identity.roles.includes("admin")))
-      return "forbidden" as const;
-    return "allowed" as const;
-  });
+/**
+ * The caller's workspace level, so the layout and the page share one check per navigation.
+ * This only steers redirects; every server function still authorizes its own request.
+ */
+export const getWorkspaceAccess = createServerFn({ method: "GET" }).handler(async () => {
+  setResponseHeader("Cache-Control", "private, no-store");
+  const identity = await currentIdentity();
+  if (!identity) return "login" as const;
+  if (identity.state === "unavailable") return "unavailable" as const;
+  if (!identity.member) return "forbidden" as const;
+  return identity.roles.includes("admin") ? ("admin" as const) : ("member" as const);
+});

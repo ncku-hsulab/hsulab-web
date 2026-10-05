@@ -15,9 +15,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import {
   Bold,
   Code,
-  Copy,
   FileCode2,
-  GripVertical,
   Heading2,
   Heading3,
   Heading4,
@@ -35,13 +33,12 @@ import {
   SquareCode,
   Strikethrough,
   Table,
-  Trash2,
   Underline,
   Undo2,
   type LucideIcon,
 } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { ContentEditorProps } from "./content-editor";
 import {
@@ -61,7 +58,6 @@ import { CodeBlockView } from "./editor-code-block";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import {
   Dialog,
   DialogContent,
@@ -70,8 +66,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { LinkEditor, LinkDraft } from "./link-editor";
-import { InsertMenu, MenuRow, BlockAction } from "./insert-menu";
+import { LinkEditor, LinkDraft, normalizeHref } from "./link-editor";
+import { LinkCard } from "./link-card";
+import { InsertMenu, BlockAction } from "./insert-menu";
+import { BlockGrip } from "./block-grip";
 import { ToolButton, EditorSkeleton, removedMarkup } from "./editor-parts";
 
 type Source = { html: string; from: number; to: number; editing: boolean };
@@ -155,7 +153,15 @@ export default function BlockEditor({
   const [dismissedSlash, setDismissedSlash] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [hovered, setHovered] = useState<HoveredBlock>(null);
-  const [blockMenu, setBlockMenu] = useState<HoveredBlock>(null);
+  const [coarse, setCoarse] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [touchMenu, setTouchMenu] = useState(false);
+  const [touchGrip, setTouchGrip] = useState<{
+    block: NonNullable<HoveredBlock>;
+    top: number;
+    left: number;
+  } | null>(null);
+  const shell = useRef<HTMLDivElement>(null);
   const [sourcePane, setSourcePane] = useState<"code" | "preview">("code");
   const linkInput = useRef<HTMLInputElement>(null);
   const menuId = useId();
@@ -283,16 +289,79 @@ export default function BlockEditor({
   useEffect(() => {
     if (initial.error) onSourceModeChange(true);
   }, [initial.error, onSourceModeChange]);
+  // One reorder engine per editor; handles read it when pressed.
   const reorder = useRef<ReturnType<typeof attachBlockReorder> | null>(null);
   useEffect(() => {
     if (!editor || disabled) return;
     const attached = attachBlockReorder(editor);
     reorder.current = attached;
+    const off = attached.onDragChange(setDragging);
     return () => {
+      off();
       attached.destroy();
       reorder.current = null;
     };
   }, [editor, disabled]);
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(pointer: coarse)");
+    const sync = () => setCoarse(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  // Phones: keep the toolbar on top of the on-screen keyboard (iOS overlays it on the page).
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  useEffect(() => {
+    const visual = window.visualViewport;
+    if (!coarse || !visual) return;
+    const sync = () => {
+      const inset = window.innerHeight - visual.height - visual.offsetTop;
+      setKeyboardInset(inset > 80 ? Math.round(inset) : 0);
+    };
+    sync();
+    visual.addEventListener("resize", sync);
+    visual.addEventListener("scroll", sync);
+    return () => {
+      visual.removeEventListener("resize", sync);
+      visual.removeEventListener("scroll", sync);
+    };
+  }, [coarse]);
+  // Touch has no hover: the handle follows the block holding the caret, in the left gutter.
+  const caretBlock = useEditorState({
+    editor,
+    selector: ({ editor }) => {
+      if (!editor) return -1;
+      const { $from } = editor.state.selection;
+      return $from.depth ? $from.before(1) : -1;
+    },
+  });
+  const docVersion = useEditorState({
+    editor,
+    selector: ({ editor }) => editor?.state.doc,
+    equalityFn: (a, b) => a === b,
+  });
+  useLayoutEffect(() => {
+    if (!coarse || !editor || disabled || dragging) return;
+    const place = () => {
+      const node = caretBlock >= 0 ? editor.state.doc.nodeAt(caretBlock) : null;
+      const dom = node ? editor.view.nodeDOM(caretBlock) : null;
+      const host = shell.current;
+      if (!node || !(dom instanceof HTMLElement) || !host) return setTouchGrip(null);
+      const box = host.getBoundingClientRect();
+      const rect = dom.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(dom).lineHeight) || 28;
+      setTouchGrip({
+        block: { node, pos: caretBlock },
+        top: rect.top - box.top + Math.min(rect.height, lineHeight) / 2 - 16,
+        // Just left of the text, in the page margin.
+        left: rect.left - box.left - 22,
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [coarse, editor, disabled, dragging, caretBlock, docVersion]);
 
   const slashKey = state?.slash ? `${state.slash.from}:${state.slash.to}:${state.slash.query}` : "";
   // Once the "/" is gone, a new one may open the menu again.
@@ -376,10 +445,12 @@ export default function BlockEditor({
     // Caret inside an existing link edits the whole link, like Notion.
     if (editor.state.selection.empty && editor.isActive("link"))
       editor.chain().extendMarkRange("link").run();
+    const { from, to } = editor.state.selection;
     setLink({
       href: String(editor.getAttributes("link").href ?? ""),
-      from: editor.state.selection.from,
-      to: editor.state.selection.to,
+      text: editor.state.doc.textBetween(from, to, " "),
+      from,
+      to,
     });
     setError("");
     onSourceModeChange(true);
@@ -394,18 +465,30 @@ export default function BlockEditor({
   }
   function applyLink(override?: string) {
     if (!editor || !link || disabled) return;
-    const href = (override ?? link.href).trim();
+    const href = normalizeHref(override ?? link.href);
     if (href && !isAllowedContentHref(href)) {
       setError("請使用安全的網站、站內、郵件或電話連結。");
       return;
     }
     editor.setEditable(true, false);
-    const chain = editor
-      .chain()
-      .setTextSelection({ from: link.from, to: link.to })
-      .extendMarkRange("link");
-    if (href) chain.setLink({ href }).run();
-    else chain.unsetLink().run();
+    const range = { from: link.from, to: link.to };
+    if (!href) {
+      editor.chain().setTextSelection(range).extendMarkRange("link").unsetLink().run();
+      return closeLink();
+    }
+    const original = editor.state.doc.textBetween(link.from, link.to, " ");
+    // With nothing selected the link needs words: what was typed, or the address itself.
+    const text = link.text.trim() || original || href.replace(/^(mailto|tel):/, "");
+    if (text === original)
+      editor.chain().setTextSelection(range).extendMarkRange("link").setLink({ href }).run();
+    else
+      editor
+        .chain()
+        .insertContentAt(range, { type: "text", text, marks: [{ type: "link", attrs: { href } }] })
+        // Typing after the link continues as plain text.
+        .setTextSelection(link.from + text.length)
+        .unsetMark("link")
+        .run();
     closeLink();
   }
   /** Notion-style "+": open an empty line under the hovered block and start a slash query. */
@@ -420,28 +503,6 @@ export default function BlockEditor({
       .run();
     setDismissedSlash("");
   }
-  function convertBlock(block: HoveredBlock, apply: (editor: Editor) => void) {
-    if (!editor || !block) return;
-    editor.commands.setTextSelection(Math.min(block.pos + 1, editor.state.doc.content.size));
-    apply(editor);
-  }
-  function duplicateBlock(block: HoveredBlock) {
-    if (!editor || !block) return;
-    editor
-      .chain()
-      .insertContentAt(block.pos + block.node.nodeSize, block.node.toJSON())
-      .focus()
-      .run();
-  }
-  function deleteBlock(block: HoveredBlock) {
-    if (!editor || !block) return;
-    editor
-      .chain()
-      .deleteRange({ from: block.pos, to: block.pos + block.node.nodeSize })
-      .focus()
-      .run();
-  }
-
   const blockActions: BlockAction[] = [
     {
       label: "內文",
@@ -707,6 +768,7 @@ export default function BlockEditor({
 
   return (
     <div
+      ref={shell}
       className="relative flex min-h-(--editor-min-height,14rem) min-w-0 flex-1 flex-col"
       data-readonly={disabled ? "true" : undefined}
     >
@@ -722,7 +784,6 @@ export default function BlockEditor({
         <DragHandle
           editor={editor}
           onNodeChange={({ node, pos }) => setHovered(node ? { node, pos } : null)}
-          onElementDragStart={() => reorder.current?.start()}
           computePositionConfig={handlePosition}
           className="pointer-coarse:hidden"
         >
@@ -737,122 +798,59 @@ export default function BlockEditor({
             >
               <Plus className="size-4" />
             </button>
-            <Popover open={Boolean(blockMenu)} onOpenChange={(open) => !open && setBlockMenu(null)}>
-              <PopoverAnchor asChild>
-                <button
-                  type="button"
-                  aria-label="拖曳移動，或點選開啟區塊選單"
-                  title="拖曳移動 · 點選開啟選單"
-                  onClick={() => setBlockMenu(hovered)}
-                  className="grid h-6 w-5 cursor-grab place-items-center rounded text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground active:cursor-grabbing"
-                >
-                  <GripVertical className="size-4" />
-                </button>
-              </PopoverAnchor>
-              <PopoverContent
-                side="left"
-                align="start"
-                className="w-56 p-1.5"
-                onCloseAutoFocus={(event) => event.preventDefault()}
-              >
-                <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium text-muted-foreground">
-                  轉換為
-                </p>
-                <div className="grid grid-cols-3 gap-1">
-                  {blockTypes.map((type) => {
-                    const Icon = type.icon;
-                    return (
-                      <button
-                        key={type.label}
-                        type="button"
-                        onClick={() => {
-                          convertBlock(blockMenu, type.apply);
-                          setBlockMenu(null);
-                        }}
-                        className="flex flex-col items-center gap-1 rounded-md py-2 text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground"
-                      >
-                        <Icon className="size-4" />
-                        {type.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="my-1.5 h-px bg-border" />
-                <MenuRow
-                  icon={Copy}
-                  label="複製區塊"
-                  onClick={() => {
-                    duplicateBlock(blockMenu);
-                    setBlockMenu(null);
-                  }}
-                />
-                <MenuRow
-                  icon={Trash2}
-                  label="刪除區塊"
-                  destructive
-                  onClick={() => {
-                    deleteBlock(blockMenu);
-                    setBlockMenu(null);
-                  }}
-                />
-              </PopoverContent>
-            </Popover>
+            <BlockGrip editor={editor} block={hovered} reorder={reorder} blockTypes={blockTypes} />
           </div>
         </DragHandle>
       )}
-      <EditorContent editor={editor} className="min-w-0 pb-4" />
+      {!disabled && coarse && touchGrip && (state.focused || touchMenu || dragging) && (
+        <BlockGrip
+          touch
+          editor={editor}
+          block={touchGrip.block}
+          reorder={reorder}
+          blockTypes={blockTypes}
+          onMenuChange={setTouchMenu}
+          className="absolute z-10"
+          style={{ top: touchGrip.top, left: touchGrip.left }}
+        />
+      )}
+      {/* Phones leave room under the text for the floating toolbar. */}
+      <EditorContent editor={editor} className="min-w-0 pb-4 max-lg:pb-24" />
       <BubbleMenu
         editor={editor}
         pluginKey="linkBubble"
-        className="flex max-w-[min(22rem,calc(100vw-2rem))] items-center gap-1 rounded-lg border border-border bg-popover p-1 pl-2.5 text-[13px] shadow-float"
-        options={{ placement: "bottom-start", offset: 6 }}
+        className="z-30"
+        options={{ placement: "bottom-start", offset: 8, flip: true, shift: { padding: 8 } }}
         shouldShow={({ editor }) =>
           !disabled &&
           !source &&
           !link &&
           !dockTab &&
+          !dragging &&
           editor.isEditable &&
           editor.isFocused &&
           editor.state.selection.empty &&
           editor.isActive("link")
         }
       >
-        <Link2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-        <a
+        <LinkCard
           href={String(editor.getAttributes("link").href ?? "")}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="min-w-0 flex-1 truncate font-mono text-xs text-primary underline-offset-2 hover:underline"
-        >
-          {String(editor.getAttributes("link").href ?? "")}
-        </a>
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={openLink}
-          className="h-7 shrink-0 rounded-md px-2 text-xs hover:bg-muted"
-        >
-          編輯
-        </button>
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}
-          className="h-7 shrink-0 rounded-md px-2 text-xs text-destructive hover:bg-destructive/10"
-        >
-          移除
-        </button>
+          onEdit={openLink}
+          onRemove={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}
+        />
       </BubbleMenu>
       <BubbleMenu
         editor={editor}
-        className="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-float"
-        options={{ placement: "top", offset: 8 }}
+        className="flex items-center gap-0.5 rounded-xl bg-popover p-1 shadow-float"
+        // Phones show their own copy/paste callout above a selection; stay below it.
+        options={{ placement: coarse ? "bottom" : "top", offset: coarse ? 14 : 8, flip: true }}
         shouldShow={({ editor, from, to }) =>
           !disabled &&
           !source &&
           !link &&
           editor.isEditable &&
           editor.isFocused &&
+          !dragging &&
           editor.state.selection instanceof TextSelection &&
           from !== to &&
           Boolean(editor.state.doc.textBetween(from, to).trim())
@@ -865,7 +863,11 @@ export default function BlockEditor({
       </BubbleMenu>
 
       {!disabled && (
-        <div className="pointer-events-none sticky bottom-(--editor-dock-offset,1rem) z-20 mt-auto grid grid-cols-[minmax(0,1fr)] pt-6 justify-items-center gap-2">
+        <div
+          // Phones: pinned to the screen so it floats in one place; wide screens: sticky in the column.
+          className="pointer-events-none z-20 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-(--editor-dock-offset,1rem) max-lg:px-3 lg:sticky lg:bottom-(--editor-dock-offset,1rem) lg:mt-auto lg:pt-6"
+          style={keyboardInset && state.focused ? { bottom: keyboardInset + 8 } : undefined}
+        >
           {state.table && (
             <div
               className="pointer-events-auto flex max-w-full items-center gap-1 overflow-x-auto no-scrollbar overflow-y-hidden rounded-xl border border-border bg-popover p-1 text-[13px] shadow-float"
@@ -1139,8 +1141,8 @@ export default function BlockEditor({
             error={error}
             inputRef={linkInput}
             disabled={disabled}
-            onChange={(href) => {
-              setLink((current) => (current ? { ...current, href } : null));
+            onChange={(patch) => {
+              setLink((current) => (current ? { ...current, ...patch } : null));
               setError("");
             }}
             onApply={() => applyLink()}

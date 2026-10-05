@@ -234,7 +234,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 className="w-full resize-none bg-transparent text-[30px] leading-[1.2] font-bold tracking-tight outline-none [field-sizing:content] placeholder:text-muted-foreground/40 disabled:opacity-100 sm:text-[40px]"
               />
             </label>
-            <dl className="mt-4 mb-8 grid gap-1 border-b border-border pb-6 text-[13px]">
+            <dl className="mt-4 mb-6 grid gap-1 rounded-2xl bg-muted/35 px-3 py-2.5 text-[13px] sm:mb-8 sm:bg-transparent sm:px-0 sm:py-0">
               <PropertyRow label="狀態">
                 <StatusBadge status={item?.status ?? "DRAFT"} />
               </PropertyRow>

@@ -43,7 +43,8 @@ The shared [local development guide](https://github.com/ncku-hsulab/hsulab-prota
 | `bun run test:ssr`                           | SSR checks after a production build                                  |
 | `bun run db:migrate` / `bun run db:generate` | Apply migrations and generate the client                             |
 | `bun run db:seed`                            | Add the verified publication seed; does not create member identities |
-| `bun run booking:expire`                     | Process one bounded batch of expired appointments                    |
+| `bun run booking:expire`                     | One booking-worker pass: expire invitations, deliver notifications   |
+| `bun run brand:app-icons`                    | Regenerate the workspace PWA icons in `public/app/`                  |
 
 Run checks appropriate to the change; installation, migrations and the full suite are not required on every startup.
 
@@ -73,7 +74,9 @@ Features include authentication, site navigation, home, content, publications, m
 
 Public page styles ship together to avoid unstyled client navigation. Workspace styles load separately, and crossing between public pages and the workspace loads a new document. GSAP and Motion must not control the same property; respect reduced motion.
 
-Workspace transitions use `features/workspace/components/view-transition.tsx`, following Portal's hierarchy: forward from the right, back from the left, and a subtle rise between siblings. Entrances take 260 ms and respect reduced motion. Pass a stable `viewKey` and hierarchy `depth`; API response changes must not change that key. Use `retainExit={false}` around a live router Outlet, keyed by its committed match, so the outgoing Outlet cannot mount the incoming page a second time. List/editor transitions can retain their outgoing view, which becomes inert during its exit. Fixed search and save docks render in body portals; portalled submit buttons explicitly name their form.
+Workspace route changes use `features/workspace/components/route-view.tsx` and TanStack Router's native View Transitions, timed like the deployed Portal (`AnimatePresence mode="wait"`): the outgoing page leaves first, then the incoming page enters. Deeper/back pages: the old page fades and slides 28 px away over 140 ms (with a light 3 px blur, requested on top of Portal), then the new page slides in from 28 px over 260 ms on `cubic-bezier(0.22, 1, 0.36, 1)`. Siblings: the old page fades over 80 ms and the new one rises 8 px. The browser keeps only a snapshot of the old page, never a second live Outlet; the sidebar stays still. Filter changes, refreshes, public navigation and reduced motion skip it; browsers without typed View Transitions get the entrance only.
+
+Nested list/editor transitions use `features/workspace/components/view-transition.tsx` (forward from the right, back from the left, a subtle rise between siblings, 260 ms). Pass a stable `viewKey` and hierarchy `depth`; API response changes must not change that key. Retained outgoing views become inert during their exit. A live router Outlet must never retain its outgoing component. Fixed search and save docks render in body portals; portalled submit buttons explicitly name their form.
 
 Navigation links preload on pointer or keyboard intent, without delaying a click. Content kind and initial list data come from the same loader result. Refreshes retain successful lists on transient failures, while permission failures clear them. The calendar selects its mobile view before its first request and initializes its timeline scroll before paint; background refreshes preserve the current scroll position. Keep the existing section, card and editor animations.
 
@@ -92,7 +95,18 @@ Member ownership uses verified OIDC `(issuer, subject)`, not email. Only explici
 
 Structured content and imported HTML use server-side sanitization. Published slug history redirects directly to the current URL; unpublished or internal content returns 404. Changing slug history is a CMS transaction, not a manual database edit.
 
-Bookings, notifications and expiry changes use transactional state transitions. GET and email link previews never accept or cancel appointments. The expiry worker runs independently in production; website notification email delivery remains a TODO.
+Bookings, notifications and expiry changes use transactional state transitions. GET and email link previews never accept or cancel appointments.
+
+## Calendar, bookings and notifications
+
+- **Events** (`features/booking/server/events.server.ts`) follow Apple Calendar's model: title, location, URL, notes, all-day, show as busy/free, a repeat rule (an RRULE subset with UNTIL or COUNT, expanded by wall time in the event's time zone; deleted occurrences are EXDATEs) and up to two alerts. Personal events may overlap; booking events may not (`MemberEvent_no_overlap`), which keeps concurrent acceptances safe.
+- **Group bookings** (`booking.server.ts`): the organizer invites up to eight members (`BookingParticipant`); each answers on their own. The meeting is confirmed while anyone has accepted, a decline does not cancel it, the organizer can invite more people later, and it is canceled when the last participant leaves. The slot picker offers only times when everyone, including the organizer, is free.
+- **Availability** (`lib/booking-availability.ts`, `availability-settings.server.ts`): weekly hours in the member's time zone, one-off extra slots, time off, buffer, minimum notice, horizon, durations and a pause switch. With neither weekly hours nor extra slots a member is bookable all day (minus busy time).
+- **Notifications**: every state change writes an outbox row in the same transaction. The booking worker (`booking-expiry-worker.ts`, entry point unchanged) expires invitations every minute and every 15 seconds delivers email and Web Push according to each member's preferences, retries transient failures (1, 5, 30, 120 minutes), never sends anything older than a day, and turns due event alerts into reminders. Email goes to the shared Cloudflare mail Worker (`MAIL_WORKER_URL`, `MAIL_WORKER_TOKEN` = the Worker's `WEBSITE_TOKEN`; recipients must be on its verified allowlist) or, locally, to Mailpit (`MAILPIT_URL`). Push uses VAPID keys (`WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT`); generate them with `npx web-push generate-vapid-keys`. iOS delivers push only to Home Screen installs (16.4+).
+- **ICS**: per-event and per-meeting downloads (`/event-ics/…`, `/booking-ics/…`) and a private subscription feed (`/calendar-feed/<token>.ics`, confirmed events only, cancellations kept as CANCELLED for 30 days). The token is stored hashed for lookup and AES-GCM-sealed with a key derived from `WEBSITE_SESSION_SECRET`; regenerating it revokes the old link.
+- **PWA**: `public/app/manifest.json`, `public/workspace-sw.js` (scope `/workspace`, no page caching) and the workspace install prompt; dismissing it is remembered in `localStorage`.
+
+Production: add `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT`, `MAIL_WORKER_URL` and `MAIL_WORKER_TOKEN` to the `web-runtime` secret (used by both the web and booking-worker deployments). The worker already has HTTPS egress for the mail Worker and the browser push services. Without these variables, email and push are skipped and in-app notifications keep working.
 
 ## Brand downloads
 

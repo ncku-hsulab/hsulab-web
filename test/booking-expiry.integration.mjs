@@ -49,21 +49,31 @@ const { listBookingNotifications } =
 db = websiteDb();
 const members = [randomUUID(), randomUUID()];
 const [requesterId, recipientId] = members;
-const create = (options = {}) =>
-  db.booking.create({
+// One invitee per fixture; each invitation carries the deadline the worker checks.
+const create = (options = {}) => {
+  const expiresAt = options.expiresAt ?? new Date(Date.now() - 3600000);
+  return db.booking.create({
     data: {
       id: randomUUID(),
       requestKey: randomUUID(),
       requesterId,
-      recipientId,
       purpose: "Expiry fixture",
       startsAt: new Date(Date.now() + 3 * 86400000),
       endsAt: new Date(Date.now() + 3 * 86400000 + 3600000),
       timeZone: "Asia/Taipei",
-      expiresAt: new Date(Date.now() - 3600000),
       ...options,
+      expiresAt,
+      participants: {
+        create: {
+          memberId: recipientId,
+          invitedById: requesterId,
+          expiresAt,
+          response: options.status === "DECLINED" ? "DECLINED" : "PENDING",
+        },
+      },
     },
   });
+};
 const notifications = (id) =>
   db.notificationOutbox.findMany({ where: { bookingId: id, kind: "EXPIRED" } });
 
@@ -84,7 +94,7 @@ test("expiry workers commit notices atomically, skip locked rows and never race 
       bookingId: due.id,
       recipientId,
       kind: "REQUESTED",
-      dedupeKey: `${due.id}:expired:${recipientId}`,
+      dedupeKey: `${due.id}:expired:${recipientId}:${recipientId}`,
     },
   });
   await assert.rejects(expireBookings(), (error) => error.code === "P2002");
@@ -119,7 +129,10 @@ test("expiry workers commit notices atomically, skip locked rows and never race 
 
   const future = await create({ expiresAt: new Date(Date.now() + 86400000) });
   const declined = await create({ status: "DECLINED" });
-  await Promise.all([expireBookings(), acceptBooking({ bookingId: future.id, recipientId })]);
+  await Promise.all([
+    expireBookings(),
+    acceptBooking({ bookingId: future.id, memberId: recipientId }),
+  ]);
   await db.booking.update({
     where: { id: future.id },
     data: { expiresAt: new Date(Date.now() - 3600000) },
@@ -131,17 +144,22 @@ test("expiry workers commit notices atomically, skip locked rows and never race 
   );
   assert.equal(await db.memberEvent.count({ where: { bookingId: future.id } }), 2);
 
-  const locked = await create({ expiresAt: new Date(Date.now() + 86400000) });
+  // Its own slot: the invitee already accepted the overlapping `future` meeting above.
+  const locked = await create({
+    expiresAt: new Date(Date.now() + 86400000),
+    startsAt: new Date(Date.now() + 5 * 86400000),
+    endsAt: new Date(Date.now() + 5 * 86400000 + 3600000),
+  });
   const lock = new pg.Client({ connectionString: url.href });
   await lock.connect();
   let decision;
   try {
     await lock.query("BEGIN");
     await lock.query(
-      'UPDATE "Booking" SET "expiresAt"=CURRENT_TIMESTAMP-interval \'1 hour\' WHERE id=$1',
+      'UPDATE "BookingParticipant" SET "expiresAt"=CURRENT_TIMESTAMP-interval \'1 hour\' WHERE "bookingId"=$1',
       [locked.id],
     );
-    decision = acceptBooking({ bookingId: locked.id, recipientId }).then(
+    decision = acceptBooking({ bookingId: locked.id, memberId: recipientId }).then(
       (booking) => ({ booking }),
       (error) => ({ error }),
     );

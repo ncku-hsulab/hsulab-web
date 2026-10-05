@@ -1,0 +1,174 @@
+import { createServerFn } from "@tanstack/react-start";
+import { z } from "zod";
+import { BookingStatus, ParticipantResponse } from "@/generated/prisma/client.js";
+import { websiteDb } from "@/server/db.server";
+import { listBookableRecipients } from "./booking-availability.server";
+import { BookingError, listBookingHistory } from "./booking.server";
+import { eventOccurrences, bookingPolicy } from "./calendar-time.server";
+import { requireMember } from "./member-guard.server";
+
+const windowSchema = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime() });
+
+function boundedWindow(data: z.infer<typeof windowSchema>, maxDays: number) {
+  const now = Date.now();
+  const window = { startsAt: new Date(data.startsAt), endsAt: new Date(data.endsAt) };
+  if (
+    window.startsAt >= window.endsAt ||
+    window.endsAt.getTime() - window.startsAt.getTime() > maxDays * 86_400_000 ||
+    window.startsAt.getTime() < now - 2 * 366 * 86_400_000 ||
+    window.endsAt.getTime() > now + 2 * 366 * 86_400_000
+  )
+    throw new BookingError("INVALID");
+  return window;
+}
+
+const participantView = {
+  select: {
+    memberId: true,
+    response: true,
+    member: { select: { displayName: true, avatarUpdatedAt: true } },
+  },
+  orderBy: { invitedAt: "asc" as const },
+};
+
+function participants(
+  rows: {
+    memberId: string;
+    response: ParticipantResponse;
+    member: { displayName: string; avatarUpdatedAt: Date | null };
+  }[],
+) {
+  return rows.map((row) => ({
+    id: row.memberId,
+    name: row.member.displayName,
+    hasPhoto: Boolean(row.member.avatarUpdatedAt),
+    response: row.response,
+  }));
+}
+
+/** The member's calendar for a window (day, week or a month grid: up to 43 days). */
+export const getCalendar = createServerFn({ method: "GET" })
+  .validator(windowSchema)
+  .handler(async ({ data }) => {
+    const memberId = await requireMember();
+    const window = boundedWindow(data, 43);
+    const db = websiteDb();
+    const now = new Date();
+    const [found, invitations, organizing, policy, unreadCount] = await Promise.all([
+      eventOccurrences(db, { memberId }, window),
+      db.bookingParticipant.findMany({
+        where: {
+          memberId,
+          response: ParticipantResponse.PENDING,
+          expiresAt: { gt: now },
+          booking: { status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] } },
+        },
+        orderBy: { expiresAt: "asc" },
+        take: 30,
+        include: {
+          booking: {
+            include: {
+              requester: { select: { displayName: true } },
+              participants: participantView,
+            },
+          },
+        },
+      }),
+      db.booking.findMany({
+        where: {
+          requesterId: memberId,
+          endsAt: { gt: now },
+          OR: [
+            { status: BookingStatus.PENDING, expiresAt: { gt: now } },
+            { status: BookingStatus.CONFIRMED },
+          ],
+        },
+        orderBy: { startsAt: "asc" },
+        take: 30,
+        include: { participants: participantView },
+      }),
+      bookingPolicy(db, memberId),
+      db.notificationOutbox.count({ where: { recipientId: memberId, readAt: null } }),
+    ]);
+    const bookingIds = [...new Set(found.map((item) => item.event.bookingId).filter(Boolean))];
+    const bookings = bookingIds.length
+      ? await db.booking.findMany({
+          where: { id: { in: bookingIds as string[] } },
+          include: {
+            requester: { select: { displayName: true } },
+            participants: participantView,
+          },
+        })
+      : [];
+    return {
+      timeZone: policy.timeZone,
+      unreadCount,
+      events: found.map(({ event, startsAt, endsAt }) => {
+        const booking = bookings.find((item) => item.id === event.bookingId);
+        return {
+          key: `${event.id}:${startsAt.getTime()}`,
+          id: event.id,
+          startsAt: startsAt.toISOString(),
+          endsAt: endsAt.toISOString(),
+          // The series start, for editing; the occurrence start identifies one repeat.
+          seriesStartsAt: event.startsAt.toISOString(),
+          seriesEndsAt: event.endsAt.toISOString(),
+          allDay: event.allDay,
+          title: booking?.purpose ?? event.title ?? "",
+          location: booking?.location ?? event.location,
+          url: booking?.url ?? event.url,
+          notes: booking?.notes ?? event.notes,
+          showAs: booking ? ("BUSY" as const) : event.showAs,
+          recurrence: event.recurrence,
+          alerts: event.alerts,
+          timeZone: event.timeZone,
+          booking: booking
+            ? {
+                id: booking.id,
+                organizer: booking.requester.displayName,
+                isOrganizer: booking.requesterId === memberId,
+                status: booking.status,
+                participants: participants(booking.participants),
+              }
+            : null,
+        };
+      }),
+      invitations: invitations.map(({ booking, expiresAt }) => ({
+        bookingId: booking.id,
+        from: booking.requester.displayName,
+        purpose: booking.purpose,
+        location: booking.location,
+        url: booking.url,
+        notes: booking.notes,
+        startsAt: booking.startsAt.toISOString(),
+        endsAt: booking.endsAt.toISOString(),
+        expiresAt: expiresAt.toISOString(),
+        participants: participants(booking.participants),
+      })),
+      organizing: organizing.map((booking) => ({
+        bookingId: booking.id,
+        purpose: booking.purpose,
+        location: booking.location,
+        url: booking.url,
+        notes: booking.notes,
+        status: booking.status,
+        startsAt: booking.startsAt.toISOString(),
+        endsAt: booking.endsAt.toISOString(),
+        expiresAt: booking.expiresAt.toISOString(),
+        participants: participants(booking.participants),
+      })),
+    };
+  });
+
+/** People the member can book and when they are free (and the member is not busy). */
+export const getBookingOptions = createServerFn({ method: "GET" })
+  .validator(windowSchema)
+  .handler(async ({ data }) => {
+    const memberId = await requireMember();
+    const window = boundedWindow(data, 8);
+    return listBookableRecipients(memberId, new Date(), window);
+  });
+
+export const getBookingHistory = createServerFn({ method: "GET" }).handler(async () =>
+  listBookingHistory(await requireMember(), new Date()),
+);

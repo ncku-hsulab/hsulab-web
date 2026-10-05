@@ -13,7 +13,8 @@ import {
 } from "@/features/workspace/lib/nav";
 import { MobileTabBar } from "./mobile-tab-bar";
 import { BrandMark, SidebarLink, SiteCard, CollapseButton, AccountMenu } from "./sidebar";
-import { ViewTransition } from "./view-transition";
+import { RouteView } from "./route-view";
+import { InstallPrompt } from "./install-prompt";
 
 export type ShellUser = {
   displayName: string;
@@ -45,6 +46,13 @@ export function WorkspaceShell({
   const active = activeNavKey(location.pathname, location.searchStr);
   const [collapsed, setCollapsed] = useState(false);
   const [focused, setFocused] = useState(false);
+  // The workspace service worker makes the app installable and carries push notifications.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker
+      .register("/workspace-sw.js", { scope: "/workspace" })
+      .catch(() => undefined);
+  }, []);
   const reduced = useReducedMotion();
   const pageKey = useRouterState({ select: (state) => state.matches.at(-1)?.id });
   const pagePath = useRouterState({
@@ -177,7 +185,7 @@ export function WorkspaceShell({
         {/* Mobile top bar */}
         <header
           className={cn(
-            "sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md lg:hidden",
+            "workspace-top-bar sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md lg:hidden",
             focused && "hidden",
           )}
         >
@@ -236,8 +244,8 @@ export function WorkspaceShell({
                 : "pb-[calc(4.5rem+env(safe-area-inset-bottom))] [--editor-dock-offset:calc(5rem+env(safe-area-inset-bottom))] lg:[--editor-dock-offset:1rem]",
             )}
           >
-            {/* Animate committed matches only. Viewport docks render in body portals so
-                the page's slide cannot change their fixed-position containing block. */}
+            {/* Route snapshots retain outgoing pixels without another live Outlet.
+                Viewport docks remain in body portals, outside the page transition. */}
             <AnimatePresence>
               {navigating && (
                 <motion.div
@@ -255,16 +263,13 @@ export function WorkspaceShell({
                 </motion.div>
               )}
             </AnimatePresence>
-            <ViewTransition
-              viewKey={pageKey ?? pagePath}
-              depth={pageDepth}
-              retainExit={false}
-              className="min-h-full"
-            >
+            <RouteView viewKey={pageKey ?? pagePath} depth={pageDepth}>
               {children}
-            </ViewTransition>
+            </RouteView>
           </main>
         </div>
+
+        <InstallPrompt hidden={focused} />
 
         {/* Mobile bottom tab bar */}
         <MobileTabBar

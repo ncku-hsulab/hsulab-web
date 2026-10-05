@@ -4,17 +4,16 @@ import { after, before, test } from "node:test";
 import {
   BookingError,
   acceptBooking,
-  addAvailability,
-  addPersonalEvent,
   cancelBooking,
-  cancelPersonalEvent,
   declineBooking,
   getBookingIcs,
   listBookingHistory,
   requestBooking,
   withdrawBooking,
 } from "../src/features/booking/server/booking.server.ts";
-import { listBookableRecipients } from "../src/features/booking/server/booking-availability.server.ts";
+import { addAvailability } from "../src/features/booking/server/availability-settings.server.ts";
+import { createEvent, deleteEvent } from "../src/features/booking/server/events.server.ts";
+import { listBookableRecipients as listBookable } from "../src/features/booking/server/booking-availability.server.ts";
 import { websiteDb } from "../src/server/db.server.ts";
 
 // Run explicitly with: node --import tsx --test test/booking.integration.mjs
@@ -56,6 +55,18 @@ const windowB = {
   purpose: "Project meeting",
 };
 const expiresAt = new Date(Date.now() + day);
+const listBookableRecipients = async (...args) => (await listBookable(...args)).recipients;
+const personal = (input) =>
+  createEvent(input.memberId, {
+    title: input.title,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    timeZone: input.timeZone,
+    allDay: false,
+    recurrence: null,
+    alerts: [],
+    showAs: "BUSY",
+  });
 
 before(async () => {
   await db.member.createMany({
@@ -68,9 +79,8 @@ after(async () => {
   try {
     await db.notificationOutbox.deleteMany({ where: { recipientId: { in: members } } });
     await db.memberEvent.deleteMany({ where: { memberId: { in: members } } });
-    await db.booking.deleteMany({
-      where: { OR: [{ requesterId: { in: members } }, { recipientId: { in: members } }] },
-    });
+    await db.bookingParticipant.deleteMany({ where: { memberId: { in: members } } });
+    await db.booking.deleteMany({ where: { requesterId: { in: members } } });
     await db.memberAvailability.deleteMany({ where: { memberId: { in: members } } });
     await db.member.deleteMany({ where: { id: { in: members } } });
   } finally {
@@ -82,7 +92,7 @@ test("pending, confirmation, ICS, and cancellation are atomic and idempotent", a
   const input = {
     ...windowA,
     requesterId: requesterA,
-    recipientId: recipient,
+    participantIds: [recipient],
     expiresAt,
     requestKey: randomUUID(),
   };
@@ -114,11 +124,11 @@ test("pending, confirmation, ICS, and cancellation are atomic and idempotent", a
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
   await assert.rejects(
-    acceptBooking({ bookingId: pending.id, recipientId: stranger }),
+    acceptBooking({ bookingId: pending.id, memberId: stranger }),
     (error) => error instanceof BookingError && error.code === "FORBIDDEN",
   );
 
-  const confirmed = await acceptBooking({ bookingId: pending.id, recipientId: recipient });
+  const confirmed = await acceptBooking({ bookingId: pending.id, memberId: recipient });
   assert.equal(confirmed.status, "CONFIRMED");
   assert.equal(
     await db.memberEvent.count({ where: { bookingId: pending.id, status: "CONFIRMED" } }),
@@ -129,7 +139,7 @@ test("pending, confirmation, ICS, and cancellation are atomic and idempotent", a
     2,
   );
   assert.equal(
-    (await acceptBooking({ bookingId: pending.id, recipientId: recipient })).id,
+    (await acceptBooking({ bookingId: pending.id, memberId: recipient })).id,
     pending.id,
   );
   assert.equal(await db.memberEvent.count({ where: { bookingId: pending.id } }), 2);
@@ -185,20 +195,20 @@ test("concurrent overlapping acceptance confirms at most one booking", async () 
   const first = await requestBooking({
     ...windowB,
     requesterId: requesterA,
-    recipientId: recipient,
+    participantIds: [recipient],
     expiresAt,
     requestKey: randomUUID(),
   });
   const second = await requestBooking({
     ...windowB,
     requesterId: requesterB,
-    recipientId: recipient,
+    participantIds: [recipient],
     expiresAt,
     requestKey: randomUUID(),
   });
   const results = await Promise.allSettled([
-    acceptBooking({ bookingId: first.id, recipientId: recipient }),
-    acceptBooking({ bookingId: second.id, recipientId: recipient }),
+    acceptBooking({ bookingId: first.id, memberId: recipient }),
+    acceptBooking({ bookingId: second.id, memberId: recipient }),
   ]);
   assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
   const rejected = results.find((result) => result.status === "rejected");
@@ -226,7 +236,7 @@ test("expired, declined, and withdrawn requests never become events", async () =
     timeZone: "Asia/Taipei",
     purpose: "Research discussion",
     requesterId: requesterB,
-    recipientId: recipient,
+    participantIds: [recipient],
     expiresAt,
     requestKey: randomUUID(),
   };
@@ -247,12 +257,17 @@ test("expired, declined, and withdrawn requests never become events", async () =
     declineBooking({ bookingId: pending.id, memberId: stranger }),
     (error) => error instanceof BookingError && error.code === "FORBIDDEN",
   );
+  // Each invitation carries its own deadline; the booking keeps the first one.
   await db.booking.update({
     where: { id: pending.id },
     data: { expiresAt: new Date(Date.now() - hour) },
   });
+  await db.bookingParticipant.updateMany({
+    where: { bookingId: pending.id },
+    data: { expiresAt: new Date(Date.now() - hour) },
+  });
   await assert.rejects(
-    acceptBooking({ bookingId: pending.id, recipientId: recipient }),
+    acceptBooking({ bookingId: pending.id, memberId: recipient }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
   assert.equal(
@@ -355,7 +370,7 @@ test("an existing confirmed calendar event blocks acceptance", async () => {
     timeZone: "Asia/Taipei",
     purpose: "Research discussion",
     requesterId: requesterA,
-    recipientId: recipient,
+    participantIds: [recipient],
     expiresAt,
     requestKey: randomUUID(),
   });
@@ -374,14 +389,14 @@ test("an existing confirmed calendar event blocks acceptance", async () => {
       timeZone: pending.timeZone,
       purpose: "Another overlapping request",
       requesterId: requesterB,
-      recipientId: recipient,
+      participantIds: [recipient],
       expiresAt,
       requestKey: randomUUID(),
     }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
   await assert.rejects(
-    acceptBooking({ bookingId: pending.id, recipientId: recipient }),
+    acceptBooking({ bookingId: pending.id, memberId: recipient }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
   assert.equal(
@@ -402,7 +417,7 @@ test("concurrent replay of one request key creates only one request", async () =
     timeZone: "Asia/Taipei",
     purpose: "Research discussion",
     requesterId: requesterB,
-    recipientId: recipient,
+    participantIds: [recipient],
     expiresAt,
     requestKey: randomUUID(),
   };
@@ -420,7 +435,7 @@ test("a requester cannot repeatedly notify the same member beyond the daily limi
   const input = {
     ...windowA,
     requesterId: stranger,
-    recipientId: recipient,
+    participantIds: [recipient],
     expiresAt,
   };
   for (let index = 0; index < 3; index++)
@@ -432,7 +447,7 @@ test("a requester cannot repeatedly notify the same member beyond the daily limi
   assert.equal(await db.booking.count({ where: { requesterId: stranger } }), 3);
 });
 
-test("personal events are private, conflict-safe, and cancelable only by their owner", async () => {
+test("personal events are private, may overlap, and are deletable only by their owner", async () => {
   const input = {
     memberId: recipient,
     title: "Private research work",
@@ -440,18 +455,17 @@ test("personal events are private, conflict-safe, and cancelable only by their o
     endsAt: new Date(base + 1.75 * hour),
     timeZone: "Asia/Taipei",
   };
-  const event = await addPersonalEvent(input);
+  const event = await personal(input);
   assert.equal(event.title, input.title);
   assert.equal(event.bookingId, null);
+  // As in Apple Calendar, personal events can overlap; only bookings are exclusive.
+  const overlapping = await personal({ ...input, title: "Overlapping work" });
+  await deleteEvent(recipient, overlapping.id);
   await assert.rejects(
-    addPersonalEvent({ ...input, title: "Overlapping work" }),
-    (error) => error instanceof BookingError && error.code === "CONFLICT",
-  );
-  await assert.rejects(
-    cancelPersonalEvent({ eventId: event.id, memberId: stranger }),
+    deleteEvent(stranger, event.id),
     (error) => error instanceof BookingError && error.code === "NOT_FOUND",
   );
-  await cancelPersonalEvent({ eventId: event.id, memberId: recipient });
+  await deleteEvent(recipient, event.id);
   assert.equal(
     (await db.memberEvent.findUniqueOrThrow({ where: { id: event.id } })).status,
     "CANCELED",
@@ -545,7 +559,7 @@ test("default-open members remain discoverable, bookable, and conflict-safe with
     endsAt: new Date(base + 31 * hour),
     timeZone: "Asia/Taipei",
     requesterId: openRequester,
-    recipientId: openMember,
+    participantIds: [openMember],
     expiresAt,
     purpose: "Default open request",
     requestKey: randomUUID(),
@@ -554,14 +568,13 @@ test("default-open members remain discoverable, bookable, and conflict-safe with
     (entry) => entry.id === openMember,
   );
   assert.ok(target);
-  assert.equal(target.restrictedHours, false);
   assert.deepEqual(
     target.availability.map(({ startsAt, endsAt }) => [startsAt, endsAt]),
     [[window.startsAt.toISOString(), window.endsAt.toISOString()]],
   );
   const pending = await requestBooking(input);
   assert.equal(
-    (await acceptBooking({ bookingId: pending.id, recipientId: openMember })).status,
+    (await acceptBooking({ bookingId: pending.id, memberId: openMember })).status,
     "CONFIRMED",
   );
   target = (await listBookableRecipients(openRequester, new Date(), window)).find(
@@ -582,7 +595,7 @@ test("default-open members remain discoverable, bookable, and conflict-safe with
     requestKey: randomUUID(),
   };
   const next = await requestBooking(nextInput);
-  const blocker = await addPersonalEvent({
+  const blocker = await personal({
     memberId: openRequester,
     startsAt: nextInput.startsAt,
     endsAt: nextInput.endsAt,
@@ -590,7 +603,7 @@ test("default-open members remain discoverable, bookable, and conflict-safe with
     title: "Private blocker",
   });
   await assert.rejects(
-    acceptBooking({ bookingId: next.id, recipientId: openMember }),
+    acceptBooking({ bookingId: next.id, memberId: openMember }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
   const fullyBusy = (
@@ -602,7 +615,7 @@ test("default-open members remain discoverable, bookable, and conflict-safe with
   assert.ok(fullyBusy, "fully busy members remain in the people selector");
   assert.deepEqual(fullyBusy.availability, []);
   assert.doesNotMatch(JSON.stringify(fullyBusy), /Private blocker|Default open request/);
-  await cancelPersonalEvent({ eventId: blocker.id, memberId: openRequester });
+  await deleteEvent(openRequester, blocker.id);
   await addAvailability({
     memberId: openMember,
     startsAt: new Date(base + 32 * hour),
@@ -610,12 +623,12 @@ test("default-open members remain discoverable, bookable, and conflict-safe with
     timeZone: input.timeZone,
   });
   await assert.rejects(
-    acceptBooking({ bookingId: next.id, recipientId: openMember }),
+    acceptBooking({ bookingId: next.id, memberId: openMember }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
   await db.memberAvailability.deleteMany({ where: { memberId: openMember } });
   assert.equal(
-    (await acceptBooking({ bookingId: next.id, recipientId: openMember })).status,
+    (await acceptBooking({ bookingId: next.id, memberId: openMember })).status,
     "CONFIRMED",
   );
   await db.memberAvailability.create({
@@ -629,7 +642,11 @@ test("default-open members remain discoverable, bookable, and conflict-safe with
   target = (await listBookableRecipients(openOther, new Date(), window)).find(
     (entry) => entry.id === openMember,
   );
-  assert.equal(target.restrictedHours, false, "expired overrides restore default-open hours");
+  // Expired extra slots no longer restrict the hours: the rest of the window is open.
+  assert.deepEqual(
+    target.availability.map(({ startsAt, endsAt }) => [startsAt, endsAt]),
+    [[new Date(base + 32 * hour).toISOString(), window.endsAt.toISOString()]],
+  );
 });
 
 test("availability rejects overlapping windows and concurrent duplicates", async () => {

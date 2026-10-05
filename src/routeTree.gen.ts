@@ -29,6 +29,8 @@ import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
 import { Route as BookingIcsBookingIdRouteImport } from './routes/booking-ics/$bookingId'
+import { Route as CalendarFeedTokenRouteImport } from './routes/calendar-feed/$token'
+import { Route as EventIcsEventIdRouteImport } from './routes/event-ics/$eventId'
 import { Route as WorkspaceIndexRouteImport } from './routes/workspace/index'
 import { Route as WorkspaceActivityRouteImport } from './routes/workspace/activity'
 import { Route as WorkspaceCalendarRouteImport } from './routes/workspace/calendar'
@@ -148,6 +150,16 @@ const AuthLogoutRoute = AuthLogoutRouteImport.update({
 const BookingIcsBookingIdRoute = BookingIcsBookingIdRouteImport.update({
   id: '/booking-ics/$bookingId',
   path: '/booking-ics/$bookingId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalendarFeedTokenRoute = CalendarFeedTokenRouteImport.update({
+  id: '/calendar-feed/$token',
+  path: '/calendar-feed/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventIcsEventIdRoute = EventIcsEventIdRouteImport.update({
+  id: '/event-ics/$eventId',
+  path: '/event-ics/$eventId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WorkspaceIndexRoute = WorkspaceIndexRouteImport.update({
@@ -271,6 +283,8 @@ export interface FileRoutesByFullPath {
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/booking-ics/$bookingId': typeof BookingIcsBookingIdRoute
+  '/calendar-feed/$token': typeof CalendarFeedTokenRoute
+  '/event-ics/$eventId': typeof EventIcsEventIdRoute
   '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
   '/workspace/content': typeof WorkspaceContentRoute
@@ -308,6 +322,8 @@ export interface FileRoutesByTo {
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/booking-ics/$bookingId': typeof BookingIcsBookingIdRoute
+  '/calendar-feed/$token': typeof CalendarFeedTokenRoute
+  '/event-ics/$eventId': typeof EventIcsEventIdRoute
   '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
   '/workspace/content': typeof WorkspaceContentRoute
@@ -351,6 +367,8 @@ export interface FileRoutesById {
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
   '/booking-ics/$bookingId': typeof BookingIcsBookingIdRoute
+  '/calendar-feed/$token': typeof CalendarFeedTokenRoute
+  '/event-ics/$eventId': typeof EventIcsEventIdRoute
   '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
   '/workspace/content': typeof WorkspaceContentRoute
@@ -395,6 +413,8 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/logout'
     | '/booking-ics/$bookingId'
+    | '/calendar-feed/$token'
+    | '/event-ics/$eventId'
     | '/workspace/activity'
     | '/workspace/calendar'
     | '/workspace/content'
@@ -432,6 +452,8 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/logout'
     | '/booking-ics/$bookingId'
+    | '/calendar-feed/$token'
+    | '/event-ics/$eventId'
     | '/workspace/activity'
     | '/workspace/calendar'
     | '/workspace/content'
@@ -474,6 +496,8 @@ export interface FileRouteTypes {
     | '/auth/login'
     | '/auth/logout'
     | '/booking-ics/$bookingId'
+    | '/calendar-feed/$token'
+    | '/event-ics/$eventId'
     | '/workspace/activity'
     | '/workspace/calendar'
     | '/workspace/content'
@@ -509,6 +533,8 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
   BookingIcsBookingIdRoute: typeof BookingIcsBookingIdRoute
+  CalendarFeedTokenRoute: typeof CalendarFeedTokenRoute
+  EventIcsEventIdRoute: typeof EventIcsEventIdRoute
   MediaMembersIdKindRoute: typeof MediaMembersIdKindRoute
 }
 
@@ -652,6 +678,20 @@ declare module '@tanstack/react-router' {
       path: '/booking-ics/$bookingId'
       fullPath: '/booking-ics/$bookingId'
       preLoaderRoute: typeof BookingIcsBookingIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calendar-feed/$token': {
+      id: '/calendar-feed/$token'
+      path: '/calendar-feed/$token'
+      fullPath: '/calendar-feed/$token'
+      preLoaderRoute: typeof CalendarFeedTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/event-ics/$eventId': {
+      id: '/event-ics/$eventId'
+      path: '/event-ics/$eventId'
+      fullPath: '/event-ics/$eventId'
+      preLoaderRoute: typeof EventIcsEventIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/workspace/': {
@@ -914,6 +954,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,
   BookingIcsBookingIdRoute: BookingIcsBookingIdRoute,
+  CalendarFeedTokenRoute: CalendarFeedTokenRoute,
+  EventIcsEventIdRoute: EventIcsEventIdRoute,
   MediaMembersIdKindRoute: MediaMembersIdKindRoute,
 }
 export const routeTree = rootRouteImport

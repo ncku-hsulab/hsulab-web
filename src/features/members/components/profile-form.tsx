@@ -1,242 +1,256 @@
-import { useBlocker } from "@tanstack/react-router";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
-  AtSign,
   BookOpenText,
-  FileText,
-  IdCard,
+  CalendarClock,
   Camera,
-  Loader2,
+  ChevronRight,
+  Mail,
+  NotebookPen,
+  UserRound,
+  type LucideIcon,
 } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
-import { changeOwnProfile, getOwnProfile } from "@/features/members/server/member-admin.functions";
-import { ContentEditor } from "@/features/rich-text/components/content-editor";
-import { PhotoEditor } from "./photo-editor";
-import { useConfirm } from "@/features/workspace/components/confirm";
-import { SectionWorkspace } from "@/features/workspace/components/section-workspace";
-import { LanguageSwitch, type EditLanguage } from "@/features/workspace/components/language-switch";
-import { Notice } from "@/features/workspace/components/page-layout";
+import { motion, useReducedMotion } from "motion/react";
+import { useState, type ComponentType } from "react";
+import { cn } from "@/lib/utils";
+import { MemberAvatar } from "@/features/workspace/components/member-avatar";
+import type { EditLanguage } from "@/features/workspace/components/language-switch";
 import {
-  ProfileNameFields,
-  MemberWorks,
-  ProfileContactFields,
-  ProfileHero,
-  profileDraft,
-  profilePayload,
-} from "./profile-parts";
-import { Button } from "@/components/ui/button";
+  sectionLabels,
+  textLength,
+  type ProfileSection,
+} from "@/features/members/lib/profile-sections";
+import type { Item, SectionProps } from "./profile-section-page";
+import {
+  BasicSection,
+  BioSection,
+  ContactSection,
+  PhotosSection,
+  WorksSection,
+} from "./profile-sections";
 
-export type Item = Extract<Awaited<ReturnType<typeof getOwnProfile>>, { state: "ready" }>["item"];
+const pages: Record<ProfileSection, { icon: LucideIcon; component: ComponentType<SectionProps> }> =
+  {
+    basic: { icon: UserRound, component: BasicSection },
+    contact: { icon: Mail, component: ContactSection },
+    photos: { icon: Camera, component: PhotosSection },
+    bio: { icon: NotebookPen, component: BioSection },
+    works: { icon: BookOpenText, component: WorksSection },
+  };
 
-export const messages: Record<string, string> = {
-  FORBIDDEN: "登入或成員關聯已失效。請先保存未儲存資料，再重新登入。",
-  INVALID: "請檢查姓名、聯絡資訊、網址與簡介長度。",
-  CONFLICT: "個人資料已在另一個視窗更新，請重新整理後再編輯。",
-  UNAVAILABLE: "暫時無法儲存，請稍後再試。",
-};
+function summaries(item: Item): Record<ProfileSection, string> {
+  const contact = [
+    [item.publicEmail, item.secondaryEmail].filter(Boolean).length &&
+      `${[item.publicEmail, item.secondaryEmail].filter(Boolean).length} 個 Email`,
+    item.websiteUrl && "網站",
+    item.office && "辦公室",
+  ].filter(Boolean);
+  const zh = textLength(item.bioHtml ?? item.bio);
+  const works = item.publications.length + item.posts.length;
+  return {
+    basic: item.title || "尚未填寫職稱",
+    contact: contact.length ? contact.join(" · ") : "尚未填寫",
+    photos: [
+      item.avatarUpdatedAt ? "已有大頭照" : "未上傳大頭照",
+      item.portraitUpdatedAt ? "已有形象照" : "未上傳形象照",
+    ].join(" · "),
+    bio: zh ? `約 ${zh} 字${item.bioHtmlEn ? " · 含英文版" : ""}` : "尚未撰寫",
+    works: works ? `${works} 筆 · 依作者關聯自動彙整` : "尚無關聯成果",
+  };
+}
 
-export function ProfileForm({ initial }: { initial: Item }) {
-  const confirm = useConfirm();
+/** Who this is and whether the public page is live; the photo opens the photos page. */
+function IdentityCard({ item, lang }: { item: Item; lang: EditLanguage }) {
+  return (
+    <section className="overflow-hidden rounded-3xl bg-card shadow-soft" aria-label="公開頁身分">
+      <div className="relative h-20 bg-primary">
+        <div
+          aria-hidden
+          className="absolute inset-0 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:14px_14px] opacity-[0.12]"
+        />
+        {item.isListed && (
+          <a
+            href={`/${lang}/members/${item.id}`}
+            target="_blank"
+            rel="noreferrer"
+            className="absolute top-3 right-3 inline-flex h-8 items-center gap-1 rounded-full bg-white/15 px-3 text-[12.5px] text-white backdrop-blur hover:bg-white/25"
+          >
+            查看公開頁
+            <ArrowUpRight className="size-3.5" aria-hidden />
+          </a>
+        )}
+      </div>
+      <div className="px-5 pb-5">
+        <Link
+          to="/workspace/profile"
+          search={{ section: "photos" }}
+          aria-label="更換照片"
+          className="group relative -mt-10 mb-2.5 inline-block rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <MemberAvatar
+            memberId={item.id}
+            name={item.displayName}
+            hasPhoto={Boolean(item.avatarUpdatedAt)}
+            className="size-20 text-2xl ring-4 ring-card"
+          />
+          <span className="absolute -right-0.5 bottom-0 grid size-7 place-items-center rounded-full bg-card text-foreground shadow-soft ring-1 ring-border/60 transition-transform group-hover:scale-105">
+            <Camera className="size-3.5" aria-hidden />
+          </span>
+        </Link>
+        <p className="truncate text-[22px] leading-tight font-semibold tracking-tight">
+          {item.displayName}
+        </p>
+        {item.title && (
+          <p className="mt-0.5 truncate text-[14px] text-muted-foreground">{item.title}</p>
+        )}
+        <span
+          className={cn(
+            "mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium",
+            item.isListed ? "bg-success-soft text-success" : "bg-muted text-muted-foreground",
+          )}
+          title="是否列在公開成員名錄由網站管理員設定"
+        >
+          <span
+            className={cn(
+              "size-1.5 rounded-full",
+              item.isListed ? "bg-success" : "bg-muted-foreground/60",
+            )}
+          />
+          {item.isListed ? "公開中" : "未列在成員名錄"}
+        </span>
+      </div>
+    </section>
+  );
+}
+
+function Row({
+  icon: Icon,
+  label,
+  summary,
+  active,
+  index,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  summary: string;
+  active?: boolean;
+  index: number;
+  children: (className: string, body: React.ReactNode) => React.ReactNode;
+}) {
+  const reduced = useReducedMotion();
+  const body = (
+    <>
+      <span
+        className={cn(
+          "grid size-9 shrink-0 place-items-center rounded-full transition-colors",
+          "bg-muted text-foreground/80",
+          active && "lg:bg-primary lg:text-primary-foreground",
+        )}
+      >
+        <Icon className="size-[18px]" aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium">{label}</span>
+        <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">{summary}</span>
+      </span>
+      <ChevronRight
+        className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 lg:hidden"
+        aria-hidden
+      />
+    </>
+  );
+  return (
+    <motion.li
+      initial={reduced ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, delay: index * 0.035, ease: [0.22, 1, 0.36, 1] }}
+    >
+      {children(
+        cn(
+          "group flex min-h-16 items-center gap-3.5 rounded-2xl px-3 py-2.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
+          active && "lg:bg-muted",
+        ),
+        body,
+      )}
+    </motion.li>
+  );
+}
+
+/**
+ * "我的公開頁": an overview (who, whether it is live, one row per category) and a sub-page
+ * per category. Phones show one or the other; wide screens keep the list beside the page.
+ * Each sub-page saves on its own.
+ */
+export function ProfileForm({ initial, section }: { initial: Item; section?: ProfileSection }) {
+  const reduced = useReducedMotion();
   const [item, setItem] = useState<Item>(initial);
-  const [displayName, setDisplayName] = useState(item.displayName);
   const [lang, setLang] = useState<EditLanguage>("zh");
-  const [title, setTitle] = useState(item.title ?? "");
-  const [draft, setDraft] = useState(() => profileDraft(item));
-  const [sourceOpen, setSourceOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const dirty =
-    sourceOpen ||
-    displayName !== item.displayName ||
-    title !== (item.title ?? "") ||
-    JSON.stringify(draft) !== JSON.stringify(profileDraft(item));
-
-  useBlocker({
-    shouldBlockFn: async () =>
-      dirty &&
-      !(await confirm("尚有未儲存的資料，確定離開？", {
-        title: "離開此頁",
-        confirmLabel: "放棄變更並離開",
-        cancelLabel: "繼續編輯",
-        destructive: true,
-      })),
-    enableBeforeUnload: dirty,
-  });
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    let committed = false;
-    try {
-      const result = await changeOwnProfile({
-        data: {
-          version: item.version,
-          displayName,
-          title: title.trim() || null,
-          bio: item.bio,
-          ...profilePayload(draft, profileDraft(item)),
-        },
-      });
-      if (!result.ok) return setError(messages[result.error]);
-      committed = true;
-      const refreshed = await getOwnProfile();
-      if (refreshed.state !== "ready") throw new Error("Profile refresh unavailable");
-      setItem(refreshed.item);
-      setDisplayName(refreshed.item.displayName);
-      setTitle(refreshed.item.title ?? "");
-      setDraft(profileDraft(refreshed.item));
-      toast.success("個人資料已儲存。");
-    } catch {
-      setError(
-        committed
-          ? "已儲存，但無法重新讀取；請重新整理。"
-          : "無法確認儲存結果；請先重新整理再重試。",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const statusText = busy
-    ? "儲存中…"
-    : sourceOpen
-      ? "HTML 編輯中，套用後才能儲存"
-      : dirty
-        ? "有尚未儲存的變更"
-        : "所有變更已儲存";
+  // Wide screens always show a page; phones show the overview until one is chosen.
+  const shown = section ?? "basic";
+  const Current = pages[shown].component;
+  const text = summaries(item);
 
   return (
-    <form onSubmit={(event) => void save(event)}>
-      <SectionWorkspace
-        title="我的公開頁"
-        subtitle={
-          <span className={dirty ? "text-warning" : undefined}>
-            {item.isListed ? "顯示於公開成員名錄" : "未顯示於公開名錄"} · {statusText}
-          </span>
-        }
-        notice={error ? <Notice tone="error">{error}</Notice> : undefined}
-        actions={
-          <>
-            <LanguageSwitch
-              value={lang}
-              onChange={setLang}
-              disabled={sourceOpen}
-              status={{
-                en: draft.displayNameEn || draft.titleEn || draft.bioHtmlEn ? undefined : "未填",
-              }}
-            />
-            {item.isListed && (
-              <Button type="button" variant="ghost" size="sm" asChild className="max-sm:hidden">
-                <a href={`/zh/members/${item.id}`} target="_blank" rel="noreferrer">
-                  公開頁
-                  <ArrowUpRight />
-                </a>
-              </Button>
-            )}
-            <Button type="submit" size="sm" disabled={busy || !dirty || sourceOpen}>
-              {busy && <Loader2 className="animate-spin" />}
-              儲存
-            </Button>
-          </>
-        }
-        hero={
-          <ProfileHero
-            memberId={item.id}
-            name={displayName}
-            title={title}
-            hasPhoto={Boolean(item.avatarUpdatedAt)}
-            listed={item.isListed}
-          />
-        }
-        sections={[
-          {
-            id: "basics",
-            group: "個人資料",
-            label: "基本資料",
-            icon: IdCard,
-            description: "姓名與職稱。是否出現在公開名錄由網站管理員設定。",
-            content: (
-              <ProfileNameFields
-                lang={lang}
-                name={displayName}
-                title={title}
-                onName={setDisplayName}
-                onTitle={setTitle}
-                draft={draft}
-                onDraft={setDraft}
-                disabled={busy}
-              />
-            ),
-          },
-          {
-            id: "photos",
-            group: "個人資料",
-            label: "照片",
-            icon: Camera,
-            description: "大頭照用於名錄與作者頭像，形象照用於個人頁；上傳後立即生效。",
-            content: (
-              <PhotoEditor
-                memberId={item.id}
-                avatarUpdatedAt={item.avatarUpdatedAt}
-                portraitUpdatedAt={item.portraitUpdatedAt}
-                disabled={busy}
-              />
-            ),
-          },
-          {
-            id: "bio",
-            group: "內容",
-            label: "個人介紹",
-            icon: FileText,
-            meta: lang === "en" ? (draft.bioHtmlEn ? "EN" : "EN 未填") : undefined,
-            description:
-              lang === "en" ? "英文個人頁的介紹；留空時顯示中文。" : "公開個人頁的主要內容。",
-            content: (
-              <>
-                <span id="content-body-label" className="sr-only">
-                  {lang === "en" ? "英文個人介紹" : "個人介紹"}
-                </span>
-                <div className="flex flex-1 flex-col" lang={lang === "en" ? "en" : undefined}>
-                  <ContentEditor
-                    key={`${item.id}:${item.version}:${lang}`}
-                    value={lang === "en" ? draft.bioHtmlEn : draft.bioHtml}
-                    onChange={(html) =>
-                      setDraft((previous) =>
-                        lang === "en"
-                          ? { ...previous, bioHtmlEn: html }
-                          : { ...previous, bioHtml: html },
-                      )
-                    }
-                    disabled={busy}
-                    onSourceModeChange={setSourceOpen}
-                  />
-                </div>
-              </>
-            ),
-          },
-          {
-            id: "contact",
-            group: "內容",
-            label: "聯絡與研究",
-            icon: AtSign,
-            description: "只填願意公開的聯絡方式與研究資訊。",
-            content: (
-              <ProfileContactFields lang={lang} draft={draft} onChange={setDraft} disabled={busy} />
-            ),
-          },
-          {
-            id: "works",
-            group: "公開頁",
-            label: "公開成果",
-            icon: BookOpenText,
-            meta: String(item.publications.length + item.posts.length),
-            description: "依成果作者關聯及文章建立紀錄自動彙整。",
-            content: <MemberWorks item={item} />,
-          },
-        ]}
-      />
-    </form>
+    <div className="mx-auto w-full max-w-5xl lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10 lg:px-10 lg:py-9">
+      <aside
+        className={cn(
+          "grid content-start gap-4 px-4 pt-5 pb-28 lg:sticky lg:top-9 lg:self-start lg:p-0",
+          section && "max-lg:hidden",
+        )}
+      >
+        <IdentityCard item={item} lang={lang} />
+        <nav aria-label="公開頁分類">
+          <ul className="grid gap-0.5 rounded-3xl bg-card p-1.5 shadow-soft">
+            {(Object.keys(pages) as ProfileSection[]).map((key, index) => (
+              <Row
+                key={key}
+                index={index}
+                icon={pages[key].icon}
+                label={sectionLabels[key]}
+                summary={text[key]}
+                active={key === shown}
+              >
+                {(className, body) => (
+                  <Link
+                    to="/workspace/profile"
+                    search={{ section: key }}
+                    aria-current={key === section ? "page" : undefined}
+                    className={className}
+                  >
+                    {body}
+                  </Link>
+                )}
+              </Row>
+            ))}
+          </ul>
+          <ul className="mt-3 grid rounded-3xl bg-card p-1.5 shadow-soft">
+            <Row icon={CalendarClock} label="預約設定" summary="可預約時段、休假與通知" index={5}>
+              {(className, body) => (
+                <Link to="/workspace/calendar" search={{ settings: "hours" }} className={className}>
+                  {body}
+                </Link>
+              )}
+            </Row>
+          </ul>
+        </nav>
+      </aside>
+
+      <motion.div
+        key={shown}
+        initial={reduced ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        className={cn("min-w-0", !section && "max-lg:hidden")}
+      >
+        <Current
+          key={`${shown}:${item.version}`}
+          item={item}
+          onSaved={setItem}
+          lang={lang}
+          onLang={setLang}
+        />
+      </motion.div>
+    </div>
   );
 }

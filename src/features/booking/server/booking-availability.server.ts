@@ -1,11 +1,16 @@
-import { bookableRanges, type TimeRange } from "@/features/booking/lib/booking-availability";
+import { subtractRanges, type TimeRange } from "@/features/booking/lib/booking-availability";
 import { websiteDb } from "@/server/db.server";
+import { bookableByMember, busyRanges } from "./calendar-time.server";
 
-// Trusted server callers must authorize the viewer and bound the date range.
+/**
+ * Members the viewer can book, with their bookable times in the window. Only anonymous
+ * time ranges leave the server, never another member's event titles. Trusted callers
+ * must authorize the viewer and bound the window.
+ */
 export async function listBookableRecipients(
   viewerId: string,
   now: Date,
-  window: TimeRange = { startsAt: now, endsAt: new Date(now.getTime() + 90 * 86_400_000) },
+  window: TimeRange = { startsAt: now, endsAt: new Date(now.getTime() + 7 * 86_400_000) },
 ) {
   const db = websiteDb();
   const recipients = await db.member.findMany({
@@ -15,55 +20,39 @@ export async function listBookableRecipients(
       id: true,
       displayName: true,
       title: true,
-      availability: {
-        // An override in another week still means this member chose restricted hours.
-        where: { endsAt: { gt: now } },
-        orderBy: { startsAt: "asc" },
-        take: 100,
-        select: { startsAt: true, endsAt: true },
-      },
+      avatarUpdatedAt: true,
+      bookingSettings: { select: { accepting: true, durations: true } },
     },
     take: 100,
   });
-  const busyEvents = await db.memberEvent.findMany({
-    where: {
-      memberId: { in: [viewerId, ...recipients.map((recipient) => recipient.id)] },
-      status: "CONFIRMED",
-      startsAt: { lt: window.endsAt },
-      endsAt: { gt: window.startsAt },
-    },
-    select: { memberId: true, startsAt: true, endsAt: true },
-  });
-  const bookableWindow = {
-    startsAt: new Date(
-      Math.max(
-        window.startsAt.getTime(),
-        Math.ceil((now.getTime() + 3_600_000) / 900_000) * 900_000,
-      ),
-    ),
-    endsAt: new Date(Math.min(window.endsAt.getTime(), now.getTime() + 90 * 86_400_000)),
+  const ids = recipients.map((recipient) => recipient.id);
+  const padded = {
+    startsAt: new Date(window.startsAt.getTime() - 4 * 3_600_000),
+    endsAt: new Date(window.endsAt.getTime() + 4 * 3_600_000),
   };
-  return recipients.map((recipient) => {
-    const busy = busyEvents.filter(
-      (event) => event.memberId === viewerId || event.memberId === recipient.id,
-    );
-    return {
+  const busy = await busyRanges(db, [viewerId, ...ids], padded);
+  const open = await bookableByMember(db, ids, window, now, { busy });
+  const viewerBusy = busy.filter((range) => range.memberId === viewerId);
+  return {
+    viewerBusy: viewerBusy.map((range) => ({
+      startsAt: range.startsAt.toISOString(),
+      endsAt: range.endsAt.toISOString(),
+    })),
+    recipients: recipients.map((recipient) => ({
       id: recipient.id,
       displayName: recipient.displayName,
       title: recipient.title,
-      restrictedHours: recipient.availability.length > 0,
-      // Only anonymous times leave the server, never another member's title.
-      busy: busy.map((event) => ({
-        startsAt: event.startsAt.toISOString(),
-        endsAt: event.endsAt.toISOString(),
-      })),
-      availability: bookableRanges(bookableWindow, recipient.availability, busy)
-        .filter((range) => range.endsAt.getTime() - range.startsAt.getTime() >= 900_000)
+      hasPhoto: Boolean(recipient.avatarUpdatedAt),
+      accepting: recipient.bookingSettings?.accepting ?? true,
+      durations: recipient.bookingSettings?.durations ?? [30, 60],
+      // The viewer attends too: their own busy time is never offered.
+      availability: subtractRanges(open.get(recipient.id) ?? [], viewerBusy)
+        .filter((range) => range.endsAt.getTime() - range.startsAt.getTime() >= 15 * 60_000)
         .map((range) => ({
           id: `${recipient.id}:${range.startsAt.getTime()}`,
           startsAt: range.startsAt.toISOString(),
           endsAt: range.endsAt.toISOString(),
         })),
-    };
-  });
+    })),
+  };
 }

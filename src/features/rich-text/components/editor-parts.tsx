@@ -37,7 +37,7 @@ export function ToolButton({
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
       onClick={run}
-      className="grid size-9 shrink-0 place-items-center rounded-lg text-foreground/70 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:size-10"
+      className="grid size-9 shrink-0 place-items-center rounded-lg text-foreground/70 transition-colors hover:bg-muted hover:text-foreground disabled:opacity-35 aria-pressed:bg-accent aria-pressed:text-accent-foreground pointer-coarse:size-11"
     >
       <Icon className="size-4" aria-hidden />
       <span className="sr-only">{label}</span>

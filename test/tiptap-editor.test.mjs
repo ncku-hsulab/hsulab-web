@@ -71,11 +71,18 @@ function create(html) {
   return editor;
 }
 
-test("block reordering waits for Tiptap to mount its view", async () => {
+function pointer(type, init) {
+  const event = new window.MouseEvent(type, { bubbles: true, cancelable: true, ...init });
+  Object.defineProperty(event, "pointerId", { value: 1 });
+  Object.defineProperty(event, "pointerType", { value: init.pointerType ?? "mouse" });
+  return event;
+}
+
+test("block reordering waits for Tiptap to mount, lifts past the slop and moves on drop", async () => {
   const editor = new Editor({
     element: null,
     extensions: createEditorExtensions(),
-    content: "<p>Block</p>",
+    content: "<p>First</p><p>Second</p>",
   });
   editors.push(editor);
   const reorder = attachBlockReorder(editor);
@@ -84,10 +91,23 @@ test("block reordering waits for Tiptap to mount its view", async () => {
 
   editor.mount(element);
   await new Promise((resolve) => setTimeout(resolve, 5));
-  reorder.start();
-  await new Promise((resolve) => setTimeout(resolve, 5));
-
+  let taps = 0;
+  reorder.begin(pointer("pointerdown", { clientX: 0, clientY: 0, button: 0 }), 0, () => taps++);
+  window.dispatchEvent(pointer("pointermove", { clientX: 1, clientY: 2 }));
+  assert.equal(editor.view.dom.classList.contains("is-reordering"), false, "still inside slop");
+  window.dispatchEvent(pointer("pointermove", { clientX: 1, clientY: 40 }));
   assert.equal(editor.view.dom.classList.contains("is-reordering"), true);
+  assert.equal(document.querySelectorAll(".editor-drag-ghost").length, 1);
+  window.dispatchEvent(pointer("pointerup", { clientX: 1, clientY: 40 }));
+  assert.equal(editor.view.dom.classList.contains("is-reordering"), false);
+  assert.equal(editor.getHTML(), "<p>Second</p><p>First</p>");
+  assert.equal(taps, 0);
+
+  // A press without movement is a tap (opens the block menu) and changes nothing.
+  reorder.begin(pointer("pointerdown", { clientX: 0, clientY: 0, button: 0 }), 0, () => taps++);
+  window.dispatchEvent(pointer("pointerup", { clientX: 0, clientY: 0 }));
+  assert.equal(taps, 1);
+  assert.equal(editor.getHTML(), "<p>Second</p><p>First</p>");
   reorder.destroy();
   element.remove();
 });

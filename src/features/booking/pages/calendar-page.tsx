@@ -1,5 +1,6 @@
+import { type CalendarPreload } from "@/features/booking/hooks/use-calendar";
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
-import { WorkspaceCalendar } from "@/features/booking/components/workspace-calendar";
+import { CalendarApp } from "@/features/booking/components/calendar-app";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 
@@ -7,7 +8,8 @@ import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 export function CalendarPage({
   identity,
   configured,
-}: Pick<WorkspaceSummary, "identity" | "configured">) {
+  preloaded,
+}: Pick<WorkspaceSummary, "identity" | "configured"> & { preloaded: CalendarPreload | null }) {
   const state = !configured
     ? {
         title: "尚未設定單一登入",
@@ -27,7 +29,7 @@ export function CalendarPage({
                 "登入成功，但這個中央帳號尚未與網站成員檔案關聯。請由網站管理員完成關聯；不會依 email 自動認領。",
             }
           : null;
-  if (!state) return <WorkspaceCalendar />;
+  if (!state) return <CalendarApp preloaded={preloaded} />;
   return (
     <Page width="wide">
       {state && (

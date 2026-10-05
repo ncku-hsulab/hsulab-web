@@ -2,26 +2,30 @@ import { motion, useReducedMotion } from "motion/react";
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 
-/** Single-choice pill filter; choices apply immediately. */
+/** Single-choice pill filter (iOS-style track, no frame); choices apply immediately. */
 export function Segmented<T extends string>({
   value,
   options,
   onChange,
   label,
   className,
+  variant = "track",
 }: {
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
   label: string;
   className?: string;
+  /** "plain": no track, for a second row of choices under a tracked one. */
+  variant?: "track" | "plain";
 }) {
   const reduced = useReducedMotion();
   const id = useId();
   return (
     <fieldset
       className={cn(
-        "m-0 inline-flex h-10 min-w-0 w-fit max-w-full items-center overflow-x-auto no-scrollbar overflow-y-hidden rounded-lg border border-border bg-card p-1 pointer-coarse:h-11",
+        "m-0 inline-flex h-10 min-w-0 w-fit max-w-full items-center overflow-x-auto no-scrollbar overflow-y-hidden rounded-full pointer-coarse:h-11",
+        variant === "track" ? "bg-muted/80 p-1" : "gap-0.5 p-0",
         className,
       )}
     >
@@ -35,7 +39,7 @@ export function Segmented<T extends string>({
             aria-pressed={checked}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative h-full shrink-0 rounded-md px-3.5 text-[13px] whitespace-nowrap transition-colors",
+              "relative h-full shrink-0 rounded-full px-3.5 text-[13px] whitespace-nowrap transition-colors",
               checked
                 ? "font-medium text-foreground"
                 : "text-muted-foreground hover:text-foreground",
@@ -44,7 +48,10 @@ export function Segmented<T extends string>({
             {checked && (
               <motion.span
                 layoutId={`segmented-${id}`}
-                className="absolute inset-0 rounded-md bg-muted"
+                className={cn(
+                  "absolute inset-0 rounded-full",
+                  variant === "track" ? "bg-card shadow-soft" : "bg-muted",
+                )}
                 transition={
                   reduced ? { duration: 0 } : { type: "spring", stiffness: 500, damping: 38 }
                 }

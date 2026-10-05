@@ -48,6 +48,7 @@ after(() => {
 const { act, createElement: h, useEffect } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { ViewTransition } = await import("../src/features/workspace/components/view-transition.tsx");
+const { RouteView } = await import("../src/features/workspace/components/route-view.tsx");
 
 async function mount(t) {
   const host = document.createElement("div");
@@ -69,8 +70,7 @@ test("live router views mount once per committed key and data updates do not rem
     }, []);
     return h("output", null, value);
   }
-  const view = (key, depth, value) =>
-    h(ViewTransition, { viewKey: key, depth, retainExit: false }, h(LiveView, { value }));
+  const view = (key, depth, value) => h(RouteView, { viewKey: key, depth }, h(LiveView, { value }));
   await render(view("overview", 0, "Overview"));
   await render(view("calendar", 0, "Loading"));
   await render(view("calendar", 0, "Calendar data"));
