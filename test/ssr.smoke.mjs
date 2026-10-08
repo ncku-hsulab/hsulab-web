@@ -164,9 +164,9 @@ try {
   const missingResponse = await fetch(origin + "/missing");
   assert.equal(missingResponse.status, 404);
   assert.doesNotMatch(await missingResponse.text(), /rel="canonical"/);
-  const privateCalendarResponse = await fetch(origin + `/booking-ics/${randomUUID()}`);
-  assert.equal(privateCalendarResponse.status, 403);
-  assert.equal(privateCalendarResponse.headers.get("cache-control"), "private, no-store");
+  for (const removed of ["booking-ics", "event-ics"]) {
+    assert.equal((await fetch(origin + `/${removed}/${randomUUID()}`)).status, 404);
+  }
   for (const path of [
     "/workspace",
     "/workspace/profile",

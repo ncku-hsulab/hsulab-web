@@ -36,6 +36,7 @@ type Draft = {
   count: number;
   alerts: number[];
   showAs: "BUSY" | "FREE";
+  isPublic: boolean;
 };
 
 const hhmm = (date: Date) =>
@@ -91,6 +92,7 @@ function initialDraft(
       ...fromRule(event.recurrence),
       alerts: event.alerts,
       showAs: event.showAs,
+      isPublic: event.isPublic,
     };
   }
   const start = range?.startsAt ?? new Date(Math.ceil(Date.now() / 1_800_000) * 1_800_000);
@@ -111,6 +113,8 @@ function initialDraft(
     count: 10,
     alerts: [15],
     showAs: "BUSY",
+    // Approved 2026-10-08: new events are public unless marked otherwise.
+    isPublic: true,
   };
 }
 
@@ -203,6 +207,7 @@ export function EventForm({
       recurrence,
       alerts: draft.alerts,
       showAs: draft.showAs,
+      isPublic: draft.isPublic,
     };
     setSaving(true);
     const ok = await run(
@@ -430,6 +435,17 @@ export function EventForm({
                   { value: "FREE", label: "空閒" },
                 ]}
                 onChange={(value) => set("showAs", value)}
+              />
+            </Row>
+            <Row
+              label="公開"
+              htmlFor={`${id}-public`}
+              info="公開：別人找你約時間時看得到標題與地點（備註、網址不會給別人看）。不公開：別人只看到一塊深色的「忙碌」。"
+            >
+              <Switch
+                id={`${id}-public`}
+                checked={draft.isPublic}
+                onCheckedChange={(checked) => set("isPublic", checked)}
               />
             </Row>
           </Group>

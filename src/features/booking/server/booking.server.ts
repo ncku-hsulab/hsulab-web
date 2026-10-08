@@ -8,10 +8,9 @@ import {
   type Booking,
 } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
-import { fitsWithin } from "@/features/booking/lib/booking-availability";
-import { icsCalendar } from "@/features/booking/lib/ics";
+import type { TimeRange } from "@/features/booking/lib/booking-availability";
 import { isTimeZone } from "@/features/booking/lib/zoned-time";
-import { bookableByMember, busyRanges } from "./calendar-time.server";
+import { busyRanges } from "./calendar-time.server";
 
 // These functions are for trusted server callers only. The caller must authenticate and
 // authorize every supplied Member ID before calling them; this module is not an HTTP API.
@@ -133,13 +132,23 @@ function assertSafeUrl(url: string | null | undefined) {
 }
 
 /** Every invitee (and the organizer) must be free and bookable for the whole slot. */
-async function assertParticipantsAvailable(tx: Tx, input: RequestBookingInput, now: Date) {
+/**
+ * Any free time may be requested, inside working hours or not (approved 2026-10-08): it only
+ * must not overlap anyone's busy time, and invitees must not have paused bookings.
+ */
+async function assertFree(tx: Tx, memberIds: string[], slot: TimeRange) {
+  if ((await busyRanges(tx, memberIds, slot)).length) throw new BookingError("CONFLICT");
+}
+async function assertAccepting(tx: Tx, memberIds: string[]) {
+  const paused = await tx.bookingSettings.count({
+    where: { memberId: { in: memberIds }, accepting: false },
+  });
+  if (paused) throw new BookingError("CONFLICT");
+}
+async function assertParticipantsAvailable(tx: Tx, input: RequestBookingInput) {
   const slot = { startsAt: input.startsAt, endsAt: input.endsAt };
-  const open = await bookableByMember(tx, input.participantIds, slot, now);
-  for (const memberId of input.participantIds)
-    if (!fitsWithin(open.get(memberId) ?? [], slot)) throw new BookingError("CONFLICT");
-  const own = await busyRanges(tx, [input.requesterId], slot);
-  if (own.length) throw new BookingError("CONFLICT");
+  await assertAccepting(tx, input.participantIds);
+  await assertFree(tx, [...input.participantIds, input.requesterId], slot);
 }
 
 export async function requestBooking(input: RequestBookingInput): Promise<Booking> {
@@ -192,7 +201,7 @@ export async function requestBooking(input: RequestBookingInput): Promise<Bookin
       ]);
       if (total >= 10 || perMember.some((row) => row._count._all >= 3))
         throw new BookingError("RATE_LIMIT");
-      await assertParticipantsAvailable(tx, { ...input, participantIds }, now);
+      await assertParticipantsAvailable(tx, { ...input, participantIds });
 
       const id = randomUUID();
       const booking = await tx.booking.create({
@@ -342,8 +351,7 @@ export async function acceptBooking(input: { bookingId: string; memberId: string
     )
       throw new BookingError("CONFLICT");
     const slot = { startsAt: booking.startsAt, endsAt: booking.endsAt };
-    const open = await bookableByMember(tx, [input.memberId], slot, now, { forAcceptance: true });
-    if (!fitsWithin(open.get(input.memberId) ?? [], slot)) throw new BookingError("CONFLICT");
+    await assertFree(tx, [input.memberId], slot);
     // The first acceptance also puts the meeting in the organizer's calendar: they must
     // still be free (overlapping meetings are caught by the database constraint).
     if (
@@ -556,9 +564,8 @@ export async function inviteToBooking(input: {
     const members = await tx.member.count({ where: { id: { in: fresh }, isListed: true } });
     if (members !== fresh.length) throw new BookingError("NOT_FOUND");
     const slot = { startsAt: booking.startsAt, endsAt: booking.endsAt };
-    const open = await bookableByMember(tx, fresh, slot, now, { forAcceptance: true });
-    for (const memberId of fresh)
-      if (!fitsWithin(open.get(memberId) ?? [], slot)) throw new BookingError("CONFLICT");
+    await assertAccepting(tx, fresh);
+    await assertFree(tx, fresh, slot);
     // Later invitees get a day (or until 30 minutes before) to answer.
     const expiresAt = new Date(
       Math.min(now.getTime() + 86_400_000, booking.startsAt.getTime() - 1_800_000),
@@ -625,38 +632,4 @@ export async function listBookingHistory(memberId: string, now: Date) {
     startsAt: booking.startsAt.toISOString(),
     updatedAt: booking.updatedAt.toISOString(),
   }));
-}
-
-/** A confirmed meeting as a calendar file, for its organizer and accepted invitees only. */
-export async function getBookingIcs(input: { bookingId: string; memberId: string }) {
-  assertMemberId(input.memberId);
-  if (!input.bookingId) throw new BookingError("INVALID");
-  const booking = await websiteDb().booking.findUnique({
-    where: { id: input.bookingId },
-    include: { participants: { where: { memberId: input.memberId } } },
-  });
-  if (!booking) throw new BookingError("NOT_FOUND");
-  const mine =
-    booking.requesterId === input.memberId ||
-    booking.participants.some((row) => row.response === ParticipantResponse.ACCEPTED);
-  if (!mine) throw new BookingError("NOT_FOUND");
-  if (booking.status !== BookingStatus.CONFIRMED || !booking.confirmedAt)
-    throw new BookingError("CONFLICT");
-  return icsCalendar([
-    {
-      uid: `urn:uuid:${booking.icsUid}`,
-      sequence: booking.sequence,
-      stamp: booking.updatedAt,
-      startsAt: booking.startsAt,
-      endsAt: booking.endsAt,
-      timeZone: booking.timeZone,
-      allDay: false,
-      title: booking.purpose,
-      location: booking.location,
-      url: booking.url,
-      notes: booking.notes,
-      status: "CONFIRMED",
-      busy: true,
-    },
-  ]);
 }

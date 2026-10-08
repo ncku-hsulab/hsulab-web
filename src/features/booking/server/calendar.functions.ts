@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { BookingStatus, ParticipantResponse } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
-import { listBookableRecipients } from "./booking-availability.server";
+import { listBookableRecipients, peopleCalendars } from "./booking-availability.server";
 import { BookingError, listBookingHistory } from "./booking.server";
 import { eventOccurrences, bookingPolicy } from "./calendar-time.server";
 import { requireMember } from "./member-guard.server";
@@ -119,6 +119,7 @@ export const getCalendar = createServerFn({ method: "GET" })
           url: booking?.url ?? event.url,
           notes: booking?.notes ?? event.notes,
           showAs: booking ? ("BUSY" as const) : event.showAs,
+          isPublic: event.isPublic,
           recurrence: event.recurrence,
           alerts: event.alerts,
           timeZone: event.timeZone,
@@ -160,13 +161,18 @@ export const getCalendar = createServerFn({ method: "GET" })
     };
   });
 
-/** People the member can book and when they are free (and the member is not busy). */
-export const getBookingOptions = createServerFn({ method: "GET" })
-  .validator(windowSchema)
+/** Members the viewer can invite. */
+export const getBookingOptions = createServerFn({ method: "GET" }).handler(async () =>
+  listBookableRecipients(await requireMember()),
+);
+
+/** The chosen people's calendars over the visible days, for arranging a meeting. */
+export const getPeopleCalendarsFn = createServerFn({ method: "GET" })
+  .validator(windowSchema.extend({ memberIds: z.array(z.string().min(8).max(128)).min(1).max(8) }))
   .handler(async ({ data }) => {
     const memberId = await requireMember();
     const window = boundedWindow(data, 8);
-    return listBookableRecipients(memberId, new Date(), window);
+    return peopleCalendars(memberId, data.memberIds, window);
   });
 
 export const getBookingHistory = createServerFn({ method: "GET" }).handler(async () =>

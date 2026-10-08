@@ -6,7 +6,8 @@ import { after, before, test } from "node:test";
 // Group meetings, weekly hours, repeats, delivery and the private feed against the local
 // website database. Email goes to a fake Mailpit on a random port; nothing leaves the host.
 const dbUrl = new URL(process.env.DATABASE_URL);
-assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
+assert.equal(dbUrl.hostname, "127.0.0.1");
+assert.equal(dbUrl.port, "55433");
 const sent = [];
 const mailpit = createServer((request, response) => {
   let body = "";
@@ -25,7 +26,7 @@ const { websiteDb } = await import("../src/server/db.server.ts");
 const booking = await import("../src/features/booking/server/booking.server.ts");
 const settings = await import("../src/features/booking/server/availability-settings.server.ts");
 const events = await import("../src/features/booking/server/events.server.ts");
-const { listBookableRecipients } =
+const { peopleCalendars } =
   await import("../src/features/booking/server/booking-availability.server.ts");
 const { deliverNotifications, queueReminders } =
   await import("../src/features/booking/server/delivery.server.ts");
@@ -75,7 +76,6 @@ after(async () => {
     await db.memberEvent.deleteMany({ where: { memberId: { in: ids } } });
     await db.bookingParticipant.deleteMany({ where: { memberId: { in: ids } } });
     await db.booking.deleteMany({ where: { requesterId: { in: ids } } });
-    await db.memberAvailability.deleteMany({ where: { memberId: { in: ids } } });
     await db.member.deleteMany({ where: { id: { in: ids } } });
   } finally {
     await db.$disconnect();
@@ -140,15 +140,11 @@ test("group meetings: each invitee answers alone, more can be invited, the meeti
   );
 });
 
-test("weekly hours, time off and pausing decide what others can book", async () => {
-  // Professor: weekdays 09:00–12:00 Taipei, 30-minute buffer.
+test("working hours and time off are hints; only busy overlap and pausing block bookings", async () => {
+  // Professor: weekdays 09:00–12:00 Taipei.
   await settings.saveBookingPolicy(prof, {
     accepting: true,
     timeZone: "Asia/Taipei",
-    durations: [30, 60],
-    bufferMinutes: 30,
-    minNoticeMinutes: 60,
-    maxDaysAhead: 60,
   });
   await settings.saveWeeklyRules(
     prof,
@@ -184,30 +180,34 @@ test("weekly hours, time off and pausing decide what others can book", async () 
       requestKey: randomUUID(),
       purpose: "Office hours",
     });
-  await assert.rejects(ask(13 * 60, 14 * 60), rejectsWith("CONFLICT"), "outside working hours");
+  const outside = await ask(13 * 60, 14 * 60);
+  assert.equal(outside.status, "PENDING", "outside working hours is allowed");
+  await booking.withdrawBooking({ bookingId: outside.id, memberId: organizer });
   const ok = await ask(9 * 60, 10 * 60);
   await booking.acceptBooking({ bookingId: ok.id, memberId: prof });
-  await assert.rejects(ask(10 * 60, 10 * 60 + 30), rejectsWith("CONFLICT"), "inside the buffer");
-  const listed = (
-    await listBookableRecipients(organizer, new Date(), { startsAt: at(0), endsAt: at(1440) })
-  ).recipients.find((entry) => entry.id === prof);
-  assert.deepEqual(
-    listed.availability.map((range) => [range.startsAt, range.endsAt]),
-    [[at(10 * 60 + 30).toISOString(), at(12 * 60).toISOString()]],
-  );
+  await assert.rejects(ask(9 * 60 + 15, 10 * 60), rejectsWith("CONFLICT"), "busy overlap blocks");
+  const [listed] = await peopleCalendars(organizer, [prof], { startsAt: at(0), endsAt: at(1440) });
+  assert.equal(listed.events.length, 1);
+  assert.equal(listed.events[0].startsAt, at(9 * 60).toISOString());
+  assert.ok(listed.outside.some((range) => range.startsAt === at(12 * 60).toISOString()));
   const off = await settings.addTimeOff(prof, { startsAt: at(0), endsAt: at(1440), note: "Leave" });
-  await assert.rejects(ask(11 * 60, 12 * 60), rejectsWith("CONFLICT"), "time off blocks the day");
+  const duringLeave = await ask(11 * 60, 12 * 60);
+  assert.equal(duringLeave.status, "PENDING", "time off is a hint, not a busy event");
+  await booking.withdrawBooking({ bookingId: duringLeave.id, memberId: organizer });
   await settings.removeTimeOff(prof, off.id);
   await settings.saveBookingPolicy(prof, {
     accepting: false,
     timeZone: "Asia/Taipei",
-    durations: [30],
-    bufferMinutes: 0,
-    minNoticeMinutes: 60,
-    maxDaysAhead: 60,
   });
   await assert.rejects(
-    ask(11 * 60, 12 * 60),
+    booking.requestBooking({
+      ...slot(200),
+      requesterId: bob,
+      participantIds: [prof],
+      expiresAt: new Date(Date.now() + day),
+      requestKey: randomUUID(),
+      purpose: "Paused",
+    }),
     rejectsWith("CONFLICT"),
     "paused members cannot be booked",
   );

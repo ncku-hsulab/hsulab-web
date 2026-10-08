@@ -2,23 +2,10 @@ import { addDays, localParts, zonedInstant, type LocalDate } from "./zoned-time"
 
 export type TimeRange = { startsAt: Date; endsAt: Date };
 
-export type BookingPolicy = {
-  accepting: boolean;
-  timeZone: string;
-  durations: number[];
-  bufferMinutes: number;
-  minNoticeMinutes: number;
-  maxDaysAhead: number;
-};
+/** Whether a member takes bookings, and the time zone of their working hours. */
+export type BookingPolicy = { accepting: boolean; timeZone: string };
 
-export const defaultBookingPolicy: BookingPolicy = {
-  accepting: true,
-  timeZone: "Asia/Taipei",
-  durations: [30, 60],
-  bufferMinutes: 0,
-  minNoticeMinutes: 60,
-  maxDaysAhead: 60,
-};
+export const defaultBookingPolicy: BookingPolicy = { accepting: true, timeZone: "Asia/Taipei" };
 
 export type WeeklyRule = { weekday: number; startMinute: number; endMinute: number };
 
@@ -99,52 +86,23 @@ export function expandWeeklyRules(
 }
 
 /**
- * When others may book a member inside `window`.
- * - Paused (`accepting: false`) → nothing.
- * - With weekly hours or extra slots → only those; without either → the whole window
- *   ("預設可約", as before).
- * - Never inside time off, within the notice period, beyond the horizon, or within
- *   `bufferMinutes` of a busy event.
+ * A member's working time inside `window`, shown to people arranging a meeting as a hint
+ * (any free time may still be requested). Paused → nothing; with weekly hours → those;
+ * without → the whole window. Never inside time off or busy time.
  */
 export function bookableRanges(input: {
   window: TimeRange;
-  now: Date;
   policy: BookingPolicy;
   rules: readonly WeeklyRule[];
-  extras: readonly TimeRange[];
   timeOff: readonly TimeRange[];
   busy: readonly TimeRange[];
 }): TimeRange[] {
-  const { policy, now } = input;
-  if (!policy.accepting) return [];
-  const window = {
-    startsAt: new Date(
-      Math.max(input.window.startsAt.getTime(), now.getTime() + policy.minNoticeMinutes * 60_000),
-    ),
-    endsAt: new Date(
-      Math.min(input.window.endsAt.getTime(), now.getTime() + policy.maxDaysAhead * 86_400_000),
-    ),
-  };
-  if (window.startsAt >= window.endsAt) return [];
-  const open =
-    input.rules.length || input.extras.length
-      ? mergeRanges([
-          ...expandWeeklyRules(input.rules, window, policy.timeZone),
-          ...input.extras.map((range) => ({
-            startsAt: new Date(Math.max(range.startsAt.getTime(), window.startsAt.getTime())),
-            endsAt: new Date(Math.min(range.endsAt.getTime(), window.endsAt.getTime())),
-          })),
-        ])
-      : [window];
-  const buffer = policy.bufferMinutes * 60_000;
-  const blocked = [
-    ...input.timeOff,
-    ...input.busy.map((range) => ({
-      startsAt: new Date(range.startsAt.getTime() - buffer),
-      endsAt: new Date(range.endsAt.getTime() + buffer),
-    })),
-  ];
-  return subtractRanges(open, blocked);
+  const { policy, window } = input;
+  if (!policy.accepting || window.startsAt >= window.endsAt) return [];
+  const open = input.rules.length
+    ? expandWeeklyRules(input.rules, window, policy.timeZone)
+    : [window];
+  return subtractRanges(open, [...input.timeOff, ...input.busy]);
 }
 
 /** Whether [startsAt, endsAt) fits entirely inside one of the ranges. */

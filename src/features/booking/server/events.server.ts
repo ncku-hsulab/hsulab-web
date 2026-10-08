@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { EventShowAs, EventStatus } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
-import { icsCalendar } from "@/features/booking/lib/ics";
 import {
   formatRecurrence,
   occurrences,
@@ -30,6 +29,8 @@ export type EventInput = {
   recurrence: Recurrence | null;
   alerts: number[];
   showAs: "BUSY" | "FREE";
+  /** Others see title and location; otherwise only busy time. */
+  isPublic: boolean;
 };
 
 const clean = (value: string | null | undefined) => value?.trim() || null;
@@ -90,6 +91,7 @@ function fields(input: EventInput) {
     notes: clean(input.notes),
     allDay: input.allDay,
     showAs: input.showAs === "FREE" ? EventShowAs.FREE : EventShowAs.BUSY,
+    isPublic: input.isPublic,
     startsAt: input.startsAt,
     endsAt: input.endsAt,
     timeZone: input.timeZone,
@@ -175,32 +177,4 @@ export async function deleteEvent(memberId: string, eventId: string, occurrence?
     where: { id: event.id },
     data: { status: EventStatus.CANCELED, sequence: { increment: 1 } },
   });
-}
-
-export async function getEventIcs(memberId: string, eventId: string) {
-  assertMemberId(memberId);
-  const event = await websiteDb().memberEvent.findFirst({
-    where: { id: eventId, memberId, status: EventStatus.CONFIRMED, bookingId: null },
-  });
-  if (!event) throw new BookingError("NOT_FOUND");
-  return icsCalendar([
-    {
-      uid: `urn:uuid:${event.icsUid}`,
-      sequence: event.sequence,
-      stamp: event.updatedAt,
-      startsAt: event.startsAt,
-      endsAt: event.endsAt,
-      timeZone: event.timeZone,
-      allDay: event.allDay,
-      title: event.title ?? "",
-      location: event.location,
-      url: event.url,
-      notes: event.notes,
-      recurrence: event.recurrence,
-      exdates: event.exdates,
-      alerts: event.alerts,
-      status: "CONFIRMED",
-      busy: event.showAs === EventShowAs.BUSY,
-    },
-  ]);
 }

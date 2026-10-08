@@ -69,44 +69,24 @@ export async function busyRanges(db: Db, memberIds: string[], window: TimeRange)
 export async function bookingPolicy(db: Db, memberId: string): Promise<BookingPolicy> {
   const settings = await db.bookingSettings.findUnique({ where: { memberId } });
   return settings
-    ? {
-        accepting: settings.accepting,
-        timeZone: settings.timeZone,
-        durations: settings.durations,
-        bufferMinutes: settings.bufferMinutes,
-        minNoticeMinutes: settings.minNoticeMinutes,
-        maxDaysAhead: settings.maxDaysAhead,
-      }
+    ? { accepting: settings.accepting, timeZone: settings.timeZone }
     : defaultBookingPolicy;
 }
 
 /**
- * Bookable ranges for several members over one window, from their weekly hours, extra
- * slots, time off and busy times. `forAcceptance` drops notice and horizon: a member
- * may still accept an invitation that has come close.
+ * Working time for several members over one window, from their weekly hours, time off
+ * and busy times: the hint shown when arranging a meeting, not a limit.
  */
 export async function bookableByMember(
   db: Db,
   memberIds: string[],
   window: TimeRange,
-  now: Date,
-  options: {
-    forAcceptance?: boolean;
-    busy?: { memberId: string; startsAt: Date; endsAt: Date }[];
-  } = {},
+  options: { busy?: { memberId: string; startsAt: Date; endsAt: Date }[] } = {},
 ) {
   if (!memberIds.length) return new Map<string, TimeRange[]>();
-  const padded = {
-    startsAt: new Date(window.startsAt.getTime() - 240 * 60_000),
-    endsAt: new Date(window.endsAt.getTime() + 240 * 60_000),
-  };
-  const [settings, rules, extras, timeOff, busy] = await Promise.all([
+  const [settings, rules, timeOff, busy] = await Promise.all([
     db.bookingSettings.findMany({ where: { memberId: { in: memberIds } } }),
     db.availabilityRule.findMany({ where: { memberId: { in: memberIds } } }),
-    db.memberAvailability.findMany({
-      where: { memberId: { in: memberIds }, endsAt: { gt: now } },
-      select: { memberId: true, startsAt: true, endsAt: true },
-    }),
     db.availabilityException.findMany({
       where: {
         memberId: { in: memberIds },
@@ -115,34 +95,22 @@ export async function bookableByMember(
       },
       select: { memberId: true, startsAt: true, endsAt: true },
     }),
-    options.busy ?? busyRanges(db, memberIds, padded),
+    options.busy ?? busyRanges(db, memberIds, window),
   ]);
   const result = new Map<string, TimeRange[]>();
   for (const memberId of memberIds) {
     const row = settings.find((item) => item.memberId === memberId);
     const policy: BookingPolicy = row
-      ? {
-          accepting: row.accepting,
-          timeZone: row.timeZone,
-          durations: row.durations,
-          bufferMinutes: row.bufferMinutes,
-          minNoticeMinutes: row.minNoticeMinutes,
-          maxDaysAhead: row.maxDaysAhead,
-        }
+      ? { accepting: row.accepting, timeZone: row.timeZone }
       : defaultBookingPolicy;
-    const effective = options.forAcceptance
-      ? { ...policy, minNoticeMinutes: -1e7, maxDaysAhead: 3650 }
-      : policy;
     const mine = <T extends { memberId: string }>(items: T[]) =>
       items.filter((item) => item.memberId === memberId);
     result.set(
       memberId,
       bookableRanges({
         window,
-        now,
-        policy: effective,
+        policy,
         rules: mine(rules),
-        extras: mine(extras),
         timeOff: mine(timeOff),
         busy: mine(busy),
       }),

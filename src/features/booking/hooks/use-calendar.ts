@@ -10,7 +10,7 @@ import {
 
 export type Calendar = Awaited<ReturnType<typeof getCalendar>>;
 export type CalendarEvent = Calendar["events"][number];
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type ActionResult = { ok: true } | { ok: false; error: string; reference?: string };
 
 export const messages: Record<string, string> = {
   CONFLICT: "時段或預約狀態已變動，請重新選擇。",
@@ -116,7 +116,9 @@ export function useCalendar(preloaded: CalendarPreload | null) {
       try {
         const result = await action();
         if (!result.ok) {
-          toast.error(messages[result.error] ?? messages.UNAVAILABLE);
+          const text = messages[result.error] ?? messages.UNAVAILABLE;
+          // An unexpected failure carries a short reference that matches the server log.
+          toast.error(result.reference ? `${text}（代碼 ${result.reference}）` : text);
           if (result.error === "CONFLICT" || result.error === "STALE") void load();
           return false;
         }
@@ -124,7 +126,7 @@ export function useCalendar(preloaded: CalendarPreload | null) {
         void load();
         return true;
       } catch {
-        toast.error(messages.UNAVAILABLE);
+        toast.error(`${messages.UNAVAILABLE}（代碼 REQUEST_FAILED）`);
         return false;
       }
     },

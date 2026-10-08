@@ -1,15 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import {
-  addAvailability,
   addTimeOff,
   getAvailabilitySettings,
-  removeAvailability,
   removeTimeOff,
   saveBookingPolicy,
   saveWeeklyRules,
 } from "./availability-settings.server";
-import { BookingError } from "./booking.server";
 import { act, requireMember } from "./member-guard.server";
 
 export const getAvailabilitySettingsFn = createServerFn({ method: "GET" }).handler(async () => {
@@ -17,11 +14,6 @@ export const getAvailabilitySettingsFn = createServerFn({ method: "GET" }).handl
   return {
     ...settings,
     timeOff: settings.timeOff.map((row) => ({
-      ...row,
-      startsAt: row.startsAt.toISOString(),
-      endsAt: row.endsAt.toISOString(),
-    })),
-    extras: settings.extras.map((row) => ({
       ...row,
       startsAt: row.startsAt.toISOString(),
       endsAt: row.endsAt.toISOString(),
@@ -34,10 +26,6 @@ export const saveBookingPolicyFn = createServerFn({ method: "POST" })
     z.object({
       accepting: z.boolean(),
       timeZone: z.string().min(1).max(100),
-      durations: z.array(z.number().int()).min(1).max(6),
-      bufferMinutes: z.number().int(),
-      minNoticeMinutes: z.number().int(),
-      maxDaysAhead: z.number().int(),
     }),
   )
   .handler(({ data }) => act((id) => saveBookingPolicy(id, data)));
@@ -79,29 +67,3 @@ export const addTimeOffFn = createServerFn({ method: "POST" })
 export const removeTimeOffFn = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(8).max(128) }))
   .handler(({ data }) => act((id) => removeTimeOff(id, data.id)));
-
-export const addExtraSlotFn = createServerFn({ method: "POST" })
-  .validator(
-    z.object({
-      startsAt: z.iso.datetime(),
-      endsAt: z.iso.datetime(),
-      timeZone: z.string().max(100),
-    }),
-  )
-  .handler(({ data }) =>
-    act(async (memberId) => {
-      const startsAt = new Date(data.startsAt);
-      const endsAt = new Date(data.endsAt);
-      if (
-        startsAt.getTime() < Date.now() ||
-        endsAt.getTime() - startsAt.getTime() > 12 * 3_600_000 ||
-        startsAt.getTime() > Date.now() + 366 * 86_400_000
-      )
-        throw new BookingError("INVALID");
-      await addAvailability({ memberId, startsAt, endsAt, timeZone: data.timeZone });
-    }),
-  );
-
-export const removeExtraSlotFn = createServerFn({ method: "POST" })
-  .validator(z.object({ id: z.string().min(8).max(128) }))
-  .handler(({ data }) => act((id) => removeAvailability(id, data.id)));

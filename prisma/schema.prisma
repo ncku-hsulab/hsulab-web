@@ -119,7 +119,6 @@ model Member {
   notificationEmailObservedAt DateTime?               @db.Timestamptz(3)
   authorships                 PublicationAuthor[]
   postAuthorships             PostAuthor[]
-  availability                MemberAvailability[]
   availabilityRules           AvailabilityRule[]
   availabilityExceptions      AvailabilityException[]
   bookingSettings             BookingSettings?
@@ -342,18 +341,6 @@ model PageViewDaily {
   @@id([day, section])
 }
 
-model MemberAvailability {
-  id        String   @id @default(cuid())
-  memberId  String
-  member    Member   @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  startsAt  DateTime @db.Timestamptz(3)
-  endsAt    DateTime @db.Timestamptz(3)
-  timeZone  String
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-
-  @@index([memberId, startsAt, endsAt])
-}
-
 model Booking {
   id            String               @id @default(cuid())
   requestKey    String               @unique
@@ -417,6 +404,8 @@ model MemberEvent {
   // All-day events span whole local days in timeZone: [startsAt, endsAt) at local midnight.
   allDay        Boolean              @default(false)
   showAs        EventShowAs          @default(BUSY)
+  // Others see a public event's title and location; a private one only as busy time.
+  isPublic      Boolean              @default(true)
   startsAt      DateTime             @db.Timestamptz(3)
   endsAt        DateTime             @db.Timestamptz(3)
   timeZone      String
@@ -514,18 +503,13 @@ model CalendarFeed {
   lastReadAt  DateTime? @db.Timestamptz(3)
 }
 
-// How others may book a member. Absent means the defaults below.
+// Whether others may book a member, and the time zone of their working hours.
 model BookingSettings {
-  memberId         String   @id
-  member           Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  accepting        Boolean  @default(true)
-  timeZone         String   @default("Asia/Taipei")
-  // Durations requesters may choose, in minutes.
-  durations        Int[]    @default([30, 60])
-  bufferMinutes    Int      @default(0)
-  minNoticeMinutes Int      @default(60)
-  maxDaysAhead     Int      @default(60)
-  updatedAt        DateTime @updatedAt @db.Timestamptz(3)
+  memberId  String   @id
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  accepting Boolean  @default(true)
+  timeZone  String   @default("Asia/Taipei")
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
 // Weekly working hours in the member's booking time zone; several ranges per day allowed.

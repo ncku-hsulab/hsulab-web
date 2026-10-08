@@ -13,19 +13,15 @@ const range = (start, end, day = "2026-10-02") => ({
   endsAt: new Date(`${day}T${end}:00.000Z`),
 });
 const iso = (ranges) => ranges.map((r) => [r.startsAt.toISOString(), r.endsAt.toISOString()]);
-// Far enough before the window that notice and horizon never interfere.
-const now = new Date("2026-10-01T00:00:00.000Z");
 const open = ({ policy, ...overrides } = {}) => ({
-  now,
   rules: [],
-  extras: [],
   timeOff: [],
   busy: [],
   ...overrides,
-  policy: { ...defaultBookingPolicy, timeZone: "UTC", minNoticeMinutes: 0, ...policy },
+  policy: { ...defaultBookingPolicy, timeZone: "UTC", ...policy },
 });
 
-test("no weekly hours or extra slots means default open, minus busy periods", () => {
+test("without weekly hours the whole window is working time, minus busy periods", () => {
   const window = range("09:00", "12:00");
   assert.deepEqual(bookableRanges(open({ window })), [window]);
   assert.deepEqual(bookableRanges(open({ window, busy: [range("10:00", "11:00")] })), [
@@ -35,18 +31,7 @@ test("no weekly hours or extra slots means default open, minus busy periods", ()
   assert.deepEqual(bookableRanges(open({ window, busy: [window] })), []);
 });
 
-test("extra slots restrict the window and still subtract busy time", () => {
-  const window = range("09:00", "12:00");
-  assert.deepEqual(
-    bookableRanges(
-      open({ window, extras: [range("10:00", "13:00")], busy: [range("11:00", "11:30")] }),
-    ),
-    [range("10:00", "11:00"), range("11:30", "12:00")],
-  );
-  assert.deepEqual(bookableRanges(open({ window, extras: [range("14:00", "15:00")] })), []);
-});
-
-test("weekly hours follow the member's time zone and combine with extra slots", () => {
+test("weekly hours follow the member's time zone", () => {
   // Friday 2 Oct 2026; 09:00–12:00 Taipei is 01:00–04:00 UTC.
   const window = range("00:00", "23:59");
   const rules = [{ weekday: 5, startMinute: 9 * 60, endMinute: 12 * 60 }];
@@ -54,13 +39,6 @@ test("weekly hours follow the member's time zone and combine with extra slots", 
   assert.deepEqual(iso(bookableRanges(open({ window, rules, policy }))), [
     ["2026-10-02T01:00:00.000Z", "2026-10-02T04:00:00.000Z"],
   ]);
-  assert.deepEqual(
-    iso(bookableRanges(open({ window, rules, policy, extras: [range("08:00", "09:00")] }))),
-    [
-      ["2026-10-02T01:00:00.000Z", "2026-10-02T04:00:00.000Z"],
-      ["2026-10-02T08:00:00.000Z", "2026-10-02T09:00:00.000Z"],
-    ],
-  );
   // Another weekday in the rule set contributes nothing to this Friday.
   assert.deepEqual(
     bookableRanges(open({ window, rules: [{ weekday: 1, startMinute: 0, endMinute: 1440 }] })),
@@ -68,31 +46,9 @@ test("weekly hours follow the member's time zone and combine with extra slots", 
   );
 });
 
-test("time off, buffers, notice, horizon and pausing all remove time", () => {
+test("time off and pausing remove time", () => {
   const window = range("09:00", "17:00");
   assert.deepEqual(bookableRanges(open({ window, timeOff: [range("00:00", "23:00")] })), []);
-  assert.deepEqual(
-    bookableRanges(
-      open({ window, busy: [range("12:00", "13:00")], policy: { bufferMinutes: 30 } }),
-    ),
-    [range("09:00", "11:30"), range("13:30", "17:00")],
-  );
-  assert.deepEqual(
-    bookableRanges(
-      open({
-        window,
-        now: new Date("2026-10-02T09:00:00.000Z"),
-        policy: { minNoticeMinutes: 120 },
-      }),
-    ),
-    [range("11:00", "17:00")],
-  );
-  assert.deepEqual(
-    bookableRanges(
-      open({ window, now: new Date("2026-09-01T00:00:00.000Z"), policy: { maxDaysAhead: 7 } }),
-    ),
-    [],
-  );
   assert.deepEqual(bookableRanges(open({ window, policy: { accepting: false } })), []);
 });
 

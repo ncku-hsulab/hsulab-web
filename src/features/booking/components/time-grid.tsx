@@ -16,7 +16,10 @@ export type GridItem = {
   endsAt: string;
   allDay: boolean;
   location?: string | null;
-  tone: "booking" | "busy" | "free" | "tentative";
+  /** "other": someone else's public event; "private": someone's private (busy) time. */
+  tone: "booking" | "busy" | "free" | "tentative" | "other" | "private" | "draft";
+  /** Not opened on click (other people's events). */
+  readOnly?: boolean;
 };
 
 const hourHeight = 48;
@@ -44,6 +47,7 @@ export function TimeGrid({
   onCreate,
   busy,
   showDayHeader = true,
+  shade = [],
 }: {
   days: string[];
   items: GridItem[];
@@ -53,6 +57,8 @@ export function TimeGrid({
   busy?: boolean;
   /** Off when a week strip above already names the day. */
   showDayHeader?: boolean;
+  /** Greyed, hatched background: e.g. outside someone's working hours (a hint only). */
+  shade?: { startsAt: string; endsAt: string }[];
 }) {
   const reduced = useReducedMotion();
   const scroller = useRef<HTMLDivElement>(null);
@@ -280,10 +286,27 @@ export function TimeGrid({
                   setSelection(null);
                 }}
               >
+                {shade.map((range) => {
+                  const from = Math.max(new Date(range.startsAt).getTime(), start);
+                  const to = Math.min(new Date(range.endsAt).getTime(), start + span);
+                  if (to <= from) return null;
+                  return (
+                    <div
+                      key={`shade:${range.startsAt}`}
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 z-[1] bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--muted-foreground)_12%,transparent)_0_4px,transparent_4px_9px)]"
+                      style={{
+                        top: `${((from - start) / span) * 100}%`,
+                        height: `${((to - from) / span) * 100}%`,
+                      }}
+                    />
+                  );
+                })}
                 {placed.map(({ item, top, height, column, columns }) => (
                   <motion.button
                     key={item.key}
                     type="button"
+                    disabled={item.readOnly}
                     layout={!reduced}
                     initial={reduced ? false : { opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
@@ -297,7 +320,8 @@ export function TimeGrid({
                     }}
                     aria-label={`${item.title}，${timeLabel(item.startsAt)} 至 ${timeLabel(item.endsAt)}`}
                     className={cn(
-                      "absolute z-[5] overflow-hidden rounded-lg px-1.5 py-1 text-left text-[11.5px] leading-tight hover:z-10 focus-visible:z-10",
+                      "absolute z-[5] overflow-hidden rounded-lg px-1.5 py-1 text-left text-[11.5px] leading-tight hover:z-10 focus-visible:z-10 disabled:cursor-default",
+                      item.tone === "draft" && "z-[7]",
                       tone(item.tone),
                     )}
                   >
@@ -348,5 +372,8 @@ export function tone(kind: GridItem["tone"]) {
     free: "bg-card text-foreground ring-1 ring-inset ring-border",
     tentative:
       "bg-[repeating-linear-gradient(135deg,var(--warning-soft)_0_6px,transparent_6px_10px)] text-foreground ring-1 ring-inset ring-warning/60",
+    other: "bg-muted text-foreground ring-1 ring-inset ring-border",
+    private: "bg-foreground/85 text-background",
+    draft: "bg-primary/15 text-primary ring-2 ring-inset ring-primary shadow-soft",
   }[kind];
 }

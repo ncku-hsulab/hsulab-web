@@ -6,18 +6,23 @@ import {
   acceptBooking,
   cancelBooking,
   declineBooking,
-  getBookingIcs,
   listBookingHistory,
   requestBooking,
   withdrawBooking,
 } from "../src/features/booking/server/booking.server.ts";
-import { addAvailability } from "../src/features/booking/server/availability-settings.server.ts";
+import { saveBookingPolicy } from "../src/features/booking/server/availability-settings.server.ts";
 import { createEvent, deleteEvent } from "../src/features/booking/server/events.server.ts";
-import { listBookableRecipients as listBookable } from "../src/features/booking/server/booking-availability.server.ts";
+import {
+  peopleCalendars,
+  listBookableRecipients as listBookable,
+} from "../src/features/booking/server/booking-availability.server.ts";
 import { websiteDb } from "../src/server/db.server.ts";
 
 // Run explicitly with: node --import tsx --test test/booking.integration.mjs
 // This test uses the website's local database and removes only its own fixture rows.
+const dbUrl = new URL(process.env.DATABASE_URL);
+assert.equal(dbUrl.hostname, "127.0.0.1");
+assert.equal(dbUrl.port, "55433");
 const db = websiteDb();
 const members = Array.from({ length: 11 }, () => randomUUID());
 const [
@@ -36,12 +41,6 @@ const [
 const day = 24 * 60 * 60 * 1000;
 const hour = 60 * 60 * 1000;
 const base = Date.now() + 3 * day;
-const availability = {
-  memberId: recipient,
-  startsAt: new Date(base - hour),
-  endsAt: new Date(base + 5 * hour),
-  timeZone: "Asia/Taipei",
-};
 const windowA = {
   startsAt: new Date(base),
   endsAt: new Date(base + hour),
@@ -66,13 +65,13 @@ const personal = (input) =>
     recurrence: null,
     alerts: [],
     showAs: "BUSY",
+    isPublic: input.isPublic ?? true,
   });
 
 before(async () => {
   await db.member.createMany({
     data: members.map((id) => ({ id, displayName: "Local booking test", isListed: false })),
   });
-  await addAvailability(availability);
 });
 
 after(async () => {
@@ -81,14 +80,13 @@ after(async () => {
     await db.memberEvent.deleteMany({ where: { memberId: { in: members } } });
     await db.bookingParticipant.deleteMany({ where: { memberId: { in: members } } });
     await db.booking.deleteMany({ where: { requesterId: { in: members } } });
-    await db.memberAvailability.deleteMany({ where: { memberId: { in: members } } });
     await db.member.deleteMany({ where: { id: { in: members } } });
   } finally {
     await db.$disconnect();
   }
 });
 
-test("pending, confirmation, ICS, and cancellation are atomic and idempotent", async () => {
+test("pending, confirmation, and cancellation are atomic and idempotent", async () => {
   const input = {
     ...windowA,
     requesterId: requesterA,
@@ -108,10 +106,6 @@ test("pending, confirmation, ICS, and cancellation are atomic and idempotent", a
       (row) => row.kind,
     ),
     ["REQUESTED"],
-  );
-  await assert.rejects(
-    getBookingIcs({ bookingId: pending.id, memberId: requesterA }),
-    (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
   assert.equal((await requestBooking(input)).id, pending.id);
   assert.equal(
@@ -144,29 +138,6 @@ test("pending, confirmation, ICS, and cancellation are atomic and idempotent", a
   );
   assert.equal(await db.memberEvent.count({ where: { bookingId: pending.id } }), 2);
 
-  const ics = await getBookingIcs({ bookingId: pending.id, memberId: requesterA });
-  assert.match(ics, new RegExp(`UID:urn:uuid:${confirmed.icsUid}`));
-  assert.ok(
-    ics.includes(
-      `DTSTART:${windowA.startsAt
-        .toISOString()
-        .replace(/[-:]/g, "")
-        .replace(/\.\d{3}Z$/, "Z")}`,
-    ),
-  );
-  assert.ok(ics.includes("STATUS:CONFIRMED\r\n"));
-  assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
-  assert.equal(ics, await getBookingIcs({ bookingId: pending.id, memberId: recipient }));
-  assert.match(ics, /SUMMARY:Research discussion/);
-  await assert.rejects(
-    getBookingIcs({ bookingId: pending.id, memberId: stranger }),
-    (error) => error instanceof BookingError && error.code === "NOT_FOUND",
-  );
-  await assert.rejects(
-    getBookingIcs({ bookingId: randomUUID(), memberId: stranger }),
-    (error) => error instanceof BookingError && error.code === "NOT_FOUND",
-  );
-
   const canceled = await cancelBooking({ bookingId: pending.id, memberId: requesterA });
   assert.equal(canceled.status, "CANCELED");
   assert.equal(
@@ -184,10 +155,6 @@ test("pending, confirmation, ICS, and cancellation are atomic and idempotent", a
   assert.equal(
     await db.notificationOutbox.count({ where: { bookingId: pending.id, kind: "CANCELED" } }),
     1,
-  );
-  await assert.rejects(
-    getBookingIcs({ bookingId: pending.id, memberId: requesterA }),
-    (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
 });
 
@@ -243,14 +210,6 @@ test("expired, declined, and withdrawn requests never become events", async () =
   await assert.rejects(
     requestBooking({ ...input, timeZone: "not/a-time-zone" }),
     (error) => error instanceof BookingError && error.code === "INVALID",
-  );
-  await assert.rejects(
-    requestBooking({
-      ...input,
-      startsAt: new Date(base + 8 * hour),
-      endsAt: new Date(base + 9 * hour),
-    }),
-    (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
   const pending = await requestBooking(input);
   await assert.rejects(
@@ -344,12 +303,6 @@ test("expired, declined, and withdrawn requests never become events", async () =
     declineBooking({ bookingId: withdrawn.id, memberId: recipient }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
-  for (const bookingId of [declined.id, withdrawn.id]) {
-    await assert.rejects(
-      getBookingIcs({ bookingId, memberId: requesterC }),
-      (error) => error instanceof BookingError && error.code === "CONFLICT",
-    );
-  }
   const recipientHistory = await listBookingHistory(recipient, new Date());
   for (const [bookingId, status] of [
     [pending.id, "EXPIRED"],
@@ -458,6 +411,7 @@ test("personal events are private, may overlap, and are deletable only by their 
   const event = await personal(input);
   assert.equal(event.title, input.title);
   assert.equal(event.bookingId, null);
+  assert.equal(event.isPublic, true, "new personal events default to public");
   // As in Apple Calendar, personal events can overlap; only bookings are exclusive.
   const overlapping = await personal({ ...input, title: "Overlapping work" });
   await deleteEvent(recipient, overlapping.id);
@@ -472,211 +426,86 @@ test("personal events are private, may overlap, and are deletable only by their 
   );
 });
 
-test("booking suggestions exclude both members' busy periods without leaking private titles", async () => {
+test("calendar overlays hide private details and retain public events", async () => {
   await db.member.update({ where: { id: bookable }, data: { isListed: true } });
-  await db.memberAvailability.create({
-    data: {
-      memberId: bookable,
-      startsAt: new Date(base + 6 * hour),
-      endsAt: new Date(base + 9 * hour),
-      timeZone: "Asia/Taipei",
-    },
-  });
-  await db.memberEvent.createMany({
-    data: [
-      {
+  const window = { startsAt: new Date(base + 6 * hour), endsAt: new Date(base + 9 * hour) };
+  for (const [index, isPublic] of [false, true].entries()) {
+    await db.memberEvent.create({
+      data: {
         memberId: bookable,
-        title: "Private recipient work",
-        startsAt: new Date(base + 6.5 * hour),
-        endsAt: new Date(base + 7 * hour),
+        title: isPublic ? "Public seminar" : "Private recipient work",
+        location: isPublic ? "Lab" : "Private room",
+        notes: "Never disclose notes",
+        url: "https://private.example/meet",
+        isPublic,
+        startsAt: new Date(base + (6 + index) * hour),
+        endsAt: new Date(base + (6.5 + index) * hour),
         timeZone: "Asia/Taipei",
       },
-      {
-        memberId: viewer,
-        title: "Private requester work",
-        startsAt: new Date(base + 8 * hour),
-        endsAt: new Date(base + 8.5 * hour),
-        timeZone: "Asia/Taipei",
-      },
-    ],
-  });
-  const recipients = await listBookableRecipients(viewer, new Date());
-  const target = recipients.find((entry) => entry.id === bookable);
-  assert.ok(target);
+    });
+  }
+  const recipients = await listBookableRecipients(viewer);
+  assert.ok(recipients.some((entry) => entry.id === bookable));
+  assert.ok(!recipients.some((entry) => entry.id === recipient), "hidden members stay hidden");
+  const [overlay] = await peopleCalendars(viewer, [bookable], window);
+  assert.equal(overlay.events.length, 2);
   assert.deepEqual(
-    target.availability.map((window) => [window.startsAt, window.endsAt]),
+    overlay.events.map((event) => [event.title, event.location]),
     [
-      [new Date(base + 6 * hour).toISOString(), new Date(base + 6.5 * hour).toISOString()],
-      [new Date(base + 7 * hour).toISOString(), new Date(base + 8 * hour).toISOString()],
-      [new Date(base + 8.5 * hour).toISOString(), new Date(base + 9 * hour).toISOString()],
+      [null, null],
+      ["Public seminar", "Lab"],
     ],
   );
-  assert.ok(!recipients.some((entry) => entry.id === recipient), "hidden members stay hidden");
-  assert.doesNotMatch(JSON.stringify(recipients), /Private recipient work|Private requester work/);
+  assert.doesNotMatch(
+    JSON.stringify(overlay),
+    /Private recipient work|Private room|Never disclose notes|private.example/,
+  );
+  assert.deepEqual(await peopleCalendars(viewer, [recipient], window), []);
 });
 
-test("booking suggestions include a free window after ten fully occupied windows", async () => {
-  await db.member.update({ where: { id: tailBookable }, data: { isListed: true } });
-  const start = base + 12 * hour;
-  const quarterHour = 15 * 60 * 1000;
-  await db.memberAvailability.createMany({
-    data: Array.from({ length: 11 }, (_, index) => ({
-      memberId: tailBookable,
-      startsAt: new Date(start + index * quarterHour),
-      endsAt: new Date(start + (index + 1) * quarterHour),
-      timeZone: "Asia/Taipei",
+test("free slots outside working hours can be requested and accepted; pausing still blocks", async () => {
+  await db.member.update({ where: { id: openMember }, data: { isListed: true } });
+  await saveBookingPolicy(openMember, { accepting: true, timeZone: "Asia/Taipei" });
+  await db.availabilityRule.createMany({
+    data: Array.from({ length: 7 }, (_, weekday) => ({
+      memberId: openMember,
+      weekday,
+      startMinute: 540,
+      endMinute: 600,
     })),
   });
-  await db.memberEvent.create({
-    data: {
-      memberId: tailBookable,
-      title: "Do not expose this title",
-      startsAt: new Date(start),
-      endsAt: new Date(start + 10 * quarterHour),
-      timeZone: "Asia/Taipei",
-    },
-  });
-  const recipients = await listBookableRecipients(viewer, new Date());
-  const target = recipients.find((entry) => entry.id === tailBookable);
-  assert.ok(target);
-  assert.deepEqual(
-    target.availability.map(({ startsAt, endsAt }) => [startsAt, endsAt]),
-    [
-      [
-        new Date(start + 10 * quarterHour).toISOString(),
-        new Date(start + 11 * quarterHour).toISOString(),
-      ],
-    ],
-  );
-  assert.doesNotMatch(JSON.stringify(recipients), /Do not expose this title/);
-});
-
-test("default-open members remain discoverable, bookable, and conflict-safe without availability rows", async () => {
-  await db.member.update({ where: { id: openMember }, data: { isListed: true } });
-  const window = { startsAt: new Date(base + 30 * hour), endsAt: new Date(base + 33 * hour) };
+  const startsAt = new Date(Math.floor((base + 30 * hour) / day) * day + 15 * hour);
   const input = {
-    ...window,
-    endsAt: new Date(base + 31 * hour),
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + hour),
     timeZone: "Asia/Taipei",
     requesterId: openRequester,
     participantIds: [openMember],
     expiresAt,
-    purpose: "Default open request",
+    purpose: "Outside working hours",
     requestKey: randomUUID(),
   };
-  let target = (await listBookableRecipients(openRequester, new Date(), window)).find(
-    (entry) => entry.id === openMember,
-  );
-  assert.ok(target);
-  assert.deepEqual(
-    target.availability.map(({ startsAt, endsAt }) => [startsAt, endsAt]),
-    [[window.startsAt.toISOString(), window.endsAt.toISOString()]],
-  );
+  const [overlay] = await peopleCalendars(openRequester, [openMember], input);
+  assert.deepEqual(overlay.outside, [
+    { startsAt: input.startsAt.toISOString(), endsAt: input.endsAt.toISOString() },
+  ]);
   const pending = await requestBooking(input);
   assert.equal(
     (await acceptBooking({ bookingId: pending.id, memberId: openMember })).status,
     "CONFIRMED",
   );
-  target = (await listBookableRecipients(openRequester, new Date(), window)).find(
-    (entry) => entry.id === openMember,
-  );
-  assert.deepEqual(
-    target.availability.map(({ startsAt, endsAt }) => [startsAt, endsAt]),
-    [[input.endsAt.toISOString(), window.endsAt.toISOString()]],
-  );
   await assert.rejects(
     requestBooking({ ...input, requesterId: openOther, requestKey: randomUUID() }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
-  const nextInput = {
-    ...input,
-    startsAt: input.endsAt,
-    endsAt: new Date(base + 32 * hour),
-    requestKey: randomUUID(),
-  };
-  const next = await requestBooking(nextInput);
-  const blocker = await personal({
-    memberId: openRequester,
-    startsAt: nextInput.startsAt,
-    endsAt: nextInput.endsAt,
-    timeZone: input.timeZone,
-    title: "Private blocker",
-  });
+  await saveBookingPolicy(openMember, { accepting: false, timeZone: "Asia/Taipei" });
   await assert.rejects(
-    acceptBooking({ bookingId: next.id, memberId: openMember }),
+    requestBooking({
+      ...input,
+      startsAt: new Date(startsAt.getTime() + 2 * hour),
+      endsAt: new Date(startsAt.getTime() + 3 * hour),
+      requestKey: randomUUID(),
+    }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
   );
-  const fullyBusy = (
-    await listBookableRecipients(openRequester, new Date(), {
-      startsAt: input.startsAt,
-      endsAt: nextInput.endsAt,
-    })
-  ).find((entry) => entry.id === openMember);
-  assert.ok(fullyBusy, "fully busy members remain in the people selector");
-  assert.deepEqual(fullyBusy.availability, []);
-  assert.doesNotMatch(JSON.stringify(fullyBusy), /Private blocker|Default open request/);
-  await deleteEvent(openRequester, blocker.id);
-  await addAvailability({
-    memberId: openMember,
-    startsAt: new Date(base + 32 * hour),
-    endsAt: window.endsAt,
-    timeZone: input.timeZone,
-  });
-  await assert.rejects(
-    acceptBooking({ bookingId: next.id, memberId: openMember }),
-    (error) => error instanceof BookingError && error.code === "CONFLICT",
-  );
-  await db.memberAvailability.deleteMany({ where: { memberId: openMember } });
-  assert.equal(
-    (await acceptBooking({ bookingId: next.id, memberId: openMember })).status,
-    "CONFIRMED",
-  );
-  await db.memberAvailability.create({
-    data: {
-      memberId: openMember,
-      startsAt: new Date(base - 6 * day),
-      endsAt: new Date(base - 5 * day),
-      timeZone: input.timeZone,
-    },
-  });
-  target = (await listBookableRecipients(openOther, new Date(), window)).find(
-    (entry) => entry.id === openMember,
-  );
-  // Expired extra slots no longer restrict the hours: the rest of the window is open.
-  assert.deepEqual(
-    target.availability.map(({ startsAt, endsAt }) => [startsAt, endsAt]),
-    [[new Date(base + 32 * hour).toISOString(), window.endsAt.toISOString()]],
-  );
-});
-
-test("availability rejects overlapping windows and concurrent duplicates", async () => {
-  const slot = {
-    memberId: viewer,
-    startsAt: new Date(base + 20 * hour),
-    endsAt: new Date(base + 21 * hour),
-    timeZone: "Asia/Taipei",
-  };
-  await addAvailability(slot);
-  for (const candidate of [slot, { ...slot, startsAt: new Date(base + 20.5 * hour) }]) {
-    await assert.rejects(
-      addAvailability(candidate),
-      (error) => error instanceof BookingError && error.code === "CONFLICT",
-    );
-  }
-  await addAvailability({
-    ...slot,
-    startsAt: slot.endsAt,
-    endsAt: new Date(base + 22 * hour),
-  });
-  const concurrent = { ...slot, memberId: requesterC };
-  const results = await Promise.allSettled([
-    addAvailability(concurrent),
-    addAvailability(concurrent),
-  ]);
-  assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
-  const rejected = results.find((result) => result.status === "rejected");
-  assert.ok(rejected);
-  assert.ok(rejected.reason instanceof BookingError, String(rejected.reason));
-  assert.equal(rejected.reason.code, "CONFLICT");
-  assert.equal(await db.memberAvailability.count({ where: { memberId: requesterC } }), 1);
 });

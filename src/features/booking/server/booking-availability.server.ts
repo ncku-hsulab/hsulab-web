@@ -1,19 +1,10 @@
 import { subtractRanges, type TimeRange } from "@/features/booking/lib/booking-availability";
 import { websiteDb } from "@/server/db.server";
-import { bookableByMember, busyRanges } from "./calendar-time.server";
+import { bookableByMember, eventOccurrences } from "./calendar-time.server";
 
-/**
- * Members the viewer can book, with their bookable times in the window. Only anonymous
- * time ranges leave the server, never another member's event titles. Trusted callers
- * must authorize the viewer and bound the window.
- */
-export async function listBookableRecipients(
-  viewerId: string,
-  now: Date,
-  window: TimeRange = { startsAt: now, endsAt: new Date(now.getTime() + 7 * 86_400_000) },
-) {
-  const db = websiteDb();
-  const recipients = await db.member.findMany({
+/** Members the viewer can invite. Trusted callers must authorize the viewer. */
+export async function listBookableRecipients(viewerId: string) {
+  const recipients = await websiteDb().member.findMany({
     where: { id: { not: viewerId }, isListed: true },
     orderBy: [{ displayName: "asc" }, { id: "asc" }],
     select: {
@@ -21,38 +12,68 @@ export async function listBookableRecipients(
       displayName: true,
       title: true,
       avatarUpdatedAt: true,
-      bookingSettings: { select: { accepting: true, durations: true } },
+      bookingSettings: { select: { accepting: true } },
     },
     take: 100,
   });
-  const ids = recipients.map((recipient) => recipient.id);
-  const padded = {
-    startsAt: new Date(window.startsAt.getTime() - 4 * 3_600_000),
-    endsAt: new Date(window.endsAt.getTime() + 4 * 3_600_000),
-  };
-  const busy = await busyRanges(db, [viewerId, ...ids], padded);
-  const open = await bookableByMember(db, ids, window, now, { busy });
-  const viewerBusy = busy.filter((range) => range.memberId === viewerId);
   return {
-    viewerBusy: viewerBusy.map((range) => ({
-      startsAt: range.startsAt.toISOString(),
-      endsAt: range.endsAt.toISOString(),
-    })),
     recipients: recipients.map((recipient) => ({
       id: recipient.id,
       displayName: recipient.displayName,
       title: recipient.title,
       hasPhoto: Boolean(recipient.avatarUpdatedAt),
       accepting: recipient.bookingSettings?.accepting ?? true,
-      durations: recipient.bookingSettings?.durations ?? [30, 60],
-      // The viewer attends too: their own busy time is never offered.
-      availability: subtractRanges(open.get(recipient.id) ?? [], viewerBusy)
-        .filter((range) => range.endsAt.getTime() - range.startsAt.getTime() >= 15 * 60_000)
-        .map((range) => ({
-          id: `${recipient.id}:${range.startsAt.getTime()}`,
-          startsAt: range.startsAt.toISOString(),
-          endsAt: range.endsAt.toISOString(),
-        })),
     })),
   };
+}
+
+/**
+ * Other members' calendars for arranging a meeting (approved 2026-10-08): public events
+ * with title and location, private ones only as busy time; events shown as free are left
+ * out. Notes and links never leave the server. `outside` is the time outside each person's
+ * working hours, shown as a hint only. Trusted callers authorize the viewer, cap the number
+ * of people and bound the window.
+ */
+export async function peopleCalendars(viewerId: string, memberIds: string[], window: TimeRange) {
+  const db = websiteDb();
+  const ids = [...new Set(memberIds)].filter((id) => id !== viewerId);
+  const members = await db.member.findMany({
+    where: { id: { in: ids }, isListed: true },
+    select: {
+      id: true,
+      displayName: true,
+      avatarUpdatedAt: true,
+      bookingSettings: { select: { accepting: true } },
+    },
+  });
+  const listed = members.map((member) => member.id);
+  const [found, working] = await Promise.all([
+    eventOccurrences(
+      db,
+      { memberId: { in: listed }, OR: [{ bookingId: { not: null } }, { showAs: "BUSY" }] },
+      window,
+    ),
+    bookableByMember(db, listed, window),
+  ]);
+  return members.map((member) => ({
+    id: member.id,
+    displayName: member.displayName,
+    hasPhoto: Boolean(member.avatarUpdatedAt),
+    accepting: member.bookingSettings?.accepting ?? true,
+    events: found
+      .filter(({ event }) => event.memberId === member.id)
+      .map(({ event, startsAt, endsAt }) => ({
+        key: `${member.id}:${event.id}:${startsAt.getTime()}`,
+        startsAt: startsAt.toISOString(),
+        endsAt: endsAt.toISOString(),
+        allDay: event.allDay,
+        title: event.isPublic ? (event.title ?? (event.bookingId ? "會議" : "行程")) : null,
+        location: event.isPublic ? event.location : null,
+      })),
+    // Working time minus busy, so the rest is "outside hours" (busy is drawn on top anyway).
+    outside: subtractRanges([window], working.get(member.id) ?? []).map((range) => ({
+      startsAt: range.startsAt.toISOString(),
+      endsAt: range.endsAt.toISOString(),
+    })),
+  }));
 }

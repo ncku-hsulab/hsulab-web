@@ -151,6 +151,7 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
     assert.deepEqual(await markBookingNotificationReadFn({ data: { id: original.id } }), {
       ok: false,
       error: code,
+      ...(code === "UNAVAILABLE" ? { reference: "IDENTITY_UNAVAILABLE" } : {}),
     });
     await assert.rejects(getBookingNotificationsFn(), (error) => error.code === code);
   }
@@ -190,4 +191,50 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
   );
   assert.equal(delivered.readAt, readResults[0].readAt);
   assert.equal(delivered.delivery, "sent", "email and in-app read state are independent");
+});
+
+test("action diagnostics identify the failing stage without logging secrets or query inputs", async () => {
+  const { act } = await import("../src/features/booking/server/member-guard.server.ts");
+  const logs = [];
+  const original = console.error;
+  console.error = (line) => logs.push(JSON.parse(line));
+  try {
+    state.identity = { state: "unavailable" };
+    let called = false;
+    assert.deepEqual(
+      await act(async () => {
+        called = true;
+      }),
+      {
+        ok: false,
+        error: "UNAVAILABLE",
+        reference: "IDENTITY_UNAVAILABLE",
+      },
+    );
+    assert.equal(called, false);
+    login(recipient);
+    const error = Object.assign(new Error("postgres://user:secret@example.test/private-input"), {
+      code: "P2028",
+    });
+    assert.deepEqual(
+      await act(async () => {
+        throw error;
+      }),
+      {
+        ok: false,
+        error: "UNAVAILABLE",
+        reference: "P2028",
+      },
+    );
+    assert.deepEqual(
+      logs.map(({ phase, reference }) => ({ phase, reference })),
+      [
+        { phase: "identity", reference: "IDENTITY_UNAVAILABLE" },
+        { phase: "action", reference: "P2028" },
+      ],
+    );
+    assert.doesNotMatch(JSON.stringify(logs), /secret|postgres:|private-input/);
+  } finally {
+    console.error = original;
+  }
 });

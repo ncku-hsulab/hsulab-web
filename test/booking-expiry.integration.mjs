@@ -42,7 +42,7 @@ const migrated = spawnSync("bun", ["run", "db:migrate"], { env, encoding: "utf8"
 assert.equal(migrated.status, 0, migrated.stderr);
 const { websiteDb } = await import("../src/server/db.server.ts");
 const { expireBookings } = await import("../src/features/booking/server/booking-expiry.server.ts");
-const { acceptBooking, getBookingIcs, listBookingHistory } =
+const { acceptBooking, listBookingHistory } =
   await import("../src/features/booking/server/booking.server.ts");
 const { listBookingNotifications } =
   await import("../src/features/booking/server/booking-notifications.server.ts");
@@ -124,7 +124,6 @@ test("expiry workers commit notices atomically, skip locked rows and never race 
     (await listBookingNotifications(recipientId)).notifications[0].booking.status,
     "EXPIRED",
   );
-  await assert.rejects(getBookingIcs({ bookingId: due.id, memberId: requesterId }));
   assert.equal(await db.memberEvent.count({ where: { bookingId: due.id } }), 0);
 
   const future = await create({ expiresAt: new Date(Date.now() + 86400000) });

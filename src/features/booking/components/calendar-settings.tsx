@@ -1,8 +1,6 @@
 import {
   Bell,
   CalendarClock,
-  CalendarOff,
-  Clock,
   Copy,
   Link2,
   Plane,
@@ -32,7 +30,6 @@ import {
 import {
   addTimeOffFn,
   getAvailabilitySettingsFn,
-  removeExtraSlotFn,
   removeTimeOffFn,
   saveBookingPolicyFn,
   saveWeeklyRulesFn,
@@ -53,14 +50,7 @@ import { Group, Row, inputClass } from "./form-rows";
 import { HoursPainter } from "./hours-painter";
 import type { PanelPage } from "./panel";
 
-export type SettingsStep =
-  | "settings"
-  | "hours"
-  | "timeoff"
-  | "rules"
-  | "extras"
-  | "notifications"
-  | "subscribe";
+export type SettingsStep = "settings" | "hours" | "timeoff" | "notifications" | "subscribe";
 type Availability = Awaited<ReturnType<typeof getAvailabilitySettingsFn>>;
 type Notifications = Awaited<ReturnType<typeof getNotificationSettingsFn>>;
 type Feed = Awaited<ReturnType<typeof getCalendarFeedFn>>;
@@ -149,7 +139,7 @@ export function useCalendarSettings({
     if (!policy) return;
     const next = { ...policy, ...patch };
     setAvailability((current) => (current ? { ...current, policy: next } : current));
-    if (await report(await saveBookingPolicyFn({ data: next }), "已更新預約規則")) onChanged();
+    if (await report(await saveBookingPolicyFn({ data: next }), "已更新")) onChanged();
     else void loadAvailability();
   };
   const addTimeOff = async (from: string, to: string, note: string) => {
@@ -174,7 +164,7 @@ export function useCalendarSettings({
   const hoursSummary = (() => {
     if (!availability) return "";
     if (!availability.policy.accepting) return "已暫停預約";
-    if (!availability.rules.length && !availability.extras.length) return "全天皆可預約";
+    if (!availability.rules.length) return "未設定（全天）";
     const days = new Set(availability.rules.map((rule) => rule.weekday)).size;
     return `每週 ${days} 天`;
   })();
@@ -208,13 +198,13 @@ export function useCalendarSettings({
     settings: {
       key: "settings",
       title: "行事曆設定",
-      info: "小技巧：在行事曆上按住空白處並拖曳，可直接新增行程或額外開放時段。",
+      info: "小技巧：在行事曆上按住空白處並拖曳，可直接新增行程。",
       content: (
         <div className="grid gap-5 pt-1">
-          <Group title="別人怎麼預約你">
+          <Group title="別人找你約時間">
             <RootRow
               icon={CalendarClock}
-              label="每週可預約時段"
+              label="工作時間"
               value={hoursSummary}
               onOpen={() => push("hours")}
             />
@@ -223,18 +213,6 @@ export function useCalendarSettings({
               label="休假與不開放"
               value={availability?.timeOff.length ? `${availability.timeOff.length} 段` : "無"}
               onOpen={() => push("timeoff")}
-            />
-            <RootRow
-              icon={Clock}
-              label="預約規則"
-              value={policy ? `${policy.durations.join("、")} 分鐘` : ""}
-              onOpen={() => push("rules")}
-            />
-            <RootRow
-              icon={CalendarOff}
-              label="額外開放時段"
-              value={availability?.extras.length ? `${availability.extras.length} 段` : "無"}
-              onOpen={() => push("extras")}
             />
           </Group>
           <Group title="通知與同步">
@@ -260,10 +238,50 @@ export function useCalendarSettings({
     },
     hours: {
       key: "hours",
-      title: "每週可預約時段",
-      info: "拖曳塗抹開放的時段（例如上班時間）；從已開放的格子開始拖曳則是清除。沒有設定任何時段時，全天都可預約。",
+      title: "工作時間",
+      info: "別人找你約時間時，工作時間以外會反灰提醒（對方仍可約，由你決定接不接受）。拖曳塗抹工作的時段；從已塗的格子開始拖曳則是清除。沒有設定時視為全天。",
       content: (
         <div className="grid gap-4 pt-1">
+          {policy && (
+            <Group>
+              <Row
+                label="開放別人約我"
+                htmlFor={`${id}-accepting`}
+                info="關閉後，別人無法向你送出邀請；已成立的會議不受影響。"
+              >
+                <Switch
+                  id={`${id}-accepting`}
+                  checked={policy.accepting}
+                  onCheckedChange={(accepting) => void savePolicy({ accepting })}
+                />
+              </Row>
+              <Row label="時區" htmlFor={`${id}-zone`}>
+                <select
+                  id={`${id}-zone`}
+                  value={policy.timeZone}
+                  onChange={(e) => void savePolicy({ timeZone: e.target.value })}
+                  className={cn(inputClass, "max-w-48")}
+                >
+                  {[
+                    ...new Set([
+                      policy.timeZone,
+                      Intl.DateTimeFormat().resolvedOptions().timeZone,
+                      "Asia/Taipei",
+                      "Asia/Tokyo",
+                      "Europe/London",
+                      "America/New_York",
+                      "America/Los_Angeles",
+                      "UTC",
+                    ]),
+                  ].map((zone) => (
+                    <option key={zone} value={zone}>
+                      {zone}
+                    </option>
+                  ))}
+                </select>
+              </Row>
+            </Group>
+          )}
           <div className="flex flex-wrap gap-1.5">
             {[
               {
@@ -491,187 +509,6 @@ export function useCalendarSettings({
                     onClick={async () => {
                       if (
                         await report(await removeTimeOffFn({ data: { id: item.id } }), "已移除休假")
-                      ) {
-                        await loadAvailability();
-                        onChanged();
-                      }
-                    }}
-                  >
-                    <Trash2 />
-                  </Button>
-                </div>
-              ))
-            )}
-          </Group>
-        </div>
-      ),
-    },
-    rules: {
-      key: "rules",
-      title: "預約規則",
-      content: !policy ? (
-        <p className="py-6 text-center text-[13px] text-muted-foreground">讀取中…</p>
-      ) : (
-        <div className="grid gap-4 pt-1">
-          <Group>
-            <Row
-              label="開放別人預約"
-              htmlFor={`${id}-accepting`}
-              info="暫停後，別人看不到你的可預約時段；已成立的會議不受影響。"
-            >
-              <Switch
-                id={`${id}-accepting`}
-                checked={policy.accepting}
-                onCheckedChange={(accepting) => void savePolicy({ accepting })}
-              />
-            </Row>
-          </Group>
-          <Group title="會議長度" hint="可多選；多人會議只會出現大家都接受的長度。">
-            <div className="flex flex-wrap gap-1.5 p-3">
-              {[15, 30, 45, 60, 90, 120].map((minutes) => {
-                const on = policy.durations.includes(minutes);
-                return (
-                  <button
-                    key={minutes}
-                    type="button"
-                    aria-pressed={on}
-                    disabled={on && policy.durations.length === 1}
-                    onClick={() =>
-                      void savePolicy({
-                        durations: on
-                          ? policy.durations.filter((value) => value !== minutes)
-                          : [...policy.durations, minutes].sort((a, b) => a - b),
-                      })
-                    }
-                    className={cn(
-                      "h-9 rounded-full px-3.5 text-[13px] ring-1 transition-colors",
-                      on
-                        ? "bg-primary text-primary-foreground ring-primary"
-                        : "ring-border hover:bg-muted",
-                    )}
-                  >
-                    {minutes} 分鐘
-                  </button>
-                );
-              })}
-            </div>
-          </Group>
-          <Group>
-            <Row label="前後緩衝" htmlFor={`${id}-buffer`}>
-              <select
-                id={`${id}-buffer`}
-                value={policy.bufferMinutes}
-                onChange={(e) => void savePolicy({ bufferMinutes: Number(e.target.value) })}
-                className={inputClass}
-              >
-                {[0, 5, 10, 15, 30, 60].map((value) => (
-                  <option key={value} value={value}>
-                    {value ? `${value} 分鐘` : "無"}
-                  </option>
-                ))}
-              </select>
-            </Row>
-            <Row label="最晚提前" htmlFor={`${id}-notice`}>
-              <select
-                id={`${id}-notice`}
-                value={policy.minNoticeMinutes}
-                onChange={(e) => void savePolicy({ minNoticeMinutes: Number(e.target.value) })}
-                className={inputClass}
-              >
-                {[
-                  [0, "不限"],
-                  [60, "1 小時前"],
-                  [120, "2 小時前"],
-                  [240, "4 小時前"],
-                  [1440, "1 天前"],
-                  [2880, "2 天前"],
-                  [10080, "1 週前"],
-                ].map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </Row>
-            <Row label="最遠可約" htmlFor={`${id}-horizon`}>
-              <select
-                id={`${id}-horizon`}
-                value={policy.maxDaysAhead}
-                onChange={(e) => void savePolicy({ maxDaysAhead: Number(e.target.value) })}
-                className={inputClass}
-              >
-                {[7, 14, 30, 60, 90, 180, 365].map((value) => (
-                  <option key={value} value={value}>
-                    {value} 天內
-                  </option>
-                ))}
-              </select>
-            </Row>
-            <Row label="時區" htmlFor={`${id}-zone`}>
-              <select
-                id={`${id}-zone`}
-                value={policy.timeZone}
-                onChange={(e) => void savePolicy({ timeZone: e.target.value })}
-                className={cn(inputClass, "max-w-48")}
-              >
-                {[
-                  ...new Set([
-                    policy.timeZone,
-                    Intl.DateTimeFormat().resolvedOptions().timeZone,
-                    "Asia/Taipei",
-                    "Asia/Tokyo",
-                    "Europe/London",
-                    "America/New_York",
-                    "America/Los_Angeles",
-                    "UTC",
-                  ]),
-                ].map((zone) => (
-                  <option key={zone} value={zone}>
-                    {zone}
-                  </option>
-                ))}
-              </select>
-            </Row>
-          </Group>
-        </div>
-      ),
-    },
-    extras: {
-      key: "extras",
-      title: "額外開放時段",
-      info: "每週時段以外，臨時多開放的時間。在行事曆上按住並拖曳一段時間，選「設為可預約時段」即可新增。",
-      content: (
-        <div className="grid gap-4 pt-1">
-          <Group>
-            {!availability?.extras.length ? (
-              <p className="px-3.5 py-3 text-[13px] text-muted-foreground">沒有額外時段。</p>
-            ) : (
-              availability.extras.map((item) => (
-                <div key={item.id} className="flex min-h-12 items-center gap-3 px-3.5 text-[14px]">
-                  <span className="flex-1">
-                    {day(item.startsAt)}{" "}
-                    {new Date(item.startsAt).toLocaleTimeString("zh-TW", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hourCycle: "h23",
-                    })}
-                    –
-                    {new Date(item.endsAt).toLocaleTimeString("zh-TW", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      hourCycle: "h23",
-                    })}
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="移除這個時段"
-                    onClick={async () => {
-                      if (
-                        await report(
-                          await removeExtraSlotFn({ data: { id: item.id } }),
-                          "已移除時段",
-                        )
                       ) {
                         await loadAvailability();
                         onChanged();

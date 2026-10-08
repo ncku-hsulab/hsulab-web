@@ -40,8 +40,14 @@ export const requestBookingFn = createServerFn({ method: "POST" })
       if (listed !== new Set(data.participantIds).size) throw new BookingError("NOT_FOUND");
       const startsAt = new Date(data.startsAt);
       const endsAt = new Date(data.endsAt);
+      const step = 15 * 60_000;
+      const length = endsAt.getTime() - startsAt.getTime();
+      // Any length in 15-minute steps, up to a working day (approved 2026-10-08).
       if (
-        endsAt.getTime() - startsAt.getTime() > 4 * 3_600_000 ||
+        length < step ||
+        length > 8 * 3_600_000 ||
+        startsAt.getTime() % step !== 0 ||
+        endsAt.getTime() % step !== 0 ||
         startsAt.getTime() > Date.now() + 366 * 86_400_000
       )
         throw new BookingError("INVALID");
@@ -112,6 +118,7 @@ const eventSchema = z.object({
   recurrence: recurrenceSchema,
   alerts: z.array(z.number().int()).max(2),
   showAs: z.enum(["BUSY", "FREE"]),
+  isPublic: z.boolean().default(true),
 });
 
 function eventInput(data: z.infer<typeof eventSchema>) {

@@ -1,7 +1,6 @@
 import {
   Bell,
   CalendarDays,
-  Download,
   ExternalLink,
   MapPin,
   NotebookText,
@@ -320,15 +319,6 @@ export function EventDetails({
           <>
             <Button variant="outline" disabled={busy} onClick={() => onEdit(event)}>
               {event.booking ? "設定提醒" : "編輯"}
-            </Button>
-            <Button variant="ghost" asChild>
-              <a
-                href={event.booking ? `/booking-ics/${event.booking.id}` : `/event-ics/${event.id}`}
-                download
-              >
-                <Download />
-                加入其他行事曆（.ics）
-              </a>
             </Button>
             {event.booking?.isOrganizer && (
               <Button

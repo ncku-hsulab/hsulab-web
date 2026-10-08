@@ -8,7 +8,7 @@ export const Route = createFileRoute("/robots.txt")({
         try {
           const origin = publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN);
           return new Response(
-            `User-agent: *\nDisallow: /auth/\nDisallow: /workspace\nDisallow: /booking-ics/\nSitemap: ${origin}/sitemap.xml\n`,
+            `User-agent: *\nDisallow: /auth/\nDisallow: /workspace\nSitemap: ${origin}/sitemap.xml\n`,
             { headers: { "content-type": "text/plain; charset=utf-8" } },
           );
         } catch {
