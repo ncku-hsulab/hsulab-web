@@ -131,7 +131,7 @@ Follow the shared [CI/CD guide](https://github.com/ncku-hsulab/hsulab-protal/blo
 ./release.sh vMAJOR.MINOR.PATCH
 ```
 
-GitHub hosted Actions builds cached immutable GHCR images. A restricted SSH bridge invokes Kubernetes backup, migration and deployment. PostgreSQL and private S3 run on PVE; NAS stores encrypted recovery copies.
+GitHub hosted Actions builds cached immutable GHCR images. Flux pulls published release metadata; Kubernetes backup Jobs and the local receiver gate migration and deployment. Actions has no NAS or cluster SSH credentials. PostgreSQL and private S3 run on PVE; NAS stores encrypted recovery copies.
 
 Full scope remains in [REQUIREMENTS.md](REQUIREMENTS.md), design conventions in [design.md](design.md), and outstanding work in the shared [TODO](https://github.com/ncku-hsulab/hsulab-protal/blob/main/TODO.md).
 

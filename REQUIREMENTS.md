@@ -4,7 +4,7 @@
 
 2026-10-02：使用者已選 Cloudflare Free Worker 寄信，寄件地址 `noreply@hsulab.net`，接受每位收件人逐一完成 Cloudflare destination 驗證；任意未驗證訪客不能直接收到信。網站擁有自己的預約 outbox／worker，以獨立後端 token 經 HTTPS 呼叫同一寄信 Worker，不使用 NAS SMTP、不依賴成大 IP 的 PTR。不購買 Workers Paid。中央驗證信箱、網站角色隔離、通知 worker 與實際投遞仍須驗收；完整發佈前清單見 `../portal/RELEASE-READINESS.md`，不是已上線宣告。
 
-私有 GitHub repo `ncku-hsulab/hsulab-web`；2026-10-04 使用者改指定正式部署到 PVE `10.70.1.10` 內部 K3s（VM 111，`10.70.50.1`）。GitHub hosted runner 與 Bun／BuildKit cache 不變；經既有 Access SSH、NAS 固定專案 bridge 呼叫 K8s 停寫備份／Prisma migration／immutable image 更新。主 PostgreSQL 17 與私有 RustFS 在 PVE 專用持久磁碟，NAS `10.70.0.46` 保存每小時 DB 與每日完整加密副本。沿用 `hsulab-nas-tunnel` 名稱，但兩個 connector 已在 K8s，入口經 Traefik sidecar 與 NetworkPolicy，應用只信任 loopback 代理才還原訪客 IP。兩個 app 網域不再使用 UDM 或 NAS 應用原點；其他路由保留。實際架構、限制與復原見 [K8s 部署](../portal/deploy/k8s/README.md)。
+2026-10-08 approved deployment: GitHub hosted Actions builds and publishes cached immutable GHCR images and release metadata. Existing Flux controllers in K3s pull the promoted release metadata. The local release receiver serializes image preparation, stopped-writer backup Jobs, Prisma migration and readiness. Scheduled Kubernetes CronJobs produce hourly database and daily complete encrypted recovery copies on NAS. Production compute, PostgreSQL 17 and private RustFS remain on PVE `10.70.1.10`, VM 111 (`10.70.50.1`); NAS `10.70.0.46` stores backups. Actions has no NAS or cluster SSH credential. The existing `hsulab-nas-tunnel` name is retained with two K3s connectors and Traefik sidecars. Other infrastructure routes and existing NAS data/accounts/folder permissions are outside this change. See the Kubernetes runbook for runtime acceptance and recovery.
 
 ## 2026-09-27 已確認的管理區方向
 

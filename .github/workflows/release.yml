@@ -2,22 +2,53 @@ name: Release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing published release tag to deploy
+        required: true
+        type: string
+      runner:
+        description: GitHub hosted runner image for release recovery
+        required: true
+        default: ubuntu-latest
+        type: choice
+        options:
+          - ubuntu-latest
+          - ubuntu-24.04
+          - ubuntu-22.04
 permissions:
   contents: read
 concurrency:
-  group: release-hsulab-web
+  group: hsulab-web-production-release
   cancel-in-progress: false
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-22.04' && 'ubuntu-22.04' || inputs.runner == 'ubuntu-24.04' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
       actions: read
     steps:
+      - name: Validate published release for manual recovery
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          RECOVERY_REF: ${{ github.ref_name }}
+          RECOVERY_REF_TYPE: ${{ github.ref_type }}
+          RECOVERY_RUNNER: ${{ inputs.runner }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Invalid release tag." >&2; exit 1; }
+          [[ "$RECOVERY_REF" == 'main' || ( "$RECOVERY_REF_TYPE" == 'tag' && "$RECOVERY_REF" == "$VERSION" ) ]] || { echo "Dispatch recovery from main or the selected release tag." >&2; exit 1; }
+          [[ "$RECOVERY_RUNNER" == 'ubuntu-latest' || "$RECOVERY_RUNNER" == 'ubuntu-24.04' || "$RECOVERY_RUNNER" == 'ubuntu-22.04' ]] || { echo "Unsupported recovery runner." >&2; exit 1; }
+          result=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease --jq '[.tagName, .isDraft, .isPrerelease] | @tsv')
+          [[ "$result" == "$VERSION"$'\tfalse\tfalse' ]] || { echo "Manual recovery requires a published production release." >&2; exit 1; }
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.version }}
           persist-credentials: false
       - name: Require successful main CI for this exact release commit
         env:
@@ -30,20 +61,20 @@ jobs:
           [[ "$result" == "$commit"$'\tcompleted\tsuccess' ]] || { echo "Release requires successful main CI for $commit." >&2; exit 1; }
   image:
     needs: verify
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner == 'ubuntu-22.04' && 'ubuntu-22.04' || inputs.runner == 'ubuntu-24.04' && 'ubuntu-24.04' || 'ubuntu-latest' }}
     timeout-minutes: 30
     permissions:
       contents: read
       packages: write
     outputs:
-      image: ghcr.io/ncku-hsulab/hsulab-web@${{ steps.build.outputs.digest }}
+      image: ghcr.io/ncku-hsulab/hsulab-web@${{ steps.build.outputs.digest || steps.existing.outputs.image }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ github.event.release.tag_name || inputs.version }}
           persist-credentials: false
       - name: Validate version
-        env: {VERSION: "${{ github.event.release.tag_name }}"}
+        env: { VERSION: "${{ github.event.release.tag_name || inputs.version }}" }
         run: '[[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
@@ -53,50 +84,64 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         id: build
+        if: github.event_name != 'workflow_dispatch'
         with:
           context: .
           target: runtime
           platforms: linux/amd64
           push: true
-          tags: ghcr.io/ncku-hsulab/hsulab-web:${{ github.event.release.tag_name }}
+          tags: ghcr.io/ncku-hsulab/hsulab-web:${{ github.event.release.tag_name || inputs.version }}
           labels: org.opencontainers.image.source=https://github.com/ncku-hsulab/hsulab-web
           cache-from: type=gha,scope=hsulab-web
           cache-to: type=gha,mode=max,scope=hsulab-web
-  deploy:
+      - name: Reuse the published image for recovery
+        if: github.event_name == 'workflow_dispatch'
+        id: existing
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          digest=$(docker buildx imagetools inspect "ghcr.io/ncku-hsulab/hsulab-web:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          printf 'image=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+  publish:
     needs: image
     if: vars.PRODUCTION_DEPLOY_ENABLED == 'true' && !github.event.release.prerelease
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment: nas
+    runs-on: ${{ inputs.runner == 'ubuntu-22.04' && 'ubuntu-22.04' || inputs.runner == 'ubuntu-24.04' && 'ubuntu-24.04' || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    environment: production
     permissions:
       contents: read
-      packages: read
+      packages: write
     steps:
-      - name: Back up to NAS, migrate and deploy K8s over restricted SSH
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.version }}
+          persist-credentials: false
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db
+        with:
+          version: 2026.8.16
+          install_args: flux2@2.9.6
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish release metadata for Flux
         env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION: ${{ github.event.release.tag_name }}
+          VERSION: ${{ github.event.release.tag_name || inputs.version }}
           APP_IMAGE: ${{ needs.image.outputs.image }}
           DASHBOARD_IMAGE: ""
-          NAS_SSH_CONFIG: ${{ secrets.NAS_SSH_CONFIG }}
-          NAS_SSH_KEY: ${{ secrets.NAS_SSH_KEY }}
-          NAS_SSH_KNOWN_HOSTS: ${{ secrets.NAS_SSH_KNOWN_HOSTS }}
-          TUNNEL_SERVICE_TOKEN_ID: ${{ secrets.NAS_ACCESS_CLIENT_ID }}
-          TUNNEL_SERVICE_TOKEN_SECRET: ${{ secrets.NAS_ACCESS_CLIENT_SECRET }}
         shell: bash
         run: |
           set -euo pipefail
-          umask 077
-          : "${NAS_SSH_CONFIG:?}" "${NAS_SSH_KEY:?}" "${NAS_SSH_KNOWN_HOSTS:?}"
-          ssh_dir=$(mktemp -d)
-          trap 'rm -rf "$ssh_dir"' EXIT
-          printf '%s\n' "$NAS_SSH_CONFIG" > "$ssh_dir/config"
-          printf '%s\n' "$NAS_SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$NAS_SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
-          printf '%s\n' "$VERSION" "$APP_IMAGE" "$DASHBOARD_IMAGE" "$GITHUB_ACTOR" "$GHCR_TOKEN" |
-            ssh -F "$ssh_dir/config" -i "$ssh_dir/key" -T \
-              -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-              -o HostKeyAlias=hsulab-deploy -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-              -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
-              hsulab-deploy
-          printf 'Deployed %s using `%s`\n' "$VERSION" "$APP_IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          release_id=$(printf '%s\n' "$VERSION" "$APP_IMAGE" "$DASHBOARD_IMAGE" | sha256sum | cut -d ' ' -f 1)
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          jq -n --arg version "$VERSION" --arg image "$APP_IMAGE" --arg dashboard "$DASHBOARD_IMAGE" --arg actor "$GITHUB_ACTOR" --arg id "$release_id" --arg revision "$(git rev-parse HEAD)" \
+            '{apiVersion:"v1",kind:"ConfigMap",metadata:{name:"hsulab-web-release",namespace:"hsulab-production"},data:{repo:"hsulab-web",version:$version,image:$image,dashboard:$dashboard,actor:$actor,releaseID:$id,revision:$revision}}' > "$dir/release.json"
+          artifact="oci://ghcr.io/ncku-hsulab/hsulab-web-release:$VERSION"
+          mise exec flux2@2.9.6 -- flux push artifact "$artifact" --path="$dir" --source="https://github.com/$GITHUB_REPOSITORY" --revision="$VERSION@sha1:$(git rev-parse HEAD)" \
+            --annotations="org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY"
+          mise exec flux2@2.9.6 -- flux tag artifact "$artifact" --tag=stable
+          printf 'Published %s for Flux. Check the production Kustomization for deployment status.\n' "$VERSION" >> "$GITHUB_STEP_SUMMARY"
