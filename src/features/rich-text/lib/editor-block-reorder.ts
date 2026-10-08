@@ -93,6 +93,8 @@ function createBlockReorder(editor: Editor) {
 
   function begin(event: PointerEvent | React.PointerEvent, pos: number, onTap: () => void) {
     if (session || pending || !editor.isEditable) return;
+    // A copy left behind by an interrupted drag never outlives the next one.
+    document.querySelectorAll(".editor-drag-ghost").forEach((ghost) => ghost.remove());
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const touch = event.pointerType !== "mouse";
     pending = {
@@ -108,6 +110,12 @@ function createBlockReorder(editor: Editor) {
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
     window.addEventListener("keydown", onKey, true);
+    // iOS can drop pointerup when the element under the finger is re-rendered; the touch
+    // events still arrive. Leaving the page also ends a drag.
+    window.addEventListener("touchend", onTouchEnd);
+    window.addEventListener("touchcancel", onTouchCancel);
+    window.addEventListener("blur", onLeave);
+    document.addEventListener("visibilitychange", onLeave);
   }
 
   function lift() {
@@ -142,6 +150,13 @@ function createBlockReorder(editor: Editor) {
     document.body.append(ghost);
     requestAnimationFrame(() => ghost.classList.add("is-lifted"));
 
+    // Route the rest of this pointer's events through the editor, which stays mounted even if
+    // the grip that started the drag does not.
+    try {
+      content.setPointerCapture(pointerId);
+    } catch {
+      // The pointer may already be gone; the touch fallbacks still end the drag.
+    }
     content.classList.add("is-reordering");
     document.documentElement.classList.add("is-block-dragging");
     if (touch) navigator.vibrate?.(8);
@@ -259,6 +274,24 @@ function createBlockReorder(editor: Editor) {
     else if (session?.pointerId === event.pointerId) cancel();
   }
 
+  function onTouchEnd(event: TouchEvent) {
+    // Only when no finger is left; pointerup normally gets there first.
+    if (event.touches.length) return;
+    if (session) drop();
+    else if (pending) stop();
+  }
+
+  function onTouchCancel() {
+    if (session) cancel();
+    else stop();
+  }
+
+  function onLeave() {
+    if (document.visibilityState === "visible" && document.hasFocus()) return;
+    if (session) cancel();
+    else stop();
+  }
+
   function onKey(event: KeyboardEvent) {
     if (event.key !== "Escape" || (!session && !pending)) return;
     event.preventDefault();
@@ -337,7 +370,11 @@ function createBlockReorder(editor: Editor) {
   }
 
   function finish() {
-    if (session) cancelAnimationFrame(session.frame);
+    if (session) {
+      cancelAnimationFrame(session.frame);
+      if (content.hasPointerCapture?.(session.pointerId))
+        content.releasePointerCapture(session.pointerId);
+    }
     session = null;
     content.classList.remove("is-reordering");
     document.documentElement.classList.remove("is-block-dragging");
@@ -354,6 +391,10 @@ function createBlockReorder(editor: Editor) {
     window.removeEventListener("pointerup", onUp);
     window.removeEventListener("pointercancel", onCancel);
     window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("touchend", onTouchEnd);
+    window.removeEventListener("touchcancel", onTouchCancel);
+    window.removeEventListener("blur", onLeave);
+    document.removeEventListener("visibilitychange", onLeave);
   }
 
   // The handle is draggable for Tiptap's own HTML5 drag; this engine replaces that.

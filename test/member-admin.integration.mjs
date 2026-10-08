@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { MemberError } from "../src/features/members/server/member-guard.server.ts";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
 import {
@@ -6,7 +7,6 @@ import {
   applyMemberListed,
   applyOwnProfileChange,
   listAdminMembers,
-  MemberError,
   readAdminMember,
   readOwnProfile,
 } from "../src/features/members/server/member-admin.functions.ts";

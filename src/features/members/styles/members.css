@@ -28,70 +28,488 @@
   font-size: clamp(28px, 4vw, 42px);
 }
 
-.people-grid {
+/* Directory. Featured people open the page, each as their own spread on paper (alternating
+   sides on desktop, divided by a fine rule); then a paper-to-sage section with each group as
+   an editorial roster. Phones get their own composition: centred spreads and a swipeable
+   portrait rail per group. Motion is progressive enhancement throughout. */
+.directory {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: 14px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  margin-top: clamp(28px, 4.5vw, 56px);
 }
-.person-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 16px;
+
+.photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: #d9ddd0;
+}
+.photo img {
+  display: block;
+  width: 100%;
   height: 100%;
-  padding: 20px;
-  border: 1px solid #d3d6cb;
-  border-radius: 20px;
-  background: #f4f3ee;
-  color: #171915;
-  text-decoration: none;
-  transition:
-    border-color 0.2s ease,
-    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+  object-fit: cover;
 }
-.person-card:hover {
-  border-color: #171915;
-  transform: translateY(-2px);
+.photo__empty {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: #bcc5ae;
 }
-.person-card__text {
+
+.leads {
   display: grid;
-  gap: 4px;
-  min-width: 0;
+  padding-bottom: clamp(48px, 7vw, 96px);
 }
-.person-card__name {
+.lead {
+  display: grid;
+  grid-template-columns: clamp(200px, 26vw, 320px) minmax(0, 1fr);
+  grid-template-areas:
+    "photo head"
+    "photo body";
+  align-items: end;
+  gap: 0 clamp(28px, 5vw, 72px);
+}
+/* Each further featured person is its own spread: a fine rule, then photo on the other side. */
+.lead + .lead {
+  margin-top: clamp(48px, 7vw, 96px);
+  padding-top: clamp(48px, 7vw, 96px);
+  border-top: 1px solid #cfd4c4;
+}
+.lead:nth-child(even) {
+  grid-template-columns: minmax(0, 1fr) clamp(200px, 26vw, 320px);
+  grid-template-areas:
+    "head photo"
+    "body photo";
+}
+.lead__photo {
+  position: relative;
+  display: block;
+  grid-area: photo;
+  isolation: isolate;
+}
+.lead__halo {
+  position: absolute;
+  inset: 6% -8% -6%;
+  z-index: -1;
+  width: 116%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  filter: blur(42px) saturate(1.4);
+  pointer-events: none;
+}
+.lead .photo--portrait {
+  aspect-ratio: 4 / 5;
+  border-radius: 20px;
+}
+.lead__head {
+  grid-area: head;
+  animation: focus-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 120ms);
+}
+.lead__body {
+  display: grid;
+  grid-area: body;
+  justify-items: start;
+  gap: 14px;
+  max-width: 60ch;
+  margin-top: 22px;
+  animation: focus-in 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 120ms + 120ms);
+}
+.lead__role {
+  margin: 0 0 14px 2px;
+  color: #3f5a2c;
   font:
-    700 19px/1.3 "Noto Sans TC",
+    600 12px/1.4 "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.lead__name {
+  margin: 0;
+  font:
+    700 clamp(40px, 6vw, 80px) / 1 "Noto Sans TC",
     "DM Sans",
     sans-serif;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
 }
-.person-card__title {
-  color: #557a3c;
+.lead__name a {
+  color: inherit;
+  text-decoration: none;
+}
+.lead__alt {
+  margin: 10px 0 0 2px;
+  color: #7a8672;
+  font:
+    600 clamp(16px, 1.8vw, 21px) / 1.1 "Barlow Condensed",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.lead__bio {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: #2c3328;
+  font-size: clamp(15.5px, 1.4vw, 17px);
+  line-height: 1.8;
+  text-wrap: pretty;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.lead__interests {
+  margin: 0;
+  color: #3f5a2c;
+  font:
+    500 14px/1.7 "IBM Plex Mono",
+    "Noto Sans TC",
+    monospace;
+}
+.lead__contact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  color: #4f5a4a;
+  font-size: 14px;
+}
+.lead__contact > span + span::before {
+  margin: 0 12px;
+  color: #b4bca9;
+  content: "·";
+}
+.lead__contact a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: #b4bca9;
+  text-underline-offset: 4px;
+}
+.lead__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding-bottom: 3px;
+  border-bottom: 2px solid #b5d64a;
+  color: #171915;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.lead__more svg {
+  width: 16px;
+  height: 16px;
+  transition: transform 0.25s ease;
+}
+.lead__more:hover svg {
+  transform: translateX(4px);
+}
+
+/* Groups: each an editorial roster on the page's own paper. */
+.roster-area {
+  display: grid;
+  gap: clamp(56px, 7vw, 96px);
+}
+.roster__group {
+  position: sticky;
+  /* Right under the header (its 1px border included), with no gap. */
+  top: calc(var(--inner-header-height, 64px) + 1px);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 18px;
+  margin: 0 calc(50% - 50vw) 18px;
+  padding: 14px calc(50vw - 50%);
+  /* The page's paper, frosted, so the heading reads as part of the page while stuck. */
+  background: #ecebe5d9;
+  backdrop-filter: blur(14px) saturate(1.2);
+  color: #171915;
+  font:
+    700 clamp(22px, 2.4vw, 30px) / 1.2 "Noto Sans TC",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: -0.015em;
+}
+.roster__group-alt {
+  color: #9eaa91;
+  font:
+    700 clamp(30px, 4.4vw, 58px) / 0.9 "Barlow Condensed",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.roster__list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid #c3cab6;
+  list-style: none;
+}
+.roster__list > li {
+  border-bottom: 1px solid #c3cab6;
+}
+.roster__row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1.25fr) minmax(0, 0.7fr) minmax(0, 1.4fr) 24px;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 0;
+  color: inherit;
+  text-decoration: none;
+}
+.roster__photo {
+  width: 64px;
+  aspect-ratio: 4 / 5;
+  border-radius: 10px;
+}
+.roster__who {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.roster__name {
+  font:
+    700 clamp(18px, 1.9vw, 22px) / 1.25 "Noto Sans TC",
+    "DM Sans",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.roster__alt {
+  color: #6f7c65;
+  font:
+    600 13px/1.2 "Barlow Condensed",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.roster__role {
+  color: #3f5a2c;
   font:
     600 12px/1.5 "IBM Plex Mono",
     "Noto Sans TC",
     monospace;
 }
-.person-card__bio {
-  display: -webkit-box;
-  margin-top: 6px;
+.roster__interests {
   overflow: hidden;
   color: #4f5a4a;
   font-size: 14px;
-  line-height: 1.65;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
+  line-height: 1.6;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.person-card__arrow {
-  padding-top: 4px;
-  color: #7a8672;
-  transition: transform 0.2s ease;
-}
-.person-card:hover .person-card__arrow {
+.roster__go {
+  width: 20px;
+  height: 20px;
   color: #171915;
-  transform: translateX(3px);
+  opacity: 0;
+  transform: translate(-6px, 6px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.roster__row:hover .roster__name,
+.roster__row:focus-visible .roster__name {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 5px;
+}
+.roster__row:hover .roster__go,
+.roster__row:focus-visible .roster__go {
+  opacity: 1;
+  transform: none;
+}
+.roster__row:focus-visible {
+  outline: 3px solid #b5d64a;
+  outline-offset: 2px;
+}
+
+/* Rows blur into focus as they scroll in (browsers with scroll-driven animations). */
+@supports (animation-timeline: view()) {
+  .roster__list > li,
+  .roster__group {
+    animation: focus-in linear both;
+    animation-range: entry 0% entry 70%;
+    animation-timeline: view();
+  }
+}
+/* Portraits unveil from the bottom as they scroll in. */
+@supports (animation-timeline: view()) {
+  .lead .photo--portrait {
+    animation: unveil linear both;
+    animation-range: entry 10% cover 35%;
+    animation-timeline: view();
+  }
+}
+@keyframes unveil {
+  from {
+    clip-path: inset(22% 0 0 0 round 20px);
+    transform: translateY(28px) scale(1.04);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 20px);
+    transform: none;
+  }
+}
+/* Progress along the rail: a portrait snapped at the left gutter sits near 70%, the peeking
+   one at the right near 12%; only the peeking and departing ones soften. */
+@keyframes rail-focus {
+  0%,
+  100% {
+    opacity: 0.7;
+    scale: 0.94;
+  }
+  28%,
+  84% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@keyframes focus-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: translateY(14px);
+  }
+}
+
+/* Phones: a composition of their own, not the desktop squeezed. */
+@media (max-width: 640px) {
+  /* Centred spreads: portrait over its own blurred halo, then name, role and contact. */
+  .lead,
+  .lead:nth-child(even) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "photo"
+      "head"
+      "body";
+    justify-items: center;
+    text-align: center;
+  }
+  .lead__photo {
+    width: min(64%, 240px);
+  }
+  .lead .photo--portrait {
+    border-radius: 22px;
+  }
+  .lead__head {
+    margin-top: 26px;
+  }
+  .lead__role {
+    margin: 0 0 10px;
+  }
+  .lead__name {
+    font-size: clamp(34px, 10vw, 44px);
+    overflow-wrap: normal;
+    word-break: keep-all;
+  }
+  .lead__alt {
+    margin: 8px 0 0;
+  }
+  .lead__body {
+    justify-items: center;
+    margin-top: 18px;
+  }
+  .lead__contact {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .lead__contact > span + span::before {
+    content: none;
+  }
+
+  /* Each group is a rail of portraits you swipe through; the next one peeks in. */
+  .roster-area {
+    gap: 44px;
+  }
+  .roster__group {
+    margin-bottom: 14px;
+    padding-block: 12px;
+    font-size: 20px;
+  }
+  .roster__group-alt {
+    font-size: 26px;
+  }
+  .roster__list {
+    display: flex;
+    gap: 12px;
+    /* On phones the page gutter is 4.2vw (main's padding); the rail spans the screen and
+       snaps each portrait to that gutter. */
+    margin-inline: -4.2vw;
+    padding: 2px 4.2vw 8px;
+    overflow-x: auto;
+    border: 0;
+    scroll-padding-inline: 4.2vw;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .roster__list::-webkit-scrollbar {
+    display: none;
+  }
+  .roster__list > li {
+    flex: 0 0 40%;
+    border: 0;
+    scroll-snap-align: start;
+  }
+  .roster__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0;
+  }
+  .roster__photo {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    margin-bottom: 10px;
+    border-radius: 16px;
+  }
+  .roster__who {
+    gap: 1px;
+  }
+  .roster__name,
+  .roster__alt,
+  .roster__role,
+  .roster__interests {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .roster__name {
+    font-size: 16px;
+  }
+  .roster__alt {
+    font-size: 12px;
+  }
+  .roster__role {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+  .roster__role:empty,
+  .roster__interests:empty {
+    display: none;
+  }
+  .roster__interests {
+    font-size: 12.5px;
+  }
+  .roster__go {
+    display: none;
+  }
+  /* The portrait in focus is full size; those at the edges shrink and fade a little. */
+  @supports (animation-timeline: view()) {
+    .roster__list > li {
+      animation: rail-focus linear both;
+      animation-range: cover 0% cover 100%;
+      animation-timeline: view(inline);
+    }
+  }
 }
 
 /* Profile: hero, a facts strip, then labelled sections. Space and type carry the
@@ -99,38 +517,59 @@
 .profile-hero {
   display: flex;
   align-items: flex-end;
-  gap: clamp(20px, 3.5vw, 44px);
+  gap: clamp(24px, 4.5vw, 64px);
+}
+.profile-hero__face {
+  position: relative;
+  flex: none;
+  width: clamp(170px, 22vw, 280px);
+  isolation: isolate;
+}
+.profile-hero__halo {
+  position: absolute;
+  inset: 6% -8% -6%;
+  z-index: -1;
+  width: 116%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  filter: blur(42px) saturate(1.4);
+  pointer-events: none;
+}
+.profile-hero__photo {
+  aspect-ratio: 4 / 5;
+  border-radius: 22px;
 }
 .profile-hero__text {
   min-width: 0;
   padding-bottom: 4px;
 }
 .inner-page .profile-hero h1 {
-  margin: 10px 0 0;
+  margin: 0;
   font-size: clamp(40px, 6.4vw, 84px);
   line-height: 1;
   letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 .profile-hero__role {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  margin: 16px 0 0 4px;
+  margin: 18px 0 14px 2px;
   color: #3f5a2c;
   font:
-    600 14px/1.5 "IBM Plex Mono",
+    600 13px/1.5 "IBM Plex Mono",
     "Noto Sans TC",
     monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
-.profile-hero__role::before {
-  content: "";
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 50%;
-  background: #b5d64a;
-  box-shadow: 0 0 0 4px #b5d64a33;
+.profile-hero__alt {
+  margin: 12px 0 0 2px;
+  color: #7a8672;
+  font:
+    600 clamp(16px, 1.8vw, 22px) / 1.1 "Barlow Condensed",
+    "DM Sans",
+    sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .profile-facts {
@@ -391,10 +830,19 @@ a:focus-visible > .profile-link {
   }
 }
 @media (max-width: 560px) {
+  /* Phones: the portrait centred over its halo, the name centred below it. */
   .profile-hero {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 20px;
+    align-items: center;
+    gap: 26px;
+    text-align: center;
+  }
+  .profile-hero__face {
+    width: min(64%, 240px);
+  }
+  .profile-hero__role,
+  .profile-hero__alt {
+    margin-inline: 0;
   }
   .profile-facts {
     gap: 22px;
@@ -424,9 +872,6 @@ a:focus-visible > .profile-link {
   .inner-page .profile-hero h1 {
     font-size: 40px;
   }
-  .person-card {
-    padding: 16px;
-  }
   .monogram--sm {
     width: 32px;
     height: 32px;
@@ -440,14 +885,19 @@ a:focus-visible > .profile-link {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .person-card,
-  .person-card__arrow,
+  .roster__go,
+  .lead__more svg,
   .profile-link,
   .profile-posts__arrow {
     transition: none;
   }
   .profile-hero [style*="--reveal"],
-  .profile-facts {
+  .profile-facts,
+  .lead__head,
+  .lead__body,
+  .lead .photo--portrait,
+  .roster__list > li,
+  .roster__group {
     animation: none;
   }
 }
@@ -495,17 +945,12 @@ a:focus-visible > .profile-link {
 .post-authors:hover .post-authors__faces .monogram + .monogram {
   margin-left: 3px;
 }
-.person-card:hover .monogram,
-.profile-hero .monogram--lg:hover {
-  transform: rotate(-4deg) scale(1.04);
-}
 @media (prefers-reduced-motion: reduce) {
   .monogram,
   .monogram[data-tip]::after {
     transition: none;
   }
-  .monogram[data-tip]:hover,
-  .person-card:hover .monogram {
+  .monogram[data-tip]:hover {
     transform: none;
   }
 }
@@ -520,28 +965,4 @@ a:focus-visible > .profile-link {
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
-}
-.profile-portrait {
-  flex: none;
-  width: clamp(120px, 16vw, 200px);
-  aspect-ratio: 3 / 4;
-  border-radius: 24px;
-  background: #d8dccf;
-  object-fit: cover;
-  box-shadow: 0 18px 40px #101a101f;
-  transition: transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.profile-portrait:hover {
-  transform: rotate(-2deg) scale(1.02);
-}
-@media (max-width: 560px) {
-  .profile-portrait {
-    width: 104px;
-    border-radius: 18px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .profile-portrait {
-    transition: none;
-  }
 }

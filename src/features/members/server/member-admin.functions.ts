@@ -1,8 +1,17 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
-import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import {
+  admin,
+  failure,
+  idSchema,
+  linkedMember,
+  MemberError,
+  noStore,
+  validated,
+  type Identity,
+} from "./member-guard.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 
 const optionalText = (max: number) =>
@@ -144,11 +153,6 @@ export const memberWorks = createServerOnlyFn(async (memberId: string, locale?: 
   };
 });
 
-const idSchema = z
-  .string()
-  .min(8)
-  .max(128)
-  .regex(/^[A-Za-z0-9_-]+$/);
 const fields = {
   displayName: z.string().trim().min(1).max(180),
   title: z.string().trim().max(160).nullable(),
@@ -177,53 +181,6 @@ const listSchema = z.strictObject({
   visibility: z.enum(["all", "listed", "hidden"]).default("all"),
   cursor: z.strictObject({ id: idSchema, updatedAt: z.iso.datetime() }).nullable().default(null),
 });
-
-type Identity = Awaited<ReturnType<typeof currentIdentity>>;
-type Code = "FORBIDDEN" | "INVALID" | "CONFLICT" | "UNAVAILABLE";
-
-export class MemberError extends Error {
-  constructor(public readonly code: Code) {
-    super(code);
-  }
-}
-
-function admin(identity: Identity) {
-  if (identity?.state === "unavailable") throw new MemberError("UNAVAILABLE");
-  if (identity?.state !== "authenticated" || !identity.member || !identity.roles.includes("admin"))
-    throw new MemberError("FORBIDDEN");
-  return {
-    actorIssuer: identity.issuer,
-    actorSubject: identity.subject,
-    actorMemberId: identity.member.id,
-  };
-}
-
-function linkedMember(identity: Identity) {
-  if (identity?.state === "unavailable") throw new MemberError("UNAVAILABLE");
-  if (identity?.state !== "authenticated" || !identity.member) throw new MemberError("FORBIDDEN");
-  return {
-    memberId: identity.member.id,
-    actorIssuer: identity.issuer,
-    actorSubject: identity.subject,
-    actorMemberId: identity.member.id,
-  };
-}
-
-function validated<T>(schema: z.ZodType<T>, input: unknown): T {
-  const result = schema.safeParse(input);
-  if (!result.success) throw new MemberError("INVALID");
-  return result.data;
-}
-
-function failure(error: unknown): Code {
-  if (error instanceof MemberError) return error.code;
-  console.error("Website member admin operation failed");
-  return "UNAVAILABLE";
-}
-
-function noStore() {
-  setResponseHeader("Cache-Control", "private, no-store");
-}
 
 export const listAdminMembers = createServerOnlyFn(
   async (identity: Identity, input: unknown = {}) => {

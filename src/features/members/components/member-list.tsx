@@ -1,29 +1,16 @@
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowUpRight,
-  ChevronRight,
-  Copy,
-  Globe2,
-  Link2,
-  Link2Off,
-  Loader2,
-  PenLine,
-  Plus,
-  Search,
-  Users,
-} from "lucide-react";
+import { ChevronRight, Link2, Link2Off, Loader2, Plus, Search, Users } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
-import { toast } from "sonner";
 import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
 import { CardItem, cardClass, FilterDock } from "@/features/workspace/components/list-toolbar";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
+import { DirectoryBoard, type Directory } from "@/features/members/components/directory-board";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 
 export type MemberTab = "accounts" | "public";
 
@@ -31,8 +18,6 @@ const tabs: { value: MemberTab; label: string }[] = [
   { value: "accounts", label: "帳號管理" },
   { value: "public", label: "公開頁面" },
 ];
-
-const profilePath = (id: string) => `/zh/members/${id}`;
 
 /** Two pages under 成員與帳號: who has an account, and who appears on the public site. */
 function PageTabs({ current }: { current: MemberTab }) {
@@ -71,7 +56,15 @@ function PageTabs({ current }: { current: MemberTab }) {
   );
 }
 
-export function MemberList({ admin, tab }: { admin: MemberAdmin; tab: MemberTab }) {
+export function MemberList({
+  admin,
+  tab,
+  directory,
+}: {
+  admin: MemberAdmin;
+  tab: MemberTab;
+  directory: Directory | null;
+}) {
   const { listing, filters, actions, loading, busy, error } = admin;
   const [searchOpen, setSearchOpen] = useState(false);
   const items = listing.state === "ready" ? listing.items : [];
@@ -79,7 +72,9 @@ export function MemberList({ admin, tab }: { admin: MemberAdmin; tab: MemberTab 
   const search = (query = filters.query) => void actions.loadFirst({ query, visibility: "all" });
 
   let body: ReactNode;
-  if (items.length === 0 && loading)
+  if (tab === "public")
+    body = <DirectoryBoard initial={directory} onEdit={(id) => void actions.openMember(id)} />;
+  else if (items.length === 0 && loading)
     body = (
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {[0, 1, 2].map((key) => (
@@ -95,7 +90,7 @@ export function MemberList({ admin, tab }: { admin: MemberAdmin; tab: MemberTab 
         description={searching ? "換個關鍵字試試。" : "新增成員後，可以再綁定帳號與設定公開頁。"}
       />
     );
-  else body = tab === "public" ? <PublicDirectory admin={admin} /> : <AccountList admin={admin} />;
+  else body = <AccountList admin={admin} />;
 
   return (
     <Page className="max-lg:pt-0 max-lg:pb-40">
@@ -118,35 +113,39 @@ export function MemberList({ admin, tab }: { admin: MemberAdmin; tab: MemberTab 
         <div className="min-w-0 flex-1 sm:flex-none">
           <PageTabs current={tab} />
         </div>
-        <button
-          type="button"
-          onClick={() => setSearchOpen(true)}
-          aria-label="搜尋成員"
-          className={cn(
-            "grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card lg:hidden",
-            searching && "border-primary/40 text-primary",
-          )}
-        >
-          <Search className="size-4" />
-        </button>
-        <form
-          className="relative ml-auto w-64 min-w-0 max-lg:hidden"
-          onSubmit={(event) => {
-            event.preventDefault();
-            search();
-          }}
-        >
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            placeholder="搜尋姓名或職稱"
-            aria-label="搜尋姓名或職稱"
-            value={filters.query}
-            maxLength={100}
-            onChange={(event) => filters.setQuery(event.target.value)}
-            className="h-10 rounded-full bg-card pl-9"
-          />
-        </form>
+        {tab === "accounts" && (
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            aria-label="搜尋成員"
+            className={cn(
+              "grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card lg:hidden",
+              searching && "border-primary/40 text-primary",
+            )}
+          >
+            <Search className="size-4" />
+          </button>
+        )}
+        {tab === "accounts" && (
+          <form
+            className="relative ml-auto w-64 min-w-0 max-lg:hidden"
+            onSubmit={(event) => {
+              event.preventDefault();
+              search();
+            }}
+          >
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              placeholder="搜尋姓名或職稱"
+              aria-label="搜尋姓名或職稱"
+              value={filters.query}
+              maxLength={100}
+              onChange={(event) => filters.setQuery(event.target.value)}
+              className="h-10 rounded-full bg-card pl-9"
+            />
+          </form>
+        )}
       </div>
       {error && (
         <Notice tone="error" className="mb-4">
@@ -159,7 +158,7 @@ export function MemberList({ admin, tab }: { admin: MemberAdmin; tab: MemberTab 
       <div className={cn("transition-opacity", loading && "opacity-60")} aria-busy={loading}>
         {body}
       </div>
-      {listing.state === "ready" && listing.nextCursor && (
+      {tab === "accounts" && listing.state === "ready" && listing.nextCursor && (
         <div className="mt-5 flex justify-center">
           <Button
             variant="outline"
@@ -172,23 +171,25 @@ export function MemberList({ admin, tab }: { admin: MemberAdmin; tab: MemberTab 
           </Button>
         </div>
       )}
-      <FilterDock
-        open={searchOpen}
-        onOpenChange={setSearchOpen}
-        title="搜尋成員"
-        summary={loading ? "更新中…" : `${items.length} 位`}
-        query={filters.query}
-        onQueryChange={filters.setQuery}
-        onSubmit={() => search()}
-        placeholder="姓名或職稱"
-        searchLabel="搜尋姓名或職稱"
-        filtered={searching}
-        onClear={() => {
-          filters.setQuery("");
-          search("");
-        }}
-        create={{ label: "新增成員", onClick: () => void actions.create(), disabled: busy }}
-      />
+      {tab === "accounts" && (
+        <FilterDock
+          open={searchOpen}
+          onOpenChange={setSearchOpen}
+          title="搜尋成員"
+          summary={loading ? "更新中…" : `${items.length} 位`}
+          query={filters.query}
+          onQueryChange={filters.setQuery}
+          onSubmit={() => search()}
+          placeholder="姓名或職稱"
+          searchLabel="搜尋姓名或職稱"
+          filtered={searching}
+          onClear={() => {
+            filters.setQuery("");
+            search("");
+          }}
+          create={{ label: "新增成員", onClick: () => void actions.create(), disabled: busy }}
+        />
+      )}
     </Page>
   );
 }
@@ -249,122 +250,6 @@ function AccountList({ admin }: { admin: MemberAdmin }) {
           </CardItem>
         ))}
       </ul>
-    </>
-  );
-}
-
-/**
- * The public member directory: who appears on the site, switched right on the row, with
- * quick links to each profile page.
- */
-function PublicDirectory({ admin }: { admin: MemberAdmin }) {
-  const { listing, actions, toggling, busy } = admin;
-  const items = listing.state === "ready" ? listing.items : [];
-  const groups = [
-    { title: "公開中", entries: items.filter((entry) => entry.isListed) },
-    { title: "不公開", entries: items.filter((entry) => !entry.isListed) },
-  ];
-
-  async function copy(id: string) {
-    try {
-      await navigator.clipboard.writeText(new URL(profilePath(id), window.location.origin).href);
-      toast.success("已複製個人頁連結");
-    } catch {
-      toast.error("無法複製連結");
-    }
-  }
-
-  return (
-    <>
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-soft">
-        <p className="min-w-0 text-sm text-muted-foreground">
-          公開的成員會出現在成員名錄，並有自己的個人頁；不公開則兩者都不顯示。
-        </p>
-        <a
-          href="/zh/members"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex shrink-0 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-        >
-          <Globe2 className="size-4" aria-hidden />
-          查看成員名錄
-          <ArrowUpRight className="size-3.5" aria-hidden />
-        </a>
-      </div>
-      {groups.map((group) =>
-        group.entries.length === 0 ? null : (
-          <section key={group.title} className="mb-6" aria-label={group.title}>
-            <h2 className="mb-2 px-1 text-[13px] font-medium text-muted-foreground">
-              {group.title} · {group.entries.length}
-            </h2>
-            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-soft">
-              {group.entries.map((entry) => (
-                <motion.li
-                  key={entry.id}
-                  layout="position"
-                  className="flex flex-wrap items-center gap-x-3.5 gap-y-2 px-4 py-3"
-                >
-                  <MemberAvatar
-                    memberId={entry.id}
-                    name={entry.displayName}
-                    hasPhoto={Boolean(entry.avatarUpdatedAt)}
-                    className="size-10 text-sm"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{entry.displayName}</span>
-                    <span className="block truncate text-[13px] text-muted-foreground">
-                      {entry.title || "未填職稱"}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1 max-sm:order-last max-sm:w-full max-sm:pl-[3.375rem]">
-                    {entry.isListed && (
-                      <>
-                        <Button variant="ghost" size="sm" className="rounded-full" asChild>
-                          <a href={profilePath(entry.id)} target="_blank" rel="noopener noreferrer">
-                            <ArrowUpRight />
-                            個人頁
-                          </a>
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="rounded-full"
-                          onClick={() => void copy(entry.id)}
-                          aria-label={`複製${entry.displayName}的個人頁連結`}
-                        >
-                          <Copy />
-                          <span className="max-sm:hidden">複製連結</span>
-                        </Button>
-                      </>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="rounded-full"
-                      disabled={busy}
-                      onClick={() => void actions.openMember(entry.id)}
-                    >
-                      <PenLine />
-                      編輯內容
-                    </Button>
-                  </span>
-                  <span className="flex items-center gap-2">
-                    {toggling === entry.id && (
-                      <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
-                    )}
-                    <Switch
-                      checked={entry.isListed}
-                      disabled={toggling !== null || busy}
-                      onCheckedChange={(next) => void actions.setListed(entry.id, next)}
-                      aria-label={`${entry.displayName}公開顯示`}
-                    />
-                  </span>
-                </motion.li>
-              ))}
-            </ul>
-          </section>
-        ),
-      )}
     </>
   );
 }

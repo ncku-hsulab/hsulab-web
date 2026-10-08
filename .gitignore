@@ -9,3 +9,5 @@ dist/
 .vinxi/
 coverage/
 *.log
+.*/local-checkpoints/
+/secrets/

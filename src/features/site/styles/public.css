@@ -52,9 +52,13 @@
 
 /* A column, so the footer sits at the bottom even when the page is short. */
 .inner-page {
+  /* The sticky header's height; sticky elements below it use the same value. */
+  --inner-header-height: 64px;
   display: flex;
   flex-direction: column;
   min-height: 100svh;
+  /* Full-bleed bands may reach the edges without causing sideways scroll. */
+  overflow-x: clip;
   background: #ecebe5;
   color: #171915;
 }
@@ -63,7 +67,7 @@
   position: sticky;
   top: 0;
   z-index: 50;
-  min-height: 64px;
+  min-height: var(--inner-header-height);
   padding: 10px 4.2%;
   display: flex;
   align-items: center;
@@ -92,15 +96,10 @@
   text-decoration: none;
 }
 .footer-bar__logo {
-  --logo-size: 28px;
+  --logo-size: 32px;
 }
 .inner-brand .logo {
   --logo-size: 22px;
-}
-.footer-bar__legal-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 24px;
 }
 
 /* The logo link: hold it to open the brand assets; a lime meter fills underneath. */
@@ -253,47 +252,109 @@
 }
 .inner-footer {
   display: grid;
-  gap: 40px;
-  padding: 50px 4.2% 28px;
+  gap: clamp(36px, 5vw, 56px);
+  padding: clamp(48px, 6vw, 72px) 4.2% 24px;
   background: #d1fa55;
+  color: #171915;
 }
+/* Brand, the site's sections and contact in three columns; phones stack them. */
 .footer-bar__main {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 32px clamp(24px, 4vw, 64px);
+}
+.footer-bar__brand-block {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+.footer-bar__tagline {
+  margin: 0;
+  color: #3e4b29;
+  font-size: 15px;
+}
+.footer-bar__column {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 12px;
+}
+.footer-bar__label {
+  margin: 0 0 2px;
+  color: #4d5f2f;
+  font:
+    600 11px/1.4 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 .footer-bar__nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 28px;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
   font-weight: 700;
+  list-style: none;
 }
-/* Whole labels wrap to the next line; a label never breaks in the middle. */
 .footer-bar__nav a {
+  color: inherit;
   white-space: nowrap;
+}
+.footer-bar__email {
+  color: inherit;
+  font-size: clamp(18px, 1.8vw, 22px);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+  overflow-wrap: anywhere;
+}
+.footer-bar__minor {
+  color: #3e4b29;
+  font-size: 14px;
+  text-decoration: none;
+}
+.footer-bar__minor:hover,
+.footer-bar__minor:focus-visible {
+  color: #171915;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 .footer-bar__legal {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 8px 24px;
-  padding-top: 18px;
-  border-top: 1px solid rgb(23 25 21 / 0.18);
+  gap: 12px 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgb(23 25 21 / 0.16);
   color: #3e4b29;
   font:
     500 12px "IBM Plex Mono",
     monospace;
   letter-spacing: 0.06em;
 }
-.footer-bar__legal a {
+.footer-bar__top {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   color: inherit;
   text-decoration: none;
 }
-.footer-bar__legal a:hover,
-.footer-bar__legal a:focus-visible {
-  color: #171915;
+.footer-bar__top svg {
+  width: 34px;
+  height: 34px;
+  padding: 9px;
+  border-radius: 50%;
+  background: #171915;
+  color: #d1fa55;
+  transition: transform 0.25s ease;
+}
+.footer-bar__top:hover svg,
+.footer-bar__top:focus-visible svg {
+  transform: translateY(-3px);
 }
 .inner-more {
   display: inline-block;
@@ -324,8 +385,11 @@
   .inner-page .publication > a {
     justify-self: start;
   }
+  .inner-page {
+    --inner-header-height: 60px;
+  }
   .inner-header {
-    min-height: 60px;
+    min-height: var(--inner-header-height);
     gap: 8px;
     padding: 8px 5%;
   }
@@ -349,13 +413,12 @@
     padding: 42px 6% 24px;
   }
   .footer-bar__main {
-    flex-direction: column;
-    align-items: flex-start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
   }
   .footer-bar__nav {
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
-    gap: 14px 32px;
+    grid-template-columns: repeat(2, minmax(0, max-content));
+    gap: 12px 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

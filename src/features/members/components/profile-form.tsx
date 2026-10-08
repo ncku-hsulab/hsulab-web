@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   BookOpenText,
-  CalendarClock,
   Camera,
   ChevronRight,
   Mail,
@@ -223,15 +222,6 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
                 )}
               </Row>
             ))}
-          </ul>
-          <ul className="mt-3 grid rounded-3xl bg-card p-1.5 shadow-soft">
-            <Row icon={CalendarClock} label="預約設定" summary="可預約時段、休假與通知" index={5}>
-              {(className, body) => (
-                <Link to="/workspace/calendar" search={{ settings: "hours" }} className={className}>
-                  {body}
-                </Link>
-              )}
-            </Row>
           </ul>
         </nav>
       </aside>

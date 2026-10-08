@@ -5,7 +5,7 @@ import { CopyButton } from "@/components/copy-button";
 import { bodyParagraphs } from "@/features/content/server/public-detail.functions";
 import type { getPublicMember } from "@/features/members/server/public-members.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
-import { Monogram } from "@/features/members/components/monogram";
+import { Photo } from "@/features/members/components/photo";
 
 export type Member = Extract<
   Awaited<ReturnType<typeof getPublicMember>>,
@@ -67,20 +67,30 @@ export function MemberProfilePage({ member }: { member: Member }) {
       </a>
       <header className="profile-hero">
         <div className="profile-hero__face" style={reveal()}>
-          {member.portraitUrl ? (
-            <img className="profile-portrait" src={member.portraitUrl} alt={member.displayName} />
-          ) : (
-            <Monogram name={member.displayName} size="lg" src={member.avatarUrl} />
+          {/* A soft halo: the person's own photo, heavily blurred behind the portrait. */}
+          {(member.portraitUrl ?? member.avatarUrl) && (
+            <img
+              className="profile-hero__halo"
+              src={member.portraitUrl ?? member.avatarUrl ?? undefined}
+              alt=""
+              decoding="async"
+            />
           )}
+          <Photo src={member.portraitUrl ?? member.avatarUrl} className="profile-hero__photo" />
         </div>
         <div className="profile-hero__text">
           <p className="inner-meta" style={reveal()}>
             {t.members.detailMeta}
           </p>
-          <h1 style={reveal()}>{member.displayName}</h1>
           {member.title && (
             <p className="profile-hero__role" style={reveal()}>
               {member.title}
+            </p>
+          )}
+          <h1 style={reveal()}>{member.displayName}</h1>
+          {member.altName && (
+            <p className="profile-hero__alt" style={reveal()}>
+              {member.altName}
             </p>
           )}
         </div>

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
+import { MemberError } from "../src/features/members/server/member-guard.server.ts";
 import { test } from "node:test";
 import {
   normalizeMemberProfile,
-  MemberError,
   applyOwnProfileChange,
   applyMemberChange,
 } from "../src/features/members/server/member-admin.functions.ts";

@@ -69,6 +69,8 @@ jobs:
               exit 1'
       - run: bun run check
       - run: bun run test:integration
+      - name: Check cross-account Push subscription ownership
+        run: node --env-file=.env.local --import tsx test/push-ownership.security.mjs
       - run: bun run build
       - run: bun run test:ssr
       - run: bun deploy/check-server.mjs

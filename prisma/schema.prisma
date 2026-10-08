@@ -103,6 +103,13 @@ model Member {
   avatarUpdatedAt             DateTime?
   portraitUpdatedAt           DateTime?
   isListed                    Boolean                 @default(false)
+  // Public directory layout (admin only); separate from `version` so rearranging never
+  // conflicts with a profile edit. Featured people lead the page; the rest sit in groups.
+  featured                    Boolean                 @default(false)
+  featuredPosition            Int                     @default(0)
+  groupId                     String?
+  group                       MemberGroup?            @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  groupPosition               Int                     @default(0)
   version                     Int                     @default(1)
   // Set only after verifying the central OIDC issuer and subject; never link by email.
   centralIssuer               String?
@@ -128,6 +135,24 @@ model Member {
   updatedAt                   DateTime                @updatedAt
 
   @@unique([centralIssuer, centralSubject])
+}
+
+/// An admin-ordered tier of the public member directory (e.g. 博士班, 碩二, 碩一).
+model MemberGroup {
+  id        String   @id @default(cuid())
+  name      String   @db.VarChar(40)
+  nameEn    String?  @db.VarChar(60)
+  position  Int      @default(0)
+  members   Member[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Single row: the directory layout's revision, so two admins cannot overwrite each other.
+model MemberDirectoryLayout {
+  id        Int      @id @default(1)
+  revision  Int      @default(1)
+  updatedAt DateTime @updatedAt
 }
 
 model Publication {

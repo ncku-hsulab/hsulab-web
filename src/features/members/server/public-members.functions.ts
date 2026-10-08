@@ -17,6 +17,15 @@ const pick = (locale: Locale, zh: string, en: string | null | undefined) =>
 const pickOptional = (locale: Locale, zh: string | null, en: string | null) =>
   locale === "en" && en ? en : zh;
 
+/** Research interests as short tags ("視覺定位、深度學習" → two tags). */
+export function interestTags(text: string | null): string[] {
+  if (!text) return [];
+  return text
+    .split(/[,，、;；\n]+/)
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0 && tag.length <= 40);
+}
+
 /** Public photo address; only set for photos that exist (the media route checks visibility). */
 export function memberPhotoUrl(
   memberId: string,
@@ -26,37 +35,97 @@ export function memberPhotoUrl(
   return updatedAt ? `/media/members/${encodeURIComponent(memberId)}/${kind}` : null;
 }
 
+/**
+ * The public directory: featured people (expanded, with their summary and contact) first,
+ * then each group in the order admins set, then anyone not yet placed in a group.
+ */
+export const readMemberDirectoryPage = createServerOnlyFn(async (locale: Locale) => {
+  const db = websiteDb();
+  const [rows, groups] = await Promise.all([
+    db.member.findMany({
+      where: { isListed: true },
+      orderBy: [{ groupPosition: "asc" }, { displayName: "asc" }],
+      select: {
+        id: true,
+        displayName: true,
+        displayNameEn: true,
+        title: true,
+        titleEn: true,
+        bio: true,
+        bioEn: true,
+        researchInterests: true,
+        researchInterestsEn: true,
+        publicEmail: true,
+        office: true,
+        officeEn: true,
+        websiteUrl: true,
+        avatarUpdatedAt: true,
+        portraitUpdatedAt: true,
+        featured: true,
+        featuredPosition: true,
+        groupId: true,
+      },
+    }),
+    db.memberGroup.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
+  ]);
+  const interestsOf = (row: (typeof rows)[number]) =>
+    pickOptional(locale, row.researchInterests, row.researchInterestsEn);
+  // The directory shows a little about everyone; the profile page has the rest.
+  const card = (row: (typeof rows)[number]) => {
+    const displayName = pick(locale, row.displayName, row.displayNameEn);
+    const other = locale === "en" ? row.displayName : row.displayNameEn;
+    return {
+      id: row.id,
+      avatarUrl: memberPhotoUrl(row.id, "avatar", row.avatarUpdatedAt),
+      portraitUrl: memberPhotoUrl(row.id, "portrait", row.portraitUpdatedAt),
+      displayName,
+      // The name in the other language, when it differs.
+      altName: other && other !== displayName ? other : null,
+      title: pickOptional(locale, row.title, row.titleEn),
+      interests: interestTags(interestsOf(row)).slice(0, 2),
+    };
+  };
+  const placed = rows.filter((row) => !row.featured);
+  return {
+    state: "ready" as const,
+    featured: rows
+      .filter((row) => row.featured)
+      .sort((a, b) => a.featuredPosition - b.featuredPosition)
+      .map((row) => ({
+        ...card(row),
+        bio: pickOptional(locale, row.bio, row.bioEn),
+        interests: interestTags(interestsOf(row)).slice(0, 4),
+        publicEmail: row.publicEmail,
+        office: pickOptional(locale, row.office, row.officeEn),
+        websiteUrl: row.websiteUrl,
+      })),
+    groups: [
+      ...groups.map((group) => ({
+        id: group.id,
+        name: pick(locale, group.name, group.nameEn),
+        // The other language's name, shown as a display line beside the heading.
+        altName: (locale === "en" ? group.name : group.nameEn) || null,
+        items: placed.filter((row) => row.groupId === group.id).map(card),
+      })),
+      // Not yet placed: shown last, under the page's own heading.
+      {
+        id: null,
+        name: null,
+        altName: null,
+        items: placed.filter((row) => !row.groupId).map(card),
+      },
+    ].filter((group) => group.items.length > 0),
+  };
+});
+
 export const getMembers = createServerFn({ method: "GET" })
   .validator(z.object({ locale: z.enum(["zh", "en"]).catch("zh") }).catch({ locale: "zh" }))
   .handler(async ({ data: { locale } }) => {
     try {
-      const rows = await websiteDb().member.findMany({
-        where: { isListed: true },
-        orderBy: { displayName: "asc" },
-        select: {
-          id: true,
-          displayName: true,
-          displayNameEn: true,
-          title: true,
-          titleEn: true,
-          bio: true,
-          bioEn: true,
-          avatarUpdatedAt: true,
-        },
-      });
-      return {
-        state: "ready" as const,
-        items: rows.map((row) => ({
-          id: row.id,
-          avatarUrl: memberPhotoUrl(row.id, "avatar", row.avatarUpdatedAt),
-          displayName: pick(locale, row.displayName, row.displayNameEn),
-          title: pickOptional(locale, row.title, row.titleEn),
-          bio: pickOptional(locale, row.bio, row.bioEn),
-        })),
-      };
+      return await readMemberDirectoryPage(locale);
     } catch {
       console.error("Website members database read failed");
-      return { state: "unavailable" as const, items: [] };
+      return { state: "unavailable" as const, featured: [], groups: [] };
     }
   });
 
@@ -94,11 +163,15 @@ export const readPublicMember = createServerOnlyFn(async (id: string, locale: Lo
   } catch {
     // Local previews still render without a configured public origin.
   }
+  const displayName = pick(locale, member.displayName, member.displayNameEn);
+  const otherName = locale === "en" ? member.displayName : member.displayNameEn;
   const englishBio = locale === "en" && Boolean(member.bioHtmlEn || member.bioEn);
   const bioHtml = englishBio ? member.bioHtmlEn : member.bioHtml;
   return {
     id: member.id,
-    displayName: pick(locale, member.displayName, member.displayNameEn),
+    displayName,
+    // The name in the other language, when it differs.
+    altName: otherName && otherName !== displayName ? otherName : null,
     title: pickOptional(locale, member.title, member.titleEn),
     bio: englishBio ? member.bioEn : member.bio,
     bioHtml: bioHtml ? sanitizeRichHtml(bioHtml).html : null,

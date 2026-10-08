@@ -1,6 +1,8 @@
 /** Initials stand in for a portrait: no photo is invented for anyone. */
 export function initials(name: string) {
   const words = name
+    // Letters and digits only: "[Lab] 王小明" reads as 小明, not "[王".
+    .replace(/[^\p{L}\p{N}\s-]/gu, " ")
     .trim()
     .split(/[\s-]+/)
     .filter(Boolean);
