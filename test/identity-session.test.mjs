@@ -12,7 +12,12 @@ const state = {
     accessToken: "token",
     expiresAt: now + 300000,
   },
-  info: { email: "verified@hsulab.test", email_verified: true, hsulab_roles: ["website:admin"] },
+  info: {
+    name: "Verified Name",
+    email: "verified@hsulab.test",
+    email_verified: true,
+    hsulab_roles: ["website:admin"],
+  },
   member: { id: "member", displayName: "Test", title: null },
   calls: 0,
   clears: 0,
@@ -20,6 +25,7 @@ const state = {
   outage: false,
   snapshots: [],
   dbFailure: false,
+  provisions: [],
 };
 globalThis[key] = state;
 Object.assign(process.env, {
@@ -42,7 +48,14 @@ const stubs = {
     export async function useSession() { return {data:state.data, async clear(){state.clears++;}, async update(value){state.data=value;}}; }`,
   "@/server/db.server": `${source} export function websiteDb(){return {
     async $executeRaw(sql,...values) { if(state.dbFailure) throw new Error('database outage'); state.snapshots.push(values); return 1; },
-    member:{async findUnique(){return state.member;}}
+    member:{async upsert(input){
+      if(state.dbFailure) throw new Error('database outage');
+      if (!state.member) {
+        state.provisions.push(input);
+        state.member = {id:'provisioned-member',displayName:input.create.displayName,title:null};
+      }
+      return state.member;
+    }}
   };}`,
 };
 const hooks = registerHooks({
@@ -69,7 +82,7 @@ after(() => {
   delete globalThis[key];
 });
 
-test("identity cache ends at 60 seconds; unlinks and provider failures cannot keep admin access", async () => {
+test("verified website roles provision private members; the identity cache and revocation remain bounded", async () => {
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
   assert.deepEqual(state.snapshots[0], [
     "verified@hsulab.test",
@@ -80,10 +93,18 @@ test("identity cache ends at 60 seconds; unlinks and provider failures cannot ke
   ]);
   state.member = null;
   assert.equal(
-    (await currentIdentity()).member,
-    null,
-    "binding is checked even inside the cache window",
+    (await currentIdentity()).member.id,
+    "provisioned-member",
+    "a missing binding is provisioned even inside the verified cache window",
   );
+  assert.equal(state.provisions.length, 1);
+  assert.equal(state.provisions[0].create.isListed, false);
+  assert.equal(state.provisions[0].create.displayName, "Verified Name");
+  assert.equal(state.provisions[0].create.centralSubject, state.data.subject);
+  assert.equal(state.provisions[0].create.centralIssuer, state.data.issuer);
+  assert.deepEqual(state.provisions[0].update, {}, "existing profiles are never overwritten");
+  await currentIdentity();
+  assert.equal(state.provisions.length, 1, "repeated checks do not create duplicates");
   state.info.hsulab_roles = ["website:member"];
   now += 59999;
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
@@ -95,6 +116,7 @@ test("identity cache ends at 60 seconds; unlinks and provider failures cannot ke
   state.info.hsulab_roles = ["admin"];
   now += 60000;
   assert.equal(await currentIdentity(), null, "global admin does not renew site access");
+  assert.equal(state.provisions.length, 1, "global admin cannot provision a website member");
   assert.equal(state.clears, 1);
   assert.equal(state.snapshots.at(-1)[0], null, "removed website roles clear the contact snapshot");
   state.info.hsulab_roles = ["website:admin"];

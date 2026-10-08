@@ -51,7 +51,10 @@ type Settings = {
 };
 
 let discovered: Promise<oidc.Configuration> | undefined;
-const verifiedUsers = new Map<string, { until: number; subject: string; roles: string[] }>();
+const verifiedUsers = new Map<
+  string,
+  { until: number; subject: string; roles: string[]; displayName: string; email: string | null }
+>();
 
 export function isIdentityConfigured(): boolean {
   return Boolean(
@@ -333,14 +336,33 @@ export async function currentIdentity() {
       await session.clear();
       return null;
     }
-    checked = { subject, roles, until: Date.now() + 60_000 };
+    checked = {
+      subject,
+      roles,
+      until: Date.now() + 60_000,
+      displayName:
+        z.string().trim().min(1).max(200).safeParse(info.name).data ??
+        z.string().trim().min(1).max(200).safeParse(info.preferred_username).data ??
+        subject,
+      email: z.email().max(254).safeParse(info.email).data ?? null,
+    };
     if (verifiedUsers.size >= 1000) verifiedUsers.clear();
     verifiedUsers.set(accessToken, checked);
   }
   if (checked.subject !== subject) return null;
   try {
-    const member = await websiteDb().member.findUnique({
+    // Only verified website roles reach here. Never claim an existing profile by email.
+    const member = await websiteDb().member.upsert({
       where: { centralIssuer_centralSubject: { centralIssuer: issuer, centralSubject: subject } },
+      update: {},
+      create: {
+        centralIssuer: issuer,
+        centralSubject: subject,
+        displayName: checked.displayName,
+        isListed: false,
+        notificationEmail: checked.email,
+        notificationEmailObservedAt: new Date(),
+      },
       select: { id: true, displayName: true, title: true },
     });
     return { state: "authenticated" as const, subject, issuer, roles: checked.roles, member };
