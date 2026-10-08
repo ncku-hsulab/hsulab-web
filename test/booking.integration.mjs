@@ -7,6 +7,7 @@ import {
   cancelBooking,
   declineBooking,
   listBookingHistory,
+  inviteToBooking,
   requestBooking,
   withdrawBooking,
 } from "../src/features/booking/server/booking.server.ts";
@@ -426,8 +427,11 @@ test("personal events are private, may overlap, and are deletable only by their 
   );
 });
 
-test("calendar overlays hide private details and retain public events", async () => {
-  await db.member.update({ where: { id: bookable }, data: { isListed: true } });
+test("linked unlisted members are bookable without exposing private event details", async () => {
+  await db.member.update({
+    where: { id: bookable },
+    data: { isListed: false, centralIssuer: "https://identity.example", centralSubject: bookable },
+  });
   const window = { startsAt: new Date(base + 6 * hour), endsAt: new Date(base + 9 * hour) };
   for (const [index, isPublic] of [false, true].entries()) {
     await db.memberEvent.create({
@@ -446,7 +450,11 @@ test("calendar overlays hide private details and retain public events", async ()
   }
   const recipients = await listBookableRecipients(viewer);
   assert.ok(recipients.some((entry) => entry.id === bookable));
-  assert.ok(!recipients.some((entry) => entry.id === recipient), "hidden members stay hidden");
+  assert.equal((await db.member.findUniqueOrThrow({ where: { id: bookable } })).isListed, false);
+  assert.ok(
+    !recipients.some((entry) => entry.id === recipient),
+    "unlisted members without a linked identity stay hidden",
+  );
   const [overlay] = await peopleCalendars(viewer, [bookable], window);
   assert.equal(overlay.events.length, 2);
   assert.deepEqual(
@@ -461,6 +469,26 @@ test("calendar overlays hide private details and retain public events", async ()
     /Private recipient work|Private room|Never disclose notes|private.example/,
   );
   assert.deepEqual(await peopleCalendars(viewer, [recipient], window), []);
+  const booking = await requestBooking({
+    requesterId: viewer,
+    participantIds: [tailBookable],
+    startsAt: new Date(base + 50 * hour),
+    endsAt: new Date(base + 51 * hour),
+    timeZone: "Asia/Taipei",
+    expiresAt,
+    purpose: "Internal invitation",
+    requestKey: randomUUID(),
+  });
+  await inviteToBooking({ bookingId: booking.id, memberId: viewer, participantIds: [bookable] });
+  assert.ok(
+    await db.bookingParticipant.findUnique({
+      where: { bookingId_memberId: { bookingId: booking.id, memberId: bookable } },
+    }),
+  );
+  await assert.rejects(
+    inviteToBooking({ bookingId: booking.id, memberId: viewer, participantIds: [stranger] }),
+    (error) => error instanceof BookingError && error.code === "NOT_FOUND",
+  );
 });
 
 test("free slots outside working hours can be requested and accepted; pausing still blocks", async () => {

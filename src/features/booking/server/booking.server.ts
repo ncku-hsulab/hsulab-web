@@ -12,6 +12,11 @@ import type { TimeRange } from "@/features/booking/lib/booking-availability";
 import { isTimeZone } from "@/features/booking/lib/zoned-time";
 import { busyRanges } from "./calendar-time.server";
 
+// Public directory visibility does not exclude linked members from internal bookings.
+export const bookableMemberWhere = {
+  OR: [{ isListed: true }, { centralIssuer: { not: null }, centralSubject: { not: null } }],
+} satisfies Prisma.MemberWhereInput;
+
 // These functions are for trusted server callers only. The caller must authenticate and
 // authorize every supplied Member ID before calling them; this module is not an HTTP API.
 export class BookingError extends Error {
@@ -561,7 +566,7 @@ export async function inviteToBooking(input: {
     const fresh = ids.filter((id) => !existing.some((row) => row.memberId === id));
     if (existing.length + fresh.length > maxParticipants) throw new BookingError("INVALID");
     if (!fresh.length) return booking;
-    const members = await tx.member.count({ where: { id: { in: fresh }, isListed: true } });
+    const members = await tx.member.count({ where: { ...bookableMemberWhere, id: { in: fresh } } });
     if (members !== fresh.length) throw new BookingError("NOT_FOUND");
     const slot = { startsAt: booking.startsAt, endsAt: booking.endsAt };
     await assertAccepting(tx, fresh);

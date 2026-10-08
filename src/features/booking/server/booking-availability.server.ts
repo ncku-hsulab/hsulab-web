@@ -1,11 +1,12 @@
 import { subtractRanges, type TimeRange } from "@/features/booking/lib/booking-availability";
+import { bookableMemberWhere } from "./booking.server";
 import { websiteDb } from "@/server/db.server";
 import { bookableByMember, eventOccurrences } from "./calendar-time.server";
 
 /** Members the viewer can invite. Trusted callers must authorize the viewer. */
 export async function listBookableRecipients(viewerId: string) {
   const recipients = await websiteDb().member.findMany({
-    where: { id: { not: viewerId }, isListed: true },
+    where: { ...bookableMemberWhere, id: { not: viewerId } },
     orderBy: [{ displayName: "asc" }, { id: "asc" }],
     select: {
       id: true,
@@ -38,7 +39,7 @@ export async function peopleCalendars(viewerId: string, memberIds: string[], win
   const db = websiteDb();
   const ids = [...new Set(memberIds)].filter((id) => id !== viewerId);
   const members = await db.member.findMany({
-    where: { id: { in: ids }, isListed: true },
+    where: { ...bookableMemberWhere, id: { in: ids } },
     select: {
       id: true,
       displayName: true,

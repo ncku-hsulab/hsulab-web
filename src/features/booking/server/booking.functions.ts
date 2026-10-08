@@ -4,6 +4,7 @@ import { websiteDb } from "@/server/db.server";
 import {
   acceptBooking,
   BookingError,
+  bookableMemberWhere,
   cancelBooking,
   declineBooking,
   inviteToBooking,
@@ -35,7 +36,7 @@ export const requestBookingFn = createServerFn({ method: "POST" })
   .handler(({ data }) =>
     act(async (requesterId) => {
       const listed = await websiteDb().member.count({
-        where: { id: { in: data.participantIds }, isListed: true },
+        where: { ...bookableMemberWhere, id: { in: data.participantIds } },
       });
       if (listed !== new Set(data.participantIds).size) throw new BookingError("NOT_FOUND");
       const startsAt = new Date(data.startsAt);

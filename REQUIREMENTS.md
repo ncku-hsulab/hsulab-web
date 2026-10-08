@@ -28,7 +28,7 @@
 - 透過專案 A 單一登入，可使用 GitHub、Discord、Passkey 或 email code；角色在 A 統一授予，網站執行自己的功能與資料權限。
 - 發佈研究、論文、專案；成果可以關聯多名成員並指定順序。
 - 管理員維護成員；帳號與成員綁定；可控制是否顯示於成員頁，成員可自訂個人頁展示方式。
-- 每位成員具有行事曆，並能預約其他成員。
+- 每位成員具有行事曆，並能預約其他成員。2026-10-09 confirmed: linked members remain eligible for internal booking when their public directory profile is unlisted; this does not publish their profile.
 - 自訂頁面，例如實驗室規則。
 - 登入後有經過資訊分類與 UX 設計的工作區，包含個人資料、行事曆與預約、內容管理及管理員設定。
 - 優先評估成熟 UI 元件與動效；文字連結可統一採 Great UI Animated Link 的樣式。
