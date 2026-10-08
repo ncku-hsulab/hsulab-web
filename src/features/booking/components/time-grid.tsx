@@ -24,7 +24,7 @@ export type GridItem = {
 
 const hourHeight = 48;
 const snap = 15 * 60_000;
-type Selection = { day: string; anchor: number; current: number };
+type Selection = { day: string; anchor: number; current: number; hourOnTap: boolean };
 
 function minutesAt(event: PointerEvent<HTMLElement>, day: string) {
   const rect = event.currentTarget.getBoundingClientRect();
@@ -95,7 +95,7 @@ export function TimeGrid({
     const from = Math.min(selection.anchor, selection.current);
     const to = Math.max(selection.anchor, selection.current) + snap;
     // A held tap without dragging gives a one-hour event, as on the iPhone.
-    const end = to - from <= snap ? from + 4 * snap : to;
+    const end = selection.hourOnTap && to - from <= snap ? from + 4 * snap : to;
     selecting.current = false;
     setSelection(null);
     onCreate({ startsAt: new Date(from), endsAt: new Date(end) });
@@ -235,7 +235,7 @@ export function TimeGrid({
                   if (event.pointerType === "mouse") {
                     event.currentTarget.setPointerCapture(event.pointerId);
                     selecting.current = true;
-                    setSelection({ day, anchor: at, current: at });
+                    setSelection({ day, anchor: at, current: at, hourOnTap: false });
                     return;
                   }
                   const element = event.currentTarget;
@@ -254,7 +254,7 @@ export function TimeGrid({
                       } catch {
                         // The pointer may already be gone.
                       }
-                      setSelection({ day, anchor: at, current: at });
+                      setSelection({ day, anchor: at, current: at, hourOnTap: true });
                     }, 320),
                   };
                 }}
@@ -272,7 +272,7 @@ export function TimeGrid({
                     return;
                   }
                   if (selecting.current && chosen)
-                    setSelection({ ...chosen, current: minutesAt(event, day) });
+                    setSelection({ ...chosen, current: minutesAt(event, day), hourOnTap: false });
                 }}
                 onPointerUp={() => {
                   if (hold.current) window.clearTimeout(hold.current.timer);

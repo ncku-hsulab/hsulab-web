@@ -132,3 +132,48 @@ test("confirmation resolves cancel false without mutation and accept true exactl
     assert.equal(document.querySelector('[role="alertdialog"]') === null, true);
   }
 });
+
+test("calendar selections preserve fifteen-minute drags and one-hour held taps", async (t) => {
+  const { TimeGrid } = await import("../src/features/booking/components/time-grid.tsx");
+  const selected = [];
+  const host = await mount(
+    t,
+    h(TimeGrid, {
+      days: ["2026-10-10"],
+      items: [],
+      now: new Date("2026-10-09T00:00:00Z"),
+      onOpen() {},
+      onCreate: (range) => selected.push(range),
+    }),
+  );
+  const column = host.querySelector(".select-none");
+  assert.ok(column);
+  column.getBoundingClientRect = () => ({ top: 0, height: 1152 });
+  column.setPointerCapture = () => {};
+  async function pointer(type, pointerType, clientY = 675) {
+    const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: 10, clientY });
+    Object.defineProperties(event, {
+      pointerType: { value: pointerType },
+      pointerId: { value: 1 },
+    });
+    await act(async () => column.dispatchEvent(event));
+  }
+  const minutes = () => (selected.at(-1).endsAt - selected.at(-1).startsAt) / 60_000;
+  await pointer("pointerdown", "mouse");
+  await pointer("pointermove", "mouse", 680);
+  await pointer("pointerup", "mouse", 680);
+  assert.equal(minutes(), 15, "dragging within one quarter-hour must not become an hour");
+  await pointer("pointerdown", "touch");
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 340)));
+  await pointer("pointerup", "touch");
+  assert.equal(minutes(), 60, "a stationary held touch keeps its one-hour default");
+  await pointer("pointerdown", "touch");
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 340)));
+  await pointer("pointermove", "touch", 680);
+  await pointer("pointerup", "touch", 680);
+  assert.equal(minutes(), 15, "a held touch that drags can select fifteen minutes");
+  await act(async () =>
+    column.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, clientY: 675 })),
+  );
+  assert.equal(minutes(), 60, "double-click still creates a one-hour selection");
+});
