@@ -9,7 +9,7 @@ COPY . .
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build
 RUN bun run db:generate
 # The portal link is public configuration, never a secret.
-ARG VITE_PORTAL_URL=https://protal.hsulab.net
+ARG VITE_PORTAL_URL=https://portal.hsulab.net
 RUN bun run build
 
 FROM oven/bun:1.3.14 AS runtime

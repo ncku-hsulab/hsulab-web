@@ -509,7 +509,7 @@
   }
 }
 
-/* Route changes match the deployed Portal (protal.hsulab.net, AnimatePresence mode="wait"):
+/* Route changes match the deployed Portal (portal.hsulab.net, AnimatePresence mode="wait"):
    the old page leaves first, then the new one arrives. Deeper pages: old fades and slides
    28px away over 140ms, new slides in from 28px over 260ms. Siblings: old fades over 80ms,
    new rises 8px. The leaving page also softens with a light blur (requested on top of
