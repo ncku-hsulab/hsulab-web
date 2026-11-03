@@ -30,7 +30,7 @@ The website database uses port 55433. Local private RustFS uses port 59000; its 
 docker compose -p hsulab-website --env-file .env.local stop postgres rustfs
 ```
 
-The shared [local development guide](https://github.com/ncku-hsulab/hsulab-protal/blob/main/docs/LOCAL-DEVELOPMENT.md) covers Portal, Mailpit and both projects.
+The shared [local development guide](https://github.com/ncku-hsulab/hsulab-portal/blob/main/docs/LOCAL-DEVELOPMENT.md) covers Portal, Mailpit and both projects.
 
 ## Commands
 
@@ -123,7 +123,7 @@ The exporter uses the shared mark geometry, palette and GSAP entrance timeline, 
 
 ## Release and operations
 
-Follow the shared [CI/CD guide](https://github.com/ncku-hsulab/hsulab-protal/blob/main/docs/CI-CD.md) and [Kubernetes runbook](https://github.com/ncku-hsulab/hsulab-protal/blob/main/deploy/k8s/README.md).
+Follow the shared [CI/CD guide](https://github.com/ncku-hsulab/hsulab-portal/blob/main/docs/CI-CD.md) and [Kubernetes runbook](https://github.com/ncku-hsulab/hsulab-portal/blob/main/deploy/k8s/README.md).
 
 ```sh
 # After pushing this exact commit to main and receiving successful CI:
@@ -133,6 +133,6 @@ Follow the shared [CI/CD guide](https://github.com/ncku-hsulab/hsulab-protal/blo
 
 GitHub hosted Actions builds cached immutable GHCR images. Flux pulls published release metadata; Kubernetes backup Jobs and the local receiver gate migration and deployment. Actions has no NAS or cluster SSH credentials. PostgreSQL and private S3 run on PVE; NAS stores encrypted recovery copies.
 
-Full scope remains in [REQUIREMENTS.md](REQUIREMENTS.md), design conventions in [design.md](design.md), and outstanding work in the shared [TODO](https://github.com/ncku-hsulab/hsulab-protal/blob/main/TODO.md).
+Full scope remains in [REQUIREMENTS.md](REQUIREMENTS.md), design conventions in [design.md](design.md), and outstanding work in the shared [TODO](https://github.com/ncku-hsulab/hsulab-portal/blob/main/TODO.md).
 
 Great UI adaptations retain source and license references in their component headers. Do not remove attribution.
