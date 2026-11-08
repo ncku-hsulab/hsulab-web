@@ -3,6 +3,8 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { CrossrefError, crossrefPaper } from "./crossref.server";
 import { websiteDb } from "@/server/db.server";
+import { isWriteConflict } from "@/server/write-conflict.server";
+import type { Prisma } from "@/generated/prisma/client.js";
 import { currentIdentity } from "@/features/auth/server/identity.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 
@@ -95,6 +97,7 @@ const changeSchema = z
     z.strictObject({ action: z.literal("update"), ...target, ...fields }),
     z.strictObject({ action: z.literal("publish"), ...target }),
     z.strictObject({ action: z.literal("unpublish"), ...target }),
+    z.strictObject({ action: z.literal("delete"), ...target }),
   ])
   .refine(
     (change) =>
@@ -320,36 +323,165 @@ export const verifyPublicationDoi = createServerOnlyFn(
   },
 );
 
+async function publicationDeletionImpact(tx: Prisma.TransactionClient, id: string) {
+  const row = await tx.publication.findUnique({
+    where: { id },
+    include: { _count: { select: { authors: true, posts: true } } },
+  });
+  if (!row) throw new PublicationError("CONFLICT");
+  const publicationHistory = await tx.contentAudit.count({
+    where: { kind: "publication", contentId: id, action: { in: ["publish", "unpublish"] } },
+  });
+  // Stable IDs also occur in ordinary links, outside the explicit PostPublication relation.
+  const incoming = await Promise.all([
+    tx.post.count({ where: { body: { contains: id } } }),
+    tx.customPage.count({ where: { body: { contains: id } } }),
+    tx.publication.count({
+      where: {
+        id: { not: id },
+        OR: [
+          { body: { contains: id } },
+          { bodyEn: { contains: id } },
+          { projectUrl: { contains: id } },
+        ],
+      },
+    }),
+    tx.member.count({
+      where: {
+        OR: [
+          { bio: { contains: id } },
+          { bioEn: { contains: id } },
+          { bioHtml: { contains: id } },
+          { bioHtmlEn: { contains: id } },
+          { websiteUrl: { contains: id } },
+        ],
+      },
+    }),
+  ]).then((counts) => counts.reduce((sum, count) => sum + count, 0));
+  return {
+    title: row.title,
+    version: row.version,
+    canDelete:
+      row.status === "DRAFT" &&
+      row.publishedAt === null &&
+      !publicationHistory &&
+      !row._count.posts &&
+      !incoming,
+    counts: {
+      authors: row._count.authors,
+      referencingPosts: row._count.posts,
+      incoming,
+      publicationHistory,
+      publishedTimestamp: row.publishedAt ? 1 : 0,
+      publishedState: row.status === "PUBLISHED" ? 1 : 0,
+    },
+  };
+}
+
+export const readPublicationDeletion = createServerOnlyFn(
+  async (identity: Identity, input: unknown) => {
+    admin(identity);
+    const { id } = validated(z.strictObject({ id: memberId }), input);
+    return websiteDb().$transaction((tx) => publicationDeletionImpact(tx, id), {
+      isolationLevel: "RepeatableRead",
+    });
+  },
+);
+
+export const getPublicationDeletion = createServerFn({ method: "GET" })
+  .validator(z.strictObject({ id: memberId }))
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return {
+        ok: true as const,
+        impact: await readPublicationDeletion(await currentIdentity(), data),
+      };
+    } catch (error) {
+      return { ok: false as const, error: failure(error) };
+    }
+  });
+
 export const applyPublicationChange = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
     const actor = admin(identity);
     const change = validated(changeSchema, input);
     try {
-      return await websiteDb().$transaction(async (tx) => {
-        if (change.action === "create" || change.action === "update") {
-          const details = {
-            summary: change.summary || null,
-            body: cleanBody(change.body),
-            progress: change.progress || null,
-            projectUrl: change.projectUrl,
-            titleEn: change.titleEn || null,
-            summaryEn: change.summaryEn || null,
-            bodyEn: cleanBody(change.bodyEn),
-            progressEn: change.progressEn || null,
-          };
-          const memberIds = change.authors.flatMap((author) =>
-            author.memberId ? [author.memberId] : [],
-          );
-          if (new Set(memberIds).size !== memberIds.length) throw new PublicationError("INVALID");
-          if ((await tx.member.count({ where: { id: { in: memberIds } } })) !== memberIds.length)
-            throw new PublicationError("INVALID");
-          const authors = change.authors.map((author, index) => ({
-            position: index + 1,
-            memberId: author.memberId,
-            externalName: author.externalName,
-          }));
-          if (change.action === "create") {
-            const row = await tx.publication.create({
+      return await websiteDb().$transaction(
+        async (tx) => {
+          if (change.action === "delete") {
+            const impact = await publicationDeletionImpact(tx, change.id);
+            if (!impact.canDelete || impact.version !== change.version)
+              throw new PublicationError("CONFLICT");
+            const result = await tx.publication.deleteMany({
+              where: {
+                id: change.id,
+                version: change.version,
+                status: "DRAFT",
+                publishedAt: null,
+                posts: { none: {} },
+              },
+            });
+            if (result.count !== 1) throw new PublicationError("CONFLICT");
+            await tx.contentAudit.create({
+              data: {
+                ...actor,
+                kind: "publication",
+                contentId: change.id,
+                action: "delete",
+                version: change.version + 1,
+              },
+            });
+            return { id: change.id, version: change.version + 1 };
+          }
+          if (change.action === "create" || change.action === "update") {
+            const details = {
+              summary: change.summary || null,
+              body: cleanBody(change.body),
+              progress: change.progress || null,
+              projectUrl: change.projectUrl,
+              titleEn: change.titleEn || null,
+              summaryEn: change.summaryEn || null,
+              bodyEn: cleanBody(change.bodyEn),
+              progressEn: change.progressEn || null,
+            };
+            const memberIds = change.authors.flatMap((author) =>
+              author.memberId ? [author.memberId] : [],
+            );
+            if (new Set(memberIds).size !== memberIds.length) throw new PublicationError("INVALID");
+            if ((await tx.member.count({ where: { id: { in: memberIds } } })) !== memberIds.length)
+              throw new PublicationError("INVALID");
+            const authors = change.authors.map((author, index) => ({
+              position: index + 1,
+              memberId: author.memberId,
+              externalName: author.externalName,
+            }));
+            if (change.action === "create") {
+              const row = await tx.publication.create({
+                data: {
+                  ...details,
+                  title: change.title,
+                  venue: change.venue,
+                  year: change.year,
+                  type: change.type,
+                  doi: change.doi,
+                  authors: { create: authors },
+                },
+                select: { id: true },
+              });
+              await tx.contentAudit.create({
+                data: {
+                  ...actor,
+                  kind: "publication",
+                  contentId: row.id,
+                  action: "create",
+                  version: 1,
+                },
+              });
+              return { id: row.id, version: 1 };
+            }
+            const result = await tx.publication.updateMany({
+              where: { id: change.id, version: change.version, status: "DRAFT" },
               data: {
                 ...details,
                 title: change.title,
@@ -357,87 +489,67 @@ export const applyPublicationChange = createServerOnlyFn(
                 year: change.year,
                 type: change.type,
                 doi: change.doi,
-                authors: { create: authors },
+                doiVerifiedAt: null,
+                version: { increment: 1 },
               },
-              select: { id: true },
+            });
+            if (result.count !== 1) throw new PublicationError("CONFLICT");
+            await tx.publicationAuthor.deleteMany({ where: { publicationId: change.id } });
+            await tx.publicationAuthor.createMany({
+              data: authors.map((author) => ({ ...author, publicationId: change.id })),
             });
             await tx.contentAudit.create({
               data: {
                 ...actor,
                 kind: "publication",
-                contentId: row.id,
-                action: "create",
-                version: 1,
+                contentId: change.id,
+                action: "update",
+                version: change.version + 1,
               },
             });
-            return { id: row.id, version: 1 };
+            return { id: change.id, version: change.version + 1 };
           }
           const result = await tx.publication.updateMany({
-            where: { id: change.id, version: change.version, status: "DRAFT" },
+            where: {
+              id: change.id,
+              version: change.version,
+              status: change.action === "publish" ? "DRAFT" : "PUBLISHED",
+              ...(change.action === "publish"
+                ? {
+                    OR: [
+                      { type: { in: ["RESEARCH", "RESEARCH_UPDATE", "PROJECT"] } },
+                      {
+                        type: { in: ["JOURNAL_ARTICLE", "CONFERENCE_PAPER"] },
+                        venue: { not: "" },
+                        authors: { some: {} },
+                      },
+                    ],
+                  }
+                : {}),
+            },
             data: {
-              ...details,
-              title: change.title,
-              venue: change.venue,
-              year: change.year,
-              type: change.type,
-              doi: change.doi,
-              doiVerifiedAt: null,
+              status: change.action === "publish" ? "PUBLISHED" : "DRAFT",
+              publishedAt: change.action === "publish" ? new Date() : null,
               version: { increment: 1 },
             },
           });
           if (result.count !== 1) throw new PublicationError("CONFLICT");
-          await tx.publicationAuthor.deleteMany({ where: { publicationId: change.id } });
-          await tx.publicationAuthor.createMany({
-            data: authors.map((author) => ({ ...author, publicationId: change.id })),
-          });
           await tx.contentAudit.create({
             data: {
               ...actor,
               kind: "publication",
               contentId: change.id,
-              action: "update",
+              action: change.action,
               version: change.version + 1,
             },
           });
           return { id: change.id, version: change.version + 1 };
-        }
-        const result = await tx.publication.updateMany({
-          where: {
-            id: change.id,
-            version: change.version,
-            status: change.action === "publish" ? "DRAFT" : "PUBLISHED",
-            ...(change.action === "publish"
-              ? {
-                  OR: [
-                    { type: { in: ["RESEARCH", "RESEARCH_UPDATE", "PROJECT"] } },
-                    {
-                      type: { in: ["JOURNAL_ARTICLE", "CONFERENCE_PAPER"] },
-                      venue: { not: "" },
-                      authors: { some: {} },
-                    },
-                  ],
-                }
-              : {}),
-          },
-          data: {
-            status: change.action === "publish" ? "PUBLISHED" : "DRAFT",
-            publishedAt: change.action === "publish" ? new Date() : null,
-            version: { increment: 1 },
-          },
-        });
-        if (result.count !== 1) throw new PublicationError("CONFLICT");
-        await tx.contentAudit.create({
-          data: {
-            ...actor,
-            kind: "publication",
-            contentId: change.id,
-            action: change.action,
-            version: change.version + 1,
-          },
-        });
-        return { id: change.id, version: change.version + 1 };
-      });
+        },
+        { isolationLevel: change.action === "delete" ? "Serializable" : "ReadCommitted" },
+      );
     } catch (error) {
+      if (change.action === "delete" && isWriteConflict(error))
+        throw new PublicationError("CONFLICT");
       throw new PublicationError(failure(error));
     }
   },

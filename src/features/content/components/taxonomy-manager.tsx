@@ -22,6 +22,7 @@ const errors: Record<string, string> = {
   INVALID: "欄位格式不符：代稱只能用小寫英文、數字與連字號。",
   DUPLICATE_SLUG: "已有相同代稱，請換一個。",
   IN_USE: "仍有文章使用這個項目；請先把文章改到其他分類或系列。",
+  CONFLICT: "資料已變更或同時被使用，請重新讀取分類與系列後再試。",
   UNAVAILABLE: "暫時無法完成操作，請稍後再試。",
 };
 

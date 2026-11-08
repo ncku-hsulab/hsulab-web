@@ -361,7 +361,26 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
       bind: bindAccount,
     },
     toggling,
-    actions: { loadFirst, loadMore, openMember, create, backToList, save, setListed },
+    actions: {
+      loadFirst,
+      loadMore,
+      openMember,
+      create,
+      backToList,
+      save,
+      setListed,
+      afterDeletion: async () => {
+        setItem(null);
+        setMode("list");
+        setSourceOpen(false);
+        try {
+          await refresh();
+          succeed("成員資料已更新。");
+        } catch {
+          setError("成員資料已更新，但清單更新失敗；請重新整理。");
+        }
+      },
+    },
   };
 }
 

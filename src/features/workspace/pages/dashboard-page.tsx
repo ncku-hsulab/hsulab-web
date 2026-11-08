@@ -1,5 +1,6 @@
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
+import { DraftDeletion } from "@/features/content/components/draft-deletion";
 import { workspaceLinkProps } from "@/features/workspace/lib/nav";
 import {
   ArrowRight,
@@ -41,6 +42,7 @@ export function DashboardPage({
   summary,
 }: Pick<WorkspaceSummary, "identity" | "summary">) {
   const name = identity?.state === "authenticated" ? identity.member?.displayName : undefined;
+  const router = useRouter();
 
   if (!summary)
     return (
@@ -231,6 +233,36 @@ export function DashboardPage({
             </ul>
           </section>
 
+          {summary.canManage && summary.recentDrafts.length > 0 && (
+            <section aria-labelledby="home-drafts">
+              <h2 id="home-drafts" className="mb-3 text-sm font-semibold">
+                最近草稿
+              </h2>
+              <ul className="grid gap-3">
+                {summary.recentDrafts.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-3"
+                  >
+                    <Link
+                      to="/workspace/content"
+                      search={{ kind: entry.kind, id: entry.id }}
+                      className="min-w-0 flex-1 truncate text-sm font-medium"
+                    >
+                      {entry.title}
+                    </Link>
+                    <DraftDeletion
+                      kind={entry.kind}
+                      id={entry.id}
+                      onComplete={async () => {
+                        await router.invalidate();
+                      }}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {summary.canManage && summary.history.length > 0 && (
             <section aria-labelledby="home-activity">
               <div className="mb-2 flex items-center justify-between">

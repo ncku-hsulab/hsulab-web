@@ -1,5 +1,6 @@
 export const actionLabels: Record<string, string> = {
   create: "建立",
+  delete: "永久刪除",
   update: "更新",
   list: "設為公開",
   unlist: "設為不公開",

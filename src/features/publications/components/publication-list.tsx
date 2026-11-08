@@ -13,6 +13,7 @@ import {
 } from "@/features/workspace/components/list-toolbar";
 import { Segmented } from "@/features/workspace/components/segmented";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
+import { PublicationDeletion } from "./publication-deletion";
 import {
   typeLabels,
   type FilterType,
@@ -171,6 +172,13 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
                   />
                 </span>
               </button>
+              {entry.status === "DRAFT" && (
+                <PublicationDeletion
+                  id={entry.id}
+                  disabled={busy || loading}
+                  onComplete={actions.afterDeletion}
+                />
+              )}
             </CardItem>
           ))}
         </ul>

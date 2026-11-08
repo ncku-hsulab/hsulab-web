@@ -73,6 +73,7 @@ const changeSchema = z.discriminatedUnion("action", [
   // Starts a draft in the other language with the same slug and organisation.
   z.strictObject({ action: z.literal("translate"), ...target }),
   z.strictObject({ action: z.literal("unpublish"), ...target }),
+  z.strictObject({ action: z.literal("delete"), ...target }),
 ]);
 const readSchema = z.strictObject({ kind: kindSchema, id: target.id });
 const listSchema = z.strictObject({
@@ -471,6 +472,82 @@ async function rememberPublishedSlugs(tx: Prisma.TransactionClient, kind: Kind, 
   }
 }
 
+async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string) {
+  const row =
+    kind === "page"
+      ? await tx.customPage.findUnique({
+          where: { id },
+          include: { _count: { select: { slugHistory: true } } },
+        })
+      : await tx.post.findFirst({
+          where: { id, kind: postKinds[kind] },
+          include: {
+            _count: {
+              select: { slugHistory: true, authors: true, tags: true, publications: true },
+            },
+          },
+        });
+  if (!row) throw new ContentError("CONFLICT");
+  const published = await tx.contentAudit.count({
+    where: { kind, contentId: id, action: { in: ["publish", "unpublish"] } },
+  });
+  const translations =
+    kind === "page"
+      ? 0
+      : await tx.post.count({ where: { kind: postKinds[kind], slug: row.slug, id: { not: id } } });
+  const path = `/${kind === "blog" ? "blogs" : kind === "news" ? "news" : "pages"}/${row.slug}`;
+  const incoming = await Promise.all([
+    tx.post.count({
+      where: { ...(kind === "page" ? {} : { id: { not: id } }), body: { contains: path } },
+    }),
+    tx.customPage.count({
+      where: { ...(kind === "page" ? { id: { not: id } } : {}), body: { contains: path } },
+    }),
+    tx.publication.count({
+      where: { OR: [{ body: { contains: path } }, { bodyEn: { contains: path } }] },
+    }),
+  ]).then((counts) => counts.reduce((sum, count) => sum + count, 0));
+  return {
+    title:
+      "locale" in row
+        ? `${row.locale === Locale.EN ? "English" : "中文"} · ${row.title}`
+        : row.title,
+    version: row.version,
+    canDelete:
+      row.status === "DRAFT" &&
+      !row.publishedAt &&
+      !published &&
+      !row._count.slugHistory &&
+      !incoming,
+    counts: {
+      ...row._count,
+      translations,
+      incoming,
+      navigation: "showInNavigation" in row && row.showInNavigation ? 1 : 0,
+      publicationHistory: published,
+    },
+  };
+}
+
+export const readDraftDeletion = createServerOnlyFn(async (identity: Identity, input: unknown) => {
+  admin(identity);
+  const { kind, id } = validated(readSchema, input);
+  return websiteDb().$transaction((tx) => draftImpact(tx, kind, id), {
+    isolationLevel: "RepeatableRead",
+  });
+});
+
+export const getDraftDeletion = createServerFn({ method: "GET" })
+  .validator(readSchema)
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return { ok: true as const, impact: await readDraftDeletion(await currentIdentity(), data) };
+    } catch (error) {
+      return { ok: false as const, error: failure(error) };
+    }
+  });
+
 export const applyContentChange = createServerOnlyFn(async (identity: Identity, input: unknown) => {
   const actor = admin(identity);
   const change: Change = validated(changeSchema, input);
@@ -577,6 +654,20 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
       }
 
       const { id, version } = change;
+      if (change.action === "delete") {
+        const impact = await draftImpact(tx, kind, id);
+        if (!impact.canDelete || impact.version !== version) throw new ContentError("CONFLICT");
+        const where = { id, version, status: "DRAFT" as const, publishedAt: null };
+        const result =
+          kind === "page"
+            ? await tx.customPage.deleteMany({ where })
+            : await tx.post.deleteMany({ where: { ...where, kind: postKinds[kind] } });
+        if (result.count !== 1) throw new ContentError("CONFLICT");
+        await tx.contentAudit.create({
+          data: { ...actor, kind, contentId: id, action: "delete", version: version + 1 },
+        });
+        return { kind, id, version: version + 1 };
+      }
       if (change.action === "translate") {
         if (kind === "page") throw new ContentError("INVALID");
         const source = await tx.post.findFirst({

@@ -663,7 +663,27 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       html: previewHtml,
       title: previewTitle,
     },
-    actions: { openItem, newDraft, backToList, save, changeStatus, preview, translate },
+    actions: {
+      openItem,
+      newDraft,
+      backToList,
+      save,
+      changeStatus,
+      preview,
+      translate,
+      afterDeletion: async () => {
+        setItem(null);
+        setSaved(null);
+        setMode("list");
+        setSourceOpen(false);
+        try {
+          await refresh();
+          succeed("草稿已刪除。");
+        } catch {
+          fail("草稿已刪除，但清單更新失敗；請重新整理。");
+        }
+      },
+    },
   };
 }
 

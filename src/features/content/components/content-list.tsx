@@ -30,6 +30,7 @@ import {
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 import { usePostOptions } from "./post-settings";
 import { TaxonomyManager } from "./taxonomy-manager";
+import { DraftDeletion } from "./draft-deletion";
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "全部" },
@@ -240,6 +241,28 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                       />
                     </span>
                   </button>
+                  {entry.kind === "page"
+                    ? entry.status === "DRAFT" && (
+                        <DraftDeletion
+                          kind={entry.kind}
+                          id={entry.id}
+                          disabled={status.busy || list.loading}
+                          onComplete={actions.afterDeletion}
+                        />
+                      )
+                    : entry.languages
+                        .filter((language) => language.status === "DRAFT")
+                        .map((language) => (
+                          <div key={language.id} className="flex items-center gap-2 text-sm">
+                            <span>{language.locale === "en" ? "English" : "中文"}</span>
+                            <DraftDeletion
+                              kind={entry.kind}
+                              id={language.id}
+                              disabled={status.busy || list.loading}
+                              onComplete={actions.afterDeletion}
+                            />
+                          </div>
+                        ))}
                 </CardItem>
               ))}
             </ul>

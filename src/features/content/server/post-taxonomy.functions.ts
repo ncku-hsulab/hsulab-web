@@ -2,10 +2,11 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
+import { isWriteConflict } from "@/server/write-conflict.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
-type Code = "FORBIDDEN" | "INVALID" | "DUPLICATE_SLUG" | "IN_USE" | "UNAVAILABLE";
+type Code = "FORBIDDEN" | "INVALID" | "DUPLICATE_SLUG" | "IN_USE" | "CONFLICT" | "UNAVAILABLE";
 
 export class TaxonomyError extends Error {
   constructor(public readonly code: Code) {
@@ -141,16 +142,30 @@ export const applyTaxonomyChange = createServerOnlyFn(
       }
       case "delete-category":
       case "delete-series": {
-        // Deleting a label must not silently re-file published posts.
-        const inUse =
-          change.action === "delete-category"
-            ? await db.post.count({ where: { categoryId: change.id } })
-            : await db.post.count({ where: { seriesId: change.id } });
-        if (inUse) throw new TaxonomyError("IN_USE");
-        if (change.action === "delete-category")
-          await db.postCategory.delete({ where: { id: change.id } });
-        else await db.postSeries.delete({ where: { id: change.id } });
-        return change.id;
+        try {
+          return await db.$transaction(
+            async (tx) => {
+              // Serializable also rejects a new FK reference racing the SetNull delete action.
+              const where = { id: change.id, posts: { none: {} } };
+              const result =
+                change.action === "delete-category"
+                  ? await tx.postCategory.deleteMany({ where })
+                  : await tx.postSeries.deleteMany({ where });
+              if (result.count !== 1) {
+                const exists =
+                  change.action === "delete-category"
+                    ? await tx.postCategory.count({ where: { id: change.id } })
+                    : await tx.postSeries.count({ where: { id: change.id } });
+                throw new TaxonomyError(exists ? "IN_USE" : "CONFLICT");
+              }
+              return change.id;
+            },
+            { isolationLevel: "Serializable" },
+          );
+        } catch (error) {
+          if (isWriteConflict(error)) throw new TaxonomyError("CONFLICT");
+          throw error;
+        }
       }
     }
   },

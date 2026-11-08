@@ -30,6 +30,7 @@ import {
 import { Field } from "./field";
 import { PreviewDialog } from "./preview-dialog";
 import { PublicationSettings, View } from "./publication-settings";
+import { PublicationDeletion } from "./publication-deletion";
 
 /**
  * Same shape as the blog editor: a sticky top bar, the title and properties on a plain
@@ -137,6 +138,13 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
             )}
           </p>
         </div>
+        {item?.status === "DRAFT" && (
+          <PublicationDeletion
+            id={item.id}
+            disabled={busy || dirty || fields.sourceOpen}
+            onComplete={actions.afterDeletion}
+          />
+        )}
         <Button
           type="button"
           variant="ghost"

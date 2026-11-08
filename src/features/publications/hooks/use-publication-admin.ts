@@ -500,6 +500,18 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       lookupDoi,
       verifyDoi,
       applyDoiSuggestion,
+      afterDeletion: async () => {
+        setItem(null);
+        setMode("list");
+        setSourceOpen(false);
+        setShowPreview(false);
+        try {
+          await refresh();
+          succeed("成果草稿已刪除。");
+        } catch {
+          fail("成果草稿已刪除，但清單更新失敗；請重新整理。");
+        }
+      },
     },
   };
 }

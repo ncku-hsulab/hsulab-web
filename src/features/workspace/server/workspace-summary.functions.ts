@@ -3,6 +3,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { currentIdentity, isIdentityConfigured } from "@/features/auth/server/identity.server";
 import { websiteDb } from "@/server/db.server";
 import { eventOccurrences } from "@/features/booking/server/calendar-time.server";
+import { listAdminContent } from "@/features/content/server/content-admin.functions";
 
 export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -13,6 +14,18 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
   const db = websiteDb();
   const memberId = identity.member.id;
   const canManage = identity.roles.includes("admin");
+  const recentDrafts = canManage
+    ? (await listAdminContent(identity, { status: "DRAFT" })).items.slice(0, 5).map((entry) => {
+        const draft = entry.languages.find((language) => language.status === "DRAFT");
+        return draft
+          ? {
+              ...entry,
+              id: draft.id,
+              title: `${draft.locale === "en" ? "English" : "中文"} · ${draft.title}`,
+            }
+          : entry;
+      })
+    : [];
   const [events, pending, drafts, pages, members, history] = await Promise.all([
     // The next occurrences (repeats expanded); meetings are named by their purpose.
     eventOccurrences(
@@ -108,6 +121,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
     configured,
     summary: {
       canManage,
+      recentDrafts,
       pages,
       pending,
       drafts: drafts.reduce((a, b) => a + b, 0),

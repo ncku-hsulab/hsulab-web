@@ -38,6 +38,7 @@ import { localeNames, usePostOptions } from "./post-settings";
 import { LanguageTabs } from "./language-tabs";
 import { publicPath, SettingsNavigator, type SettingsView } from "./settings-navigator";
 import { TaxonomyManager } from "./taxonomy-manager";
+import { DraftDeletion } from "./draft-deletion";
 
 const panelKey = "hsulab.workspace.editor-panel";
 const formId = "content-editor-form";
@@ -152,6 +153,14 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
           <SaveIndicator state={status.saveState} version={item?.version} />
         </div>
 
+        {item?.status === "DRAFT" && (
+          <DraftDeletion
+            kind={item.kind}
+            id={item.id}
+            disabled={status.busy || status.autoSaving || status.dirty || status.sourceOpen}
+            onComplete={actions.afterDeletion}
+          />
+        )}
         <Button
           type="button"
           variant="ghost"
