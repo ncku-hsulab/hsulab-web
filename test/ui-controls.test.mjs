@@ -68,13 +68,23 @@ after(() => {
 });
 const hooks = registerHooks({
   load(url, context, nextLoad) {
+    if (url.endsWith("/features/content/server/content-admin.functions.ts"))
+      return {
+        format: "module",
+        shortCircuit: true,
+        source: `
+        export const contentDeletionCalls = [];
+        export async function getDraftDeletion({data}) { return { ok: true, impact: { title: data.id, version: 4, impactKey: "content-key", canDelete: true, counts: { incoming: 1, navigation: 1, translations: 1, slugHistory: 2, publicationHistory: 2 } } }; }
+        export async function changeAdminContent({data}) { contentDeletionCalls.push(data); return { ok: true }; }
+      `,
+      };
     if (url.endsWith("/features/publications/server/publication-admin.functions.ts"))
       return {
         format: "module",
         shortCircuit: true,
         source: `
         export const deletionCalls = [];
-        export async function getPublicationDeletion() { return { ok: true, impact: { title: "Local publication", version: 9, canDelete: true, counts: { referencingPosts: 0, authors: 2 } } }; }
+        export async function getPublicationDeletion() { return { ok: true, impact: { title: "Local publication", version: 9, impactKey: "preview-key", canDelete: true, counts: { referencingPosts: 2, authors: 2, incoming: 1, publishedState: 1, navigation: 0 } } }; }
         export async function changePublication({data}) { deletionCalls.push(data); return { ok: true }; }
       `,
       };
@@ -85,7 +95,12 @@ const hooks = registerHooks({
 });
 const { ConfirmationProvider, useConfirm } =
   await import("../src/features/workspace/components/confirm.tsx");
-const { DeletionWizard } = await import("../src/features/workspace/components/deletion-wizard.tsx");
+const { DraftDeletion } = await import("../src/features/content/components/draft-deletion.tsx");
+const { contentDeletionCalls } =
+  await import("../src/features/content/server/content-admin.functions.ts");
+const { DropdownMenuItem } = await import("../src/components/ui/dropdown-menu.tsx");
+const { DeletionWizard, DeletionActions } =
+  await import("../src/features/workspace/components/deletion-wizard.tsx");
 const { PublicationDeletion } =
   await import("../src/features/publications/components/publication-deletion.tsx");
 const { deletionCalls } =
@@ -107,16 +122,23 @@ test("publication deletion uses the shared impact wizard and submits the preview
   );
   const button = (label) =>
     [...document.querySelectorAll("button")].find((entry) => entry.textContent === label);
-  await click(button("刪除草稿…"));
+  await openMenu();
+  await click(document.querySelector("[role=menuitem]"));
   const dialog = document.querySelector("[role=alertdialog]");
-  assert.match(dialog.textContent, /包含同筆資料的中英文欄位/);
-  assert.match(dialog.textContent, /引用此成果的文章（阻擋刪除）0/);
+  assert.match(dialog.textContent, /中英文內容/);
+  assert.match(dialog.textContent, /保留 2 篇相關文章/);
+  assert.match(dialog.textContent, /連結可能失效/);
+  assert.match(dialog.textContent, /目前已公開/);
+  assert.doesNotMatch(dialog.textContent, /版本|preview-key|作者關聯|網站導覽|草稿/);
+  assert.equal(dialog.querySelector("dl"), null);
   assert.deepEqual(deletionCalls, []);
   await click(button("永久刪除"));
   assert.equal(document.activeElement.textContent, "取消");
   assert.deepEqual(deletionCalls, []);
   await click(button("確認永久刪除"));
-  assert.deepEqual(deletionCalls, [{ action: "delete", id: "local-publication-id", version: 9 }]);
+  assert.deepEqual(deletionCalls, [
+    { action: "delete", id: "local-publication-id", version: 9, impactKey: "preview-key" },
+  ]);
   assert.equal(completed, true);
 });
 
@@ -148,7 +170,7 @@ test("deletion wizard shows impact before choice, defaults to cancel and require
   const button = (label) =>
     [...document.querySelectorAll("button")].find((entry) => entry.textContent === label);
   await click(button("移除成員…"));
-  assert.match(document.querySelector("[role=alertdialog]").textContent, /成果作者0通知觸發人0/);
+  assert.equal(document.querySelector("[role=alertdialog] ul"), null);
   assert.equal(document.activeElement.textContent, "取消");
   assert.deepEqual(calls, []);
   await click(button("永久刪除"));
@@ -222,12 +244,139 @@ test("registered member photos block deletion with guidance to existing photo co
     [...document.querySelectorAll("button")].find((entry) => entry.textContent === label);
   await click(button("移除成員…"));
   const dialog = document.querySelector("[role=alertdialog]");
-  assert.match(dialog.textContent, /取消此視窗.*「照片」.*現有照片編輯器移除目前照片/);
-  assert.match(dialog.textContent, /名錄群組關聯（移除，保留群組）1/);
-  assert.match(dialog.textContent, /照片操作歷史（保留，不阻擋）2/);
+  assert.match(dialog.textContent, /取消此視窗.*「照片」移除目前頭像與肖像/);
+  assert.match(dialog.textContent, /移除群組關聯，群組本身保留/);
+  assert.match(dialog.textContent, /操作與照片歷史紀錄保留/);
   assert.equal(button("永久刪除").disabled, true);
   assert.equal(button("隱藏並保留歷史").disabled, false);
   await click(button("取消"));
+});
+
+test("one card menu selects a language and content deletion keeps the preview stamp", async (t) => {
+  await mount(
+    t,
+    h(
+      DeletionActions,
+      { label: "文章的選項" },
+      ...["中文", "English"].map((language) =>
+        h(DraftDeletion, {
+          key: language,
+          kind: "blog",
+          id: language,
+          menu: false,
+          trigger: h(
+            DropdownMenuItem,
+            { variant: "destructive", onSelect: (event) => event.preventDefault() },
+            `刪除${language}…`,
+          ),
+          onComplete() {},
+        }),
+      ),
+    ),
+  );
+  assert.equal(document.querySelectorAll("[data-slot=dropdown-menu-trigger]").length, 1);
+  await openMenu();
+  await click(
+    [...document.querySelectorAll("[role=menuitem]")].find(
+      (entry) => entry.textContent === "刪除English…",
+    ),
+  );
+  const dialog = document.querySelector("[role=alertdialog]");
+  assert.match(dialog.textContent, /刪除「English」/);
+  assert.match(dialog.textContent, /網站導覽/);
+  assert.match(dialog.textContent, /保留 1 個其他語言版本/);
+  assert.doesNotMatch(dialog.textContent, /版本 4|slugHistory|publicationHistory|從未發布|阻擋/);
+  const button = (label) =>
+    [...dialog.querySelectorAll("button")].find((entry) => entry.textContent === label);
+  await click(button("永久刪除"));
+  await click(button("確認永久刪除"));
+  assert.deepEqual(contentDeletionCalls, [
+    { action: "delete", kind: "blog", id: "English", version: 4, impactKey: "content-key" },
+  ]);
+});
+
+test("cancelling while the preview loads ignores its late response", async (t) => {
+  let resolve;
+  const impact = { title: "Draft", version: 1, canDelete: true, counts: {} };
+  await mount(
+    t,
+    h(DeletionWizard, {
+      load: () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+      execute: async () => assert.fail("cancelled preview must not execute"),
+      onComplete() {},
+    }),
+  );
+  const button = (label) =>
+    [...document.querySelectorAll("button")].find((entry) => entry.textContent === label);
+  await click(button("刪除…"));
+  await click(button("取消"));
+  await act(async () => resolve({ ok: true, impact }));
+  assert.equal(document.querySelector("[role=alertdialog]"), null);
+});
+
+async function openMenu() {
+  const trigger = document.querySelector("[data-slot=dropdown-menu-trigger]");
+  await act(async () =>
+    trigger.dispatchEvent(
+      new MouseEvent("pointerdown", { bubbles: true, button: 0, ctrlKey: false }),
+    ),
+  );
+}
+
+test("confirmation is instant and server conflict requires a fresh preview stamp", async (t) => {
+  let revision = 1;
+  let loads = 0;
+  const calls = [];
+  await mount(
+    t,
+    h(DeletionWizard, {
+      load: async () => {
+        loads++;
+        return {
+          ok: true,
+          impact: {
+            title: "Published page",
+            version: 3,
+            impactKey: `key-${revision}`,
+            canDelete: true,
+            counts: { incoming: revision, navigation: 1, publishedState: 1, translations: 0 },
+          },
+        };
+      },
+      execute: async (...args) => {
+        calls.push(args);
+        return { ok: args[2] === `key-${revision}` };
+      },
+      onComplete() {},
+    }),
+  );
+  const button = (label) =>
+    [...document.querySelectorAll("button")].find((entry) => entry.textContent === label);
+  await click(button("刪除…"));
+  assert.match(document.querySelector("[role=alertdialog]").textContent, /移除 1 處.*網站導覽/);
+  revision = 2;
+  await click(button("永久刪除"));
+  assert.equal(loads, 1, "choosing an action must not reload the preview");
+  assert.equal(document.activeElement.textContent, "取消");
+  assert.ok(button("確認永久刪除"));
+  assert.deepEqual(calls, []);
+  await click(button("確認永久刪除"));
+  assert.deepEqual(calls, [["delete", 3, "key-1"]]);
+  assert.match(document.querySelector("[role=alert]").textContent, /重新檢查影響/);
+  assert.equal(button("確認永久刪除"), undefined);
+  await click(button("重新檢查影響"));
+  assert.equal(loads, 2);
+  assert.match(document.querySelector("[role=alertdialog]").textContent, /保留 2 筆引用內容/);
+  await click(button("永久刪除"));
+  assert.equal(loads, 2, "confirmation must use the explicitly refreshed preview");
+  await click(button("確認永久刪除"));
+  assert.deepEqual(calls, [
+    ["delete", 3, "key-1"],
+    ["delete", 3, "key-2"],
+  ]);
 });
 
 async function mount(t, element) {

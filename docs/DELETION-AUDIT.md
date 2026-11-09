@@ -1,101 +1,53 @@
-# Website deletion audit
+# Content and member deletion
 
-Date: 2026-11-08. Scope: the `website-account-management` worktree only.
+## Content, custom pages and publications
 
-This record covers the initial draft/member deletion work and the publication/taxonomy follow-up. It describes local implementation and verification, not production deployment or a complete security audit. Portal accounts, NAS services, shared generated clients, dependencies and lockfiles were not changed. No commit, push or deployment was performed.
+Administrators can delete draft or published content after reviewing its impact
+and confirming deletion. Previous publication, old URLs, navigation and incoming
+links are warnings, not permanent deletion blockers.
 
-## Implemented and existing operations
+- Delete only the selected content record. Blog/news translations are separate
+  records and remain available. Publication English fields share the selected
+  publication record and are deleted with it.
+- Remove the selected page from generated site navigation. Remove its owned
+  author/tag/publication associations; preserve member records and other content.
+- Deleting a publication removes its article-publication association rows, not
+  the articles or their text. Ordinary incoming links remain unchanged and may
+  return not found. External links cannot be enumerated by this preview.
+- Retain publication/unpublication and deletion audit events. URL-history rows
+  belong to the deleted record and are removed; deleted URLs no longer redirect.
+- Require the current content version and the preview's impact key. A changed
+  impact must be reviewed again. Recheck under a transaction and return a
+  conflict for concurrent writes. Authorization is enforced on the server.
 
-| Area                                                             | Entry points and operation                                                                    | Safety and retention                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Blog and news drafts                                             | Homepage recent drafts, content list and editor; impact wizard followed by final confirmation | Administrator with a linked website member required. Delete only the selected never-published language version, with a current version. Publication audit, published timestamp, slug history and detected incoming content links block deletion. Owned author/tag/publication association rows are removed; members, publications, translations and audit history survive.                                                                                                                       |
-| Custom pages                                                     | Content list/editor and homepage recent drafts use the same draft wizard                      | Never-published drafts only. Preview includes navigation configuration and detected incoming links. Published pages use existing unpublish; no new archive or permanent deletion policy.                                                                                                                                                                                                                                                                                                         |
-| Publications, research directions, research updates and projects | Research/output list and editor use the same impact wizard                                    | All five `PublicationType` values are covered. Existing administrator/linked-member permission remains unchanged. The bilingual fields form one record, which is stated before operator choice. Current version, DRAFT status, null published timestamp and no publish/unpublish audit are required.                                                                                                                                                                                             |
-| Publication references                                           | Publication impact preview and transaction-time recheck                                       | Any `PostPublication` association blocks deletion, regardless of the referencing post's status. Detected ordinary references in post/page bodies, other publication bodies/project URLs, and member biographies/website URLs also block deletion. Author association count is shown; only those owned associations may disappear with the unused draft. Members, other publications, referencing posts and audit rows are preserved.                                                             |
-| Website members                                                  | Member editor: impact preview, choice of hiding or hard deletion, then final confirmation     | Hiding changes public listing and preserves history. Hard deletion requires an unused, unlinked member with no blocking business relation, registered current photo, central identity or account-binding history. Group membership is removed with the member while the group survives. Past photo-operation and target audit history are retained and do not block deletion. Existing first-login provisioning remains unchanged; linked members cannot be hard-deleted through this operation. |
-| Categories and series                                            | Existing taxonomy management dialog and confirmation                                          | Previously separate count/delete calls are replaced by a relation-guarded DELETE in a Serializable transaction. Both draft and published post usage block deletion. A conflicting reference insertion aborts deletion instead of triggering SetNull. IN_USE and CONFLICT remain visible, actionable failures.                                                                                                                                                                                    |
-| Member photographs                                               | Existing photo editor removal                                                                 | Existing operation clears photo metadata, records the action, then attempts object deletion. A failed storage deletion can leave an unreachable object; this task does not add a storage purge.                                                                                                                                                                                                                                                                                                  |
-| Member directory groups                                          | Existing directory layout editor                                                              | Removing a group preserves its members by clearing group assignment. This existing behavior was not expanded to delete members.                                                                                                                                                                                                                                                                                                                                                                  |
-| Personal events and bookings                                     | Existing event deletion/cancellation and booking decision controls                            | Existing event cancellation/recurrence exclusion and booking state transitions preserve historical relationships. No new hard deletion of calendar or booking history.                                                                                                                                                                                                                                                                                                                           |
-| Account binding                                                  | Existing website binding/unbinding controls                                                   | Website-side associations only. No new deletion of Portal accounts or credentials.                                                                                                                                                                                                                                                                                                                                                                                                               |
+The impact key is a change-detection checksum, not an authorization credential.
+Incoming text-link counts use conservative matching and may include incidental
+text; they do not guarantee an exhaustive reference graph.
 
-## Member impact coverage
+## Website members
 
-The member preview counts publication authorships, post authorships, availability rules/exceptions, booking settings, requested bookings, participation, invitations sent, calendar events, recipient notifications, notification preferences, push subscriptions, calendar feeds, notification actor IDs, audit actor IDs, binding history, group assignment, avatar/portrait registration, photo-operation history, central identity and target audit history. Group membership, photo-operation history and target audit history remain visible in the preview but do not block hard deletion. Deleting a member removes only its group association; the group and its other members survive. Other nonzero counts retain their existing blocking behavior.
+The member wizard offers public-directory hiding without changing the linked
+Portal account. Permanent deletion is available for an unused, unlinked member.
+Central-account binding/history, authorship, booking/calendar/notification
+relations and registered current photos remain blockers. A member's group and
+historical photo audit entries are retained and do not themselves block deletion.
 
-Photo counts describe database registration/history, not an object-store enumeration. Only currently registered avatar/portrait metadata blocks deletion; retained photo-operation history does not. When current photos exist, the wizard explicitly instructs the operator to cancel, open this member's existing Photos section, remove the photos using the existing photo editor, and reopen the impact preview. There is no automated external asset cleanup or credential/account revocation in this workflow.
+This operation does not delete Portal accounts, NAS accounts, files or shared
+folders. It does not silently remove authorship or booking history. Current
+photos must be removed using the existing photo editor before deleting a member.
 
-## Transaction and authorization boundaries
+## Interface
 
-- Server Functions perform fresh identity authorization and strict input validation. Preview is private/no-store; deletion uses POST. Existing role checks were preserved, including denial of member-only callers.
-- The wizard renders impact before offering operator choices. Choosing an action does not execute it. A separate confirmation is required, Cancel receives initial focus, controls have 44px minimum touch height, and existing reduced-motion styling remains effective.
-- Content deletion uses the existing per-kind CMS advisory lock and a version/status guard. Publication deletion uses Serializable isolation, repeats impact checks and includes `posts: { none: {} }` in the DELETE condition. Member deletion uses its row lock, Serializable isolation and a version guard.
-- Category/series deletion uses a guarded DELETE and Serializable isolation, rather than a count outside the deletion transaction. Foreign-key/write-conflict failures are translated to CONFLICT. The shared write-conflict classifier also handles the pg adapter's raw-query serialization/deadlock wrapper.
-- Destructive serialization failures are not automatically retried. The operator must reopen the preview or refresh the taxonomy list. Successful publication/content/member deletions retain an audit record in the same transaction.
-- Historical publication evidence matters because existing unpublish operations clear `publishedAt`. A previously published record remains ineligible even after unpublishing. Imported rows with a non-null published timestamp are also blocked. Lost legacy history cannot be reconstructed by this change.
+List operations belong to the card's action menu; editing remains the primary
+card action. The confirmation uses the existing application dialog, spacing,
+controls and focus behavior. It shows relevant consequences in plain language,
+without exposing internal version numbers or a zero-filled diagnostic table.
 
-## Missing behavior and decisions deliberately retained
+## Verification
 
-1. There is no archive status/workflow in the current two-state content model. Published or formerly published records retain existing unpublish behavior. Permanent deletion, redirect/SEO retention, archival restoration and retention periods need an explicit policy before implementation.
-2. Referenced publication drafts cannot be deleted. No automatic unlinking, author rewriting, reference replacement or cascade across content/research/calendar records was introduced. Removing/replacing references remains an explicit edit to the owning record.
-3. Ordinary link detection is a conservative substring check of stored paths or stable IDs, not a normalized reference graph. It may overblock incidental text and does not discover arbitrary encoded links, external backlinks, CDN copies or third-party exports. Explicit foreign-key references have the stronger database race protection; arbitrary future text links do not gain a foreign-key guarantee.
-4. No purge/retention workflow was added for audit rows, notifications, booking history, calendar history, orphan objects or embedded external media. Asset ownership, retention and recovery rules must be resolved before deleting those resources.
-5. Taxonomy management retains its existing confirmation and usage-count display, with authoritative transaction-time refusal. It does not gain a versioned archive or per-label audit model in this change.
-6. Homepage recent drafts currently covers blog/news/custom pages. Publication/research/project deletion is available from their own list and editor.
-
-## Actual checks
-
-Local database: `127.0.0.1:55433`; fixture records use generated identifiers and are removed by test cleanup. Earlier full checks used isolated local RustFS on `127.0.0.1:59000`. No production database or storage was used. Bun 1.3.14 and Node 24.20.0 follow the existing mise pins.
-
-Initial implementation, before the follow-up:
-
-- `bun run check`: passed, including 78 unit/interaction tests, audit, formatting, lint and typecheck.
-- `bun run test:integration`: passed, 67 tests.
-- `bun run build` and `bun run test:ssr`: passed.
-- Browser checks of an isolated wizard harness: desktop/mobile scrolling and action reachability, disabled hard deletion for referenced members, Cancel focus and reduced-motion computed durations. This was not an authenticated end-to-end management session.
-
-Follow-up validation:
-
-- `mise exec -- node --env-file=.env.local --import tsx --test --test-concurrency=1 test/publication-taxonomy-deletion.integration.mjs test/publication-admin.integration.mjs test/deletion.integration.mjs`: passed, 46 tests.
-- The new publication/taxonomy file contributes 17 tests, including all five publication types, unauthorized/unbound callers, current/stale versions, duplicate deletion, publish/unpublish history, imported publication timestamps, incoming FK/text references, audit preservation and preservation of authors' member records.
-- Deterministic race regressions hold an uncommitted FK insertion until PostgreSQL reports the DELETE waiting on a lock, then commit the writer. Category, series and publication deletion must return CONFLICT while preserving both the target and its new reference. This specifically exercises the previously dangerous SetNull/cascade behavior.
-- `mise exec -- node --import tsx --test test/ui-controls.test.mjs`: passed, 5 tests. The added publication component test checks impact labels, the bilingual-record warning, no mutation on choice, Cancel focus and submission of the preview's version only after final confirmation.
-- `bun run typecheck`, targeted Oxlint, formatting of changed files and `git diff --check`: passed.
-- Full audit/unit/integration/build/SSR suites and authenticated browser flows were not rerun for this follow-up; the main integration pass will run the final whole-project checks.
-
-## New files across both stages
-
-- `src/features/content/components/draft-deletion.tsx`
-- `src/features/members/server/member-deletion.functions.ts`
-- `src/features/publications/components/publication-deletion.tsx`
-- `src/features/workspace/components/deletion-wizard.tsx`
-- `src/server/write-conflict.server.ts`
-- `test/deletion.integration.mjs`
-- `test/publication-taxonomy-deletion.integration.mjs`
-- `docs/DELETION-AUDIT.md`
-
-Existing modified files contain the server action/schema additions, workspace/list/editor entry points, hook refresh handling, taxonomy conflict message, shared audit action label and UI regression tests. No migration, generated client, package manifest or lockfile change is required.
-
-## Member review correction
-
-Group membership and historical photo audit entries were removed from hard-delete blockers after review. The preview labels identify group association removal with group retention, and photo history retention without blocking. Current photo registrations, central binding/history and the existing business-reference guards remain enforced. No external object deletion, orphan purge or cleanup worker was added.
-
-Correction validation: `test/deletion.integration.mjs` passed 26 tests, including group retention with another member preserved, former-photo audit retention after member deletion, and registered-photo refusal. `test/ui-controls.test.mjs` passed 6 tests, including actionable guidance to the existing photo editor and disabled hard deletion while current photos remain. Typecheck, targeted lint, changed-file formatting and diff checks passed. Whole-project suites and authenticated browser flows were not rerun for this correction.
-
-## Final full verification and diff review
-
-After the member review correction, all documented project checks were rerun with mise-managed Bun 1.3.14 / Node 24.20.0 and the existing `.env.local`. Database and S3 endpoints were explicitly checked to be loopback ports 55433 and 59000 before testing.
-
-| Command                                 | Final result                                                                                                                                                                                                  |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise exec -- bun run check`            | Passed: dependency audit found no vulnerabilities, formatting/lint/typecheck passed, 80 unit/interaction tests passed; zero failed/skipped.                                                                   |
-| `mise exec -- bun run test:integration` | Passed: 84 integration tests, zero failed/skipped. Includes the 46 draft/member/publication/taxonomy cases from the targeted run, plus existing photo/storage, booking, authorization and publication checks. |
-| `mise exec -- bun run build`            | Passed: client, server and booking-expiry worker bundles produced.                                                                                                                                            |
-| `mise exec -- bun run test:ssr`         | Passed against the fresh build: CSRF, public pages, published/detail states, escaping, database outage and 404 checks.                                                                                        |
-| `git diff --check`                      | Passed.                                                                                                                                                                                                       |
-
-Actual test/build failures: none. Non-failing diagnostics: RouterProvider warnings in markup tests, a pg concurrent-query deprecation warning, and Vite chunk-size warnings for Three.js and the block editor. Negative-path integration tests also emit intentional identity/content-operation failure diagnostics while their assertions pass. These messages are not hidden as successful test failures. No runtime/dependency upgrades or unrelated warning cleanup were made.
-
-The final review covered tracked diffs and all new source/test files, their callers, authorization guards and Prisma delete actions, assuming the existing lab publishing workload with concurrent operators. No additional blocking unintended deletion/cascade or data-loss path was identified within this scope. The review verified that never-published/version guards precede hard deletion; publication references block deletion even during the tested FK insertion race; member author/booking/calendar relations remain blocked; group removal from a deleted member preserves the group and other members; photo and target audit history is retained; and no external storage deletion was introduced. Existing public/unpublish behavior and role boundaries are unchanged. Only approved owned association rows are eligible for cleanup with their unused draft. Schema, migrations, package manifests and lockfiles are unchanged.
-
-No code fix was required by this verification pass. This section supersedes earlier statements that the final full checks were pending. Authenticated end-to-end browser flows, production state, external backlinks and orphan storage enumeration remain unverified; the ordinary-link detection limits above still apply. No commit, push or deployment was performed.
+Use local PostgreSQL on `127.0.0.1:55433` and local test storage only. The related
+integration suites cover authorization, selected-language retention, audit and
+reference preservation, missing/stale preview keys and concurrent changes.
+Full checks, production build and SSR smoke are required before publication.
+Actual production deletion requires an explicit operator action; no production
+content is removed during development or validation.

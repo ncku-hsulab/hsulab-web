@@ -153,7 +153,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
           <SaveIndicator state={status.saveState} version={item?.version} />
         </div>
 
-        {item?.status === "DRAFT" && (
+        {item && (
           <DraftDeletion
             kind={item.kind}
             id={item.id}

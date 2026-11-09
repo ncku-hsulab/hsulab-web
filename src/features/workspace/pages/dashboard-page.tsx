@@ -252,6 +252,7 @@ export function DashboardPage({
                       {entry.title}
                     </Link>
                     <DraftDeletion
+                      label={entry.title}
                       kind={entry.kind}
                       id={entry.id}
                       onComplete={async () => {

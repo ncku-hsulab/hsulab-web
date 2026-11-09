@@ -1,6 +1,8 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { createHash } from "node:crypto";
+import { isWriteConflict } from "@/server/write-conflict.server";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
@@ -73,7 +75,11 @@ const changeSchema = z.discriminatedUnion("action", [
   // Starts a draft in the other language with the same slug and organisation.
   z.strictObject({ action: z.literal("translate"), ...target }),
   z.strictObject({ action: z.literal("unpublish"), ...target }),
-  z.strictObject({ action: z.literal("delete"), ...target }),
+  z.strictObject({
+    action: z.literal("delete"),
+    ...target,
+    impactKey: z.string().regex(/^[a-f0-9]{64}$/),
+  }),
 ]);
 const readSchema = z.strictObject({ kind: kindSchema, id: target.id });
 const listSchema = z.strictObject({
@@ -507,25 +513,22 @@ async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string)
       where: { OR: [{ body: { contains: path } }, { bodyEn: { contains: path } }] },
     }),
   ]).then((counts) => counts.reduce((sum, count) => sum + count, 0));
+  const counts = {
+    ...row._count,
+    translations,
+    incoming,
+    navigation: "showInNavigation" in row && row.showInNavigation ? 1 : 0,
+    publicationHistory: published,
+    publishedState: row.status === "PUBLISHED" ? 1 : 0,
+  };
   return {
-    title:
-      "locale" in row
-        ? `${row.locale === Locale.EN ? "English" : "中文"} · ${row.title}`
-        : row.title,
+    title: row.title,
     version: row.version,
-    canDelete:
-      row.status === "DRAFT" &&
-      !row.publishedAt &&
-      !published &&
-      !row._count.slugHistory &&
-      !incoming,
-    counts: {
-      ...row._count,
-      translations,
-      incoming,
-      navigation: "showInNavigation" in row && row.showInNavigation ? 1 : 0,
-      publicationHistory: published,
-    },
+    canDelete: true,
+    counts,
+    impactKey: createHash("sha256")
+      .update(JSON.stringify({ kind, id, version: row.version, counts }))
+      .digest("hex"),
   };
 }
 
@@ -557,7 +560,7 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
   if ("slug" in change && kind === "blog" && change.slug === "series")
     throw new ContentError("INVALID");
   try {
-    return await db.$transaction(async (tx) => {
+    const apply = async (tx: Prisma.TransactionClient) => {
       // ponytail: serialize CMS slug ownership per kind; finer locks if concurrent editing grows.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`hsulab-content-slugs:${kind}`}, 0))::text`;
       let renamed: { id: string; version: number }[] = [];
@@ -655,9 +658,13 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
 
       const { id, version } = change;
       if (change.action === "delete") {
+        if (kind === "page")
+          await tx.$queryRaw`SELECT id FROM "CustomPage" WHERE id = ${id} FOR UPDATE`;
+        else await tx.$queryRaw`SELECT id FROM "Post" WHERE id = ${id} FOR UPDATE`;
         const impact = await draftImpact(tx, kind, id);
-        if (!impact.canDelete || impact.version !== version) throw new ContentError("CONFLICT");
-        const where = { id, version, status: "DRAFT" as const, publishedAt: null };
+        if (impact.version !== version || impact.impactKey !== change.impactKey)
+          throw new ContentError("CONFLICT");
+        const where = { id, version };
         const result =
           kind === "page"
             ? await tx.customPage.deleteMany({ where })
@@ -697,7 +704,10 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
           select: { id: true },
         });
         await writePostRelations(tx, row.id, {
-          authors: source.authors.map(({ memberId, externalName }) => ({ memberId, externalName })),
+          authors: source.authors.map(({ memberId, externalName }) => ({
+            memberId,
+            externalName,
+          })),
           tags: source.tags.map((entry) => entry.tag),
           publicationIds: source.publications.map((entry) => entry.publicationId),
         });
@@ -802,8 +812,12 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         data: { ...actor, kind, contentId: id, action: change.action, version: version + 1 },
       });
       return { kind, id, version: version + 1 };
+    };
+    return await db.$transaction(apply, {
+      isolationLevel: change.action === "delete" ? "Serializable" : "ReadCommitted",
     });
   } catch (error) {
+    if (change.action === "delete" && isWriteConflict(error)) throw new ContentError("CONFLICT");
     if (error instanceof ContentError) throw error;
     throw new ContentError(failure(error));
   }

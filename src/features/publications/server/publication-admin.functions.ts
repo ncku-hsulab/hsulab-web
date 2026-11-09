@@ -1,6 +1,7 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
+import { createHash } from "node:crypto";
 import { CrossrefError, crossrefPaper } from "./crossref.server";
 import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
@@ -97,7 +98,11 @@ const changeSchema = z
     z.strictObject({ action: z.literal("update"), ...target, ...fields }),
     z.strictObject({ action: z.literal("publish"), ...target }),
     z.strictObject({ action: z.literal("unpublish"), ...target }),
-    z.strictObject({ action: z.literal("delete"), ...target }),
+    z.strictObject({
+      action: z.literal("delete"),
+      ...target,
+      impactKey: z.string().regex(/^[a-f0-9]{64}$/),
+    }),
   ])
   .refine(
     (change) =>
@@ -358,23 +363,22 @@ async function publicationDeletionImpact(tx: Prisma.TransactionClient, id: strin
       },
     }),
   ]).then((counts) => counts.reduce((sum, count) => sum + count, 0));
+  const counts = {
+    authors: row._count.authors,
+    referencingPosts: row._count.posts,
+    incoming,
+    publicationHistory,
+    publishedTimestamp: row.publishedAt ? 1 : 0,
+    publishedState: row.status === "PUBLISHED" ? 1 : 0,
+  };
   return {
     title: row.title,
     version: row.version,
-    canDelete:
-      row.status === "DRAFT" &&
-      row.publishedAt === null &&
-      !publicationHistory &&
-      !row._count.posts &&
-      !incoming,
-    counts: {
-      authors: row._count.authors,
-      referencingPosts: row._count.posts,
-      incoming,
-      publicationHistory,
-      publishedTimestamp: row.publishedAt ? 1 : 0,
-      publishedState: row.status === "PUBLISHED" ? 1 : 0,
-    },
+    canDelete: true,
+    counts,
+    impactKey: createHash("sha256")
+      .update(JSON.stringify({ id, version: row.version, counts }))
+      .digest("hex"),
   };
 }
 
@@ -410,16 +414,14 @@ export const applyPublicationChange = createServerOnlyFn(
       return await websiteDb().$transaction(
         async (tx) => {
           if (change.action === "delete") {
+            await tx.$queryRaw`SELECT id FROM "Publication" WHERE id = ${change.id} FOR UPDATE`;
             const impact = await publicationDeletionImpact(tx, change.id);
-            if (!impact.canDelete || impact.version !== change.version)
+            if (impact.version !== change.version || impact.impactKey !== change.impactKey)
               throw new PublicationError("CONFLICT");
             const result = await tx.publication.deleteMany({
               where: {
                 id: change.id,
                 version: change.version,
-                status: "DRAFT",
-                publishedAt: null,
-                posts: { none: {} },
               },
             });
             if (result.count !== 1) throw new PublicationError("CONFLICT");

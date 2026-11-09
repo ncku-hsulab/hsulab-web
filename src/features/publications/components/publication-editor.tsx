@@ -138,7 +138,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
             )}
           </p>
         </div>
-        {item?.status === "DRAFT" && (
+        {item && (
           <PublicationDeletion
             id={item.id}
             disabled={busy || dirty || fields.sourceOpen}

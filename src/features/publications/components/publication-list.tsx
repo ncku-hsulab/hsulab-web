@@ -145,40 +145,43 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
         >
           {items.map((entry, index) => (
             <CardItem key={entry.id} index={index}>
-              <button
-                type="button"
-                disabled={busy || loading}
-                onClick={() => void actions.openItem(entry.id)}
-                className={cardClass}
-              >
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="font-mono tabular-nums">{entry.year}</span>
-                  <span aria-hidden>·</span>
-                  <span>{typeLabels[entry.type]}</span>
-                  <span className="ml-auto">
-                    <StatusBadge status={entry.status} />
-                  </span>
-                </span>
-                <span className="line-clamp-3 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
-                  {entry.title}
-                </span>
-                <span className="mt-auto flex items-end gap-3">
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
-                    {[entry.venue, entry.progress, entry.doi].filter(Boolean).join(" · ") || "—"}
-                  </span>
-                  <ArrowUpRight
-                    className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
-                    aria-hidden
-                  />
-                </span>
-              </button>
-              {entry.status === "DRAFT" && (
-                <PublicationDeletion
-                  id={entry.id}
+              <div className="relative h-full">
+                <button
+                  type="button"
                   disabled={busy || loading}
-                  onComplete={actions.afterDeletion}
-                />
-              )}
+                  onClick={() => void actions.openItem(entry.id)}
+                  className={cardClass}
+                >
+                  <span className="flex min-h-6 items-center gap-2 pr-10 text-xs text-muted-foreground">
+                    <span className="font-mono tabular-nums">{entry.year}</span>
+                    <span aria-hidden>·</span>
+                    <span>{typeLabels[entry.type]}</span>
+                    <span className="ml-auto">
+                      <StatusBadge status={entry.status} />
+                    </span>
+                  </span>
+                  <span className="line-clamp-3 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
+                    {entry.title}
+                  </span>
+                  <span className="mt-auto flex items-end gap-3">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+                      {[entry.venue, entry.progress, entry.doi].filter(Boolean).join(" · ") || "—"}
+                    </span>
+                    <ArrowUpRight
+                      className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
+                      aria-hidden
+                    />
+                  </span>
+                </button>
+                <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
+                  <PublicationDeletion
+                    label={entry.title}
+                    id={entry.id}
+                    disabled={busy || loading}
+                    onComplete={actions.afterDeletion}
+                  />
+                </div>
+              </div>
             </CardItem>
           ))}
         </ul>

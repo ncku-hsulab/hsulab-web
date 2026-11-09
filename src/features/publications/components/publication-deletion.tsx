@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import {
   changePublication,
   getPublicationDeletion,
@@ -7,18 +8,29 @@ import { DeletionWizard } from "@/features/workspace/components/deletion-wizard"
 export function PublicationDeletion({
   id,
   disabled,
+  menu = true,
+  trigger,
+  label,
   onComplete,
 }: {
   id: string;
   disabled?: boolean;
+  menu?: boolean;
+  trigger?: ReactElement;
+  label?: string;
   onComplete: () => void | Promise<void>;
 }) {
   return (
     <DeletionWizard
       disabled={disabled}
-      description="只刪除從未發布且沒有被引用的成果草稿，包含同筆資料的中英文欄位。作者關聯會移除，成員、文章、其他成果與稽核保留；曾發布的成果請使用下架。"
+      menu={menu}
+      trigger={trigger}
+      label={label}
+      description="永久刪除這筆成果的中英文內容。成員、其他文章與操作紀錄保留；刪除後無法復原。"
       load={() => getPublicationDeletion({ data: { id } })}
-      execute={(_, version) => changePublication({ data: { action: "delete", id, version } })}
+      execute={(_, version, impactKey) =>
+        changePublication({ data: { action: "delete", id, version, impactKey: impactKey ?? "" } })
+      }
       onComplete={onComplete}
     />
   );

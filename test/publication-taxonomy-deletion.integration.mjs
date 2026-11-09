@@ -80,8 +80,8 @@ async function post(data = {}) {
 const deletePublication = (row, identity = actor) =>
   applyPublicationChange(identity, { action: "delete", ...row });
 
-// Hold the FK writer until the actual DELETE is waiting: the old count-then-delete
-// implementation would silently SetNull/cascade this committed reference.
+// Hold the FK writer until deletion waits on its target row or DELETE;
+// the preview must be captured before this unreviewed association is inserted.
 async function insertDuringDelete(table, sql, values, remove) {
   const writer = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await writer.connect();
@@ -97,14 +97,14 @@ async function insertDuringDelete(table, sql, values, remove) {
     let waiting = false;
     while (Date.now() < deadline) {
       const [state] =
-        await db.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND query LIKE ${`%DELETE%${table}%`}) AS waiting`;
+        await db.$queryRaw`SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND (query LIKE ${`%DELETE%${table}%`} OR query LIKE ${`%${table}%FOR UPDATE%`})) AS waiting`;
       if (state.waiting) {
         waiting = true;
         break;
       }
       await setTimeout(10);
     }
-    assert.ok(waiting, `${table}: DELETE must reach the FK lock before releasing the writer`);
+    assert.ok(waiting, `${table}: deletion must reach the FK lock before releasing the writer`);
     await writer.query("COMMIT");
     const result = await outcome;
     assert.equal(
@@ -119,7 +119,7 @@ async function insertDuringDelete(table, sql, values, remove) {
   }
 }
 
-test("all five publication types delete only never-published drafts, with admin, version and audit guards", async (t) => {
+test("all five publication types delete drafts, published and formerly published records after confirmation", async (t) => {
   for (const type of [
     "JOURNAL_ARTICLE",
     "CONFERENCE_PAPER",
@@ -129,22 +129,36 @@ test("all five publication types delete only never-published drafts, with admin,
   ])
     await t.test(type, async () => {
       const row = await publication(type);
+      const impact = await readPublicationDeletion(actor, { id: row.id });
+      assert.equal(impact.canDelete, true);
+      assert.equal(impact.counts.authors, 2);
+      assert.match(impact.impactKey, /^[a-f0-9]{64}$/);
+      const confirmed = { ...row, impactKey: impact.impactKey };
       for (const identity of [null, { ...actor, roles: ["member"] }, { ...actor, member: null }]) {
         await assert.rejects(
           readPublicationDeletion(identity, { id: row.id }),
           rejected("FORBIDDEN"),
         );
-        await assert.rejects(deletePublication(row, identity), rejected("FORBIDDEN"));
+        await assert.rejects(deletePublication(confirmed, identity), rejected("FORBIDDEN"));
       }
       await assert.rejects(
-        deletePublication(row, { state: "unavailable" }),
+        deletePublication(confirmed, { state: "unavailable" }),
         rejected("UNAVAILABLE"),
       );
-      await assert.rejects(deletePublication({ ...row, version: 2 }), rejected("CONFLICT"));
-      const impact = await readPublicationDeletion(actor, { id: row.id });
-      assert.equal(impact.canDelete, true);
-      assert.equal(impact.counts.authors, 2);
-      const outcomes = await Promise.allSettled([deletePublication(row), deletePublication(row)]);
+      await assert.rejects(deletePublication(row), rejected("INVALID"));
+      await assert.rejects(
+        deletePublication({ ...confirmed, impactKey: "bad" }),
+        rejected("INVALID"),
+      );
+      await assert.rejects(
+        deletePublication({ ...confirmed, impactKey: "0".repeat(64) }),
+        rejected("CONFLICT"),
+      );
+      await assert.rejects(deletePublication({ ...confirmed, version: 2 }), rejected("CONFLICT"));
+      const outcomes = await Promise.allSettled([
+        deletePublication(confirmed),
+        deletePublication(confirmed),
+      ]);
       assert.equal(outcomes.filter((entry) => entry.status === "fulfilled").length, 1);
       assert.equal(outcomes.find((entry) => entry.status === "rejected").reason.code, "CONFLICT");
       assert.equal(await db.publication.findUnique({ where: { id: row.id } }), null);
@@ -156,38 +170,69 @@ test("all five publication types delete only never-published drafts, with admin,
         }),
         1,
       );
-      const published = await publication(type);
-      await applyPublicationChange(actor, { action: "publish", ...published });
-      await assert.rejects(deletePublication({ ...published, version: 2 }), rejected("CONFLICT"));
-      await applyPublicationChange(actor, { action: "unpublish", id: published.id, version: 2 });
-      const preview = await readPublicationDeletion(actor, { id: published.id });
-      assert.equal(preview.counts.publicationHistory, 2);
-      assert.equal(preview.canDelete, false);
-      await assert.rejects(deletePublication({ ...published, version: 3 }), rejected("CONFLICT"));
+      for (const unpublish of [false, true]) {
+        const published = await publication(type);
+        await applyPublicationChange(actor, { action: "publish", ...published });
+        if (unpublish)
+          await applyPublicationChange(actor, {
+            action: "unpublish",
+            id: published.id,
+            version: 2,
+          });
+        const preview = await readPublicationDeletion(actor, { id: published.id });
+        assert.equal(preview.counts.publicationHistory, unpublish ? 2 : 1);
+        assert.equal(preview.counts.publishedState, unpublish ? 0 : 1);
+        assert.equal(preview.canDelete, true);
+        const history = await db.contentAudit.findMany({ where: { contentId: published.id } });
+        await deletePublication({
+          id: published.id,
+          version: preview.version,
+          impactKey: preview.impactKey,
+        });
+        assert.equal(await db.publication.findUnique({ where: { id: published.id } }), null);
+        for (const entry of history)
+          assert.deepEqual(await db.contentAudit.findUnique({ where: { id: entry.id } }), entry);
+      }
     });
 });
 
-test("publication references are displayed, rechecked after preview and preserved without cascade", async () => {
+test("new publication associations reject an old preview; confirmed deletion cascades only selected joins", async () => {
   const row = await publication();
-  assert.equal((await readPublicationDeletion(actor, { id: row.id })).canDelete, true);
-  const article = await post({ publications: { create: { publicationId: row.id } } });
+  const other = await publication();
+  const before = await readPublicationDeletion(actor, { id: row.id });
+  const article = await post({
+    publications: { create: [{ publicationId: row.id }, { publicationId: other.id }] },
+  });
+  const originalArticle = await db.post.findUniqueOrThrow({ where: { id: article.id } });
   const impact = await readPublicationDeletion(actor, { id: row.id });
+  assert.equal(impact.version, before.version);
   assert.equal(impact.counts.referencingPosts, 1);
-  assert.equal(impact.canDelete, false);
-  await assert.rejects(deletePublication(row), rejected("CONFLICT"));
+  assert.equal(impact.canDelete, true);
+  assert.notEqual(impact.impactKey, before.impactKey);
+  await assert.rejects(
+    deletePublication({ ...row, impactKey: before.impactKey }),
+    rejected("CONFLICT"),
+  );
   assert.equal(
     await db.postPublication.count({ where: { postId: article.id, publicationId: row.id } }),
     1,
   );
-  assert.ok(await db.post.findUnique({ where: { id: article.id } }));
-  assert.equal(await db.publicationAuthor.count({ where: { publicationId: row.id } }), 2);
-  assert.equal(await db.contentAudit.count({ where: { contentId: row.id, action: "delete" } }), 0);
+  await deletePublication({ ...row, impactKey: impact.impactKey });
+  assert.equal(await db.postPublication.count({ where: { publicationId: row.id } }), 0);
+  assert.equal(await db.publicationAuthor.count({ where: { publicationId: row.id } }), 0);
+  assert.equal(
+    await db.postPublication.count({ where: { postId: article.id, publicationId: other.id } }),
+    1,
+  );
+  assert.deepEqual(await db.post.findUniqueOrThrow({ where: { id: article.id } }), originalArticle);
+  assert.ok(await db.publication.findUnique({ where: { id: other.id } }));
+  assert.equal(await db.contentAudit.count({ where: { contentId: row.id, action: "delete" } }), 1);
 });
 
-test("ordinary links in posts, custom pages, publications and member bios block draft deletion", async () => {
+test("confirmed publication deletion retains ordinary links in posts, pages, other publications and bios", async () => {
   const row = await publication();
   const href = `/en/publications#publication-${row.id}`;
-  await post({ body: `<p><a href="${href}">reference</a></p>` });
+  const article = await post({ body: `<p><a href="${href}">reference</a></p>` });
   const page = await db.customPage.create({
     data: { slug: `deletion-${randomUUID()}`, title: "Local link", body: href },
   });
@@ -198,20 +243,35 @@ test("ordinary links in posts, custom pages, publications and member bios block 
     data: { displayName: "Reference fixture", bioHtmlEn: `<a href="${href}">work</a>` },
   });
   ids.members.push(member.id);
+  const originalArticle = await db.post.findUniqueOrThrow({ where: { id: article.id } });
+  const originalOther = await db.publication.findUniqueOrThrow({ where: { id: other.id } });
   const impact = await readPublicationDeletion(actor, { id: row.id });
   assert.equal(impact.counts.incoming, 4);
-  assert.equal(impact.canDelete, false);
-  await assert.rejects(deletePublication(row), rejected("CONFLICT"));
-  assert.equal((await db.customPage.findUniqueOrThrow({ where: { id: page.id } })).body, href);
+  assert.equal(impact.canDelete, true);
+  await deletePublication({ ...row, impactKey: impact.impactKey });
+  assert.deepEqual(await db.post.findUniqueOrThrow({ where: { id: article.id } }), originalArticle);
+  assert.deepEqual(
+    await db.publication.findUniqueOrThrow({ where: { id: other.id } }),
+    originalOther,
+  );
+  assert.deepEqual(await db.customPage.findUniqueOrThrow({ where: { id: page.id } }), page);
+  assert.deepEqual(await db.member.findUniqueOrThrow({ where: { id: member.id } }), member);
 });
 
-test("imported publication timestamp blocks deletion without needing an audit record", async () => {
+test("imported published timestamp changes the impact key but no longer blocks confirmed deletion", async () => {
   const row = await publication();
+  const before = await readPublicationDeletion(actor, { id: row.id });
   await db.publication.update({ where: { id: row.id }, data: { publishedAt: new Date() } });
   const impact = await readPublicationDeletion(actor, { id: row.id });
-  assert.equal(impact.canDelete, false);
+  assert.equal(impact.version, before.version);
+  assert.equal(impact.canDelete, true);
   assert.equal(impact.counts.publishedTimestamp, 1);
-  await assert.rejects(deletePublication(row), rejected("CONFLICT"));
+  await assert.rejects(
+    deletePublication({ ...row, impactKey: before.impactKey }),
+    rejected("CONFLICT"),
+  );
+  await deletePublication({ ...row, impactKey: impact.impactKey });
+  assert.equal(await db.publication.findUnique({ where: { id: row.id } }), null);
 });
 
 test("a profile edit after publication deletion preview rejects its stale version", async () => {
@@ -222,7 +282,7 @@ test("a profile edit after publication deletion preview rejects its stale versio
     data: { title: "Concurrent edit", version: { increment: 1 } },
   });
   await assert.rejects(
-    deletePublication({ id: row.id, version: preview.version }),
+    deletePublication({ id: row.id, version: preview.version, impactKey: preview.impactKey }),
     rejected("CONFLICT"),
   );
   assert.equal(
@@ -231,14 +291,30 @@ test("a profile edit after publication deletion preview rejects its stale versio
   );
 });
 
-test("a PostPublication writer racing deletion cannot lose its reference", async () => {
+test("ordinary references added after publication preview require a new confirmation", async () => {
+  const row = await publication();
+  const preview = await readPublicationDeletion(actor, { id: row.id });
+  const article = await post({ body: `A late link #publication-${row.id}` });
+  await assert.rejects(
+    deletePublication({ ...row, impactKey: preview.impactKey }),
+    rejected("CONFLICT"),
+  );
+  assert.ok(await db.publication.findUnique({ where: { id: row.id } }));
+  assert.equal(
+    (await db.post.findUniqueOrThrow({ where: { id: article.id } })).body,
+    `A late link #publication-${row.id}`,
+  );
+});
+
+test("a PostPublication writer after preview cannot lose its unreviewed reference", async () => {
   const row = await publication();
   const article = await post();
+  const preview = await readPublicationDeletion(actor, { id: row.id });
   await insertDuringDelete(
     "Publication",
     'INSERT INTO "PostPublication" ("postId", "publicationId") VALUES ($1, $2)',
     [article.id, row.id],
-    () => deletePublication(row),
+    () => deletePublication({ ...row, impactKey: preview.impactKey }),
   );
   assert.equal(
     await db.postPublication.count({ where: { postId: article.id, publicationId: row.id } }),

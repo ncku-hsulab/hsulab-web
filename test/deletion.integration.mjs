@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
+import { registerHooks } from "node:module";
 import { websiteDb } from "../src/server/db.server.ts";
 import {
   applyContentChange,
@@ -10,6 +11,24 @@ import {
   applyMemberDeletion,
   readMemberDeletion,
 } from "../src/features/members/server/member-deletion.functions.ts";
+
+// Run the real navigation query without TanStack's HTTP transport in this Node DB test.
+const navigationHooks = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (
+      specifier === "@tanstack/react-start" &&
+      context.parentURL?.endsWith("/page-navigation.functions.ts")
+    )
+      return {
+        url: "data:text/javascript,export const createServerFn=()=>({handler:fn=>fn})",
+        shortCircuit: true,
+      };
+    return nextResolve(specifier, context);
+  },
+});
+const { getPublicPageLinks } =
+  await import("../src/features/site/server/page-navigation.functions.ts");
+navigationHooks.deregister();
 
 const url = new URL(process.env.DATABASE_URL);
 assert.equal(url.hostname, "127.0.0.1", "deletion fixtures require the isolated local database");
@@ -99,77 +118,157 @@ after(async () => {
   }
 });
 
-test("draft deletion requires admin, current version and no publication history; all kinds", async () => {
+test("all content kinds require admin, version and confirmed impact, then delete once", async () => {
   for (const kind of ["blog", "news", "page"]) {
     const row = await draft(kind);
-    const input = { kind, id: row.id };
+    const preview = await readDraftDeletion(actor, { kind, id: row.id });
+    assert.equal(preview.canDelete, true);
+    assert.match(preview.impactKey, /^[a-f0-9]{64}$/);
+    const confirmed = { ...row, action: "delete", impactKey: preview.impactKey };
     for (const identity of [null, denied, { ...actor, member: null }]) {
-      await assert.rejects(readDraftDeletion(identity, input), code("FORBIDDEN"));
-      await assert.rejects(
-        applyContentChange(identity, { ...row, action: "delete" }),
-        code("FORBIDDEN"),
-      );
+      await assert.rejects(readDraftDeletion(identity, { kind, id: row.id }), code("FORBIDDEN"));
+      await assert.rejects(applyContentChange(identity, confirmed), code("FORBIDDEN"));
     }
+    await assert.rejects(applyContentChange(actor, { ...row, action: "delete" }), code("INVALID"));
     await assert.rejects(
-      applyContentChange(actor, { ...row, action: "delete", version: 2 }),
+      applyContentChange(actor, { ...confirmed, impactKey: "invalid" }),
+      code("INVALID"),
+    );
+    await assert.rejects(
+      applyContentChange(actor, { ...confirmed, impactKey: "0".repeat(64) }),
       code("CONFLICT"),
     );
-    assert.equal((await readDraftDeletion(actor, input)).canDelete, true);
+    await assert.rejects(applyContentChange(actor, { ...confirmed, version: 2 }), code("CONFLICT"));
     const outcomes = await Promise.allSettled(
-      [1, 2].map(() => applyContentChange(actor, { ...row, action: "delete" })),
+      [1, 2].map(() => applyContentChange(actor, confirmed)),
     );
     assert.equal(outcomes.filter((outcome) => outcome.status === "fulfilled").length, 1);
     assert.equal(outcomes.find((outcome) => outcome.status === "rejected").reason.code, "CONFLICT");
     assert.equal(
+      await (kind === "page" ? db.customPage : db.post).findUnique({ where: { id: row.id } }),
+      null,
+    );
+    assert.equal(
       await db.contentAudit.count({ where: { contentId: row.id, action: "delete" } }),
       1,
     );
-
-    const published = await draft(kind, kind === "page" ? { visibility: "INTERNAL" } : {});
-    await applyContentChange(actor, { ...published, action: "publish" });
-    await assert.rejects(
-      applyContentChange(actor, { ...published, action: "delete", version: 2 }),
-      code("CONFLICT"),
-    );
-    await applyContentChange(actor, { ...published, action: "unpublish", version: 2 });
-    await assert.rejects(
-      applyContentChange(actor, { ...published, action: "delete", version: 3 }),
-      code("CONFLICT"),
-    );
-    assert.equal((await readDraftDeletion(actor, { kind, id: published.id })).canDelete, false);
   }
 });
 
-test("deleting one draft preserves translations, authors, publications, category and audit", async () => {
+test("published and formerly published content deletes after confirmation while retaining audit history", async () => {
+  for (const kind of ["blog", "news", "page"]) {
+    for (const unpublish of [false, true]) {
+      const row = await draft(kind);
+      await applyContentChange(actor, { ...row, action: "publish" });
+      if (unpublish) await applyContentChange(actor, { ...row, action: "unpublish", version: 2 });
+      const preview = await readDraftDeletion(actor, { kind, id: row.id });
+      assert.equal(preview.canDelete, true);
+      assert.equal(preview.counts.publishedState, unpublish ? 0 : 1);
+      assert.equal(preview.counts.publicationHistory, unpublish ? 2 : 1);
+      const history = await db.contentAudit.findMany({ where: { contentId: row.id } });
+      await applyContentChange(actor, {
+        kind,
+        id: row.id,
+        version: preview.version,
+        impactKey: preview.impactKey,
+        action: "delete",
+      });
+      assert.equal(
+        await (kind === "page" ? db.customPage : db.post).findUnique({ where: { id: row.id } }),
+        null,
+      );
+      for (const entry of history)
+        assert.deepEqual(await db.contentAudit.findUnique({ where: { id: entry.id } }), entry);
+    }
+  }
+});
+
+test("deleting one language preserves its translation, authors, publication, tags and audit", async () => {
   const work = await publication();
   const row = await draft("blog", { publicationIds: [work.id], tags: ["local"] });
   const translated = await applyContentChange(actor, { ...row, action: "translate" });
   posts.push(translated.id);
+  const translation = await db.post.findUniqueOrThrow({
+    where: { id: translated.id },
+    include: { authors: true, publications: true, tags: true },
+  });
   const impact = await readDraftDeletion(actor, { kind: "blog", id: row.id });
   assert.equal(impact.counts.translations, 1);
   assert.equal(impact.counts.authors, 1);
   assert.equal(impact.counts.publications, 1);
   assert.equal(impact.counts.tags, 1);
-  await applyContentChange(actor, { ...row, action: "delete" });
-  assert.ok(await db.post.findUnique({ where: { id: translated.id } }));
+  await applyContentChange(actor, { ...row, action: "delete", impactKey: impact.impactKey });
+  assert.deepEqual(
+    await db.post.findUniqueOrThrow({
+      where: { id: translated.id },
+      include: { authors: true, publications: true, tags: true },
+    }),
+    translation,
+  );
   assert.ok(await db.publication.findUnique({ where: { id: work.id } }));
   assert.ok(await db.member.findUnique({ where: { id: actor.member.id } }));
   assert.equal(await db.postAuthor.count({ where: { postId: row.id } }), 0);
+  assert.equal(await db.postPublication.count({ where: { postId: row.id } }), 0);
+  assert.equal(await db.postTag.count({ where: { postId: row.id } }), 0);
   assert.equal(await db.contentAudit.count({ where: { contentId: row.id } }), 2);
 });
 
-test("draft URL references and imported slug history block deletion", async () => {
+test("changed incoming references and slug history reject stale confirmation; fresh confirmation retains referencing bodies", async () => {
   const row = await draft("page");
   const page = await db.customPage.findUniqueOrThrow({ where: { id: row.id } });
-  await draft("blog", { body: `A reference /pages/${page.slug}` });
-  assert.equal((await readDraftDeletion(actor, { kind: "page", id: row.id })).counts.incoming, 1);
-  await assert.rejects(applyContentChange(actor, { ...row, action: "delete" }), code("CONFLICT"));
-  const imported = await draft("news");
-  await db.postSlugHistory.create({ data: { postId: imported.id, slug: `old-${randomUUID()}` } });
+  const before = await readDraftDeletion(actor, { kind: "page", id: row.id });
+  const referencing = await draft("blog", { body: `A reference /pages/${page.slug}` });
+  const bodyBefore = await db.post.findUniqueOrThrow({ where: { id: referencing.id } });
+  const impact = await readDraftDeletion(actor, { kind: "page", id: row.id });
+  assert.equal(impact.version, before.version);
+  assert.equal(impact.counts.incoming, 1);
+  assert.equal(impact.canDelete, true);
+  assert.notEqual(impact.impactKey, before.impactKey);
   await assert.rejects(
-    applyContentChange(actor, { ...imported, action: "delete" }),
+    applyContentChange(actor, { ...row, action: "delete", impactKey: before.impactKey }),
     code("CONFLICT"),
   );
+  assert.ok(await db.customPage.findUnique({ where: { id: row.id } }));
+  await applyContentChange(actor, { ...row, action: "delete", impactKey: impact.impactKey });
+  assert.deepEqual(await db.post.findUniqueOrThrow({ where: { id: referencing.id } }), bodyBefore);
+  const imported = await draft("news");
+  const old = await readDraftDeletion(actor, { kind: "news", id: imported.id });
+  await db.postSlugHistory.create({ data: { postId: imported.id, slug: `old-${randomUUID()}` } });
+  await assert.rejects(
+    applyContentChange(actor, { ...imported, action: "delete", impactKey: old.impactKey }),
+    code("CONFLICT"),
+  );
+  const fresh = await readDraftDeletion(actor, { kind: "news", id: imported.id });
+  assert.equal(fresh.counts.slugHistory, 1);
+  assert.equal(fresh.canDelete, true);
+  await applyContentChange(actor, { ...imported, action: "delete", impactKey: fresh.impactKey });
+  assert.equal(await db.postSlugHistory.count({ where: { postId: imported.id } }), 0);
+});
+
+test("deleting a published navigation page removes its computed link without affecting another page", async () => {
+  const selected = await draft("page", { showInNavigation: true, navigationLabel: "Selected" });
+  const other = await draft("page", { showInNavigation: true, navigationLabel: "Other" });
+  await applyContentChange(actor, { ...selected, action: "publish" });
+  await applyContentChange(actor, { ...other, action: "publish" });
+  const selectedPage = await db.customPage.findUniqueOrThrow({ where: { id: selected.id } });
+  const otherPage = await db.customPage.findUniqueOrThrow({ where: { id: other.id } });
+  assert.ok((await getPublicPageLinks()).some((page) => page.slug === selectedPage.slug));
+  const preview = await readDraftDeletion(actor, { kind: "page", id: selected.id });
+  assert.equal(preview.counts.navigation, 1);
+  assert.equal(preview.canDelete, true);
+  await applyContentChange(actor, {
+    ...selected,
+    version: preview.version,
+    action: "delete",
+    impactKey: preview.impactKey,
+  });
+  const links = await getPublicPageLinks();
+  assert.equal(
+    links.some((page) => page.slug === selectedPage.slug),
+    false,
+  );
+  assert.ok(links.some((page) => page.slug === otherPage.slug));
+  assert.deepEqual(await db.customPage.findUniqueOrThrow({ where: { id: other.id } }), otherPage);
 });
 
 test("member deletion requires admin, current version and rechecks references after preview", async () => {
