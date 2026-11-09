@@ -140,6 +140,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
         </div>
         {item && (
           <PublicationDeletion
+            menu={false}
             id={item.id}
             disabled={busy || dirty || fields.sourceOpen}
             onComplete={actions.afterDeletion}

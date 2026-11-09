@@ -155,6 +155,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
 
         {item && (
           <DraftDeletion
+            menu={false}
             kind={item.kind}
             id={item.id}
             disabled={status.busy || status.autoSaving || status.dirty || status.sourceOpen}

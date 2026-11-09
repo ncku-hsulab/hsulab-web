@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 import { toast } from "sonner";
 import { getCalendar } from "@/features/booking/server/calendar.functions";
 import {
@@ -122,6 +123,7 @@ export function useCalendar(preloaded: CalendarPreload | null) {
           if (result.error === "CONFLICT" || result.error === "STALE") void load();
           return false;
         }
+        notifyWorkspaceBadgesChanged();
         toast.success(success);
         void load();
         return true;

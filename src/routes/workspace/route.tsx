@@ -6,6 +6,7 @@ import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { WorkspaceShell } from "@/features/workspace/components/workspace-shell";
 import { ConfirmationProvider } from "@/features/workspace/components/confirm";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useWorkspaceBadges } from "@/features/workspace/hooks/use-workspace-badges";
 import { Toaster } from "@/components/ui/sonner";
 
 export const Route = createFileRoute("/workspace")({
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/workspace")({
       { rel: "apple-touch-icon", href: "/app/apple-touch-icon.png" },
     ],
   }),
-  // The shell summary (name, role, badges) changes rarely; avoid refetching on every tab switch.
+  // Keep page data cached during navigation; badge counts refresh independently.
   staleTime: 30_000,
   loader: async ({ location }) => {
     const result = await getWorkspaceSummary();
@@ -42,6 +43,7 @@ export const Route = createFileRoute("/workspace")({
 
 function WorkspaceLayout() {
   const { identity, summary } = Route.useLoaderData();
+  const badges = useWorkspaceBadges(summary);
   const displayName =
     identity?.state === "authenticated" ? (identity.member?.displayName ?? "") : "";
   return (
@@ -53,8 +55,8 @@ function WorkspaceLayout() {
               ? {
                   displayName,
                   canManage: summary.canManage,
-                  pending: summary.pending,
-                  drafts: summary.drafts,
+                  pending: badges?.pending ?? 0,
+                  drafts: badges?.drafts ?? 0,
                 }
               : null
           }

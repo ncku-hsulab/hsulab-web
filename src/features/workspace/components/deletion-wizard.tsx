@@ -212,8 +212,9 @@ export function DeletionWizard({
           {trigger ?? (
             <Button
               type="button"
-              variant="outline"
-              className="min-h-11 max-sm:size-11 max-sm:p-0"
+              variant="ghost"
+              size="sm"
+              className="rounded-full max-sm:size-11 max-sm:p-0"
               disabled={disabled}
             >
               <Trash2 aria-hidden />

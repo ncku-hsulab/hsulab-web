@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { currentIdentity, isIdentityConfigured } from "@/features/auth/server/identity.server";
+import { readWorkspaceBadges } from "./workspace-badges.server";
 import { websiteDb } from "@/server/db.server";
 import { eventOccurrences } from "@/features/booking/server/calendar-time.server";
 import { listAdminContent } from "@/features/content/server/content-admin.functions";
@@ -26,7 +27,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
           : entry;
       })
     : [];
-  const [events, pending, drafts, pages, members, history] = await Promise.all([
+  const [events, badges, pages, members, history] = await Promise.all([
     // The next occurrences (repeats expanded); meetings are named by their purpose.
     eventOccurrences(
       db,
@@ -47,21 +48,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
         startsAt,
       }));
     }),
-    db.bookingParticipant.count({
-      where: {
-        memberId,
-        response: "PENDING",
-        expiresAt: { gt: new Date() },
-        booking: { status: { in: ["PENDING", "CONFIRMED"] } },
-      },
-    }),
-    canManage
-      ? Promise.all([
-          db.post.count({ where: { kind: "BLOG", status: "DRAFT" } }),
-          db.post.count({ where: { kind: "NEWS", status: "DRAFT" } }),
-          db.customPage.count({ where: { status: "DRAFT" } }),
-        ])
-      : Promise.resolve([]),
+    readWorkspaceBadges(memberId, canManage),
     db.customPage.findMany({
       where: { status: "PUBLISHED", visibility: "INTERNAL", showInNavigation: true },
       select: { slug: true, title: true, navigationLabel: true },
@@ -123,8 +110,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
       canManage,
       recentDrafts,
       pages,
-      pending,
-      drafts: drafts.reduce((a, b) => a + b, 0),
+      ...badges,
       members,
       events: events.map((e) => ({ ...e, startsAt: e.startsAt.toISOString() })),
       history: history.map(({ contentId, actorMemberId, ...e }) => ({

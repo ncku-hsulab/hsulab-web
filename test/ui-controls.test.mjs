@@ -169,6 +169,11 @@ test("deletion wizard shows impact before choice, defaults to cancel and require
   );
   const button = (label) =>
     [...document.querySelectorAll("button")].find((entry) => entry.textContent === label);
+  const trigger = button("移除成員…");
+  assert.equal(trigger.dataset.variant, "ghost");
+  assert.equal(trigger.dataset.size, "sm");
+  assert.ok(trigger.classList.contains("rounded-full"));
+  assert.ok(trigger.classList.contains("max-sm:size-11"));
   await click(button("移除成員…"));
   assert.equal(document.querySelector("[role=alertdialog] ul"), null);
   assert.equal(document.activeElement.textContent, "取消");
@@ -250,6 +255,32 @@ test("registered member photos block deletion with guidance to existing photo co
   assert.equal(button("永久刪除").disabled, true);
   assert.equal(button("隱藏並保留歷史").disabled, false);
   await click(button("取消"));
+});
+
+test("draft and publication editor triggers use the same compact pill action without a card menu", async (t) => {
+  for (const [Component, props] of [
+    [DraftDeletion, { kind: "page" }],
+    [PublicationDeletion, {}],
+  ]) {
+    await t.test(Component.name, async (t) => {
+      const host = await mount(
+        t,
+        h(Component, { ...props, id: "local-header-id", menu: false, onComplete() {} }),
+      );
+      const trigger = host.querySelector("button");
+      assert.equal(trigger.textContent, "刪除…");
+      assert.equal(trigger.dataset.variant, "ghost");
+      assert.equal(trigger.dataset.size, "sm");
+      assert.ok(trigger.classList.contains("rounded-full"));
+      assert.equal(host.querySelector("[data-slot=dropdown-menu-trigger]"), null);
+      await click(trigger);
+      assert.ok(document.querySelector("[role=alertdialog]"));
+      assert.equal(document.activeElement.textContent, "取消");
+      await click(
+        [...document.querySelectorAll("button")].find((entry) => entry.textContent === "取消"),
+      );
+    });
+  }
 });
 
 test("one card menu selects a language and content deletion keeps the preview stamp", async (t) => {

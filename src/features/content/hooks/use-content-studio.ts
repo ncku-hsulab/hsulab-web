@@ -7,6 +7,7 @@ import {
   getAdminContentItem,
   previewAdminContent,
 } from "@/features/content/server/content-admin.functions";
+import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 import { useConfirm } from "@/features/workspace/components/confirm";
 
 export type ContentItem = Extract<
@@ -506,6 +507,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         fail(contentErrors[result.error]);
         return;
       }
+      notifyWorkspaceBadgesChanged();
       committed = true;
       await refresh();
       if (await select(result.item.kind, result.item.id))
@@ -545,6 +547,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         fail(contentErrors[result.error]);
         return;
       }
+      notifyWorkspaceBadgesChanged();
       committed = true;
       await refresh();
       if (await select(result.item.kind, result.item.id))
@@ -573,6 +576,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         fail(contentErrors[result.error]);
         return;
       }
+      notifyWorkspaceBadgesChanged();
       await refresh();
       if (await select(result.item.kind, result.item.id))
         succeed("已建立另一種語言的草稿，內容先複製原文，請翻譯後再發布。");

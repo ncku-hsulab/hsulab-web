@@ -1,0 +1,53 @@
+import { useEffect, useState } from "react";
+import { getWorkspaceBadges } from "@/features/workspace/server/workspace-badges.functions";
+import { workspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
+
+type Badges = NonNullable<Awaited<ReturnType<typeof getWorkspaceBadges>>>;
+/** Keep navigation counts fresh without invalidating the page or replaying transitions. */
+export function useWorkspaceBadges(initial: Badges | null) {
+  const [snapshot, setSnapshot] = useState<{ seed: Badges; badges: Badges } | null>(null);
+  useEffect(() => {
+    if (!initial) return;
+    const seed = initial;
+    let disposed = false;
+    let loading = false;
+    let queued = false;
+    async function refresh() {
+      if (disposed || document.hidden) return;
+      if (loading) {
+        queued = true;
+        return;
+      }
+      loading = true;
+      try {
+        const badges = (await getWorkspaceBadges({ signal: AbortSignal.timeout(10_000) })) ?? {
+          pending: 0,
+          drafts: 0,
+        };
+        if (!disposed) setSnapshot({ seed, badges });
+      } catch {
+        // Retain the last known counts during an outage; the next refresh retries.
+      } finally {
+        loading = false;
+        if (queued) {
+          queued = false;
+          void refresh();
+        }
+      }
+    }
+    const timer = window.setInterval(refresh, 15_000);
+    window.addEventListener(workspaceBadgesChanged, refresh);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("online", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      window.removeEventListener(workspaceBadgesChanged, refresh);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [initial]);
+  return snapshot?.seed === initial ? snapshot.badges : initial;
+}
