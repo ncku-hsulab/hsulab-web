@@ -585,7 +585,10 @@ function FloatingAdd({ onEvent, onBooking }: { onEvent: () => void; onBooking: (
   const reduced = useReducedMotion();
   const [open, setOpen] = useState(false);
   return (
-    <div className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2">
+    <div
+      data-floating-dock=""
+      className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2"
+    >
       <AnimatePresence>
         {open &&
           [
