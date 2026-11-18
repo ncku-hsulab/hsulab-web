@@ -36,6 +36,16 @@ This operation does not delete Portal accounts, NAS accounts, files or shared
 folders. It does not silently remove authorship or booking history. Current
 photos must be removed using the existing photo editor before deleting a member.
 
+### Duplicate profiles from login
+
+A profile created at first login is removed through the account binding instead of
+deletion: taking over its account moves bookings, invitations, availability,
+notifications, devices and calendar/notification settings to the chosen profile
+(the chosen profile's own one-to-one settings win), then deletes it in one
+serializable transaction with `merge-account` and `merged-away` audit entries.
+Listing, authorship, photos or a booking shared by both profiles block the
+takeover. See `test/member-account-takeover.integration.mjs`.
+
 ## Interface
 
 List operations belong to the card's action menu; editing remains the primary

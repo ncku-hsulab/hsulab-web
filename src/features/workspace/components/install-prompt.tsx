@@ -119,7 +119,10 @@ export function InstallPrompt({ hidden }: { hidden: boolean }) {
             transition={reduced ? { duration: 0.15 } : spring}
             className={cn(
               "fixed z-40 flex items-start gap-3 rounded-2xl bg-card p-4 shadow-[0_18px_50px_-12px_rgb(16_26_16/0.28)]",
-              "inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:inset-x-auto lg:right-6 lg:bottom-6 lg:w-[22rem]",
+              "inset-x-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:inset-x-auto",
+              // Sit above a list page's floating search capsule instead of covering it.
+              "[body:has([data-filter-dock])_&]:bottom-[calc(9rem+env(safe-area-inset-bottom))] lg:[body:has([data-filter-dock])_&]:bottom-6",
+              "lg:right-6 lg:bottom-6 lg:w-[22rem]",
             )}
           >
             <img src="/app/icon-192.png" alt="" className="size-11 shrink-0 rounded-xl" />

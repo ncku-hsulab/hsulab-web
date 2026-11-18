@@ -26,6 +26,7 @@ const state = {
   snapshots: [],
   dbFailure: false,
   provisions: [],
+  audits: [],
 };
 globalThis[key] = state;
 Object.assign(process.env, {
@@ -48,14 +49,20 @@ const stubs = {
     export async function useSession() { return {data:state.data, async clear(){state.clears++;}, async update(value){state.data=value;}}; }`,
   "@/server/db.server": `${source} export function websiteDb(){return {
     async $executeRaw(sql,...values) { if(state.dbFailure) throw new Error('database outage'); state.snapshots.push(values); return 1; },
-    member:{async upsert(input){
-      if(state.dbFailure) throw new Error('database outage');
-      if (!state.member) {
-        state.provisions.push(input);
-        state.member = {id:'provisioned-member',displayName:input.create.displayName,title:null};
-      }
-      return state.member;
-    }}
+    member:{
+      async findUnique(){ if(state.dbFailure) throw new Error('database outage'); return state.member; },
+    },
+    async $transaction(run){
+      const tx = {
+        member:{async create(input){
+          state.provisions.push(input);
+          state.member = {id:'provisioned-member',displayName:input.data.displayName,title:null};
+          return state.member;
+        }},
+        contentAudit:{async create(input){ state.audits.push(input.data); }},
+      };
+      return run(tx);
+    }
   };}`,
 };
 const hooks = registerHooks({
@@ -98,11 +105,12 @@ test("verified website roles provision private members; the identity cache and r
     "a missing binding is provisioned even inside the verified cache window",
   );
   assert.equal(state.provisions.length, 1);
-  assert.equal(state.provisions[0].create.isListed, false);
-  assert.equal(state.provisions[0].create.displayName, "Verified Name");
-  assert.equal(state.provisions[0].create.centralSubject, state.data.subject);
-  assert.equal(state.provisions[0].create.centralIssuer, state.data.issuer);
-  assert.deepEqual(state.provisions[0].update, {}, "existing profiles are never overwritten");
+  assert.equal(state.provisions[0].data.isListed, false);
+  assert.equal(state.provisions[0].data.displayName, "Verified Name");
+  assert.equal(state.provisions[0].data.centralSubject, state.data.subject);
+  assert.equal(state.provisions[0].data.centralIssuer, state.data.issuer);
+  assert.equal(state.audits[0].action, "auto-create", "login provisioning is audited");
+  assert.equal(state.audits[0].contentId, "provisioned-member");
   await currentIdentity();
   assert.equal(state.provisions.length, 1, "repeated checks do not create duplicates");
   state.info.hsulab_roles = ["website:member"];
