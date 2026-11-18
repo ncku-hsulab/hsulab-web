@@ -245,7 +245,7 @@ function AccountList({ admin }: { admin: MemberAdmin }) {
                         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
                         entry.accountLinked
                           ? "bg-success-soft text-success"
-                          : "border border-border text-muted-foreground",
+                          : "bg-muted text-muted-foreground",
                       )}
                     >
                       {entry.accountLinked ? (

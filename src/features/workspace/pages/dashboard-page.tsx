@@ -330,7 +330,7 @@ export function DashboardPage({
                 })}
               </ol>
             ) : (
-              <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+              <p className="rounded-2xl bg-card/60 px-4 py-6 text-center text-sm text-muted-foreground">
                 目前沒有已確認的行程。
               </p>
             )}
