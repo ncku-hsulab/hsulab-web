@@ -246,10 +246,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                       </span>
                     </button>
                     <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
-                      <DeletionActions
-                        disabled={status.busy || list.loading}
-                        label={`${entry.title}的選項`}
-                      >
+                      <DeletionActions label={`${entry.title}的選項`}>
                         {(entry.kind === "page"
                           ? [{ id: entry.id, locale: null }]
                           : entry.languages

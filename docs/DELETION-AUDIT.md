@@ -4,7 +4,7 @@
 
 Administrators can delete draft or published content after reviewing its impact
 and confirming deletion. Previous publication, old URLs, navigation and incoming
-links are warnings, not permanent deletion blockers.
+links are listed as consequences.
 
 - Delete only the selected content record. Blog/news translations are separate
   records and remain available. Publication English fields share the selected
@@ -26,32 +26,36 @@ text; they do not guarantee an exhaustive reference graph.
 
 ## Website members
 
-The member wizard offers public-directory hiding without changing the linked
-Portal account. Permanent deletion is available for an unused, unlinked member.
-Central-account binding/history, authorship, booking/calendar/notification
-relations and registered current photos remain blockers. A member's group and
-historical photo audit entries are retained and do not themselves block deletion.
+Deleting a member is always possible. `member-purge.server.ts` removes everything that
+exists only for that person in the same serializable transaction:
 
-This operation does not delete Portal accounts, NAS accounts, files or shared
-folders. It does not silently remove authorship or booking history. Current
-photos must be removed using the existing photo editor before deleting a member.
+- bookings they requested, with every participant row, calendar entry and notification;
+- their participations, own calendar entries, notifications, availability, settings,
+  devices and calendar feed; invitations they sent into others' bookings move to that
+  booking's organizer;
+- the account binding (the person gets a new private profile at next login);
+- current photos, removed from storage after commit.
+
+Publication and post bylines become plain-text names. Groups drop the member. The audit
+trail is kept. A listed member can instead be hidden, keeping all data.
+
+This operation does not delete Portal accounts, NAS accounts, files or shared folders.
 
 ### Duplicate profiles from login
 
-A profile created at first login is removed through the account binding instead of
-deletion: taking over its account moves bookings, invitations, availability,
-notifications, devices and calendar/notification settings to the chosen profile
-(the chosen profile's own one-to-one settings win), then deletes it in one
-serializable transaction with `merge-account` and `merged-away` audit entries.
-Listing, authorship, photos or a booking shared by both profiles block the
-takeover. See `test/member-account-takeover.integration.mjs`.
+A profile created at first login is removed through the account binding: taking over its
+account moves bookings, invitations, calendar entries, bylines, availability,
+notifications, devices and settings to the chosen profile (the chosen profile's own
+one-to-one settings win; bookings and bylines both profiles share collapse into one),
+then purges the holder in one serializable transaction with `merge-account` and
+`merged-away` audit entries. See `test/member-account-takeover.integration.mjs`.
 
 ## Interface
 
 List operations belong to the card's action menu; editing remains the primary
-card action. The confirmation uses the existing application dialog, spacing,
-controls and focus behavior. It shows relevant consequences in plain language,
-without exposing internal version numbers or a zero-filled diagnostic table.
+card action. The dialog has two steps: the impact, grouped as removed, changed and
+kept, then a press-and-hold (pointer, Space or Enter) confirmation. Delete triggers
+are never disabled. Step changes slide and fade; reduced motion uses fades only.
 
 ## Verification
 

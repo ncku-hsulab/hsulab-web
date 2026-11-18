@@ -15,8 +15,8 @@ export function isLocale(value: unknown): value is SiteLocale {
   return value === "zh" || value === "en";
 }
 
-/** Public sections that existed before language prefixes; old links redirect to `/zh`. */
-export const legacySections = [
+/** Sections reachable without a language prefix (x-default); they redirect to the visitor's language. */
+export const neutralSections = [
   "research",
   "publications",
   "news",

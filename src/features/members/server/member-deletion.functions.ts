@@ -3,7 +3,7 @@ import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
-import type { Prisma } from "@/generated/prisma/client.js";
+import { memberCascade, purgeMember, removePhotos } from "./member-purge.server";
 import {
   admin,
   failure,
@@ -21,84 +21,14 @@ const change = z.strictObject({
   action: z.enum(["hide", "delete"]),
 });
 
-async function impact(tx: Prisma.TransactionClient, id: string) {
-  const member = await tx.member.findUnique({
-    where: { id },
-    include: {
-      bookingSettings: { select: { memberId: true } },
-      notificationPreference: { select: { memberId: true } },
-      calendarFeed: { select: { memberId: true } },
-      _count: {
-        select: {
-          authorships: true,
-          postAuthorships: true,
-          availabilityRules: true,
-          availabilityExceptions: true,
-          requestedBookings: true,
-          participations: true,
-          invitationsSent: true,
-          events: true,
-          notifications: true,
-          pushSubscriptions: true,
-        },
-      },
-    },
-  });
-  if (!member) throw new MemberError("CONFLICT");
-  const [outboxActor, auditActor, accountHistory, auditHistory, assetHistory] = await Promise.all([
-    tx.notificationOutbox.count({ where: { actorId: id } }),
-    tx.contentAudit.count({ where: { actorMemberId: id } }),
-    tx.contentAudit.count({
-      where: {
-        kind: "member",
-        contentId: id,
-        action: { in: ["link", "unlink", "operator-create", "auto-create", "merge-account"] },
-      },
-    }),
-    tx.contentAudit.count({ where: { kind: "member", contentId: id } }),
-    tx.contentAudit.count({
-      where: {
-        kind: "member",
-        contentId: id,
-        action: {
-          in: [
-            "avatar-set",
-            "avatar-remove",
-            "portrait-set",
-            "portrait-remove",
-            "photo-avatar",
-            "photo-portrait",
-            "photo-avatar-remove",
-            "photo-portrait-remove",
-          ],
-        },
-      },
-    }),
-  ]);
-  const counts = {
-    ...member._count,
-    bookingSettings: member.bookingSettings ? 1 : 0,
-    notificationPreference: member.notificationPreference ? 1 : 0,
-    calendarFeed: member.calendarFeed ? 1 : 0,
-    outboxActor,
-    auditActor,
-    accountHistory,
-    avatar: member.avatarUpdatedAt ? 1 : 0,
-    portrait: member.portraitUpdatedAt ? 1 : 0,
-    centralIdentity: member.centralIssuer || member.centralSubject ? 1 : 0,
-  };
-  return {
-    title: member.displayName,
-    version: member.version,
-    counts: { ...counts, group: member.groupId ? 1 : 0, assetHistory, auditHistory },
-    canDelete: Object.values(counts).every((count) => count === 0),
-  };
-}
-
 export const readMemberDeletion = createServerOnlyFn(async (identity: Identity, input: unknown) => {
-  admin(identity);
+  const { actorMemberId } = admin(identity);
   const { id } = validated(target, input);
-  return websiteDb().$transaction((tx) => impact(tx, id), { isolationLevel: "RepeatableRead" });
+  const cascade = await websiteDb().$transaction((tx) => memberCascade(tx, id), {
+    isolationLevel: "RepeatableRead",
+  });
+  if (!cascade) throw new MemberError("CONFLICT");
+  return { ...cascade, self: cascade.member.id === actorMemberId };
 });
 
 export const applyMemberDeletion = createServerOnlyFn(
@@ -106,22 +36,19 @@ export const applyMemberDeletion = createServerOnlyFn(
     const actor = admin(identity);
     const data = validated(change, input);
     try {
-      return await websiteDb().$transaction(
+      const photos = await websiteDb().$transaction(
         async (tx) => {
-          // Block FK writers and profile/account/photo changes while checking every relation.
           await tx.$queryRaw`SELECT id FROM "Member" WHERE id = ${data.id} FOR UPDATE`;
-          const preview = await impact(tx, data.id);
-          if (preview.version !== data.version || (data.action === "delete" && !preview.canDelete))
+          const cascade = await memberCascade(tx, data.id);
+          if (!cascade || cascade.member.version !== data.version)
             throw new MemberError("CONFLICT");
-          const where = { id: data.id, version: data.version };
-          const result =
-            data.action === "hide"
-              ? await tx.member.updateMany({
-                  where,
-                  data: { isListed: false, version: { increment: 1 } },
-                })
-              : await tx.member.deleteMany({ where });
-          if (result.count !== 1) throw new MemberError("CONFLICT");
+          if (data.action === "hide") {
+            const hidden = await tx.member.updateMany({
+              where: { id: data.id, version: data.version },
+              data: { isListed: false, version: { increment: 1 } },
+            });
+            if (hidden.count !== 1) throw new MemberError("CONFLICT");
+          } else if (!(await purgeMember(tx, cascade.member))) throw new MemberError("CONFLICT");
           await tx.contentAudit.create({
             data: {
               ...actor,
@@ -131,10 +58,12 @@ export const applyMemberDeletion = createServerOnlyFn(
               version: data.version + 1,
             },
           });
-          return { id: data.id };
+          return data.action === "delete" ? cascade.photos : [];
         },
         { isolationLevel: "Serializable" },
       );
+      await removePhotos(data.id, photos);
+      return { id: data.id };
     } catch (error) {
       if (isWriteConflict(error)) throw new MemberError("CONFLICT");
       throw error;

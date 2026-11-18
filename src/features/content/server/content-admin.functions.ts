@@ -524,7 +524,6 @@ async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string)
   return {
     title: row.title,
     version: row.version,
-    canDelete: true,
     counts,
     impactKey: createHash("sha256")
       .update(JSON.stringify({ kind, id, version: row.version, counts }))

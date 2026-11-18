@@ -80,7 +80,7 @@ const profileSelect = {
   version: true,
 } as const;
 
-// Omitted HTML preserves legacy plain biographies and existing rich content.
+// Omitted HTML leaves the stored biography unchanged.
 export const normalizeMemberProfile = createServerOnlyFn((input: unknown) => {
   const change = validated(
     z.object({
@@ -221,20 +221,20 @@ export const listAdminMembers = createServerOnlyFn(
         updatedAt: true,
         avatarUpdatedAt: true,
         centralSubject: true,
-        centralIssuer: true,
       },
     });
     const page = rows.slice(0, 25);
-    const [curated, sameNames] = await Promise.all([
-      // Linked profiles with no creation or link audit were created at first login.
+    const [created, sameNames] = await Promise.all([
+      // A profile login created that no administrator has bound since.
       websiteDb().contentAudit.findMany({
         where: {
           kind: "member",
           contentId: { in: page.filter((row) => row.centralSubject).map((row) => row.id) },
-          action: { in: ["create", "operator-create", "link", "merge-account"] },
+          action: { in: ["auto-create", "link", "merge-account"] },
         },
+        orderBy: { createdAt: "desc" },
         distinct: ["contentId"],
-        select: { contentId: true },
+        select: { contentId: true, action: true },
       }),
       websiteDb().member.groupBy({
         by: ["displayName"],
@@ -242,18 +242,18 @@ export const listAdminMembers = createServerOnlyFn(
         _count: { _all: true },
       }),
     ]);
-    const kept = new Set(curated.map((entry) => entry.contentId));
+    const atLogin = new Set(
+      created.filter((entry) => entry.action === "auto-create").map((entry) => entry.contentId),
+    );
     const duplicated = new Set(
       sameNames.filter((group) => group._count._all > 1).map((group) => group.displayName),
     );
-    const issuer = identity?.state === "authenticated" ? identity.issuer : null;
-    const items = page.map(({ centralSubject, centralIssuer, avatarUpdatedAt, ...row }) => ({
+    const items = page.map(({ centralSubject, avatarUpdatedAt, ...row }) => ({
       ...row,
       updatedAt: row.updatedAt.toISOString(),
       avatarUpdatedAt: avatarUpdatedAt?.toISOString() ?? null,
       accountLinked: Boolean(centralSubject),
-      accountStale: Boolean(centralSubject) && centralIssuer !== issuer,
-      createdAtLogin: Boolean(centralSubject) && !kept.has(row.id),
+      createdAtLogin: Boolean(centralSubject) && atLogin.has(row.id),
       sameName: duplicated.has(row.displayName),
     }));
     const last = items.at(-1);

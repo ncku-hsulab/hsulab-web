@@ -122,7 +122,6 @@ test("all content kinds require admin, version and confirmed impact, then delete
   for (const kind of ["blog", "news", "page"]) {
     const row = await draft(kind);
     const preview = await readDraftDeletion(actor, { kind, id: row.id });
-    assert.equal(preview.canDelete, true);
     assert.match(preview.impactKey, /^[a-f0-9]{64}$/);
     const confirmed = { ...row, action: "delete", impactKey: preview.impactKey };
     for (const identity of [null, denied, { ...actor, member: null }]) {
@@ -162,7 +161,6 @@ test("published and formerly published content deletes after confirmation while 
       await applyContentChange(actor, { ...row, action: "publish" });
       if (unpublish) await applyContentChange(actor, { ...row, action: "unpublish", version: 2 });
       const preview = await readDraftDeletion(actor, { kind, id: row.id });
-      assert.equal(preview.canDelete, true);
       assert.equal(preview.counts.publishedState, unpublish ? 0 : 1);
       assert.equal(preview.counts.publicationHistory, unpublish ? 2 : 1);
       const history = await db.contentAudit.findMany({ where: { contentId: row.id } });
@@ -222,7 +220,6 @@ test("changed incoming references and slug history reject stale confirmation; fr
   const impact = await readDraftDeletion(actor, { kind: "page", id: row.id });
   assert.equal(impact.version, before.version);
   assert.equal(impact.counts.incoming, 1);
-  assert.equal(impact.canDelete, true);
   assert.notEqual(impact.impactKey, before.impactKey);
   await assert.rejects(
     applyContentChange(actor, { ...row, action: "delete", impactKey: before.impactKey }),
@@ -240,7 +237,6 @@ test("changed incoming references and slug history reject stale confirmation; fr
   );
   const fresh = await readDraftDeletion(actor, { kind: "news", id: imported.id });
   assert.equal(fresh.counts.slugHistory, 1);
-  assert.equal(fresh.canDelete, true);
   await applyContentChange(actor, { ...imported, action: "delete", impactKey: fresh.impactKey });
   assert.equal(await db.postSlugHistory.count({ where: { postId: imported.id } }), 0);
 });
@@ -255,7 +251,6 @@ test("deleting a published navigation page removes its computed link without aff
   assert.ok((await getPublicPageLinks()).some((page) => page.slug === selectedPage.slug));
   const preview = await readDraftDeletion(actor, { kind: "page", id: selected.id });
   assert.equal(preview.counts.navigation, 1);
-  assert.equal(preview.canDelete, true);
   await applyContentChange(actor, {
     ...selected,
     version: preview.version,
@@ -279,10 +274,7 @@ test("member deletion requires admin, current version and rechecks references af
     await assert.rejects(applyMemberDeletion(identity, input), code("FORBIDDEN"));
   }
   await assert.rejects(applyMemberDeletion(actor, { ...input, version: 2 }), code("CONFLICT"));
-  assert.equal((await readMemberDeletion(actor, { id: row.id })).canDelete, true);
-  await db.notificationPreference.create({ data: { memberId: row.id } });
-  await assert.rejects(applyMemberDeletion(actor, input), code("CONFLICT"));
-  await db.notificationPreference.delete({ where: { memberId: row.id } });
+  assert.equal((await readMemberDeletion(actor, { id: row.id })).member.version, 1);
   const outcomes = await Promise.allSettled([1, 2].map(() => applyMemberDeletion(actor, input)));
   assert.equal(outcomes.filter((outcome) => outcome.status === "fulfilled").length, 1);
   assert.equal(outcomes.find((outcome) => outcome.status === "rejected").reason.code, "CONFLICT");
@@ -295,15 +287,14 @@ test("group association permits member deletion while retaining the group and it
   const target = await member({ groupId: group.id });
   const other = await member({ groupId: group.id });
   const preview = await readMemberDeletion(actor, { id: target.id });
-  assert.equal(preview.counts.group, 1);
-  assert.equal(preview.canDelete, true);
-  await applyMemberDeletion(actor, { id: target.id, version: preview.version, action: "delete" });
+  assert.equal(preview.member.grouped, true);
+  await applyMemberDeletion(actor, { id: target.id, version: 1, action: "delete" });
   assert.equal(await db.member.findUnique({ where: { id: target.id } }), null);
   assert.ok(await db.memberGroup.findUnique({ where: { id: group.id } }));
   assert.equal((await db.member.findUniqueOrThrow({ where: { id: other.id } })).groupId, group.id);
 });
 
-test("former photo audit history permits deletion after current photos are removed and retains audit rows", async () => {
+test("photo audit history is retained when a member is deleted", async () => {
   const target = await member();
   const history = await db.contentAudit.create({
     data: {
@@ -317,12 +308,8 @@ test("former photo audit history permits deletion after current photos are remov
     },
   });
   const preview = await readMemberDeletion(actor, { id: target.id });
-  assert.equal(preview.counts.assetHistory, 1);
-  assert.equal(preview.counts.auditHistory, 1);
-  assert.equal(preview.counts.avatar, 0);
-  assert.equal(preview.counts.portrait, 0);
-  assert.equal(preview.canDelete, true);
-  await applyMemberDeletion(actor, { id: target.id, version: preview.version, action: "delete" });
+  assert.deepEqual(preview.photos, []);
+  await applyMemberDeletion(actor, { id: target.id, version: 1, action: "delete" });
   assert.equal(await db.member.findUnique({ where: { id: target.id } }), null);
   assert.ok(await db.contentAudit.findUnique({ where: { id: history.id } }));
   assert.equal(
@@ -331,16 +318,36 @@ test("former photo audit history permits deletion after current photos are remov
   );
 });
 
-test("business relations, non-FK actor references, identity and current photos block hard deletion; hiding preserves them", async (t) => {
+test("every relation is deleted or detached with the member; hiding keeps them", async (t) => {
   const work = await publication();
   const post = await draft("news");
   const meeting = await booking(actor.member.id);
   const expiry = new Date("2030-01-01");
-  const blockers = {
-    authorships: (id) =>
-      db.publicationAuthor.create({ data: { publicationId: work.id, position: 1, memberId: id } }),
-    postAuthorships: (id) =>
-      db.postAuthor.create({ data: { postId: post.id, position: 2, memberId: id } }),
+  const relations = {
+    authorships: async (id) => {
+      const row = await db.publicationAuthor.create({
+        data: {
+          publicationId: work.id,
+          position: 10 + Math.floor(Math.random() * 1e6),
+          memberId: id,
+        },
+      });
+      return async () => {
+        const after = await db.publicationAuthor.findUniqueOrThrow({ where: { id: row.id } });
+        assert.equal(after.memberId, null);
+        assert.equal(after.externalName, "Deletion member");
+      };
+    },
+    postAuthorships: async (id) => {
+      const row = await db.postAuthor.create({
+        data: { postId: post.id, position: 10 + Math.floor(Math.random() * 1e6), memberId: id },
+      });
+      return async () => {
+        const after = await db.postAuthor.findUniqueOrThrow({ where: { id: row.id } });
+        assert.equal(after.memberId, null);
+        assert.equal(after.externalName, "Deletion member");
+      };
+    },
     availabilityRules: (id) =>
       db.availabilityRule.create({
         data: { memberId: id, weekday: 1, startMinute: 60, endMinute: 120 },
@@ -350,25 +357,67 @@ test("business relations, non-FK actor references, identity and current photos b
         data: { memberId: id, startsAt: expiry, endsAt: new Date("2030-01-02") },
       }),
     bookingSettings: (id) => db.bookingSettings.create({ data: { memberId: id } }),
-    requestedBookings: (id) => booking(id),
-    participations: (id) =>
-      db.bookingParticipant.create({
+    requestedBookings: async (id) => {
+      const own = await booking(id);
+      await db.bookingParticipant.create({
+        data: { bookingId: own.id, memberId: actor.member.id, invitedById: id, expiresAt: expiry },
+      });
+      // Each run uses its own hour; one member's calendar entries may not overlap.
+      const startsAt = new Date(Date.UTC(2031, 0, 1) + Math.floor(Math.random() * 1e5) * 3_600_000);
+      const entry = await db.memberEvent.create({
+        data: {
+          memberId: actor.member.id,
+          bookingId: own.id,
+          startsAt,
+          endsAt: new Date(startsAt.getTime() + 1_800_000),
+          timeZone: "UTC",
+        },
+      });
+      await db.notificationOutbox.create({
+        data: {
+          bookingId: own.id,
+          recipientId: actor.member.id,
+          kind: "REQUESTED",
+          dedupeKey: randomUUID(),
+        },
+      });
+      return async () => {
+        assert.equal(await db.booking.findUnique({ where: { id: own.id } }), null);
+        assert.equal(
+          await db.memberEvent.findUnique({ where: { id: entry.id } }),
+          null,
+          "participant calendar entry",
+        );
+      };
+    },
+    participations: async (id) => {
+      const row = await db.bookingParticipant.create({
         data: {
           bookingId: meeting.id,
           memberId: id,
           invitedById: actor.member.id,
           expiresAt: expiry,
         },
-      }),
-    invitationsSent: (id) =>
-      db.bookingParticipant.create({
-        data: {
-          bookingId: meeting.id,
-          memberId: actor.member.id,
-          invitedById: id,
-          expiresAt: expiry,
-        },
-      }),
+      });
+      return async () => {
+        assert.equal(await db.bookingParticipant.findUnique({ where: { id: row.id } }), null);
+        assert.ok(
+          await db.booking.findUnique({ where: { id: meeting.id } }),
+          "others' booking stays",
+        );
+      };
+    },
+    invitationsSent: async (id) => {
+      const guest = await member();
+      const row = await db.bookingParticipant.create({
+        data: { bookingId: meeting.id, memberId: guest.id, invitedById: id, expiresAt: expiry },
+      });
+      return async () => {
+        const after = await db.bookingParticipant.findUniqueOrThrow({ where: { id: row.id } });
+        assert.equal(after.invitedById, actor.member.id, "organizer becomes the inviter");
+        await db.bookingParticipant.delete({ where: { id: row.id } });
+      };
+    },
     events: (id) =>
       db.memberEvent.create({
         data: { memberId: id, startsAt: expiry, endsAt: new Date("2030-01-02"), timeZone: "UTC" },
@@ -397,8 +446,8 @@ test("business relations, non-FK actor references, identity and current photos b
       db.calendarFeed.create({
         data: { memberId: id, tokenHash: randomUUID(), tokenSealed: "local-fixture" },
       }),
-    outboxActor: (id) =>
-      db.notificationOutbox.create({
+    outboxActor: async (id) => {
+      const row = await db.notificationOutbox.create({
         data: {
           bookingId: meeting.id,
           actorId: id,
@@ -406,9 +455,17 @@ test("business relations, non-FK actor references, identity and current photos b
           kind: "REQUESTED",
           dedupeKey: randomUUID(),
         },
-      }),
-    auditActor: (id) =>
-      db.contentAudit.create({
+      });
+      return async () => {
+        assert.equal(
+          (await db.notificationOutbox.findUniqueOrThrow({ where: { id: row.id } })).actorId,
+          null,
+        );
+        await db.notificationOutbox.delete({ where: { id: row.id } });
+      };
+    },
+    auditActor: async (id) => {
+      const row = await db.contentAudit.create({
         data: {
           actorIssuer: actor.issuer,
           actorSubject: actor.subject,
@@ -418,40 +475,30 @@ test("business relations, non-FK actor references, identity and current photos b
           action: "update",
           version: 1,
         },
-      }),
-    accountHistory: (id) =>
-      db.contentAudit.create({
-        data: {
-          actorIssuer: actor.issuer,
-          actorSubject: actor.subject,
-          actorMemberId: actor.member.id,
-          kind: "member",
-          contentId: id,
-          action: "unlink",
-          version: 1,
-        },
-      }),
+      });
+      return async () => assert.ok(await db.contentAudit.findUnique({ where: { id: row.id } }));
+    },
     avatar: (id) => db.member.update({ where: { id }, data: { avatarUpdatedAt: new Date() } }),
-    portrait: (id) => db.member.update({ where: { id }, data: { portraitUpdatedAt: new Date() } }),
     centralIdentity: (id) =>
       db.member.update({
         where: { id },
         data: { centralIssuer: actor.issuer, centralSubject: randomUUID() },
       }),
   };
-  for (const [relation, attach] of Object.entries(blockers))
+  for (const [relation, attach] of Object.entries(relations))
     await t.test(relation, async () => {
-      const row = await member({ isListed: true });
-      await attach(row.id);
-      const impact = await readMemberDeletion(actor, { id: row.id });
-      assert.equal(impact.counts[relation], 1, relation);
-      assert.equal(impact.canDelete, false);
-      await assert.rejects(
-        applyMemberDeletion(actor, { id: row.id, version: 1, action: "delete" }),
-        code("CONFLICT"),
+      const hidden = await member({ isListed: true, displayName: "Deletion member" });
+      await attach(hidden.id);
+      await applyMemberDeletion(actor, { id: hidden.id, version: 1, action: "hide" });
+      assert.equal(
+        (await db.member.findUniqueOrThrow({ where: { id: hidden.id } })).isListed,
+        false,
       );
-      await applyMemberDeletion(actor, { id: row.id, version: 1, action: "hide" });
-      assert.equal((await db.member.findUniqueOrThrow({ where: { id: row.id } })).isListed, false);
-      assert.equal((await readMemberDeletion(actor, { id: row.id })).counts[relation], 1);
+
+      const row = await member({ isListed: true, displayName: "Deletion member" });
+      const verify = await attach(row.id);
+      await applyMemberDeletion(actor, { id: row.id, version: 1, action: "delete" });
+      assert.equal(await db.member.findUnique({ where: { id: row.id } }), null);
+      if (typeof verify === "function") await verify();
     });
 });

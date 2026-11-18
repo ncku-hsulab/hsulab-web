@@ -177,7 +177,6 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
                   <PublicationDeletion
                     label={entry.title}
                     id={entry.id}
-                    disabled={busy || loading}
                     onComplete={actions.afterDeletion}
                   />
                 </div>

@@ -61,8 +61,6 @@ export function sanitizeEditorHtml(input: string): string {
       "data-text-color",
       "data-background-color",
       "data-text-alignment",
-      "data-node-type",
-      "data-content-type",
     ],
     ALLOW_DATA_ATTR: false,
     FORBID_TAGS: [
@@ -126,13 +124,5 @@ export function htmlBlockElement(html: string): HTMLDivElement {
 }
 
 export function prepareEditorHtml(html: string): string {
-  const container = document.createElement("div");
-  container.innerHTML = sanitizeEditorHtml(html);
-  // Retain legacy BlockNote wrappers atomically instead of silently flattening them.
-  for (const block of container.querySelectorAll("[data-node-type='blockGroup']")) {
-    if (block.closest("[data-html-block]")) continue;
-    if (block.parentElement?.closest("[data-node-type='blockGroup']")) continue;
-    block.replaceWith(htmlBlockElement(block.outerHTML));
-  }
-  return container.innerHTML;
+  return sanitizeEditorHtml(html);
 }

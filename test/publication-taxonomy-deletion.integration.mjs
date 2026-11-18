@@ -130,7 +130,6 @@ test("all five publication types delete drafts, published and formerly published
     await t.test(type, async () => {
       const row = await publication(type);
       const impact = await readPublicationDeletion(actor, { id: row.id });
-      assert.equal(impact.canDelete, true);
       assert.equal(impact.counts.authors, 2);
       assert.match(impact.impactKey, /^[a-f0-9]{64}$/);
       const confirmed = { ...row, impactKey: impact.impactKey };
@@ -182,7 +181,6 @@ test("all five publication types delete drafts, published and formerly published
         const preview = await readPublicationDeletion(actor, { id: published.id });
         assert.equal(preview.counts.publicationHistory, unpublish ? 2 : 1);
         assert.equal(preview.counts.publishedState, unpublish ? 0 : 1);
-        assert.equal(preview.canDelete, true);
         const history = await db.contentAudit.findMany({ where: { contentId: published.id } });
         await deletePublication({
           id: published.id,
@@ -207,7 +205,6 @@ test("new publication associations reject an old preview; confirmed deletion cas
   const impact = await readPublicationDeletion(actor, { id: row.id });
   assert.equal(impact.version, before.version);
   assert.equal(impact.counts.referencingPosts, 1);
-  assert.equal(impact.canDelete, true);
   assert.notEqual(impact.impactKey, before.impactKey);
   await assert.rejects(
     deletePublication({ ...row, impactKey: before.impactKey }),
@@ -247,7 +244,6 @@ test("confirmed publication deletion retains ordinary links in posts, pages, oth
   const originalOther = await db.publication.findUniqueOrThrow({ where: { id: other.id } });
   const impact = await readPublicationDeletion(actor, { id: row.id });
   assert.equal(impact.counts.incoming, 4);
-  assert.equal(impact.canDelete, true);
   await deletePublication({ ...row, impactKey: impact.impactKey });
   assert.deepEqual(await db.post.findUniqueOrThrow({ where: { id: article.id } }), originalArticle);
   assert.deepEqual(
@@ -264,7 +260,6 @@ test("imported published timestamp changes the impact key but no longer blocks c
   await db.publication.update({ where: { id: row.id }, data: { publishedAt: new Date() } });
   const impact = await readPublicationDeletion(actor, { id: row.id });
   assert.equal(impact.version, before.version);
-  assert.equal(impact.canDelete, true);
   assert.equal(impact.counts.publishedTimestamp, 1);
   await assert.rejects(
     deletePublication({ ...row, impactKey: before.impactKey }),

@@ -4,20 +4,47 @@ import {
   changeAdminContent,
 } from "@/features/content/server/content-admin.functions";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
-import { DeletionWizard } from "@/features/workspace/components/deletion-wizard";
+import { DeletionWizard, type DeletionPlan } from "@/features/workspace/components/deletion-wizard";
+
+type Impact = Extract<Awaited<ReturnType<typeof getDraftDeletion>>, { ok: true }>["impact"];
+
+const kinds = { blog: "文章", news: "消息", page: "頁面" } as const;
+
+function plan(kind: keyof typeof kinds, impact: Impact): DeletionPlan {
+  const c = { authors: 0, tags: 0, publications: 0, ...impact.counts };
+  const noun = kinds[kind];
+  return {
+    title: impact.title,
+    version: impact.version,
+    impactKey: impact.impactKey,
+    removed: [
+      `這篇${noun}的內容與草稿`,
+      ...(c.slugHistory > 0 ? [`${c.slugHistory} 個舊網址的轉址`] : []),
+    ],
+    changed: [
+      ...(c.publishedState > 0 ? [`目前已公開，訪客之後會看到「找不到頁面」`] : []),
+      ...(c.navigation > 0 ? ["從網站導覽移除"] : []),
+      ...(c.incoming > 0 ? [`${c.incoming} 份內容裡連到這篇的連結會失效`] : []),
+      ...(c.publications > 0 ? [`與 ${c.publications} 筆成果的關聯解除`] : []),
+      ...(c.authors + c.tags > 0 ? ["作者與標籤的關聯解除"] : []),
+    ],
+    kept: [
+      ...(c.translations > 0 ? [`${c.translations} 個其他語言版本`] : []),
+      "成員、成果與操作紀錄",
+    ],
+  };
+}
 
 export function DraftDeletion({
   kind,
   id,
-  disabled,
   menu = true,
   trigger,
   label,
   onComplete,
 }: {
-  kind: "blog" | "news" | "page";
+  kind: keyof typeof kinds;
   id: string;
-  disabled?: boolean;
   menu?: boolean;
   trigger?: ReactElement;
   label?: string;
@@ -25,12 +52,14 @@ export function DraftDeletion({
 }) {
   return (
     <DeletionWizard
-      disabled={disabled}
       menu={menu}
       trigger={trigger}
       label={label}
-      load={() => getDraftDeletion({ data: { kind, id } })}
-      execute={async (_, version, impactKey) => {
+      load={async () => {
+        const result = await getDraftDeletion({ data: { kind, id } });
+        return result.ok ? { ok: true, plan: plan(kind, result.impact) } : { ok: false };
+      }}
+      execute={async (_, { version, impactKey }) => {
         const result = await changeAdminContent({
           data: { action: "delete", kind, id, version, impactKey: impactKey ?? "" },
         });

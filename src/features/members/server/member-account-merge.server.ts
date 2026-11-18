@@ -3,17 +3,18 @@ import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import { MemberError } from "./member-guard.server";
 
+import { purgeMember } from "./member-purge.server";
+
 /**
  * Moving a central account from one member profile to another.
  *
  * Login creates a private member when a verified account has none, so an account an
  * administrator wants on a curated profile is often already held by such a profile.
- * Taking it over moves that person's activity (bookings, availability, notifications,
- * devices) onto the chosen profile and deletes the holder in one transaction. Curated
- * content (public listing, authorship, photos) blocks it: those need a human decision.
+ * Taking it over moves that person's activity (bookings, bylines, availability,
+ * notifications, devices) onto the chosen profile and deletes the holder in one
+ * transaction. Anything both profiles already share collapses into the chosen one;
+ * the holder's own profile text, photos and listing are discarded.
  */
-
-export type Blocker = "listed" | "authorships" | "posts" | "photos" | "shared-booking";
 
 const profileFields = {
   title: "職稱",
@@ -32,6 +33,7 @@ const profileFields = {
 } as const;
 
 type Pair = { targetId: string; holderId: string };
+type Settings = "bookingSettings" | "notificationPreference" | "calendarFeed";
 
 export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, holderId }: Pair) {
   if (targetId === holderId) throw new MemberError("INVALID");
@@ -62,31 +64,14 @@ export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, 
   );
   if (!target || !holder || !holder.centralIssuer || !holder.centralSubject)
     throw new MemberError("CONFLICT");
-  const [sharedParticipations, sharedEvents] = await Promise.all([
-    tx.bookingParticipant.count({
-      where: {
-        memberId: holderId,
-        booking: { participants: { some: { memberId: targetId } } },
-      },
-    }),
-    tx.memberEvent.count({
-      where: {
-        memberId: holderId,
-        bookingId: { not: null },
-        booking: { events: { some: { memberId: targetId } } },
-      },
-    }),
-  ]);
-  const blockers: Blocker[] = [];
-  if (holder.isListed) blockers.push("listed");
-  if (holder._count.authorships) blockers.push("authorships");
-  if (holder._count.postAuthorships) blockers.push("posts");
-  if (holder.avatarUpdatedAt || holder.portraitUpdatedAt) blockers.push("photos");
-  if (sharedParticipations || sharedEvents) blockers.push("shared-booking");
+  const involves = (memberId: string) => ({
+    OR: [{ requesterId: memberId }, { participants: { some: { memberId } } }],
+  });
+  const shared = await tx.booking.count({
+    where: { AND: [involves(holderId), involves(targetId)] },
+  });
   const c = holder._count;
-  // One-to-one settings move only when the target has none; otherwise the target's stay.
-  const keepsOwn = (key: "bookingSettings" | "notificationPreference" | "calendarFeed") =>
-    Boolean(holder[key] && target[key]);
+  const keepsOwn = (key: Settings) => Boolean(holder[key] && target[key]);
   return {
     target: { id: target.id, version: target.version, linked: Boolean(target.centralSubject) },
     holder: {
@@ -100,13 +85,17 @@ export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, 
       notificationEmailObservedAt: holder.notificationEmailObservedAt,
     },
     moves: {
-      bookings: c.requestedBookings + c.participations + c.events,
+      bookings: c.requestedBookings + c.participations,
+      bylines: c.authorships + c.postAuthorships,
+      events: c.events,
       availability:
         c.availabilityRules + c.availabilityExceptions + (holder.bookingSettings ? 1 : 0),
       notifications: c.notifications + (holder.notificationPreference ? 1 : 0),
       devices: c.pushSubscriptions,
       calendarFeed: holder.calendarFeed ? 1 : 0,
     },
+    // Bookings both profiles are in become one entry on the kept profile.
+    shared,
     // Settings the target already has win; the holder's copy is discarded.
     replaced: (["bookingSettings", "notificationPreference", "calendarFeed"] as const).filter(
       keepsOwn,
@@ -118,11 +107,14 @@ export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, 
           .map((key) => profileFields[key]),
       ),
     ],
-    blockers,
+    photos: [
+      ...(holder.avatarUpdatedAt ? (["avatar"] as const) : []),
+      ...(holder.portraitUpdatedAt ? (["portrait"] as const) : []),
+    ],
   };
 }
 
-/** Moves every remaining relation from holder to target, then deletes the holder. */
+/** Moves everything that does not collide onto the target, then purges the holder. */
 export async function applyTakeover(
   tx: Prisma.TransactionClient,
   pair: Pair,
@@ -130,19 +122,47 @@ export async function applyTakeover(
 ) {
   const { targetId, holderId } = pair;
   const from = { memberId: holderId };
+  const to = { memberId: targetId };
   await tx.booking.updateMany({
     where: { requesterId: holderId },
     data: { requesterId: targetId },
   });
-  await tx.bookingParticipant.updateMany({ where: from, data: { memberId: targetId } });
+  // The organizer is never also an invitee of their own booking.
+  await tx.$executeRaw`
+    DELETE FROM "BookingParticipant" p USING "Booking" b
+    WHERE p."bookingId" = b.id AND b."requesterId" = ${targetId} AND p."memberId" = ${targetId}`;
+  await tx.$executeRaw`
+    UPDATE "BookingParticipant" p SET "memberId" = ${targetId}
+    WHERE p."memberId" = ${holderId}
+      AND NOT EXISTS (SELECT 1 FROM "Booking" b WHERE b.id = p."bookingId" AND b."requesterId" = ${targetId})
+      AND NOT EXISTS (SELECT 1 FROM "BookingParticipant" o WHERE o."bookingId" = p."bookingId" AND o."memberId" = ${targetId})`;
   await tx.bookingParticipant.updateMany({
     where: { invitedById: holderId },
     data: { invitedById: targetId },
   });
-  await tx.memberEvent.updateMany({ where: from, data: { memberId: targetId } });
-  await tx.availabilityRule.updateMany({ where: from, data: { memberId: targetId } });
-  await tx.availabilityException.updateMany({ where: from, data: { memberId: targetId } });
-  await tx.pushSubscription.updateMany({ where: from, data: { memberId: targetId } });
+  await tx.$executeRaw`
+    UPDATE "MemberEvent" e SET "memberId" = ${targetId}
+    WHERE e."memberId" = ${holderId}
+      AND (e."bookingId" IS NULL OR NOT EXISTS (
+        SELECT 1 FROM "MemberEvent" o WHERE o."bookingId" = e."bookingId" AND o."memberId" = ${targetId}))`;
+  for (const table of ["PublicationAuthor", "PostAuthor"] as const) {
+    const parent = table === "PublicationAuthor" ? "publicationId" : "postId";
+    // Bylines the target already holds on the same work are dropped instead of doubled.
+    await tx.$executeRawUnsafe(
+      `DELETE FROM "${table}" a WHERE a."memberId" = $1 AND EXISTS (
+         SELECT 1 FROM "${table}" o WHERE o."${parent}" = a."${parent}" AND o."memberId" = $2)`,
+      holderId,
+      targetId,
+    );
+    await tx.$executeRawUnsafe(
+      `UPDATE "${table}" SET "memberId" = $2 WHERE "memberId" = $1`,
+      holderId,
+      targetId,
+    );
+  }
+  await tx.availabilityRule.updateMany({ where: from, data: to });
+  await tx.availabilityException.updateMany({ where: from, data: to });
+  await tx.pushSubscription.updateMany({ where: from, data: to });
   await tx.notificationOutbox.updateMany({
     where: { recipientId: holderId },
     data: { recipientId: targetId },
@@ -151,24 +171,21 @@ export async function applyTakeover(
     where: { actorId: holderId },
     data: { actorId: targetId },
   });
-  const to = { memberId: targetId };
-  if (preview.replaced.includes("bookingSettings"))
-    await tx.bookingSettings.deleteMany({ where: from });
-  else await tx.bookingSettings.updateMany({ where: from, data: to });
-  if (preview.replaced.includes("notificationPreference"))
-    await tx.notificationPreference.deleteMany({ where: from });
-  else await tx.notificationPreference.updateMany({ where: from, data: to });
-  if (preview.replaced.includes("calendarFeed")) await tx.calendarFeed.deleteMany({ where: from });
-  else await tx.calendarFeed.updateMany({ where: from, data: to });
+  for (const key of ["bookingSettings", "notificationPreference", "calendarFeed"] as const) {
+    const model = tx[key] as unknown as {
+      deleteMany(args: object): Promise<unknown>;
+      updateMany(args: object): Promise<unknown>;
+    };
+    if (preview.replaced.includes(key)) await model.deleteMany({ where: from });
+    else await model.updateMany({ where: from, data: to });
+  }
   // The same person acted under both ids; keep their history attributed to one profile.
   await tx.contentAudit.updateMany({
     where: { actorMemberId: holderId },
     data: { actorMemberId: targetId },
   });
-  const removed = await tx.member.deleteMany({
-    where: { id: holderId, version: preview.holder.version },
-  });
-  if (removed.count !== 1) throw new MemberError("CONFLICT");
+  // What remains collided with the target (a shared booking's duplicate entries).
+  if (!(await purgeMember(tx, preview.holder))) throw new MemberError("CONFLICT");
 }
 
 type Admin = { issuer: string; subject: string; memberId: string };
@@ -193,6 +210,7 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
   try {
     return await websiteDb().$transaction(
       async (tx) => {
+        let photos: readonly ("avatar" | "portrait")[] = [];
         let notificationEmail: string | null = null;
         let notificationEmailObservedAt: Date | null = null;
         if (data.takeover) {
@@ -202,7 +220,6 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
             await tx.$queryRaw`SELECT id FROM "Member" WHERE id = ${id} FOR UPDATE`;
           const preview = await previewTakeover(tx, pair);
           if (
-            preview.blockers.length ||
             preview.target.linked ||
             preview.target.version !== data.version ||
             preview.holder.version !== data.takeover.holderVersion ||
@@ -215,6 +232,7 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
             data: { centralIssuer: null, centralSubject: null },
           });
           await applyTakeover(tx, pair, preview);
+          photos = preview.photos;
           // The holder's snapshot came from the same verified login; keep it for delivery.
           notificationEmail = preview.holder.notificationEmail;
           notificationEmailObservedAt = preview.holder.notificationEmailObservedAt;
@@ -251,7 +269,7 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
             version: data.version + 1,
           },
         });
-        return { id: data.id, version: data.version + 1 };
+        return { id: data.id, version: data.version + 1, photos };
       },
       { isolationLevel: "Serializable" },
     );

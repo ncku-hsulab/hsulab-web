@@ -1,13 +1,13 @@
 import { createFileRoute, notFound, Outlet, redirect } from "@tanstack/react-router";
 import { getPreferredLocale } from "@/lib/i18n/locale.functions";
-import { isLocale, legacySections, ogLocale, siteLocales } from "@/lib/i18n/locales";
+import { isLocale, neutralSections, ogLocale, siteLocales } from "@/lib/i18n/locales";
 import { negotiatedRedirectHeaders } from "@/lib/i18n/seo";
 
 export const Route = createFileRoute("/$lang")({
   beforeLoad: async ({ params, location }) => {
     if (isLocale(params.lang)) return { locale: params.lang };
-    // Addresses without a language (old links, x-default) go to the visitor's language.
-    if ((legacySections as readonly string[]).includes(params.lang))
+    // Language-neutral addresses (the x-default targets) go to the visitor's language.
+    if ((neutralSections as readonly string[]).includes(params.lang))
       throw redirect({
         href: `/${await getPreferredLocale()}${location.href}`,
         statusCode: 302,
