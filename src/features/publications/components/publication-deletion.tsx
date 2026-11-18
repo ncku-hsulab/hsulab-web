@@ -3,18 +3,34 @@ import {
   changePublication,
   getPublicationDeletion,
 } from "@/features/publications/server/publication-admin.functions";
-import { DeletionWizard } from "@/features/workspace/components/deletion-wizard";
+import { DeletionWizard, type DeletionPlan } from "@/features/workspace/components/deletion-wizard";
+
+type Impact = Extract<Awaited<ReturnType<typeof getPublicationDeletion>>, { ok: true }>["impact"];
+
+function plan(impact: Impact): DeletionPlan {
+  const c = impact.counts;
+  return {
+    title: impact.title,
+    version: impact.version,
+    impactKey: impact.impactKey,
+    removed: ["這筆成果的中英文內容", ...(c.authors > 0 ? [`${c.authors} 筆作者署名`] : [])],
+    changed: [
+      ...(c.publishedState > 0 ? ["目前已公開，會從成果列表消失"] : []),
+      ...(c.referencingPosts > 0 ? [`${c.referencingPosts} 篇文章不再連到這筆成果`] : []),
+      ...(c.incoming > 0 ? [`${c.incoming} 份內容裡連到這筆成果的連結會失效`] : []),
+    ],
+    kept: ["成員檔案、文章本文與操作紀錄"],
+  };
+}
 
 export function PublicationDeletion({
   id,
-  disabled,
   menu = true,
   trigger,
   label,
   onComplete,
 }: {
   id: string;
-  disabled?: boolean;
   menu?: boolean;
   trigger?: ReactElement;
   label?: string;
@@ -22,13 +38,14 @@ export function PublicationDeletion({
 }) {
   return (
     <DeletionWizard
-      disabled={disabled}
       menu={menu}
       trigger={trigger}
       label={label}
-      description="永久刪除這筆成果的中英文內容。成員、其他文章與操作紀錄保留；刪除後無法復原。"
-      load={() => getPublicationDeletion({ data: { id } })}
-      execute={(_, version, impactKey) =>
+      load={async () => {
+        const result = await getPublicationDeletion({ data: { id } });
+        return result.ok ? { ok: true, plan: plan(result.impact) } : { ok: false };
+      }}
+      execute={(_, { version, impactKey }) =>
         changePublication({ data: { action: "delete", id, version, impactKey: impactKey ?? "" } })
       }
       onComplete={onComplete}

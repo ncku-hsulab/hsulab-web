@@ -103,7 +103,7 @@ test("taking over moves the login profile's activity and deletes it", async () =
   });
 
   const plan = await preview(curated.id, auto.id);
-  assert.deepEqual(plan.blockers, []);
+  assert.equal(plan.shared, 0);
   assert.equal(plan.moves.bookings, 2);
   assert.equal(plan.moves.availability, 1);
   assert.equal(plan.moves.devices, 1);
@@ -145,48 +145,100 @@ test("taking over moves the login profile's activity and deletes it", async () =
   await db.notificationPreference.deleteMany({ where: { memberId: curated.id } });
 });
 
-test("curated content on the holder blocks a takeover", async () => {
+const take = (target, holder) =>
+  linkAccount(admin, {
+    id: target.id,
+    version: target.version,
+    subject: holder.centralSubject,
+    takeover: { holderId: holder.id, holderVersion: holder.version },
+  });
+
+test("a listed holder with photos and bylines is merged, not refused", async () => {
   const target = await member();
-  const listed = await member({ ...linked(), isListed: true });
-  assert.deepEqual((await preview(target.id, listed.id)).blockers, ["listed"]);
-
-  const author = await member(linked());
-  const work = await db.publication.create({
-    data: { title: "Fixture", type: "PROJECT", year: 2026, venue: "Local" },
-  });
-  publications.add(work.id);
-  await db.publicationAuthor.create({
-    data: { publicationId: work.id, memberId: author.id, position: 1 },
-  });
-  const photo = await member({ ...linked(), avatarUpdatedAt: new Date() });
-  assert.deepEqual((await preview(target.id, author.id)).blockers, ["authorships"]);
-  assert.deepEqual((await preview(target.id, photo.id)).blockers, ["photos"]);
-
-  await assert.rejects(
-    linkAccount(admin, {
-      id: target.id,
-      version: target.version,
-      subject: listed.centralSubject,
-      takeover: { holderId: listed.id, holderVersion: listed.version },
+  const holder = await member({ ...linked(), isListed: true, avatarUpdatedAt: new Date() });
+  const [solo, both] = await Promise.all(
+    ["Solo", "Both"].map(async (title) => {
+      const work = await db.publication.create({
+        data: { title, type: "PROJECT", year: 2026, venue: "Local" },
+      });
+      publications.add(work.id);
+      return work;
     }),
-    (error) => error.code === "CONFLICT",
   );
-  assert.ok(await db.member.findUnique({ where: { id: listed.id } }), "nothing was deleted");
+  await db.publicationAuthor.createMany({
+    data: [
+      { publicationId: solo.id, memberId: holder.id, position: 1 },
+      { publicationId: both.id, memberId: holder.id, position: 1 },
+      { publicationId: both.id, memberId: target.id, position: 2 },
+    ],
+  });
+  const plan = await preview(target.id, holder.id);
+  assert.equal(plan.moves.bylines, 2);
+  assert.deepEqual(plan.photos, ["avatar"]);
+  await take(target, holder);
+  assert.equal(await db.member.findUnique({ where: { id: holder.id } }), null);
+  const bylines = await db.publicationAuthor.findMany({
+    where: { publicationId: { in: [solo.id, both.id] } },
+    select: { publicationId: true, memberId: true },
+  });
+  assert.deepEqual(
+    bylines.map((row) => [row.publicationId === solo.id ? "solo" : "both", row.memberId]).sort(),
+    [
+      ["both", target.id],
+      ["solo", target.id],
+    ],
+  );
 });
 
-test("a booking both profiles are in blocks the takeover", async () => {
+test("bookings both profiles are in collapse into one", async () => {
   const target = await member();
   const holder = await member(linked());
-  const shared = await booking(target.id);
-  await db.bookingParticipant.createMany({
-    data: [target.id, holder.id].map((memberId) => ({
-      bookingId: shared.id,
-      memberId,
+  // Target organizes; holder was invited and has the confirmed calendar entry.
+  const organized = await booking(target.id);
+  await db.bookingParticipant.create({
+    data: {
+      bookingId: organized.id,
+      memberId: holder.id,
       invitedById: target.id,
-      expiresAt: shared.expiresAt,
-    })),
+      expiresAt: organized.expiresAt,
+    },
   });
-  assert.deepEqual((await preview(target.id, holder.id)).blockers, ["shared-booking"]);
+  const entry = (memberId, bookingId, hour) =>
+    db.memberEvent.create({
+      data: {
+        memberId,
+        bookingId,
+        startsAt: new Date(Date.UTC(2032, 0, 1, hour)),
+        endsAt: new Date(Date.UTC(2032, 0, 1, hour, 30)),
+        timeZone: "UTC",
+      },
+    });
+  await entry(target.id, organized.id, 1);
+  await entry(holder.id, organized.id, 1);
+  // Holder organizes; target was invited.
+  const invited = await booking(holder.id);
+  await db.bookingParticipant.create({
+    data: {
+      bookingId: invited.id,
+      memberId: target.id,
+      invitedById: holder.id,
+      expiresAt: invited.expiresAt,
+    },
+  });
+  assert.equal((await preview(target.id, holder.id)).shared, 2);
+  await take(target, holder);
+  assert.deepEqual(
+    await db.bookingParticipant.findMany({
+      where: { bookingId: { in: [organized.id, invited.id] } },
+    }),
+    [],
+    "nobody is invited to their own booking",
+  );
+  assert.equal(
+    (await db.booking.findUniqueOrThrow({ where: { id: invited.id } })).requesterId,
+    target.id,
+  );
+  assert.equal(await db.memberEvent.count({ where: { bookingId: organized.id } }), 1);
 });
 
 test("a stale preview cannot take over a changed profile", async () => {

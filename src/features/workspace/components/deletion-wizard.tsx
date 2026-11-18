@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { MoreHorizontal, Trash2 } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  Check,
+  EyeOff,
+  Loader2,
+  MoreHorizontal,
+  PenLine,
+  ShieldCheck,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -11,68 +21,35 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
-type Impact = {
+/** What a deletion takes with it, phrased for the operator; built by each feature. */
+export type DeletionPlan = {
   title: string;
   version: number;
   impactKey?: string;
-  canDelete: boolean;
-  counts: Record<string, number>;
+  removed: string[];
+  changed: string[];
+  kept: string[];
+  note?: string;
+  /** A softer action offered beside deletion, e.g. hiding a member. */
+  alternative?: { label: string; summary: string };
 };
-const memberImpacts: Record<string, string> = {
-  authorships: "筆成果署名",
-  postAuthorships: "篇文章署名",
-  availabilityRules: "項可預約時段",
-  availabilityExceptions: "項時段例外",
-  bookingSettings: "項預約設定",
-  requestedBookings: "筆發起的預約",
-  participations: "筆受邀預約",
-  invitationsSent: "筆發出的邀請",
-  events: "項行事曆活動",
-  notifications: "則通知",
-  notificationPreference: "項通知設定",
-  pushSubscriptions: "項推播訂閱",
-  calendarFeed: "項行事曆訂閱",
-  outboxActor: "筆通知發送紀錄",
-  auditActor: "筆操作紀錄",
-  accountHistory: "筆帳號綁定紀錄",
-  centralIdentity: "個綁定帳號",
-};
-function impactLines(impact: Impact, member: boolean) {
-  const counts = impact.counts;
-  if (member)
-    return [
-      ...Object.entries(memberImpacts)
-        .filter(([key]) => counts[key] > 0)
-        .map(([key, label]) => `保留 ${counts[key]} ${label}。`),
-      ...(counts.group > 0 ? ["移除群組關聯，群組本身保留。"] : []),
-      ...(counts.auditHistory > 0 || counts.assetHistory > 0 ? ["操作與照片歷史紀錄保留。"] : []),
-    ];
-  return [
-    ...(counts.publishedState > 0 ? ["此內容目前已公開，刪除後將無法瀏覽。"] : []),
-    ...(counts.navigation > 0 ? [`移除 ${counts.navigation} 處指向此內容的網站導覽。`] : []),
-    ...(counts.incoming > 0 ? [`保留 ${counts.incoming} 筆引用內容，其中的連結可能失效。`] : []),
-    ...(counts.referencingPosts > 0
-      ? [`保留 ${counts.referencingPosts} 篇相關文章，移除與此成果的關聯。`]
-      : []),
-    ...(counts.translations > 0 ? [`保留 ${counts.translations} 個其他語言版本。`] : []),
-  ];
-}
+
+type Action = "hide" | "delete";
+type Step = "loading" | "review" | "confirm" | "working" | "done" | "failed";
 
 export function DeletionActions({
   children,
-  disabled,
   label = "更多選項",
 }: {
   children: ReactNode;
-  disabled?: boolean;
   label?: string;
 }) {
   return (
@@ -84,7 +61,6 @@ export function DeletionActions({
           size="icon"
           className="size-11 shrink-0 rounded-full text-muted-foreground"
           aria-label={label}
-          disabled={disabled}
         >
           <MoreHorizontal aria-hidden />
         </Button>
@@ -96,246 +72,422 @@ export function DeletionActions({
   );
 }
 
-/** Impact precedes the operator's choice; the server checks it again on execution. */
+/**
+ * Review what goes with the record, then hold to confirm. Deletion is always possible;
+ * the server re-reads the impact and refuses only if it changed since the review.
+ */
 export function DeletionWizard({
   load,
   execute,
   onComplete,
-  member = false,
-  disabled = false,
-  description,
   menu = false,
   trigger,
   label,
+  triggerLabel = "刪除…",
 }: {
-  load: () => Promise<{ ok: true; impact: Impact } | { ok: false; error: string }>;
-  execute: (
-    action: "hide" | "delete",
-    version: number,
-    impactKey?: string,
-  ) => Promise<{ ok: boolean }>;
+  load: () => Promise<{ ok: true; plan: DeletionPlan } | { ok: false }>;
+  execute: (action: Action, plan: DeletionPlan) => Promise<{ ok: boolean }>;
   onComplete: () => void | Promise<void>;
-  member?: boolean;
-  disabled?: boolean;
-  description?: string;
   menu?: boolean;
   trigger?: ReactElement;
   label?: string;
+  triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [impact, setImpact] = useState<Impact | null>(null);
-  const [choice, setChoice] = useState<"hide" | "delete" | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const previewRequest = useRef(0);
-  const cancelButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (choice) cancelButton.current?.focus();
-  }, [choice]);
-  async function preview() {
-    const request = ++previewRequest.current;
-    setImpact(null);
-    setChoice(null);
-    setError("");
-    setBusy(true);
+  const [step, setStep] = useState<Step>("loading");
+  const [plan, setPlan] = useState<DeletionPlan | null>(null);
+  const [action, setAction] = useState<Action>("delete");
+  const [message, setMessage] = useState("");
+  const request = useRef(0);
+  const reduced = useReducedMotion();
+
+  async function review(notice = "") {
+    const current = ++request.current;
+    setStep("loading");
+    setMessage(notice);
     try {
       const result = await load();
-      if (request !== previewRequest.current) return;
-      if (result.ok) setImpact(result.impact);
-      else setError("無法讀取影響，請確認管理權限並重新開啟。");
+      if (current !== request.current) return;
+      if (result.ok) {
+        setPlan(result.plan);
+        setStep("review");
+      } else {
+        setStep("failed");
+        setMessage("無法讀取影響，請確認管理權限後再試一次。");
+      }
     } catch {
-      if (request === previewRequest.current) setError("無法讀取影響，請稍後重新開啟。");
-    } finally {
-      if (request === previewRequest.current) setBusy(false);
+      if (current !== request.current) return;
+      setStep("failed");
+      setMessage("無法讀取影響，請稍後再試一次。");
     }
   }
-  function choose(action: "hide" | "delete") {
-    if (!impact || busy || (action === "delete" && !impact.canDelete)) return;
-    setChoice(action);
-  }
+
   async function commit() {
-    if (!choice || !impact || busy) return;
-    setBusy(true);
-    setError("");
-    let committed = false;
+    if (!plan) return;
+    setStep("working");
     try {
-      const result = await execute(choice, impact.version, impact.impactKey);
+      const result = await execute(action, plan);
       if (!result.ok) {
-        setChoice(null);
-        setImpact(null);
-        setError("資料或引用已變更，或目前無法操作，請重新檢查影響。");
+        await review("資料剛被其他操作變更，影響已重新整理，請再確認一次。");
         return;
       }
-      committed = true;
-      await onComplete();
-      setOpen(false);
     } catch {
-      setError(
-        committed
-          ? "操作已完成，但清單更新失敗，請重新整理。"
-          : "無法確認操作結果，請重新整理後檢查。",
-      );
-      setImpact(null);
-      setChoice(null);
-    } finally {
-      setBusy(false);
+      setStep("failed");
+      setMessage("無法確認操作結果，請重新整理頁面後檢查。");
+      return;
     }
+    setStep("done");
+    await new Promise((resolve) => setTimeout(resolve, reduced ? 300 : 900));
+    setOpen(false);
+    await onComplete();
   }
+
+  const title = plan
+    ? step === "confirm" || step === "working" || step === "done"
+      ? `${action === "hide" ? "隱藏" : "刪除"}「${plan.title}」`
+      : `刪除「${plan.title}」`
+    : "刪除";
+  const slide = reduced
+    ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
+    : {
+        initial: { opacity: 0, x: 24 },
+        animate: { opacity: 1, x: 0 },
+        exit: { opacity: 0, x: -24 },
+      };
+  const transition = { duration: reduced ? 0.12 : 0.24, ease: [0.22, 1, 0.36, 1] as const };
+
+  const openTrigger = () => {
+    setPlan(null);
+    setAction("delete");
+    void review();
+  };
+
   return (
     <AlertDialog
       open={open}
       onOpenChange={(next) => {
-        if (busy && choice) return;
-        if (!next) {
-          previewRequest.current++;
-          setBusy(false);
-        }
+        if (step === "working" || step === "done") return;
+        if (!next) request.current++;
         setOpen(next);
       }}
     >
       {menu ? (
-        <DeletionActions disabled={disabled} label={label ? `${label}的選項` : "更多選項"}>
+        <DeletionActions label={label ? `${label}的選項` : "更多選項"}>
           <AlertDialogTrigger asChild>
             <DropdownMenuItem
               variant="destructive"
               className="min-h-11"
               onSelect={(event) => event.preventDefault()}
-              onClick={() => void preview()}
+              onClick={openTrigger}
             >
               <Trash2 aria-hidden />
-              刪除…
+              {triggerLabel}
             </DropdownMenuItem>
           </AlertDialogTrigger>
         </DeletionActions>
       ) : (
-        <AlertDialogTrigger asChild onClick={() => void preview()}>
+        <AlertDialogTrigger asChild onClick={openTrigger}>
           {trigger ?? (
             <Button
               type="button"
               variant="ghost"
               size="sm"
               className="rounded-full max-sm:size-11 max-sm:p-0"
-              disabled={disabled}
             >
               <Trash2 aria-hidden />
-              <span className="max-sm:sr-only">{member ? "移除成員…" : "刪除…"}</span>
+              <span className="max-sm:sr-only">{triggerLabel}</span>
             </Button>
           )}
         </AlertDialogTrigger>
       )}
-      <AlertDialogContent className="max-h-[85dvh] overflow-y-auto motion-reduce:animate-none">
+      <AlertDialogContent className="max-h-[85dvh] overflow-x-hidden overflow-y-auto sm:max-w-lg motion-reduce:animate-none">
         <AlertDialogHeader>
-          <AlertDialogTitle className="break-words">
-            {impact
-              ? `${choice === "hide" ? "隱藏" : "刪除"}「${impact.title}」${choice ? "？" : ""}`
-              : "刪除內容"}
-          </AlertDialogTitle>
-          <AlertDialogDescription>
-            {description ??
-              (member
-                ? "可隱藏成員並保留資料。仍有帳號綁定、相關紀錄或目前照片時，無法永久刪除。"
-                : "永久刪除後無法復原，操作紀錄保留。")}
+          <Steps current={step === "review" || step === "loading" || step === "failed" ? 0 : 1} />
+          <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
+          <AlertDialogDescription className="sr-only">
+            先檢視會一起刪除與變更的內容，再按住按鈕確認。
           </AlertDialogDescription>
         </AlertDialogHeader>
-        {busy && <output>處理中…</output>}
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        {impact && (
-          <>
-            {choice ? (
-              <p className="text-sm">
-                {choice === "hide"
-                  ? "從公開名錄隱藏，所有資料保留。"
-                  : "確定永久刪除此內容？這項操作無法復原。"}
-              </p>
-            ) : (
-              <>
-                {impactLines(impact, member).length > 0 && (
-                  <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
-                    {impactLines(impact, member).map((line) => (
-                      <li key={line}>{line}</li>
-                    ))}
-                  </ul>
-                )}
-                {member && (impact.counts.avatar > 0 || impact.counts.portrait > 0) && (
-                  <p className="text-sm text-muted-foreground">
-                    請先取消此視窗，回到成員編輯頁的「照片」移除目前頭像與肖像，再重新檢查。照片歷史紀錄會保留。
-                  </p>
-                )}
-                {!impact.canDelete && (
-                  <p className="text-sm text-muted-foreground">
-                    {member
-                      ? "仍有帳號綁定、相關紀錄或照片，暫時無法永久刪除；可先隱藏並保留資料。"
-                      : "目前無法刪除，請重新檢查影響。"}
-                  </p>
-                )}
-              </>
-            )}
-          </>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel
-            ref={cancelButton}
-            className="min-h-11"
-            disabled={busy && choice !== null}
-          >
-            取消
-          </AlertDialogCancel>
-          {!impact && !busy && error && (
-            <Button type="button" className="min-h-11" onClick={() => void preview()}>
-              重新檢查影響
-            </Button>
-          )}
-          {impact &&
-            (choice ? (
-              <>
+        <motion.div layout={!reduced} transition={transition}>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={step} {...slide} transition={transition} className="grid gap-4">
+              {message && step !== "failed" && (
+                <output className="block rounded-xl bg-warning-soft/70 px-3 py-2 text-sm">
+                  {message}
+                </output>
+              )}
+              {step === "loading" && (
+                <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                  檢查會受影響的內容…
+                </p>
+              )}
+              {step === "failed" && (
+                <p role="alert" className="py-4 text-sm text-destructive">
+                  {message}
+                </p>
+              )}
+              {step === "review" && plan && <Review plan={plan} reduced={Boolean(reduced)} />}
+              {step === "confirm" && plan && (
+                <div className="grid gap-2 text-sm leading-relaxed">
+                  {action === "hide" ? (
+                    <p className="text-muted-foreground">{plan.alternative?.summary}</p>
+                  ) : (
+                    <>
+                      <p>
+                        {plan.removed.length > 1
+                          ? `${plan.removed.join("、")}會一起永久刪除。`
+                          : `「${plan.title}」會永久刪除。`}
+                      </p>
+                      <p className="text-muted-foreground">
+                        刪除後無法復原。按住下方紅色按鈕 1 秒確認，放開即取消。
+                      </p>
+                    </>
+                  )}
+                </div>
+              )}
+              {step === "working" && (
+                <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                  {action === "hide" ? "隱藏中…" : "刪除中…"}
+                </p>
+              )}
+              {step === "done" && (
+                <output className="flex items-center gap-3 py-5 text-sm font-medium">
+                  <motion.span
+                    initial={reduced ? false : { scale: 0.4, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    transition={{ type: "spring", stiffness: 420, damping: 22 }}
+                    className="grid size-10 place-items-center rounded-full bg-success-soft text-success"
+                  >
+                    <Check className="size-5" aria-hidden />
+                  </motion.span>
+                  {action === "hide" ? "已隱藏" : "已刪除"}
+                </output>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
+        <AlertDialogFooter className="gap-2">
+          {step === "review" && plan && (
+            <>
+              <AlertDialogCancel className="min-h-11">取消</AlertDialogCancel>
+              {plan.alternative && (
                 <Button
                   type="button"
                   variant="outline"
                   className="min-h-11"
-                  disabled={busy}
-                  onClick={() => setChoice(null)}
+                  onClick={() => {
+                    setAction("hide");
+                    setStep("confirm");
+                  }}
                 >
-                  返回影響
+                  <EyeOff aria-hidden />
+                  {plan.alternative.label}
                 </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="min-h-11"
-                  disabled={busy}
-                  onClick={() => void commit()}
-                >
-                  {choice === "hide" ? "確認隱藏" : "確認永久刪除"}
+              )}
+              <Button
+                type="button"
+                variant="destructive"
+                className="min-h-11"
+                onClick={() => {
+                  setAction("delete");
+                  setStep("confirm");
+                }}
+              >
+                繼續刪除
+              </Button>
+            </>
+          )}
+          {step === "confirm" && plan && (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setStep("review")}
+              >
+                返回
+              </Button>
+              {action === "hide" ? (
+                <Button type="button" className="min-h-11" onClick={() => void commit()}>
+                  確認隱藏
                 </Button>
-              </>
-            ) : (
-              <>
-                {member && (
-                  <Button
-                    type="button"
-                    className="min-h-11"
-                    disabled={busy}
-                    onClick={() => choose("hide")}
-                  >
-                    隱藏並保留歷史
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="min-h-11"
-                  disabled={busy || !impact.canDelete}
-                  onClick={() => choose("delete")}
-                >
-                  永久刪除
+              ) : (
+                <HoldToConfirm onConfirm={() => void commit()} reduced={Boolean(reduced)} />
+              )}
+            </>
+          )}
+          {(step === "loading" || step === "failed") && (
+            <>
+              <AlertDialogCancel className="min-h-11">關閉</AlertDialogCancel>
+              {step === "failed" && (
+                <Button type="button" className="min-h-11" onClick={() => void review()}>
+                  再試一次
                 </Button>
-              </>
-            ))}
+              )}
+            </>
+          )}
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+
+function Steps({ current }: { current: 0 | 1 }) {
+  return (
+    <ol className="mb-1 flex items-center gap-2 text-xs text-muted-foreground" aria-label="步驟">
+      {["影響", "確認"].map((name, index) => (
+        <li
+          key={name}
+          aria-current={index === current ? "step" : undefined}
+          className={cn(
+            "flex items-center gap-1.5 transition-colors",
+            index === current && "font-medium text-foreground",
+          )}
+        >
+          <span
+            className={cn(
+              "h-1.5 rounded-full transition-all duration-300",
+              index === current ? "w-5 bg-destructive" : "w-1.5 bg-muted-foreground/40",
+            )}
+          />
+          {name}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const groups: {
+  key: "removed" | "changed" | "kept";
+  heading: string;
+  icon: LucideIcon;
+  tone: string;
+}[] = [
+  { key: "removed", heading: "會一起刪除", icon: Trash2, tone: "text-destructive" },
+  { key: "changed", heading: "會跟著變更", icon: PenLine, tone: "text-warning" },
+  { key: "kept", heading: "保留", icon: ShieldCheck, tone: "text-muted-foreground" },
+];
+
+const markers = {
+  removed: "marker:text-destructive",
+  changed: "marker:text-warning",
+  kept: "text-muted-foreground marker:text-muted-foreground/60",
+} as const;
+
+function Review({ plan, reduced }: { plan: DeletionPlan; reduced: boolean }) {
+  let order = 0;
+  return (
+    <div className="grid gap-4">
+      {groups.map(({ key, heading, icon: Icon, tone }) =>
+        plan[key].length ? (
+          <section key={key} className="grid gap-1.5">
+            <h3 className={cn("flex items-center gap-1.5 text-xs font-medium", tone)}>
+              <Icon className="size-3.5" aria-hidden />
+              {heading}
+            </h3>
+            <ul className="grid gap-1.5 pl-5 text-sm">
+              {plan[key].map((line) => (
+                <motion.li
+                  key={line}
+                  initial={reduced ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: reduced ? 0 : 0.04 * order++, duration: 0.2 }}
+                  className={cn("list-disc leading-relaxed", markers[key])}
+                >
+                  {line}
+                </motion.li>
+              ))}
+            </ul>
+          </section>
+        ) : null,
+      )}
+      {plan.note && <p className="text-sm text-muted-foreground">{plan.note}</p>}
+    </div>
+  );
+}
+
+const holdMs = 1000;
+
+/** A press-and-hold button: releasing early cancels; Space or Enter can be held too. */
+function HoldToConfirm({ onConfirm, reduced }: { onConfirm: () => void; reduced: boolean }) {
+  const [holding, setHolding] = useState(false);
+  const [hint, setHint] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const started = useRef(0);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  function start() {
+    if (timer.current) return;
+    started.current = Date.now();
+    setHolding(true);
+    setHint(false);
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setHolding(false);
+      onConfirm();
+    }, holdMs);
+  }
+  function stop() {
+    if (!timer.current) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+    setHolding(false);
+    if (Date.now() - started.current < holdMs) setHint(true);
+  }
+  return (
+    <div className="relative">
+      <Button
+        type="button"
+        variant="destructive"
+        className="relative min-h-11 touch-none overflow-hidden select-none"
+        aria-describedby={hint ? "hold-hint" : undefined}
+        onPointerDown={(event) => {
+          event.currentTarget.setPointerCapture?.(event.pointerId);
+          start();
+        }}
+        onPointerUp={stop}
+        onPointerCancel={stop}
+        onKeyDown={(event) => {
+          if ((event.key === " " || event.key === "Enter") && !event.repeat) {
+            event.preventDefault();
+            start();
+          }
+        }}
+        onKeyUp={(event) => {
+          if (event.key === " " || event.key === "Enter") stop();
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+      >
+        <motion.span
+          aria-hidden
+          className="absolute inset-0 origin-left bg-black/25"
+          initial={false}
+          animate={{ scaleX: holding ? 1 : 0 }}
+          transition={{
+            duration: holding ? holdMs / 1000 : reduced ? 0 : 0.2,
+            ease: holding ? "linear" : "easeOut",
+          }}
+        />
+        <Trash2 className="relative" aria-hidden />
+        <span className="relative">按住以永久刪除</span>
+      </Button>
+      <AnimatePresence>
+        {hint && (
+          <motion.p
+            key="hint"
+            id="hold-hint"
+            role="alert"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, x: [0, -5, 5, -3, 3, 0] }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
+            className="absolute top-full right-0 mt-1 text-xs whitespace-nowrap text-destructive"
+          >
+            請按住按鈕直到填滿
+          </motion.p>
+        )}
+      </AnimatePresence>
+    </div>
   );
 }

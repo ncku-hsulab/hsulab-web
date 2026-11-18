@@ -5,6 +5,7 @@ import { currentIdentity, fetchCentralAccounts } from "@/features/auth/server/id
 import { websiteDb } from "@/server/db.server";
 import { LinkedElsewhere, linkAccount, previewTakeover } from "./member-account-merge.server";
 import { idSchema, MemberError } from "./member-guard.server";
+import { removePhotos } from "./member-purge.server";
 
 async function administrator() {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -30,12 +31,13 @@ async function bindingOrigin(memberId: string) {
     ["create", "operator-create", "auto-create"].includes(event.action),
   );
   const linked = events.find((event) => ["link", "merge-account"].includes(event.action));
-  // Before login provisioning was audited, an unaudited linked profile could only come from login.
-  const origin: "admin" | "operator" | "auto" = linked
-    ? "admin"
+  const origin = linked
+    ? ("admin" as const)
     : created?.action === "operator-create"
-      ? "operator"
-      : "auto";
+      ? ("operator" as const)
+      : created?.action === "auto-create"
+        ? ("auto" as const)
+        : null;
   const actor =
     origin === "admin" && linked
       ? await db.member.findUnique({
@@ -53,8 +55,7 @@ async function bindingOrigin(memberId: string) {
 export const getMemberAccount = createServerFn({ method: "GET" })
   .validator(z.strictObject({ id: idSchema }))
   .handler(async ({ data }) => {
-    const identity = await administrator();
-    if (!identity) return { state: "FORBIDDEN" as const };
+    if (!(await administrator())) return { state: "FORBIDDEN" as const };
     const member = await websiteDb().member.findUnique({
       where: { id: data.id },
       select: { centralIssuer: true, centralSubject: true },
@@ -62,11 +63,8 @@ export const getMemberAccount = createServerFn({ method: "GET" })
     if (!member) return { state: "missing" as const };
     if (!member.centralIssuer || !member.centralSubject) return { state: "unlinked" as const };
     const binding = await bindingOrigin(data.id);
-    // A binding made under another login origin is never matched at sign-in.
-    const stale = member.centralIssuer !== identity.issuer;
     let account: Awaited<ReturnType<typeof fetchCentralAccounts>>[number] | null = null;
     let lookup: "found" | "missing" | "unavailable" = "missing";
-    // Portal subjects survive an origin change, so the person can still be named.
     try {
       account =
         (await fetchCentralAccounts({ subject: member.centralSubject })).find(
@@ -78,8 +76,6 @@ export const getMemberAccount = createServerFn({ method: "GET" })
     }
     return {
       state: "linked" as const,
-      stale,
-      issuer: member.centralIssuer,
       account,
       lookup,
       ...binding,
@@ -117,7 +113,7 @@ export const getLinkableAccounts = createServerFn({ method: "GET" })
     }
   });
 
-/** What taking the account over from its current profile would move, drop or be blocked by. */
+/** What taking the account over from its current profile would move or discard. */
 export const getAccountTakeover = createServerFn({ method: "GET" })
   .validator(z.strictObject({ id: idSchema, holderId: idSchema }))
   .handler(async ({ data }) => {
@@ -140,7 +136,8 @@ export const getAccountTakeover = createServerFn({ method: "GET" })
           moves: preview.moves,
           replaced: preview.replaced,
           discardedProfile: preview.discardedProfile,
-          blockers: preview.blockers,
+          shared: preview.shared,
+          photos: preview.photos.length,
         },
       };
     } catch (error) {
@@ -174,7 +171,7 @@ export const linkMemberAccount = createServerFn({ method: "POST" })
         )
       )
         return { ok: false as const, error: "INVALID" };
-      const item = await linkAccount(
+      const { photos, ...item } = await linkAccount(
         {
           issuer: identity.issuer,
           subject: identity.subject,
@@ -182,6 +179,7 @@ export const linkMemberAccount = createServerFn({ method: "POST" })
         },
         data,
       );
+      if (data.takeover) await removePhotos(data.takeover.holderId, photos);
       return { ok: true as const, item };
     } catch (error) {
       return {

@@ -158,7 +158,6 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
             menu={false}
             kind={item.kind}
             id={item.id}
-            disabled={status.busy || status.autoSaving || status.dirty || status.sourceOpen}
             onComplete={actions.afterDeletion}
           />
         )}

@@ -374,7 +374,6 @@ async function publicationDeletionImpact(tx: Prisma.TransactionClient, id: strin
   return {
     title: row.title,
     version: row.version,
-    canDelete: true,
     counts,
     impactKey: createHash("sha256")
       .update(JSON.stringify({ id, version: row.version, counts }))

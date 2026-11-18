@@ -6,14 +6,6 @@ import {
 } from "@/features/members/hooks/use-member-account";
 import { Button } from "@/components/ui/button";
 
-const blockerLabels: Record<TakeoverPreview["blockers"][number], string> = {
-  listed: "那份檔案目前公開顯示。若要保留這份，請先把那份設為不公開。",
-  authorships: "那份檔案被列為成果作者，請先把作者改成這份。",
-  posts: "那份檔案被列為文章作者，請先把作者改成這份。",
-  photos: "那份檔案有照片，請先移除，或改在那份檔案上編輯。",
-  "shared-booking": "兩份檔案在同一個預約裡，無法自動合併。",
-};
-
 const settingLabels: Record<TakeoverPreview["replaced"][number], string> = {
   bookingSettings: "預約設定",
   notificationPreference: "通知設定",
@@ -35,7 +27,7 @@ export function AccountTakeover({
   holderId: string;
   disabled: boolean;
 }) {
-  const { item, account, actions } = admin;
+  const { item, account } = admin;
   const takeover = useTakeoverPreview(item?.id ?? "", holderId, item?.version ?? 0);
   if (!item) return null;
   if (holderId === item.id)
@@ -57,10 +49,17 @@ export function AccountTakeover({
   const { holder, moves } = preview;
   const moved = [
     moves.bookings && `${moves.bookings} 筆預約與邀請`,
+    moves.events && `${moves.events} 個行事曆項目`,
+    moves.bylines && `${moves.bylines} 筆成果與文章署名`,
     moves.availability && "可預約時段",
     moves.notifications && "通知紀錄",
     moves.devices && `${moves.devices} 台通知裝置`,
     moves.calendarFeed && "行事曆訂閱",
+  ].filter(Boolean);
+  const dropped = [
+    preview.discardedProfile.length > 0 && `填寫的${preview.discardedProfile.join("、")}`,
+    preview.photos > 0 && "照片",
+    holder.isListed && "公開名錄上的位置",
   ].filter(Boolean);
   return (
     <section
@@ -70,60 +69,38 @@ export function AccountTakeover({
       <h3 id="takeover-title" className="font-medium">
         這個帳號目前綁在「{holder.displayName}」
       </h3>
-      {preview.blockers.length ? (
-        <>
-          <ul className="grid list-disc gap-1 pl-5 text-foreground/80">
-            {preview.blockers.map((blocker) => (
-              <li key={blocker}>{blockerLabels[blocker]}</li>
-            ))}
-          </ul>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            onClick={() => void actions.openMember(holder.id)}
-          >
-            開啟「{holder.displayName}」那份檔案
-          </Button>
-        </>
-      ) : (
-        <>
-          <ul className="grid list-disc gap-1 pl-5 text-foreground/80">
-            <li>帳號改綁到這位成員，對方之後登入就是這份檔案。</li>
-            {moved.length > 0 && <li>{moved.join("、")}會移到這位成員。</li>}
-            {preview.replaced.length > 0 && (
-              <li>
-                這位成員已有的
-                {preview.replaced.map((key) => settingLabels[key]).join("、")}
-                會保留，另一份的捨棄。
-              </li>
-            )}
-            {preview.discardedProfile.length > 0 && (
-              <li>
-                那份填寫的{preview.discardedProfile.join("、")}不會保留；這位成員的資料不會被覆寫。
-              </li>
-            )}
-            <li>
-              接著永久刪除「{holder.displayName}」那份
-              {holder.isListed ? "公開" : "不公開"}檔案。
-            </li>
-          </ul>
-          <Button
-            type="button"
-            disabled={disabled}
-            onClick={() =>
-              void account.bind(subject, {
-                holderId: holder.id,
-                holderVersion: holder.version,
-                holderName: holder.displayName,
-              })
-            }
-          >
-            <ArrowRightLeft />
-            接手帳號並合併
-          </Button>
-        </>
-      )}
+      <ul className="grid list-disc gap-1 pl-5 text-foreground/80">
+        <li>帳號改綁到這位成員，對方之後登入就是這份檔案。</li>
+        {moved.length > 0 && <li>{moved.join("、")}會移到這位成員。</li>}
+        {preview.shared > 0 && <li>兩份都在的 {preview.shared} 筆預約合併成一筆。</li>}
+        {preview.replaced.length > 0 && (
+          <li>
+            這位成員已有的
+            {preview.replaced.map((key) => settingLabels[key]).join("、")}
+            會保留，另一份的捨棄。
+          </li>
+        )}
+        {dropped.length > 0 && (
+          <li>那份的{dropped.join("、")}會一起刪除；這位成員的資料不會被覆寫。</li>
+        )}
+        <li>
+          最後永久刪除「{holder.displayName}」那份{holder.isListed ? "公開" : "不公開"}檔案。
+        </li>
+      </ul>
+      <Button
+        type="button"
+        disabled={disabled}
+        onClick={() =>
+          void account.bind(subject, {
+            holderId: holder.id,
+            holderVersion: holder.version,
+            holderName: holder.displayName,
+          })
+        }
+      >
+        <ArrowRightLeft />
+        接手帳號並合併
+      </Button>
     </section>
   );
 }

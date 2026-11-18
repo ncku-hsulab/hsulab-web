@@ -27,11 +27,7 @@ import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { Button } from "@/components/ui/button";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 import { AccountBinding } from "./account-binding";
-import { DeletionWizard } from "@/features/workspace/components/deletion-wizard";
-import {
-  getMemberDeletion,
-  changeMemberDeletion,
-} from "@/features/members/server/member-deletion.functions";
+import { MemberDeletion } from "./member-deletion";
 
 export const historyNames: Record<string, string> = {
   create: "建立",
@@ -279,17 +275,7 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
                 disabled={fields.sourceOpen}
                 status={{ en: englishFilled ? undefined : "未填" }}
               />
-              {item && (
-                <DeletionWizard
-                  member
-                  disabled={locked || dirty || fields.sourceOpen}
-                  load={() => getMemberDeletion({ data: { id: item.id } })}
-                  execute={(action, version) =>
-                    changeMemberDeletion({ data: { id: item.id, action, version } })
-                  }
-                  onComplete={actions.afterDeletion}
-                />
-              )}
+              {item && <MemberDeletion id={item.id} onComplete={actions.afterDeletion} />}
               <Button type="submit" size="sm" disabled={saveDisabled}>
                 {busy && <Loader2 className="animate-spin" />}
                 {mode === "create" ? "建立成員" : "儲存"}

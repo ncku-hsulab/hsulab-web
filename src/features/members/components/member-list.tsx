@@ -198,13 +198,11 @@ export function MemberList({
 function AccountList({ admin }: { admin: MemberAdmin }) {
   const { listing, actions, loading, busy } = admin;
   const items = listing.state === "ready" ? listing.items : [];
-  const linked = items.filter((entry) => entry.accountLinked && !entry.accountStale).length;
-  const stale = items.filter((entry) => entry.accountStale).length;
+  const linked = items.filter((entry) => entry.accountLinked).length;
   return (
     <>
       <p className="mb-3 px-1 text-[13px] text-muted-foreground">
-        {linked} 位已綁定帳號，可以登入編輯自己的個人頁；{items.length - linked - stale} 位尚未綁定
-        {stale > 0 && `，${stale} 位的綁定已失效，需要重新綁定`}。
+        {linked} 位已綁定帳號，可以登入編輯自己的個人頁；{items.length - linked} 位尚未綁定。
       </p>
       {items.some((entry) => entry.sameName) && (
         <Notice tone="warning" className="mb-3">
@@ -234,28 +232,21 @@ function AccountList({ admin }: { admin: MemberAdmin }) {
                   {entry.title || "未填職稱"}
                 </span>
                 <span className="mt-1.5 flex flex-wrap gap-1.5">
-                  {entry.accountStale ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                      entry.accountLinked
+                        ? "bg-success-soft text-success"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {entry.accountLinked ? (
+                      <Link2 className="size-3" aria-hidden />
+                    ) : (
                       <Link2Off className="size-3" aria-hidden />
-                      綁定已失效
-                    </span>
-                  ) : (
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                        entry.accountLinked
-                          ? "bg-success-soft text-success"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                    >
-                      {entry.accountLinked ? (
-                        <Link2 className="size-3" aria-hidden />
-                      ) : (
-                        <Link2Off className="size-3" aria-hidden />
-                      )}
-                      {entry.accountLinked ? "已綁定帳號" : "未綁定帳號"}
-                    </span>
-                  )}
+                    )}
+                    {entry.accountLinked ? "已綁定帳號" : "未綁定帳號"}
+                  </span>
                   {entry.createdAtLogin && (
                     <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                       登入時建立

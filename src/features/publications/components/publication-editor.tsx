@@ -139,12 +139,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
           </p>
         </div>
         {item && (
-          <PublicationDeletion
-            menu={false}
-            id={item.id}
-            disabled={busy || dirty || fields.sourceOpen}
-            onComplete={actions.afterDeletion}
-          />
+          <PublicationDeletion menu={false} id={item.id} onComplete={actions.afterDeletion} />
         )}
         <Button
           type="button"

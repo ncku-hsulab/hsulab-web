@@ -44,15 +44,12 @@ export function sanitizeRichHtml(input: string): { html: string; text: string } 
     ALLOWED_TAGS: tags,
     ALLOWED_ATTR: [
       "href",
-      "class",
       "style",
       "type",
       "checked",
       "disabled",
       "colspan",
       "rowspan",
-      "data-content-type",
-      "data-node-type",
       "data-id",
       "data-level",
       "data-language",
@@ -96,13 +93,8 @@ export function sanitizeRichHtml(input: string): { html: string; text: string } 
     if (input.type !== "checkbox") input.remove();
     else input.disabled = true;
   }
-  // BlockNote's HTML parser selects this marker to find a block's content.
   // Never retain arbitrary classes from pasted HTML.
-  for (const element of container.querySelectorAll("[class]")) {
-    if (element.classList.contains("bn-inline-content")) {
-      element.setAttribute("class", "bn-inline-content");
-    } else element.removeAttribute("class");
-  }
+  for (const element of container.querySelectorAll("[class]")) element.removeAttribute("class");
   for (const link of container.querySelectorAll("a[href]")) {
     if (!isAllowedContentHref(link.getAttribute("href") ?? "")) link.removeAttribute("href");
   }

@@ -228,19 +228,6 @@ test("oversized HTML fails explicitly without replacing a document", () => {
   assert.equal(editor.getText(), "Keep me");
 });
 
-test("legacy wrappers retain content atomically without accumulating wrappers", () => {
-  const legacy =
-    '<div data-node-type="blockGroup"><div data-node-type="blockContainer"><div data-content-type="paragraph"><p>Legacy <b>bold</b> and <i>italic</i></p></div></div></div>';
-  const prepared = prepareEditorHtml(legacy);
-  assert.equal(prepareEditorHtml(prepared), prepared);
-  const editor = create(legacy);
-  assert.equal(editor.getJSON().content[0].type, "htmlBlock");
-  const saved = sanitizeRichHtml(editor.getHTML());
-  assert.match(saved.html, /<strong>bold<\/strong>/);
-  assert.match(saved.html, /<em>italic<\/em>/);
-  assert.deepEqual(create(saved.html).getJSON(), editor.getJSON());
-});
-
 test("block conversion preserves selected text; slash insertion removes only its trigger", () => {
   const editor = create("<p>Keep selected text</p>");
   editor.commands.setTextSelection({ from: 1, to: 5 });

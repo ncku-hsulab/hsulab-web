@@ -19,11 +19,6 @@ export const actionLabels: Record<string, string> = {
   "avatar-remove": "移除大頭照",
   "portrait-set": "更新形象照",
   "portrait-remove": "移除形象照",
-  // Names used by early photo builds.
-  "photo-avatar": "更新大頭照",
-  "photo-portrait": "更新形象照",
-  "photo-avatar-remove": "移除大頭照",
-  "photo-portrait-remove": "移除形象照",
 };
 
 export const kindLabels: Record<string, string> = {

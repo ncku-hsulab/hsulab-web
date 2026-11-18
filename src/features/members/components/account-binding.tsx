@@ -62,34 +62,17 @@ export function AccountBinding({ admin }: { admin: MemberAdmin }) {
 
 function LinkedAccount({ memberId, version }: { memberId: string; version: number }) {
   const details = useAccountDetails(memberId, version);
-  const stale = details?.state === "linked" && details.stale;
   return (
-    <div
-      className={cn(
-        "grid gap-3 rounded-2xl p-4",
-        stale ? "bg-warning-soft/70" : "bg-success-soft/60",
-      )}
-    >
+    <div className="grid gap-3 rounded-2xl bg-success-soft/60 p-4">
       <div className="flex items-start gap-3">
-        <span
-          className={cn(
-            "grid size-10 shrink-0 place-items-center rounded-full bg-card",
-            stale ? "text-warning" : "text-success",
-          )}
-        >
-          {stale ? <Link2Off className="size-4" /> : <Link2 className="size-4" />}
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-success">
+          <Link2 className="size-4" />
         </span>
         <span className="min-w-0 flex-1" aria-live="polite">
           <AccountSummary details={details} />
         </span>
       </div>
-      {details?.state === "linked" && details.stale && (
-        <p className="text-sm text-warning">
-          這個綁定屬於舊的登入網址（{hostOf(details.issuer)}
-          ），對方現在登入時不會對應到這份檔案，而會另外建立一份。請解除綁定後重新綁定；若已多出一份，搜尋時選擇接手即可合併。
-        </p>
-      )}
-      {details?.state === "linked" && !details.stale && details.lookup === "missing" && (
+      {details?.state === "linked" && details.lookup === "missing" && (
         <p className="text-sm text-warning">單一入口找不到這個帳號，可能已被停用或刪除。</p>
       )}
     </div>
@@ -106,14 +89,17 @@ function AccountSummary({ details }: { details: AccountDetails | null }) {
     );
   if (details.state !== "linked")
     return <span className="block text-sm font-medium">已綁定單一入口帳號</span>;
-  const { account, stale } = details;
+  const { account } = details;
   const when = details.at ? dateFormat.format(new Date(details.at)) : null;
   const how =
-    details.origin === "admin" && details.by ? `${details.by} 綁定` : originLabels[details.origin];
+    details.origin === "admin" && details.by
+      ? `${details.by} 綁定`
+      : details.origin
+        ? originLabels[details.origin]
+        : null;
   return (
     <>
       <span className="block truncate text-sm font-medium">
-        {stale && "綁定已失效："}
         {account ? account.displayName || account.username : "單一入口帳號"}
       </span>
       {account ? (
@@ -127,10 +113,11 @@ function AccountSummary({ details }: { details: AccountDetails | null }) {
           </span>
         )
       )}
-      <span className="mt-1 block text-xs text-muted-foreground">
-        {how}
-        {when && ` · ${when}`}
-      </span>
+      {(how || when) && (
+        <span className="mt-1 block text-xs text-muted-foreground">
+          {[how, when].filter(Boolean).join(" · ")}
+        </span>
+      )}
     </>
   );
 }
@@ -241,12 +228,4 @@ function AccountSearch({ admin, locked }: { admin: MemberAdmin; locked: boolean 
       )}
     </div>
   );
-}
-
-function hostOf(origin: string) {
-  try {
-    return new URL(origin).host;
-  } catch {
-    return origin;
-  }
 }
