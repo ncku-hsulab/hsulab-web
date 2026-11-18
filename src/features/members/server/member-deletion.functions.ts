@@ -52,7 +52,7 @@ async function impact(tx: Prisma.TransactionClient, id: string) {
       where: {
         kind: "member",
         contentId: id,
-        action: { in: ["link", "unlink", "operator-create"] },
+        action: { in: ["link", "unlink", "operator-create", "auto-create", "merge-account"] },
       },
     }),
     tx.contentAudit.count({ where: { kind: "member", contentId: id } }),

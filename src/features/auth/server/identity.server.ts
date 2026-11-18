@@ -352,19 +352,47 @@ export async function currentIdentity() {
   if (checked.subject !== subject) return null;
   try {
     // Only verified website roles reach here. Never claim an existing profile by email.
-    const member = await websiteDb().member.upsert({
-      where: { centralIssuer_centralSubject: { centralIssuer: issuer, centralSubject: subject } },
-      update: {},
-      create: {
-        centralIssuer: issuer,
-        centralSubject: subject,
-        displayName: checked.displayName,
-        isListed: false,
-        notificationEmail: checked.email,
-        notificationEmailObservedAt: new Date(),
-      },
-      select: { id: true, displayName: true, title: true },
-    });
+    const db = websiteDb();
+    const where = {
+      centralIssuer_centralSubject: { centralIssuer: issuer, centralSubject: subject },
+    };
+    const select = { id: true, displayName: true, title: true } as const;
+    let member = await db.member.findUnique({ where, select });
+    if (!member) {
+      const { displayName, email } = checked;
+      try {
+        member = await db.$transaction(async (tx) => {
+          const created = await tx.member.create({
+            data: {
+              centralIssuer: issuer,
+              centralSubject: subject,
+              displayName,
+              isListed: false,
+              notificationEmail: email,
+              notificationEmailObservedAt: new Date(),
+            },
+            select,
+          });
+          // Lets administrators tell login-created profiles from curated ones.
+          await tx.contentAudit.create({
+            data: {
+              kind: "member",
+              contentId: created.id,
+              action: "auto-create",
+              actorIssuer: issuer,
+              actorSubject: subject,
+              actorMemberId: created.id,
+              version: 1,
+            },
+          });
+          return created;
+        });
+      } catch {
+        // A concurrent first request may have created it.
+        member = await db.member.findUnique({ where, select });
+        if (!member) throw new Error("Member provisioning failed");
+      }
+    }
     return { state: "authenticated" as const, subject, issuer, roles: checked.roles, member };
   } catch {
     return { state: "unavailable" as const };

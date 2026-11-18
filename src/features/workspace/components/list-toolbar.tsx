@@ -176,6 +176,7 @@ export function FilterDock({
         <div
           inert={!present}
           aria-hidden={!present || undefined}
+          data-filter-dock={present ? "" : undefined}
           className="pointer-events-none fixed inset-x-0 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 flex justify-center gap-2 px-4 lg:hidden"
         >
           {!open && (

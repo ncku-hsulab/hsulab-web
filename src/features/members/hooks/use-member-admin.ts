@@ -26,6 +26,7 @@ export const memberMessages: Record<string, string> = {
   INVALID: "請檢查姓名、聯絡資訊、網址與簡介長度。",
   CONFLICT: "這位成員剛被其他人修改過，請重新整理後再試。",
   UNAVAILABLE: "目前無法完成操作，請稍後再試。",
+  ALREADY_LINKED: "這個帳號已綁定在另一份成員檔案。請重新搜尋，從結果中選擇接手。",
 };
 
 const leaveOptions = {
@@ -277,22 +278,29 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
     }
   }
 
-  async function bindAccount(subject: string | null) {
+  async function bindAccount(
+    subject: string | null,
+    takeover?: { holderId: string; holderVersion: number; holderName: string },
+  ) {
     if (!item || dirty || busy || accountBusy) return;
     if (
       !(await confirm(
-        subject
-          ? "確定將所選帳號綁定至這位成員？"
-          : item.id === selfMemberId
-            ? "這是你自己目前登入使用的成員檔案。解除後你會立刻失去網站後台的存取權，只能請其他管理員重新綁定。確定要解除？"
-            : "確定解除此成員的帳號綁定？對方將無法再登入網站後台。",
-        subject
-          ? { title: "綁定帳號", confirmLabel: "綁定" }
-          : {
-              title: item.id === selfMemberId ? "解除你自己的帳號綁定" : "解除綁定",
-              confirmLabel: item.id === selfMemberId ? "仍要解除並登出後台" : "解除綁定",
-              destructive: true,
-            },
+        takeover
+          ? `「${takeover.holderName}」那份檔案的預約與設定會併入這位成員，接著永久刪除那份檔案。這無法復原。`
+          : subject
+            ? "確定將所選帳號綁定至這位成員？"
+            : item.id === selfMemberId
+              ? "這是你自己目前登入使用的成員檔案。解除後你會立刻失去網站後台的存取權，只能請其他管理員重新綁定。確定要解除？"
+              : "確定解除此成員的帳號綁定？對方將無法再登入網站後台。",
+        takeover
+          ? { title: "接手帳號並合併", confirmLabel: "合併並綁定", destructive: true }
+          : subject
+            ? { title: "綁定帳號", confirmLabel: "綁定" }
+            : {
+                title: item.id === selfMemberId ? "解除你自己的帳號綁定" : "解除綁定",
+                confirmLabel: item.id === selfMemberId ? "仍要解除並登出後台" : "解除綁定",
+                destructive: true,
+              },
       ))
     )
       return;
@@ -301,7 +309,16 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
     let committed = false;
     try {
       const result = await linkMemberAccount({
-        data: { id: item.id, version: item.version, subject },
+        data: {
+          id: item.id,
+          version: item.version,
+          subject,
+          ...(takeover
+            ? {
+                takeover: { holderId: takeover.holderId, holderVersion: takeover.holderVersion },
+              }
+            : {}),
+        },
       });
       if (!result.ok)
         return setError(
@@ -313,7 +330,15 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
         return;
       }
       await refresh();
-      succeed(subject ? "帳號已綁定。" : "帳號綁定已解除。");
+      setAccounts(null);
+      setSelectedAccount("");
+      succeed(
+        takeover
+          ? `帳號已移到這位成員，「${takeover.holderName}」那份已刪除。`
+          : subject
+            ? "帳號已綁定。"
+            : "帳號綁定已解除。",
+      );
     } catch {
       setError(
         committed
