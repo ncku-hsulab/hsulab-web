@@ -48,6 +48,8 @@ The shared [local development guide](https://github.com/ncku-hsulab/hsulab-porta
 
 Run checks appropriate to the change; installation, migrations and the full suite are not required on every startup.
 
+The audit ignores only [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) (picomatch ReDoS, no patched release as of 2026-11-18). picomatch is reached only through Vite and TanStack build tooling matching project file paths, not visitor input, and is absent from the server bundle. Remove the ignore once a fixed picomatch is available.
+
 ## Structure
 
 ```text
