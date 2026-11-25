@@ -75,6 +75,15 @@ const fields = {
     .nullable()
     .default(null),
   projectUrl: projectUrl.nullable().default(null),
+  fullTextUrl: projectUrl.nullable().default(null),
+  codeUrl: projectUrl.nullable().default(null),
+  pages: z
+    .string()
+    .trim()
+    .max(40)
+    .regex(/^[0-9A-Za-z\s.,:–—-]*$/)
+    .nullable()
+    .default(null),
   // Optional English versions; the original is shown when empty.
   titleEn: z.string().trim().max(300).nullable().default(null),
   summaryEn: z.string().trim().max(2000).nullable().default(null),
@@ -98,6 +107,8 @@ const changeSchema = z
     z.strictObject({ action: z.literal("update"), ...target, ...fields }),
     z.strictObject({ action: z.literal("publish"), ...target }),
     z.strictObject({ action: z.literal("unpublish"), ...target }),
+    // Whether a published output joins the lab's selection; independent of publishing.
+    z.strictObject({ action: z.literal("showcase"), ...target, showcased: z.boolean() }),
     z.strictObject({
       action: z.literal("delete"),
       ...target,
@@ -114,6 +125,7 @@ const listSchema = z.strictObject({
   query: z.string().trim().max(100).default(""),
   status: z.enum(["all", "DRAFT", "PUBLISHED"]).default("all"),
   type: publicationType.or(z.literal("all")).default("all"),
+  showcase: z.enum(["all", "yes", "no"]).default("all"),
   cursor: z.strictObject({ id: memberId, updatedAt: z.iso.datetime() }).nullable().default(null),
 });
 
@@ -167,11 +179,12 @@ function noStore(): void {
 export const listAdminPublications = createServerOnlyFn(
   async (identity: Identity, input: unknown = {}) => {
     admin(identity);
-    const { query, status, type, cursor } = validated(listSchema, input);
+    const { query, status, type, showcase, cursor } = validated(listSchema, input);
     const items = await websiteDb().publication.findMany({
       where: {
         ...(status === "all" ? {} : { status }),
         ...(type === "all" ? {} : { type }),
+        ...(showcase === "all" ? {} : { showcased: showcase === "yes" }),
         ...(query
           ? {
               OR: [
@@ -207,6 +220,7 @@ export const listAdminPublications = createServerOnlyFn(
         doi: true,
         progress: true,
         status: true,
+        showcased: true,
         version: true,
         updatedAt: true,
       },
@@ -264,6 +278,10 @@ export const readAdminPublication = createServerOnlyFn(
       body: cleanBody(item.body),
       progress: item.progress,
       projectUrl: item.projectUrl,
+      fullTextUrl: item.fullTextUrl,
+      codeUrl: item.codeUrl,
+      pages: item.pages,
+      showcased: item.showcased,
       titleEn: item.titleEn,
       summaryEn: item.summaryEn,
       bodyEn: cleanBody(item.bodyEn),
@@ -451,6 +469,9 @@ export const applyPublicationChange = createServerOnlyFn(
               body: cleanBody(change.body),
               progress: change.progress || null,
               projectUrl: change.projectUrl,
+              fullTextUrl: change.fullTextUrl,
+              codeUrl: change.codeUrl,
+              pages: change.pages?.replace(/\s*[-–—]+\s*/g, "–") || null,
               titleEn: change.titleEn || null,
               summaryEn: change.summaryEn || null,
               bodyEn: cleanBody(change.bodyEn),
@@ -515,6 +536,23 @@ export const applyPublicationChange = createServerOnlyFn(
                 kind: "publication",
                 contentId: change.id,
                 action: "update",
+                version: change.version + 1,
+              },
+            });
+            return { id: change.id, version: change.version + 1 };
+          }
+          if (change.action === "showcase") {
+            const result = await tx.publication.updateMany({
+              where: { id: change.id, version: change.version },
+              data: { showcased: change.showcased, version: { increment: 1 } },
+            });
+            if (result.count !== 1) throw new PublicationError("CONFLICT");
+            await tx.contentAudit.create({
+              data: {
+                ...actor,
+                kind: "publication",
+                contentId: change.id,
+                action: change.showcased ? "showcase" : "unshowcase",
                 version: change.version + 1,
               },
             });

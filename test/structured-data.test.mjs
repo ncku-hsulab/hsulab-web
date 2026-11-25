@@ -32,7 +32,7 @@ test("publication metadata uses public author links, verified DOI and article ty
   assert.equal(graph["@graph"].length, 1);
   const article = graph["@graph"][0];
   assert.equal(article["@type"], "ScholarlyArticle");
-  assert.equal(article.url, "https://hsulab.net/en/publications#publication-paper%2F1");
+  assert.equal(article.url, "https://hsulab.net/en/publications/paper%2F1");
   assert.equal(article.datePublished, "2025");
   assert.equal(article.author[0].url, "https://hsulab.net/en/members/member%2F1");
   assert.ok(!("url" in article.author[1]));

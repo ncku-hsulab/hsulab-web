@@ -46,6 +46,7 @@ import { Route as LangMembersIdRouteImport } from './routes/$lang/members/$id'
 import { Route as LangNewsIndexRouteImport } from './routes/$lang/news/index'
 import { Route as LangNewsSlugRouteImport } from './routes/$lang/news/$slug'
 import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages/$slug'
+import { Route as LangPublicationsIdRouteImport } from './routes/$lang/publications_.$id'
 import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs/series/index'
 import { Route as LangBlogsSeriesSlugRouteImport } from './routes/$lang/blogs/series/$slug'
 import { Route as MediaMembersIdKindRouteImport } from './routes/media/members/$id/$kind'
@@ -235,6 +236,11 @@ const LangPagesSlugRoute = LangPagesSlugRouteImport.update({
   path: '/pages/$slug',
   getParentRoute: () => LangRouteRoute,
 } as any)
+const LangPublicationsIdRoute = LangPublicationsIdRouteImport.update({
+  id: '/publications_/$id',
+  path: '/publications/$id',
+  getParentRoute: () => LangRouteRoute,
+} as any)
 const LangBlogsSeriesIndexRoute = LangBlogsSeriesIndexRouteImport.update({
   id: '/series/',
   path: '/series/',
@@ -286,6 +292,7 @@ export interface FileRoutesByFullPath {
   '/$lang/members/$id': typeof LangMembersIdRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
+  '/$lang/publications/$id': typeof LangPublicationsIdRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
@@ -323,6 +330,7 @@ export interface FileRoutesByTo {
   '/$lang/members/$id': typeof LangMembersIdRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
+  '/$lang/publications/$id': typeof LangPublicationsIdRoute
   '/$lang/blogs': typeof LangBlogsIndexRoute
   '/$lang/members': typeof LangMembersIndexRoute
   '/$lang/news': typeof LangNewsIndexRoute
@@ -366,6 +374,7 @@ export interface FileRoutesById {
   '/$lang/members/$id': typeof LangMembersIdRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
+  '/$lang/publications_/$id': typeof LangPublicationsIdRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
@@ -410,6 +419,7 @@ export interface FileRouteTypes {
     | '/$lang/members/$id'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
+    | '/$lang/publications/$id'
     | '/$lang/blogs/'
     | '/$lang/members/'
     | '/$lang/news/'
@@ -447,6 +457,7 @@ export interface FileRouteTypes {
     | '/$lang/members/$id'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
+    | '/$lang/publications/$id'
     | '/$lang/blogs'
     | '/$lang/members'
     | '/$lang/news'
@@ -489,6 +500,7 @@ export interface FileRouteTypes {
     | '/$lang/members/$id'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
+    | '/$lang/publications_/$id'
     | '/$lang/blogs/'
     | '/$lang/members/'
     | '/$lang/news/'
@@ -773,6 +785,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangPagesSlugRouteImport
       parentRoute: typeof LangRouteRoute
     }
+    '/$lang/publications_/$id': {
+      id: '/$lang/publications_/$id'
+      path: '/publications/$id'
+      fullPath: '/$lang/publications/$id'
+      preLoaderRoute: typeof LangPublicationsIdRouteImport
+      parentRoute: typeof LangRouteRoute
+    }
     '/$lang/blogs/series/': {
       id: '/$lang/blogs/series/'
       path: '/series'
@@ -854,6 +873,7 @@ interface LangRouteRouteChildren {
   LangIndexRoute: typeof LangIndexRoute
   LangBrandExploreRoute: typeof LangBrandExploreRoute
   LangPagesSlugRoute: typeof LangPagesSlugRoute
+  LangPublicationsIdRoute: typeof LangPublicationsIdRoute
 }
 
 const LangRouteRouteChildren: LangRouteRouteChildren = {
@@ -868,6 +888,7 @@ const LangRouteRouteChildren: LangRouteRouteChildren = {
   LangIndexRoute: LangIndexRoute,
   LangBrandExploreRoute: LangBrandExploreRoute,
   LangPagesSlugRoute: LangPagesSlugRoute,
+  LangPublicationsIdRoute: LangPublicationsIdRoute,
 }
 
 const LangRouteRouteWithChildren = LangRouteRoute._addFileChildren(

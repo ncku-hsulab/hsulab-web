@@ -340,8 +340,8 @@ try {
     assert.equal(draftBlogResponse.status, 404);
     assert.doesNotMatch(await draftBlogResponse.text(), /"@type":"BlogPosting"/);
     await db.query(
-      `INSERT INTO "Publication" ("id", "title", "venue", "year", "type", "status", "publishedAt", "updatedAt")
-       VALUES ($1, $2, 'Test Conference', 2025, 'CONFERENCE_PAPER', 'PUBLISHED', NOW(), NOW())`,
+      `INSERT INTO "Publication" ("id", "title", "venue", "year", "type", "status", "showcased", "publishedAt", "updatedAt")
+       VALUES ($1, $2, 'Test Conference', 2025, 'CONFERENCE_PAPER', 'PUBLISHED', true, NOW(), NOW())`,
       [paperId, `No DOI test ${paperId}`],
     );
     await db.query(
@@ -355,12 +355,20 @@ try {
     );
     assert.ok(noDoiArticle, "published conference paper without DOI must be visible");
     assert.doesNotMatch(noDoiArticle[1], /href="https:\/\/doi\.org\//);
+    // Its own page is server-rendered; leaving the selection keeps that page readable.
+    const ownPage = await fetch(origin + `/en/publications/${paperId}`);
+    assert.equal(ownPage.status, 200);
+    assert.match(await ownPage.text(), new RegExp(`<h1[^>]*>No DOI test ${paperId}</h1>`));
+    await db.query(`UPDATE "Publication" SET "showcased" = false WHERE "id" = $1`, [paperId]);
+    assert.ok(!(await (await fetch(origin + "/zh/publications")).text()).includes(paperId));
+    assert.equal((await fetch(origin + `/zh/publications/${paperId}`)).status, 200);
+    await db.query(`UPDATE "Publication" SET "showcased" = true WHERE "id" = $1`, [paperId]);
     const paperData = (html) =>
       [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
         .flatMap((match) => JSON.parse(match[1])["@graph"] ?? [])
         .filter((item) => item["@type"] === "ScholarlyArticle");
     const article = paperData(withoutDoi).find((item) =>
-      item.url.endsWith(`publication-${paperId}`),
+      item.url.endsWith(`/publications/${paperId}`),
     );
     assert.ok(article, "ScholarlyArticle must be in the first HTML response");
     assert.equal(article.headline, `No DOI test ${paperId}`);
@@ -378,24 +386,24 @@ try {
     );
     const unsafeHtml = await (await fetch(origin + "/zh/publications")).text();
     const unsafeArticle = paperData(unsafeHtml).find((item) =>
-      item.url.endsWith(`publication-${paperId}`),
+      item.url.endsWith(`/publications/${paperId}`),
     );
     assert.equal(unsafeArticle.headline, unsafeTitle);
     assert.ok(!("sameAs" in unsafeArticle));
     assert.ok(!unsafeHtml.includes(unsafeTitle), "metadata cannot close the JSON-LD script");
     const englishHtml = await (await fetch(origin + "/en/publications")).text();
     const englishArticle = paperData(englishHtml).find((item) =>
-      item.url.endsWith(`publication-${paperId}`),
+      item.url.endsWith(`/publications/${paperId}`),
     );
     assert.equal(englishArticle.headline, "English publication metadata");
     assert.equal(
       englishArticle.url,
-      `${process.env.WEBSITE_PUBLIC_ORIGIN}/en/publications#publication-${paperId}`,
+      `${process.env.WEBSITE_PUBLIC_ORIGIN}/en/publications/${paperId}`,
     );
     await db.query(`UPDATE "Publication" SET "type" = 'PROJECT' WHERE "id" = $1`, [paperId]);
     assert.ok(
       !paperData(await (await fetch(origin + "/zh/publications")).text()).some((item) =>
-        item.url.endsWith(`publication-${paperId}`),
+        item.url.endsWith(`/publications/${paperId}`),
       ),
       "project updates must not be called scholarly articles",
     );

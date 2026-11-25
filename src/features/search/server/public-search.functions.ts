@@ -2,6 +2,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { ContentStatus } from "@/generated/prisma/enums.js";
 import { websiteDb } from "@/server/db.server";
+import { outputHref } from "@/features/publications/lib/output-links";
 
 export const publicSearchSchema = z.object({
   q: z.string().trim().max(80).catch(""),
@@ -77,7 +78,7 @@ export const searchPublicContent = createServerOnlyFn(async (input: unknown) => 
             orderBy: [{ year: "desc" }, { title: "asc" }, { id: "asc" }],
             take,
             skip,
-            select: { id: true, title: true, venue: true, year: true },
+            select: { id: true, title: true, venue: true, year: true, showcased: true },
           })
         : Promise.resolve([]),
       type === "all" || type === "page"
@@ -113,7 +114,7 @@ export const searchPublicContent = createServerOnlyFn(async (input: unknown) => 
           kind: "publication" as const,
           id: item.id,
           title: item.title,
-          href: `/publications#publication-${item.id}`,
+          href: outputHref(item),
           detail: `${item.year} · ${item.venue}`,
         })),
         ...pages.slice(0, limit).map((item) => ({

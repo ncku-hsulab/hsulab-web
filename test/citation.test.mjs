@@ -53,3 +53,26 @@ test("paper citations use the venue role of their type and only a given DOI", ()
   assert.ok(paperApa(article).endsWith("MICCAI. https://doi.org/10.1234/x"));
   assert.ok(paperBibtex(article).startsWith("@article{hsulab-p1,"));
 });
+
+test("papers without a DOI cite their pages and official full text", () => {
+  const paper = {
+    id: "clef",
+    type: "CONFERENCE_PAPER",
+    title: "Species-Specific Multi-Stage Clustering for Animal Re-ID",
+    year: 2026,
+    venue: "CLEF 2026 Working Notes",
+    authors: [{ name: "Bo-An Chen" }, { name: "Yi-Yu Hsu" }],
+    doi: null,
+    pages: "4455-4474",
+    fullTextUrl: "https://ceur-ws.org/Vol-4283/paper327.pdf",
+  };
+  assert.equal(
+    paperApa(paper),
+    "Chen, B.-A., & Hsu, Y.-Y. (2026). Species-Specific Multi-Stage Clustering for Animal Re-ID. In CLEF 2026 Working Notes (pp. 4455–4474). https://ceur-ws.org/Vol-4283/paper327.pdf",
+  );
+  const bibtex = paperBibtex(paper);
+  assert.ok(bibtex.includes("pages = {4455--4474}"));
+  assert.ok(bibtex.includes("url = {https://ceur-ws.org/Vol-4283/paper327.pdf}"));
+  // With a DOI the DOI is the link, not the PDF.
+  assert.ok(!paperBibtex({ ...paper, doi: "10.1234/x" }).includes("url ="));
+});

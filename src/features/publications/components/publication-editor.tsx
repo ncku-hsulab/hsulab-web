@@ -15,6 +15,7 @@ import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -56,6 +57,14 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
       : fields.type === "PROJECT"
         ? "計畫內容"
         : "研究內容";
+  const links = [
+    fields.fullTextUrl && "全文",
+    fields.codeUrl && "程式碼",
+    fields.projectUrl && "網站",
+    fields.progress,
+  ]
+    .filter(Boolean)
+    .join("、");
   const authorNames = fields.authors
     .map((author) =>
       author.memberId
@@ -334,6 +343,28 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                       )}
                     </span>
                   </PropertyRow>
+                  {item && (
+                    <PropertyRow label="公開成果">
+                      <span className="flex items-center gap-2.5">
+                        <Switch
+                          id="publication-showcase"
+                          checked={item.showcased}
+                          disabled={admin.switching.has(item.id) || busy || dirty}
+                          onCheckedChange={(next) => void actions.changeShowcase(item, next)}
+                        />
+                        <label
+                          htmlFor="publication-showcase"
+                          className="cursor-pointer text-muted-foreground select-none"
+                        >
+                          {item.showcased
+                            ? item.status === "PUBLISHED"
+                              ? "已收錄，公開成果頁可見"
+                              : "已收錄，發布後顯示"
+                            : "未收錄，只在作者的成員頁"}
+                        </label>
+                      </span>
+                    </PropertyRow>
+                  )}
                   <PropertyRow label="類型">
                     <PropertyButton onClick={() => openSettings("type")}>
                       {typeLabels[fields.type]}
@@ -352,16 +383,11 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                       </PropertyButton>
                     </PropertyRow>
                   )}
-                  {(!isPaper || fields.progress || fields.projectUrl) && (
-                    <PropertyRow label="進度">
-                      <PropertyButton
-                        onClick={() => openSettings("progress")}
-                        muted={!fields.progress}
-                      >
-                        {fields.progress || "填寫目前階段"}
-                      </PropertyButton>
-                    </PropertyRow>
-                  )}
+                  <PropertyRow label={isPaper ? "連結" : "連結與進度"}>
+                    <PropertyButton onClick={() => openSettings("progress")} muted={!links}>
+                      {links || (isPaper ? "全文、程式碼或網站" : "填寫目前階段")}
+                    </PropertyButton>
+                  </PropertyRow>
                   <PropertyRow label={isPaper ? "作者" : "參與者"}>
                     <PropertyButton
                       onClick={() => openSettings("authors")}

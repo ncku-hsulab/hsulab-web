@@ -1,4 +1,5 @@
 import { useI18n } from "@/lib/i18n/use-i18n";
+import { outputHref } from "@/features/publications/lib/output-links";
 import { CopyButton } from "@/components/copy-button";
 import { SideSection } from "@/features/content/components/side-section";
 import { postApa, postBibtex } from "@/features/content/lib/citation";
@@ -18,7 +19,7 @@ export function ArticleRail({ kind, post }: { kind: Kind; post: Post }) {
   const url = () =>
     `${post.origin ?? window.location.origin}/${post.locale}${sections[kind]}/${encodeURIComponent(post.slug)}`;
   const citable = () => ({ ...post, url: url() });
-  const outputLink = (id: string) => path(`/publications#publication-${encodeURIComponent(id)}`);
+  const outputLink = (output: { id: string; showcased: boolean }) => path(outputHref(output));
 
   return (
     <aside className="article-rail" aria-label={t.posts.tools}>
@@ -47,7 +48,7 @@ export function ArticleRail({ kind, post }: { kind: Kind; post: Post }) {
             {projects.map((project) => (
               <li key={project.id}>
                 <span>{project.year}</span>
-                <a href={outputLink(project.id)}>{project.title}</a>
+                <a href={outputLink(project)}>{project.title}</a>
               </li>
             ))}
           </ul>
@@ -61,7 +62,7 @@ export function ArticleRail({ kind, post }: { kind: Kind; post: Post }) {
                 <span>
                   {publication.year} · {t.publications.types[publication.type]}
                 </span>
-                <a href={outputLink(publication.id)}>{publication.title}</a>
+                <a href={outputLink(publication)}>{publication.title}</a>
                 {publication.venue && <small>{publication.venue}</small>}
               </li>
             ))}

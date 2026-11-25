@@ -27,6 +27,7 @@ export const typeLabels = {
 } as const;
 export type PublicationType = keyof typeof typeLabels;
 export type FilterType = PublicationType | "all";
+export type Showcase = "all" | "yes" | "no";
 type DoiPaper = Extract<Awaited<ReturnType<typeof getDoiMetadata>>, { state: "ready" }>["paper"];
 
 export const messages: Record<string, string> = {
@@ -52,6 +53,9 @@ function draftFrom(item: Item) {
     body: item.body ?? "",
     progress: item.progress ?? "",
     projectUrl: item.projectUrl ?? "",
+    fullTextUrl: item.fullTextUrl ?? "",
+    codeUrl: item.codeUrl ?? "",
+    pages: item.pages ?? "",
     authors: item.authors.map(({ memberId, externalName }) => ({ memberId, externalName })),
     english: englishFrom(item),
   };
@@ -90,6 +94,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     query: "",
     status: "all" as Status,
     type: "all" as FilterType,
+    showcase: "all" as Showcase,
   });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -108,6 +113,12 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   const [progress, setProgress] = useState("");
   const [english, setEnglish] = useState<PublicationEnglish>(emptyEnglish);
   const [projectUrl, setProjectUrl] = useState("");
+  const [fullTextUrl, setFullTextUrl] = useState("");
+  const [codeUrl, setCodeUrl] = useState("");
+  const [pages, setPages] = useState("");
+  const [showcase, setShowcase] = useState<Showcase>("all");
+  /** Outputs whose showcase switch is waiting for the server. */
+  const [switching, setSwitching] = useState<ReadonlySet<string>>(new Set());
   const [sourceOpen, setSourceOpen] = useState(false);
   const [previewHtml, setPreviewHtml] = useState("");
   const [doi, setDoi] = useState("");
@@ -130,6 +141,9 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     body,
     progress,
     projectUrl,
+    fullTextUrl,
+    codeUrl,
+    pages,
     authors,
     english,
   };
@@ -145,6 +159,9 @@ export function usePublicationAdmin(initial: Listing, people: People) {
           body ||
           progress ||
           projectUrl ||
+          fullTextUrl ||
+          codeUrl ||
+          pages ||
           Object.values(english).some(Boolean) ||
           authors.some((author) => author.memberId || author.externalName),
         )
@@ -164,7 +181,12 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     );
   }
 
-  async function loadFirst(next: { query: string; status: Status; type: FilterType }) {
+  async function loadFirst(next: {
+    query: string;
+    status: Status;
+    type: FilterType;
+    showcase: Showcase;
+  }) {
     const request = ++requestNumber.current;
     setLoading(true);
     setNotice(null);
@@ -239,6 +261,9 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       setProgress(draft.progress);
       setEnglish(draft.english);
       setProjectUrl(draft.projectUrl);
+      setFullTextUrl(draft.fullTextUrl);
+      setCodeUrl(draft.codeUrl);
+      setPages(draft.pages);
       setSourceOpen(false);
       setDoiPaper(null);
       setAuthors(draft.authors);
@@ -266,6 +291,9 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     setProgress("");
     setEnglish(emptyEnglish);
     setProjectUrl("");
+    setFullTextUrl("");
+    setCodeUrl("");
+    setPages("");
     setSourceOpen(false);
     setDoi("");
     setDoiPaper(null);
@@ -328,6 +356,9 @@ export function usePublicationAdmin(initial: Listing, people: People) {
         body: body || null,
         progress: progress.trim() || null,
         projectUrl: projectUrl.trim() || null,
+        fullTextUrl: fullTextUrl.trim() || null,
+        codeUrl: codeUrl.trim() || null,
+        pages: pages.trim() || null,
         titleEn: english.titleEn.trim() || null,
         summaryEn: english.summaryEn.trim() || null,
         bodyEn: english.bodyEn && english.bodyEn !== "<p></p>" ? english.bodyEn : null,
@@ -384,6 +415,52 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  /**
+   * Adds or removes one output from the public selection. Works on drafts too, so an
+   * output can be chosen before it is published; only published ones are shown.
+   */
+  async function changeShowcase(target: { id: string; version: number }, showcased: boolean) {
+    if (switching.has(target.id)) return;
+    if (item?.id === target.id && dirty) return fail("請先儲存或放棄目前的變更。");
+    setSwitching((previous) => new Set(previous).add(target.id));
+    setNotice(null);
+    const patch = (version: number, value: boolean) =>
+      setListing((previous) =>
+        previous.state === "ready"
+          ? {
+              ...previous,
+              items: previous.items.map((entry) =>
+                entry.id === target.id ? { ...entry, version, showcased: value } : entry,
+              ),
+            }
+          : previous,
+      );
+    try {
+      const result = await changePublication({
+        data: { action: "showcase", id: target.id, version: target.version, showcased },
+      });
+      if (!result.ok) {
+        fail(messages[result.error]);
+        if (result.error === "CONFLICT") await refresh().catch(() => undefined);
+        return;
+      }
+      patch(result.item.version, showcased);
+      if (item?.id === target.id)
+        setItem((previous) =>
+          previous ? { ...previous, version: result.item.version, showcased } : previous,
+        );
+      toast.success(showcased ? "已收錄至公開成果。" : "已從公開成果移除，成員頁仍可閱讀。");
+    } catch {
+      fail("無法確認收錄狀態；請重新整理後再試。");
+    } finally {
+      setSwitching((previous) => {
+        const next = new Set(previous);
+        next.delete(target.id);
+        return next;
+      });
     }
   }
 
@@ -458,7 +535,18 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     busy,
     loading,
     notice,
-    filters: { query, setQuery, status, setStatus, filterType, setFilterType, applied },
+    switching,
+    filters: {
+      query,
+      setQuery,
+      status,
+      setStatus,
+      filterType,
+      setFilterType,
+      showcase,
+      setShowcase,
+      applied,
+    },
     fields: {
       title,
       setTitle,
@@ -478,6 +566,12 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       setEnglish,
       projectUrl,
       setProjectUrl,
+      fullTextUrl,
+      setFullTextUrl,
+      codeUrl,
+      setCodeUrl,
+      pages,
+      setPages,
       sourceOpen,
       setSourceOpen,
       doi,
@@ -496,6 +590,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       backToList,
       save,
       changeStatus,
+      changeShowcase,
       preview,
       lookupDoi,
       verifyDoi,

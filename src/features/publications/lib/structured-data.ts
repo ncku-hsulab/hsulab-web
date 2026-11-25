@@ -22,7 +22,8 @@ export function scholarlyArticles(items: readonly Paper[], origin: string, local
   return {
     "@context": "https://schema.org",
     "@graph": papers.map((paper) => {
-      const url = `${origin}/${locale}/publications#publication-${encodeURIComponent(paper.id)}`;
+      // Each output's own page is its stable address, whether or not the lab showcases it.
+      const url = `${origin}/${locale}/publications/${encodeURIComponent(paper.id)}`;
       const doi = paper.doiVerified ? doiHref(paper.doi) : null;
       return {
         "@type": "ScholarlyArticle",

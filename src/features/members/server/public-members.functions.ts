@@ -4,6 +4,11 @@ import { websiteDb } from "@/server/db.server";
 import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { memberWorks } from "./member-admin.functions";
+import { ContentStatus } from "@/generated/prisma/enums.js";
+import {
+  publicOutput,
+  publicOutputSelect,
+} from "@/features/publications/server/public-output.server";
 
 const memberIdSchema = z
   .string()
@@ -156,7 +161,19 @@ export const readPublicMember = createServerOnlyFn(async (id: string, locale: Lo
     },
   });
   if (!member) return null;
-  const { publications, posts } = await memberWorks(id, locale);
+  // Every published output this member is credited on, showcased or not: the profile is
+  // the complete record, the outputs page the lab's selection.
+  const [{ posts }, publications] = await Promise.all([
+    memberWorks(id, locale),
+    websiteDb()
+      .publication.findMany({
+        where: { status: ContentStatus.PUBLISHED, authors: { some: { memberId: id } } },
+        orderBy: [{ year: "desc" }, { title: "asc" }],
+        take: 500,
+        select: publicOutputSelect,
+      })
+      .then((rows) => rows.map((row) => publicOutput(locale, row))),
+  ]);
   let canonicalUrl: string | null = null;
   try {
     canonicalUrl = `${publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN)}/${locale}/members/${encodeURIComponent(id)}`;

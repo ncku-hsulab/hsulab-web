@@ -10,7 +10,14 @@ export type CitablePaper = {
   authors: { name: string }[];
   /** A verified, well-formed DOI, or null. */
   doi: string | null;
+  /** Page range as printed, e.g. "4434–4454". */
+  pages?: string | null;
+  /** Official full text, cited when there is no DOI. */
+  fullTextUrl?: string | null;
 };
+
+const pageRange = (pages: string | null | undefined) =>
+  pages?.trim().replace(/\s*[-–—]+\s*/g, "–") || null;
 
 const names = (paper: CitablePaper) =>
   paper.authors.map((author) => author.name.trim()).filter(Boolean);
@@ -19,9 +26,18 @@ const names = (paper: CitablePaper) =>
 export function paperApa(paper: CitablePaper) {
   const who = apaAuthors(names(paper));
   const venue = paper.venue.trim();
-  const source = venue ? (paper.type === "CONFERENCE_PAPER" ? ` In ${venue}.` : ` ${venue}.`) : "";
-  const doi = paper.doi ? ` https://doi.org/${paper.doi}` : "";
-  return `${who ? `${who} ` : ""}(${paper.year}). ${paper.title}.${source}${doi}`;
+  const pages = pageRange(paper.pages);
+  const source = venue
+    ? paper.type === "CONFERENCE_PAPER"
+      ? ` In ${venue}${pages ? ` (pp. ${pages})` : ""}.`
+      : ` ${venue}${pages ? `, ${pages}` : ""}.`
+    : "";
+  const link = paper.doi
+    ? ` https://doi.org/${paper.doi}`
+    : paper.fullTextUrl
+      ? ` ${paper.fullTextUrl}`
+      : "";
+  return `${who ? `${who} ` : ""}(${paper.year}). ${paper.title}.${source}${link}`;
 }
 
 export function paperBibtex(paper: CitablePaper) {
@@ -31,6 +47,8 @@ export function paperBibtex(paper: CitablePaper) {
     ["title", `{${tex(paper.title)}}`],
     [article ? "journal" : "booktitle", paper.venue.trim() ? tex(paper.venue.trim()) : null],
     ["year", String(paper.year)],
+    ["pages", pageRange(paper.pages)?.replace("–", "--") ?? null],
     ["doi", paper.doi],
+    ["url", paper.doi ? null : (paper.fullTextUrl?.replace(/[{}\\]/g, encodeURIComponent) ?? null)],
   ]);
 }

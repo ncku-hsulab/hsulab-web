@@ -1,11 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import { useI18n } from "@/lib/i18n/use-i18n";
-import { CopyButton } from "@/components/copy-button";
 import type { getPublications } from "@/features/publications/server/public-publications.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
-import { doiHref } from "@/features/publications/lib/structured-data";
-import { type CitablePaper, paperApa, paperBibtex } from "@/features/publications/lib/citation";
+import { OutputLinks, useOutputDialog } from "@/features/publications/components/output-detail";
+import { outputPagePath } from "@/features/publications/lib/output-links";
 
 type Listing = Awaited<ReturnType<typeof getPublications>>;
 type Output = Listing["items"][number];
@@ -84,23 +83,18 @@ export function AuthorNames({ authors }: { authors: Author[] }) {
   );
 }
 
-/** Only verified journal and conference papers get a citation; projects are not cited. */
-function citable(output: Output): CitablePaper | null {
-  if (output.type !== "JOURNAL_ARTICLE" && output.type !== "CONFERENCE_PAPER") return null;
-  return {
-    ...output,
-    type: output.type,
-    doi: output.doiVerified && doiHref(output.doi) ? output.doi!.trim() : null,
-  };
-}
-
-function OutputItem({ output, enter }: { output: Output; enter: boolean }) {
+function OutputItem({
+  output,
+  enter,
+  target,
+  onOpen,
+}: {
+  output: Output;
+  enter: boolean;
+  target: boolean;
+  onOpen: ReturnType<typeof useOutputDialog>["open"];
+}) {
   const { t, path } = useI18n();
-  const [open, setOpen] = useState(false);
-  const detailsId = useId();
-  const doi = output.doiVerified ? doiHref(output.doi) : null;
-  const hasDetails = Boolean(output.summary || output.body);
-  const paper = citable(output);
   return (
     // Filtering glides the remaining items into place; items it adds fade in. The first
     // render is never hidden, so server HTML is readable before scripts run.
@@ -109,13 +103,22 @@ function OutputItem({ output, enter }: { output: Output; enter: boolean }) {
       initial={enter ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
       className="output-item"
+      data-target={target || undefined}
       id={`publication-${output.id}`}
     >
       <p className="output-item__meta">
         <span className="output-type">{t.publications.types[output.type]}</span>
         {output.venue && <span>{output.venue}</span>}
       </p>
-      <h3 className="output-item__title">{output.title}</h3>
+      <h3 className="output-item__title">
+        <a
+          href={path(outputPagePath(output.id))}
+          aria-haspopup="dialog"
+          onClick={onOpen(output.id)}
+        >
+          {output.title}
+        </a>
+      </h3>
       <AuthorNames authors={output.authors} />
       {output.progress && (
         <p className="output-progress">
@@ -123,54 +126,7 @@ function OutputItem({ output, enter }: { output: Output; enter: boolean }) {
           {output.progress}
         </p>
       )}
-      {(doi || output.projectUrl || hasDetails || paper) && (
-        <div className="output-actions">
-          {doi && (
-            <a href={doi} target="_blank" rel="noopener noreferrer">
-              {t.publications.doi} <span aria-hidden="true">↗</span>
-            </a>
-          )}
-          {output.projectUrl && (
-            <a href={output.projectUrl} target="_blank" rel="noopener noreferrer">
-              {t.publications.projectSite}
-            </a>
-          )}
-          {hasDetails && (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={detailsId}
-              onClick={() => setOpen((value) => !value)}
-            >
-              {t.publications.details}
-              <span aria-hidden="true" className="output-actions__chevron">
-                ▾
-              </span>
-            </button>
-          )}
-          {paper && (
-            <>
-              <CopyButton text={() => paperApa(paper)} label={t.publications.copyApa} />
-              <CopyButton
-                text={() => paperBibtex(paper)}
-                label={t.publications.copyBibtex}
-                preview={`BibTeX · ${paper.title}`}
-              />
-            </>
-          )}
-        </div>
-      )}
-      {hasDetails && (
-        <div id={detailsId} className="output-details" hidden={!open}>
-          {output.summary && <p>{output.summary}</p>}
-          {output.body && (
-            <div
-              className="public-detail__body"
-              dangerouslySetInnerHTML={{ __html: output.body }}
-            />
-          )}
-        </div>
-      )}
+      <OutputLinks output={output} />
       {output.posts.length > 0 && (
         <p className="output-related">
           <span className="output-related__label">{t.publications.related}</span>
@@ -197,6 +153,22 @@ export function OutputsPage({ result }: { result: Listing }) {
   const { t, format } = useI18n();
   const [type, setType] = useState<"all" | Output["type"]>("all");
   const [filtered, setFiltered] = useState(false);
+  const detail = useOutputDialog(result.items, false);
+  // Router navigation does not update `:target`, so mark the linked entry from the hash.
+  const [targetId, setTargetId] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => {
+      const id = decodeURIComponent(location.hash.replace(/^#publication-/, ""));
+      const element = location.hash.startsWith("#publication-")
+        ? document.getElementById(`publication-${id}`)
+        : null;
+      setTargetId(element ? id : null);
+      element?.scrollIntoView({ block: "start" });
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
   const items = result.items.filter((output) => type === "all" || output.type === type);
   const counts = new Map<string, number>();
   for (const output of result.items) counts.set(output.type, (counts.get(output.type) ?? 0) + 1);
@@ -273,7 +245,13 @@ export function OutputsPage({ result }: { result: Listing }) {
                       />
                       <ol className="output-items">
                         {group.map((output) => (
-                          <OutputItem key={output.id} output={output} enter={filtered} />
+                          <OutputItem
+                            key={output.id}
+                            output={output}
+                            enter={filtered}
+                            target={output.id === targetId}
+                            onOpen={detail.open}
+                          />
                         ))}
                       </ol>
                     </div>
@@ -284,6 +262,7 @@ export function OutputsPage({ result }: { result: Listing }) {
           </>
         )}
       </MotionConfig>
+      {detail.dialog}
     </PublicLayout>
   );
 }

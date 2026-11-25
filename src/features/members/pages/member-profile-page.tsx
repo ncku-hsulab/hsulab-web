@@ -6,6 +6,8 @@ import { bodyParagraphs } from "@/features/content/server/public-detail.function
 import type { getPublicMember } from "@/features/members/server/public-members.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
 import { Photo } from "@/features/members/components/photo";
+import { useOutputDialog } from "@/features/publications/components/output-detail";
+import { outputPagePath } from "@/features/publications/lib/output-links";
 
 export type Member = Extract<
   Awaited<ReturnType<typeof getPublicMember>>,
@@ -57,6 +59,7 @@ export function MemberProfilePage({ member }: { member: Member }) {
     month: "short",
     day: "numeric",
   });
+  const outputs = useOutputDialog(member.publications, true);
   let step = 0;
   const reveal = () => ({ "--reveal": step++ }) as CSSProperties;
 
@@ -182,13 +185,25 @@ export function MemberProfilePage({ member }: { member: Member }) {
                     <span className="profile-works__year" aria-hidden={!firstOfYear || undefined}>
                       {firstOfYear ? publication.year : ""}
                     </span>
-                    <a
-                      className="profile-works__item"
-                      href={path(`/publications#publication-${encodeURIComponent(publication.id)}`)}
-                    >
-                      <span className="profile-link">{publication.title}</span>
-                      {publication.venue && <small>{publication.venue}</small>}
-                    </a>
+                    <div className="profile-works__item">
+                      <a
+                        className="profile-works__title"
+                        href={path(outputPagePath(publication.id))}
+                        aria-haspopup="dialog"
+                        onClick={outputs.open(publication.id)}
+                      >
+                        <span className="profile-link">{publication.title}</span>
+                      </a>
+                      {(publication.venue || publication.showcased) && (
+                        <small>
+                          {publication.venue}
+                          {publication.venue && publication.showcased && " · "}
+                          {publication.showcased && (
+                            <span className="profile-works__badge">{t.publications.showcased}</span>
+                          )}
+                        </small>
+                      )}
+                    </div>
                   </li>
                 );
               })}
@@ -216,6 +231,7 @@ export function MemberProfilePage({ member }: { member: Member }) {
           </Section>
         )}
       </div>
+      {outputs.dialog}
     </PublicLayout>
   );
 }

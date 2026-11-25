@@ -173,6 +173,11 @@ model Publication {
   summary       String?             @db.Text
   body          String?             @db.Text
   projectUrl    String?
+  /// Official full text or publisher page; shown even without a DOI.
+  fullTextUrl   String?
+  codeUrl       String?
+  /// Page range as printed, e.g. "4434–4454".
+  pages         String?
   progress      String?
   // Optional English versions; the original is shown when empty.
   titleEn       String?
@@ -180,6 +185,8 @@ model Publication {
   bodyEn        String?             @db.Text
   progressEn    String?
   status        ContentStatus       @default(DRAFT)
+  /// Published outputs appear on the public outputs page only when the lab chooses them.
+  showcased     Boolean             @default(false)
   version       Int                 @default(1)
   publishedAt   DateTime?
   authors       PublicationAuthor[]
@@ -188,6 +195,7 @@ model Publication {
   updatedAt     DateTime            @updatedAt
 
   @@index([status, year])
+  @@index([status, showcased, year])
 }
 
 model PublicationAuthor {

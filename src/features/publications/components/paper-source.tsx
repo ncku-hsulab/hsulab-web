@@ -43,6 +43,22 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
           />
         </Field>
         <Field
+          label="頁碼（選填）"
+          htmlFor="publication-pages"
+          hint="例如 4434–4454；會帶進 APA 與 BibTeX。"
+        >
+          <Input
+            id="publication-pages"
+            value={fields.pages}
+            onChange={(event) => fields.setPages(event.target.value)}
+            maxLength={40}
+            inputMode="numeric"
+            placeholder="4434–4454"
+            disabled={locked}
+            className="font-mono text-sm"
+          />
+        </Field>
+        <Field
           label="DOI（選填）"
           htmlFor="publication-doi"
           hint="未經核對的 DOI 不會在公開頁變成連結；不需 DOI 的會議論文可留空。"

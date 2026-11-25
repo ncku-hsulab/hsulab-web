@@ -23,7 +23,7 @@ export type View = "type" | "year" | "progress" | "source" | "authors" | "histor
 export const viewTitles: Record<View, string> = {
   type: "成果類型",
   year: "年份",
-  progress: "進度與網址",
+  progress: "連結與進度",
   source: "出處與 DOI",
   authors: "作者與參與者",
   history: "操作紀錄",
@@ -35,6 +35,8 @@ export const historyNames: Record<string, string> = {
   publish: "發布",
   unpublish: "下架",
   "operator-import": "匯入書目",
+  showcase: "收錄至公開成果",
+  unshowcase: "取消收錄",
 };
 
 export function PublicationSettings({
@@ -55,6 +57,14 @@ export function PublicationSettings({
     setHandled(request.nonce);
     if (stack.view !== request.view) stack.open(request.view);
   }
+  const linkSummary = [
+    fields.fullTextUrl && "全文",
+    fields.codeUrl && "程式碼",
+    fields.projectUrl && "網站",
+    fields.progress,
+  ]
+    .filter(Boolean)
+    .join("、");
   const authorCount = fields.authors.filter(
     (author) => author.memberId || author.externalName,
   ).length;
@@ -75,15 +85,13 @@ export function PublicationSettings({
           muted={!fields.year}
           onOpen={() => stack.open("year")}
         />
-        {(!isPaper || fields.progress || fields.projectUrl) && (
-          <SettingsRow
-            icon={Globe2}
-            label="進度與網址"
-            value={fields.progress || "未填"}
-            muted={!fields.progress}
-            onOpen={() => stack.open("progress")}
-          />
-        )}
+        <SettingsRow
+          icon={Globe2}
+          label="連結與進度"
+          value={linkSummary || "未填"}
+          muted={!linkSummary}
+          onOpen={() => stack.open("progress")}
+        />
       </SettingsGroup>
       {(isPaper || fields.venue || fields.doi) && (
         <SettingsGroup title="出處">
@@ -151,6 +159,32 @@ export function PublicationSettings({
       case "progress":
         return (
           <div className="grid gap-4">
+            <Field
+              label="全文或出版頁（選填）"
+              htmlFor="publication-full-text"
+              hint="官方 PDF 或出版社頁面；沒有 DOI 時也會顯示，並帶進引用。"
+            >
+              <Input
+                id="publication-full-text"
+                type="url"
+                value={fields.fullTextUrl}
+                maxLength={2048}
+                disabled={readOnly}
+                onChange={(event) => fields.setFullTextUrl(event.target.value)}
+                placeholder="https://"
+              />
+            </Field>
+            <Field label="程式碼（選填）" htmlFor="publication-code">
+              <Input
+                id="publication-code"
+                type="url"
+                value={fields.codeUrl}
+                maxLength={2048}
+                disabled={readOnly}
+                onChange={(event) => fields.setCodeUrl(event.target.value)}
+                placeholder="https://github.com/…"
+              />
+            </Field>
             <Field label="進度（純文字）" htmlFor="publication-progress">
               <Input
                 id="publication-progress"
@@ -162,7 +196,7 @@ export function PublicationSettings({
               />
             </Field>
             <Field
-              label={`${fields.type === "PROJECT" ? "計畫網址" : "相關網址"}（選填）`}
+              label={`${fields.type === "PROJECT" ? "計畫網站" : "應用或專案網站"}（選填）`}
               htmlFor="publication-url"
             >
               <Input

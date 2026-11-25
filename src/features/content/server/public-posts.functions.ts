@@ -235,7 +235,15 @@ export const readPublicPost = createServerOnlyFn(
           where: { publication: { status: ContentStatus.PUBLISHED } },
           select: {
             publication: {
-              select: { id: true, title: true, titleEn: true, year: true, venue: true, type: true },
+              select: {
+                id: true,
+                title: true,
+                titleEn: true,
+                year: true,
+                venue: true,
+                type: true,
+                showcased: true,
+              },
             },
           },
         },

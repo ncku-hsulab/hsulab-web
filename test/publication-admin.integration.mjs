@@ -422,3 +422,122 @@ test("research and projects validate rich content, URLs, filters, and publicatio
   );
   await assert.rejects(listAdminPublications(actor, { type: "UNKNOWN" }), rejected("INVALID"));
 });
+
+test("showcase is per output: the selection hides it, every author page keeps it", async () => {
+  const { listShowcasedOutputs, findPublicOutput } =
+    await import("../src/features/publications/server/public-output.server.ts");
+  const { readPublicMember } =
+    await import("../src/features/members/server/public-members.functions.ts");
+  const coauthorId = randomUUID();
+  await db.member.upsert({
+    where: { id: authorId },
+    update: { isListed: true },
+    create: { id: authorId, displayName: "Lab author", isListed: true },
+  });
+  await db.member.create({ data: { id: coauthorId, displayName: "Co-author", isListed: true } });
+  try {
+    const created = await applyPublicationChange(actor, {
+      action: "create",
+      title: "Showcase test paper",
+      venue: "CLEF 2026 Working Notes",
+      year: 2026,
+      type: "CONFERENCE_PAPER",
+      doi: null,
+      pages: "4434 - 4454",
+      fullTextUrl: "https://ceur-ws.org/Vol-4283/paper326.pdf",
+      codeUrl: "https://github.com/example/code",
+      authors: [
+        { memberId: authorId, externalName: null },
+        { memberId: coauthorId, externalName: null },
+      ],
+    });
+    publicationIds.push(created.id);
+    const draft = await readAdminPublication(actor, { id: created.id });
+    assert.equal(draft.showcased, false, "new outputs start outside the selection");
+    assert.equal(draft.pages, "4434–4454");
+
+    // Choosing a draft is allowed, but drafts stay unreadable everywhere.
+    let version = (
+      await applyPublicationChange(actor, {
+        action: "showcase",
+        id: created.id,
+        version: created.version,
+        showcased: true,
+      })
+    ).version;
+    assert.equal(await findPublicOutput(created.id, "zh"), null);
+    assert.ok(!(await listShowcasedOutputs("zh")).some((item) => item.id === created.id));
+
+    version = (await applyPublicationChange(actor, { action: "publish", id: created.id, version }))
+      .version;
+    const shown = (await listShowcasedOutputs("en")).find((item) => item.id === created.id);
+    assert.ok(shown, "published and showcased: on the outputs page");
+    assert.equal(shown.fullTextUrl, "https://ceur-ws.org/Vol-4283/paper326.pdf");
+
+    // Turning it off removes it from the selection only.
+    await assert.rejects(
+      applyPublicationChange(
+        { ...actor, roles: ["member"] },
+        {
+          action: "showcase",
+          id: created.id,
+          version,
+          showcased: false,
+        },
+      ),
+      rejected("FORBIDDEN"),
+    );
+    await assert.rejects(
+      applyPublicationChange(actor, {
+        action: "showcase",
+        id: created.id,
+        version: version - 1,
+        showcased: false,
+      }),
+      rejected("CONFLICT"),
+    );
+    version = (
+      await applyPublicationChange(actor, {
+        action: "showcase",
+        id: created.id,
+        version,
+        showcased: false,
+      })
+    ).version;
+    for (const locale of ["zh", "en"])
+      assert.ok(!(await listShowcasedOutputs(locale)).some((item) => item.id === created.id));
+    for (const memberId of [authorId, coauthorId]) {
+      const member = await readPublicMember(memberId, "zh");
+      const entry = member.publications.find((item) => item.id === created.id);
+      assert.ok(entry, "every credited member keeps the output");
+      assert.equal(entry.showcased, false);
+      assert.equal(entry.codeUrl, "https://github.com/example/code");
+    }
+    assert.ok(await findPublicOutput(created.id, "en"), "its own page stays readable");
+
+    await applyPublicationChange(actor, {
+      action: "showcase",
+      id: created.id,
+      version,
+      showcased: true,
+    });
+    const back = await readPublicMember(coauthorId, "en");
+    assert.equal(back.publications.find((item) => item.id === created.id)?.showcased, true);
+    const history = await db.contentAudit.findMany({
+      where: { kind: "publication", contentId: created.id },
+      orderBy: { version: "asc" },
+      select: { action: true },
+    });
+    assert.deepEqual(
+      history.map((entry) => entry.action).filter((action) => action.includes("showcase")),
+      ["showcase", "unshowcase", "showcase"],
+    );
+  } finally {
+    await db.contentAudit.deleteMany({
+      where: { kind: "publication", contentId: { in: publicationIds } },
+    });
+    await db.publication.deleteMany({ where: { id: { in: publicationIds } } });
+    publicationIds.length = 0;
+    await db.member.deleteMany({ where: { id: coauthorId } });
+  }
+});

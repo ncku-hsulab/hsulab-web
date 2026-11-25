@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
 import {
   CardItem,
@@ -18,6 +19,7 @@ import {
   typeLabels,
   type FilterType,
   type PublicationAdmin,
+  type Showcase,
   type Status,
 } from "@/features/publications/hooks/use-publication-admin";
 
@@ -34,22 +36,39 @@ const statuses: { value: Status; label: string }[] = [
   { value: "PUBLISHED", label: "已發布" },
 ];
 
+const showcases: { value: Showcase; label: string }[] = [
+  { value: "all", label: "全部" },
+  { value: "yes", label: "已收錄" },
+  { value: "no", label: "未收錄" },
+];
+
 export function PublicationList({ admin }: { admin: PublicationAdmin }) {
-  const { listing, filters, actions, loading, busy, notice } = admin;
+  const { listing, filters, actions, loading, busy, notice, switching } = admin;
   const [searchOpen, setSearchOpen] = useState(false);
   const items = listing.state === "ready" ? listing.items : [];
   const filtered =
     Boolean(filters.applied.query) ||
     filters.applied.status !== "all" ||
-    filters.applied.type !== "all";
-  const searched = Boolean(filters.applied.query) || filters.applied.status !== "all";
-  const load = (next: Partial<{ query: string; status: Status; type: FilterType }>) =>
+    filters.applied.type !== "all" ||
+    filters.applied.showcase !== "all";
+  const searched =
+    Boolean(filters.applied.query) ||
+    filters.applied.status !== "all" ||
+    filters.applied.showcase !== "all";
+  const load = (
+    next: Partial<{ query: string; status: Status; type: FilterType; showcase: Showcase }>,
+  ) =>
     void actions.loadFirst({
       query: filters.query,
       status: filters.status,
       type: filters.filterType,
+      showcase: filters.showcase,
       ...next,
     });
+  const setShowcase = (next: Showcase) => {
+    filters.setShowcase(next);
+    load({ showcase: next });
+  };
   const setStatus = (next: Status) => {
     filters.setStatus(next);
     load({ status: next });
@@ -58,7 +77,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
     <Page className="max-lg:pt-0 max-lg:pb-40">
       <PageHeader
         title="研究與成果"
-        description="期刊與會議論文、研究方向、研究近況與計畫。發布後會出現在公開網站的成果頁。"
+        description="發布後，作者的成員頁都看得到這筆成果；打開「收錄」才會出現在公開成果頁。"
         className="max-lg:mb-0"
         actions={
           <Button className="max-lg:hidden" onClick={() => void actions.create()} disabled={busy}>
@@ -105,6 +124,13 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           options={statuses}
           onChange={setStatus}
         />
+        <Segmented
+          label="公開成果收錄"
+          className="max-lg:hidden"
+          value={filters.showcase}
+          options={showcases}
+          onChange={setShowcase}
+        />
       </div>
       {notice && (
         <Notice tone={notice.tone} className="mb-4">
@@ -150,7 +176,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
                   type="button"
                   disabled={busy || loading}
                   onClick={() => void actions.openItem(entry.id)}
-                  className={cardClass}
+                  className={cn(cardClass, "pb-14 sm:pb-15")}
                 >
                   <span className="flex min-h-6 items-center gap-2 pr-10 text-xs text-muted-foreground">
                     <span className="font-mono tabular-nums">{entry.year}</span>
@@ -173,6 +199,26 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
                     />
                   </span>
                 </button>
+                <div className="absolute right-4 bottom-3 left-4 flex items-center gap-2.5 sm:right-5 sm:bottom-4 sm:left-5">
+                  <Switch
+                    id={`showcase-${entry.id}`}
+                    checked={entry.showcased}
+                    disabled={switching.has(entry.id) || loading}
+                    onCheckedChange={(next) => void actions.changeShowcase(entry, next)}
+                  />
+                  <label
+                    htmlFor={`showcase-${entry.id}`}
+                    className="cursor-pointer text-[13px] text-muted-foreground select-none"
+                  >
+                    收錄至公開成果
+                    {entry.showcased && entry.status === "DRAFT" && (
+                      <span className="text-muted-foreground/80"> · 發布後顯示</span>
+                    )}
+                  </label>
+                  {switching.has(entry.id) && (
+                    <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-hidden />
+                  )}
+                </div>
                 <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
                   <PublicationDeletion
                     label={entry.title}
@@ -212,7 +258,8 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
         onClear={() => {
           filters.setQuery("");
           filters.setStatus("all");
-          load({ query: "", status: "all" });
+          filters.setShowcase("all");
+          load({ query: "", status: "all", showcase: "all" });
         }}
         create={{ label: "新增成果", onClick: () => void actions.create(), disabled: busy }}
       >
@@ -222,6 +269,13 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           value={filters.status}
           options={statuses}
           onChange={setStatus}
+        />
+        <Segmented
+          label="公開成果收錄"
+          className="w-full [&>button]:flex-1"
+          value={filters.showcase}
+          options={showcases}
+          onChange={setShowcase}
         />
       </FilterDock>
     </Page>
