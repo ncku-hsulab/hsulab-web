@@ -148,12 +148,17 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
             {paper.year} · {paper.venue}
           </p>
           <p className="mt-1 text-sm">{paper.authors.join(", ")}</p>
+          {paper.type === null && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Crossref 將此筆登錄為書籍章節。若它是會議論文，請確認成果類型。
+            </p>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             {item?.status !== "PUBLISHED" && (
               <Button
                 type="button"
                 size="sm"
-                disabled={busy}
+                disabled={busy || searching}
                 onClick={() => void actions.applyDoiSuggestion()}
               >
                 填入建議資料
@@ -164,7 +169,7 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={busy}
+                disabled={busy || searching}
                 onClick={() => void actions.verifyDoi()}
               >
                 <BadgeCheck />

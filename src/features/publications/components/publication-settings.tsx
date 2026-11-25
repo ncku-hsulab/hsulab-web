@@ -34,6 +34,7 @@ export const historyNames: Record<string, string> = {
   update: "更新",
   publish: "發布",
   unpublish: "下架",
+  "operator-import": "匯入書目",
 };
 
 export function PublicationSettings({

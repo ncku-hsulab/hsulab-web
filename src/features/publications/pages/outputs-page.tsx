@@ -142,7 +142,7 @@ function OutputItem({ output, enter }: { output: Output; enter: boolean }) {
               aria-controls={detailsId}
               onClick={() => setOpen((value) => !value)}
             >
-              {t.publications.abstract}
+              {t.publications.details}
               <span aria-hidden="true" className="output-actions__chevron">
                 ▾
               </span>
