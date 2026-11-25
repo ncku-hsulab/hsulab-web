@@ -2,7 +2,7 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { createHash } from "node:crypto";
-import { CrossrefError, crossrefPaper } from "./crossref.server";
+import { CrossrefError, crossrefPaper, searchCrossrefPapers } from "./crossref.server";
 import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import type { Prisma } from "@/generated/prisma/client.js";
@@ -293,6 +293,16 @@ export const lookupPublicationDoi = createServerOnlyFn(
     admin(identity);
     const { doi } = validated(z.strictObject({ doi: doiSchema }), input);
     return crossrefPaper(doi);
+  },
+);
+
+const paperSearchSchema = z.strictObject({ title: z.string().trim().min(4).max(300) });
+
+export const searchPublicationDoi = createServerOnlyFn(
+  async (identity: Identity, input: unknown) => {
+    admin(identity);
+    const { title } = validated(paperSearchSchema, input);
+    return searchCrossrefPapers(title);
   },
 );
 
@@ -633,6 +643,20 @@ export const getDoiMetadata = createServerFn({ method: "GET" })
       return {
         state: "ready" as const,
         paper: await lookupPublicationDoi(await currentIdentity(), data),
+      };
+    } catch (error) {
+      return { state: failure(error) };
+    }
+  });
+
+export const findDoiByTitle = createServerFn({ method: "GET" })
+  .validator(paperSearchSchema)
+  .handler(async ({ data }) => {
+    noStore();
+    try {
+      return {
+        state: "ready" as const,
+        papers: await searchPublicationDoi(await currentIdentity(), data),
       };
     } catch (error) {
       return { state: failure(error) };

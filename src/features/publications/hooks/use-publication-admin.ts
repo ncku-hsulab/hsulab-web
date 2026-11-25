@@ -417,7 +417,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     setTitle(doiPaper.title);
     setVenue(doiPaper.venue);
     setYear(String(doiPaper.year));
-    setType(doiPaper.type);
+    if (doiPaper.type) setType(doiPaper.type);
     setDoi(doiPaper.doi);
     setAuthors(doiPaper.authors.map((name) => ({ memberId: null, externalName: name })));
     setDoiPaper(null);

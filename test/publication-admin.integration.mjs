@@ -8,6 +8,7 @@ import {
   PublicationError,
   readAdminPublication,
   renderPublicationPreview,
+  searchPublicationDoi,
   verifyPublicationDoi,
 } from "../src/features/publications/server/publication-admin.functions.ts";
 import { websiteDb } from "../src/server/db.server.ts";
@@ -234,6 +235,16 @@ test("publication drafts preserve author order, permission, version, and audit",
     );
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("DOI title lookup rejects unauthorized and unbounded queries before contacting Crossref", async () => {
+  await assert.rejects(
+    searchPublicationDoi({ ...actor, roles: ["member"] }, { title: "A valid paper title" }),
+    rejected("FORBIDDEN"),
+  );
+  for (const title of ["  ", "x".repeat(301)]) {
+    await assert.rejects(searchPublicationDoi(actor, { title }), rejected("INVALID"));
   }
 });
 
