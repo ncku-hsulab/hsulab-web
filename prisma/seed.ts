@@ -92,6 +92,7 @@ try {
         year: paper.year,
         venue: paper.venue,
         status: ContentStatus.PUBLISHED,
+        showcased: true,
         publishedAt: new Date(),
         authors: {
           create: paper.authors.map((externalName, index) => ({
