@@ -9,6 +9,7 @@ import {
 } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import type { TimeRange } from "@/features/booking/lib/booking-availability";
+import type { BookingCategory } from "@/features/booking/lib/booking-categories";
 import { isTimeZone } from "@/features/booking/lib/zoned-time";
 import { busyRanges } from "./calendar-time.server";
 
@@ -99,6 +100,7 @@ export type RequestBookingInput = Window & {
   participantIds: string[];
   expiresAt: Date;
   requestKey: string;
+  category?: BookingCategory;
   purpose: string;
   location?: string | null;
   url?: string | null;
@@ -120,6 +122,7 @@ async function sameRequest(tx: Tx, booking: Booking, input: RequestBookingInput)
     booking.startsAt.getTime() === input.startsAt.getTime() &&
     booking.endsAt.getTime() === input.endsAt.getTime() &&
     booking.timeZone === input.timeZone &&
+    booking.category === (input.category ?? "MEETING") &&
     booking.purpose === input.purpose.trim() &&
     booking.location === clean(input.location)
   );
@@ -214,6 +217,7 @@ export async function requestBooking(input: RequestBookingInput): Promise<Bookin
           id,
           requestKey: input.requestKey,
           requesterId: input.requesterId,
+          category: input.category ?? "MEETING",
           purpose: input.purpose.trim(),
           location: clean(input.location),
           url: clean(input.url),

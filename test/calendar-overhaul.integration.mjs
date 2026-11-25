@@ -26,7 +26,7 @@ const { websiteDb } = await import("../src/server/db.server.ts");
 const booking = await import("../src/features/booking/server/booking.server.ts");
 const settings = await import("../src/features/booking/server/availability-settings.server.ts");
 const events = await import("../src/features/booking/server/events.server.ts");
-const { peopleCalendars } =
+const { listBookableRecipients, peopleCalendars, suggestTimes } =
   await import("../src/features/booking/server/booking-availability.server.ts");
 const { deliverNotifications, queueReminders } =
   await import("../src/features/booking/server/delivery.server.ts");
@@ -178,10 +178,12 @@ test("working hours and time off are hints; only busy overlap and pausing block 
       participantIds: [prof],
       expiresAt: new Date(Date.now() + day),
       requestKey: randomUUID(),
+      category: "PROGRESS",
       purpose: "Office hours",
     });
   const outside = await ask(13 * 60, 14 * 60);
   assert.equal(outside.status, "PENDING", "outside working hours is allowed");
+  assert.equal(outside.category, "PROGRESS");
   await booking.withdrawBooking({ bookingId: outside.id, memberId: organizer });
   const ok = await ask(9 * 60, 10 * 60);
   await booking.acceptBooking({ bookingId: ok.id, memberId: prof });
@@ -190,7 +192,19 @@ test("working hours and time off are hints; only busy overlap and pausing block 
   assert.equal(listed.events.length, 1);
   assert.equal(listed.events[0].startsAt, at(9 * 60).toISOString());
   assert.ok(listed.outside.some((range) => range.startsAt === at(12 * 60).toISOString()));
+  assert.equal(listed.events[0].shared, true, "the organizer already has this meeting");
+  const [seenByOther] = await peopleCalendars(alice, [prof], {
+    startsAt: at(0),
+    endsAt: at(1440),
+  });
+  assert.equal(seenByOther.events[0].shared, false);
   const off = await settings.addTimeOff(prof, { startsAt: at(0), endsAt: at(1440), note: "Leave" });
+  const [away] = await peopleCalendars(organizer, [prof], { startsAt: at(0), endsAt: at(1440) });
+  assert.deepEqual(away.timeOff, [
+    { startsAt: at(0).toISOString(), endsAt: at(1440).toISOString() },
+  ]);
+  assert.deepEqual(away.outside, [], "a day off is not also outside working hours");
+  assert.doesNotMatch(JSON.stringify(away), /Leave/, "the note stays private");
   const duringLeave = await ask(11 * 60, 12 * 60);
   assert.equal(duringLeave.status, "PENDING", "time off is a hint, not a busy event");
   await booking.withdrawBooking({ bookingId: duringLeave.id, memberId: organizer });
@@ -351,4 +365,111 @@ test("the private feed serves confirmed events only and stops when revoked", asy
   await feed.revokeCalendarFeed(alice);
   assert.equal(await feed.calendarFeedIcs(next.match(/\/calendar-feed\/(.+)\.ics$/)[1]), null);
   assert.equal(await feed.calendarFeedIcs("not-a-token"), null);
+});
+
+test("a third person sees progress reports with their people, and nothing of other meetings", async () => {
+  const secret = { notes: "Secret notes", url: "https://secret.example/meet" };
+  const ask = async (category, offset, requesterId = bob) => {
+    const created = await request([alice], offset, {
+      category,
+      purpose: `Subject ${category}`,
+      location: `Room ${category}`,
+      requesterId,
+      ...secret,
+    });
+    return created;
+  };
+  const window = slot(900, 10);
+  const look = (viewer, people = [alice]) => peopleCalendars(viewer, people, window);
+
+  const progress = await ask("PROGRESS", 900);
+  const [pending] = await look(carol);
+  assert.equal(pending.events.length, 1);
+  assert.equal(pending.events[0].pending, true);
+  assert.equal(pending.events[0].shared, false);
+  assert.equal(pending.events[0].title, "Subject PROGRESS");
+  assert.equal(pending.events[0].meeting.people.length, 1);
+  assert.equal((await look(alice, [bob]))[0].events[0].shared, true, "I have the invitation");
+  // A pending report holds nothing: another request for the same time still goes through.
+  const rival = await ask("PAPER", 900, dave);
+  assert.equal(rival.status, "PENDING");
+  assert.equal((await look(carol))[0].events.length, 1, "other pending requests stay hidden");
+
+  await booking.acceptBooking({ bookingId: progress.id, memberId: alice });
+  const paper = await ask("PAPER", 902);
+  await booking.acceptBooking({ bookingId: paper.id, memberId: alice });
+  const [seen] = await look(carol);
+  assert.deepEqual(
+    seen.events.map((event) => [
+      event.title,
+      event.location,
+      event.pending,
+      Boolean(event.meeting),
+    ]),
+    [
+      ["Subject PROGRESS", "Room PROGRESS", false, true],
+      ["會議", null, false, false],
+    ],
+  );
+  assert.doesNotMatch(JSON.stringify(seen), /Secret notes|secret\.example|PAPER/);
+
+  const declined = await ask("PROGRESS", 904);
+  await booking.declineBooking({ bookingId: declined.id, memberId: alice });
+  assert.equal((await look(carol))[0].events.length, 2, "a declined report disappears");
+  assert.equal((await look(carol, [bob]))[0].events.length, 2);
+});
+
+test("the picker leads with featured people, knows recent ones and who is busy; suggestions avoid everyone's busy time", async () => {
+  await db.member.update({ where: { id: dave }, data: { featured: true } });
+  const now = Date.now();
+  const busyUntil = new Date(now + 2 * hour);
+  await db.memberEvent.create({
+    data: {
+      memberId: dave,
+      title: "Hidden subject",
+      isPublic: false,
+      startsAt: new Date(now - hour),
+      endsAt: busyUntil,
+      timeZone: "Asia/Taipei",
+    },
+  });
+  await settings.addTimeOff(carol, {
+    startsAt: new Date(now - hour),
+    endsAt: new Date(now + day),
+    note: "Private trip",
+  });
+  const { recipients } = await listBookableRecipients(organizer);
+  const find = (id) => recipients.find((person) => person.id === id);
+  assert.equal(find(dave).teacher, true);
+  assert.ok(
+    recipients.findIndex((person) => person.id === dave) <
+      recipients.findIndex((person) => !person.teacher),
+  );
+  assert.deepEqual(find(dave).status, { kind: "busy", until: busyUntil.toISOString() });
+  assert.deepEqual(find(carol).status, { kind: "off" });
+  assert.notEqual(find(alice).recent, null);
+  assert.doesNotMatch(JSON.stringify(recipients), /Hidden subject|Private trip/);
+
+  const first = await suggestTimes(organizer, [dave]);
+  assert.equal(first.length, 3);
+  for (const time of first) {
+    const local = new Date(new Date(time.startsAt).getTime() + 8 * hour);
+    assert.ok(local.getUTCHours() >= 9 && local.getUTCHours() < 18, "default working hours");
+    assert.equal(new Date(time.endsAt) - new Date(time.startsAt), hour / 2);
+  }
+  // The organizer's own calendar counts too.
+  await db.memberEvent.create({
+    data: {
+      memberId: organizer,
+      title: "Mine",
+      startsAt: new Date(first[0].startsAt),
+      endsAt: new Date(first[0].endsAt),
+      timeZone: "Asia/Taipei",
+    },
+  });
+  const second = await suggestTimes(organizer, [dave]);
+  assert.ok(second[0].startsAt >= first[0].endsAt);
+  await settings.saveBookingPolicy(dave, { accepting: false, timeZone: "Asia/Taipei" });
+  assert.deepEqual(await suggestTimes(organizer, [dave]), [], "paused people get no suggestions");
+  assert.deepEqual(await suggestTimes(organizer, [randomUUID()]), []);
 });

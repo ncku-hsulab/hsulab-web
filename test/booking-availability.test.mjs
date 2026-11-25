@@ -6,6 +6,7 @@ import {
   expandWeeklyRules,
   freeBookingRanges,
   intersectRanges,
+  suggestSlots,
 } from "../src/features/booking/lib/booking-availability.ts";
 
 const range = (start, end, day = "2026-10-02") => ({
@@ -89,4 +90,25 @@ test("busy periods from either participant are removed without exposing event de
     ["2026-10-02T11:30:00.000Z", "2026-10-02T12:00:00.000Z"],
   ]);
   assert.deepEqual(freeBookingRanges(range("09:00", "10:00"), [range("08:00", "11:00")]), []);
+});
+
+test("suggestions are the soonest shared times, one per free stretch, on quarter hours", () => {
+  const everyone = [
+    [range("09:00", "12:00"), range("13:00", "18:00")],
+    [
+      range("09:20", "09:40"),
+      range("10:05", "11:00"),
+      range("13:00", "13:15"),
+      range("14:00", "16:00"),
+    ],
+  ];
+  const options = { from: range("08:00", "09:00").startsAt, minutes: 30, count: 3 };
+  assert.deepEqual(suggestSlots(everyone, options), [
+    range("10:15", "10:45"),
+    range("14:00", "14:30"),
+  ]);
+  assert.deepEqual(suggestSlots(everyone, { ...options, count: 1 }), [range("10:15", "10:45")]);
+  assert.deepEqual(suggestSlots(everyone, { ...options, from: range("14:10", "15:00").startsAt }), [
+    range("14:15", "14:45"),
+  ]);
 });

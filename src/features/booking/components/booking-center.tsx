@@ -2,6 +2,7 @@ import { CalendarPlus, CheckCheck, Inbox } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { CategoryTag } from "./category-tag";
 import { cn } from "@/lib/utils";
 import { rangeLabel } from "@/features/booking/lib/calendar-view";
 import { acceptBookingFn, declineBookingFn } from "@/features/booking/server/booking.functions";
@@ -160,7 +161,10 @@ export function BookingCenter({
                       onClick={() => onOpen({ kind: "invitation", invitation })}
                       className="block w-full text-left"
                     >
-                      <p className="text-[12px] text-muted-foreground">{invitation.from} 邀請你</p>
+                      <p className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted-foreground">
+                        <CategoryTag category={invitation.category} className="text-foreground" />
+                        {invitation.from} 邀請你
+                      </p>
                       <h3 className="mt-0.5 text-[16px] font-semibold">{invitation.purpose}</h3>
                       <p className="mt-0.5 text-[13px] text-muted-foreground">
                         {rangeLabel(invitation.startsAt, invitation.endsAt, false)}
@@ -221,7 +225,8 @@ export function BookingCenter({
                       onClick={() => onOpen({ kind: "organizing", booking })}
                       className="rounded-2xl bg-card p-4 text-left shadow-soft transition-transform hover:-translate-y-0.5"
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <CategoryTag category={booking.category} />
+                      <div className="mt-0.5 flex items-start justify-between gap-2">
                         <h3 className="text-[16px] font-semibold">{booking.purpose}</h3>
                         <span
                           className={cn(
@@ -280,6 +285,7 @@ export function BookingCenter({
                 ) : (
                   notifications.notifications.map((item) => {
                     const subject = item.booking?.purpose ?? item.reminder?.title ?? "";
+                    const category = item.booking?.category ?? item.reminder?.category;
                     const when = item.booking?.startsAt ?? item.reminder?.occurrenceAt;
                     return (
                       <button
@@ -309,7 +315,10 @@ export function BookingCenter({
                           aria-label={item.readAt ? undefined : "未讀"}
                         />
                         <span className="min-w-0 flex-1">
-                          <span className="block text-[12px] text-muted-foreground">
+                          <span className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted-foreground">
+                            {category && (
+                              <CategoryTag category={category} className="text-foreground" />
+                            )}
                             {kinds[item.kind] ?? item.kind}
                             {item.actor ? ` · ${item.actor}` : ""}
                           </span>

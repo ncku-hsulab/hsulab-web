@@ -5,6 +5,7 @@ import {
   defaultBookingPolicy,
   type BookingPolicy,
   type TimeRange,
+  type WeeklyRule,
 } from "@/features/booking/lib/booking-availability";
 import { occurrences } from "@/features/booking/lib/recurrence";
 
@@ -81,7 +82,13 @@ export async function bookableByMember(
   db: Db,
   memberIds: string[],
   window: TimeRange,
-  options: { busy?: { memberId: string; startsAt: Date; endsAt: Date }[] } = {},
+  options: {
+    busy?: { memberId: string; startsAt: Date; endsAt: Date }[];
+    /** Used for members who have set no weekly hours; otherwise all day counts. */
+    defaultRules?: WeeklyRule[];
+    /** Whose pause on being booked does not matter (the organizer's own, or everyone's). */
+    ignorePause?: true | string[];
+  } = {},
 ) {
   if (!memberIds.length) return new Map<string, TimeRange[]>();
   const [settings, rules, timeOff, busy] = await Promise.all([
@@ -103,14 +110,18 @@ export async function bookableByMember(
     const policy: BookingPolicy = row
       ? { accepting: row.accepting, timeZone: row.timeZone }
       : defaultBookingPolicy;
+    const weekly = rules.filter((rule) => rule.memberId === memberId);
     const mine = <T extends { memberId: string }>(items: T[]) =>
       items.filter((item) => item.memberId === memberId);
     result.set(
       memberId,
       bookableRanges({
         window,
-        policy,
-        rules: mine(rules),
+        policy:
+          options.ignorePause === true || options.ignorePause?.includes(memberId)
+            ? { ...policy, accepting: true }
+            : policy,
+        rules: weekly.length ? weekly : (options.defaultRules ?? []),
         timeOff: mine(timeOff),
         busy: mine(busy),
       }),

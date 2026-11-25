@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { addDays, dayKey, dayStart, timeLabel } from "@/features/booking/lib/calendar-view";
+import { categoryDot } from "./category-tag";
 import { tone, type GridItem } from "./time-grid";
 
 /**
@@ -75,11 +76,13 @@ export function MonthView({
                     key={item.key}
                     className={cn(
                       "size-1.5 rounded-full",
-                      item.tone === "booking"
-                        ? "bg-primary"
-                        : item.tone === "tentative"
-                          ? "bg-warning"
-                          : "bg-muted-foreground/60",
+                      item.category
+                        ? cn(categoryDot[item.category], item.tone === "tentative" && "opacity-50")
+                        : item.tone === "booking"
+                          ? "bg-primary"
+                          : item.tone === "tentative"
+                            ? "bg-warning"
+                            : "bg-muted-foreground/60",
                     )}
                   />
                 ))}
@@ -93,7 +96,7 @@ export function MonthView({
                     onClick={() => onOpen(item.key)}
                     className={cn(
                       "truncate rounded-md px-1.5 py-0.5 text-left text-[11px]",
-                      tone(item.tone),
+                      tone(item),
                     )}
                   >
                     {!item.allDay && (

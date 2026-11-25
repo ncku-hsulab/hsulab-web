@@ -1,7 +1,15 @@
 import { ChevronLeft, X } from "lucide-react";
 import { AnimatePresence, motion, useDragControls, useReducedMotion } from "motion/react";
 import { Dialog } from "radix-ui";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "./info-tip";
@@ -16,6 +24,43 @@ export type PanelPage = {
   /** The page's explanation, behind an ⓘ beside the title. */
   info?: ReactNode;
 };
+
+const footerClass =
+  "px-4 pt-2 pb-4 lg:px-5 [&_[data-slot=button]]:h-11 [&_[data-slot=button]]:rounded-xl";
+const FooterSlot = createContext<HTMLElement | null>(null);
+
+/** Puts a page's own actions (which need its state) in the panel's footer. */
+export function PanelFooter({ children }: { children: ReactNode }) {
+  const slot = useContext(FooterSlot);
+  return slot && createPortal(<div className={footerClass}>{children}</div>, slot);
+}
+
+/** A page's scrolling content above its footer, which slides in when there is something to do. */
+function PageBody({ page }: { page: PanelPage }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const reduced = useReducedMotion();
+  return (
+    <FooterSlot value={slot}>
+      <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-4 lg:px-5">
+        {page.content}
+      </div>
+      <AnimatePresence initial={false}>
+        {page.footer && (
+          <motion.div
+            initial={reduced ? false : { height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={reduced ? { duration: 0 } : spring}
+            className="shrink-0 overflow-hidden"
+          >
+            <div className={footerClass}>{page.footer}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div ref={setSlot} className="shrink-0" />
+    </FooterSlot>
+  );
+}
 
 /**
  * The calendar's one overlay: a bottom sheet on phones (drag the handle down to close)
@@ -39,6 +84,7 @@ export function Panel({
   const desktop = useMediaQuery("(min-width: 1024px)");
   const reduced = useReducedMotion();
   const drag = useDragControls();
+  const surface = useRef<HTMLDivElement>(null);
   const page = pages.at(-1);
   // Pages slide by depth: deeper pages come from the right, going back from the left.
   const [last, setLast] = useState({ depth: pages.length, direction: 1 });
@@ -61,10 +107,24 @@ export function Panel({
                 transition={{ duration: reduced ? 0 : 0.2 }}
               />
             </Dialog.Overlay>
-            <Dialog.Content asChild forceMount aria-describedby={undefined}>
+            <Dialog.Content
+              asChild
+              forceMount
+              aria-describedby={undefined}
+              onOpenAutoFocus={(event) => {
+                // Not the ⓘ, the first button: the page's field, or on touch the panel itself
+                // (focusing a field there would raise the keyboard).
+                event.preventDefault();
+                const field = window.matchMedia("(pointer: fine)").matches
+                  ? surface.current?.querySelector<HTMLElement>("[data-autofocus]")
+                  : null;
+                (field ?? surface.current)?.focus({ preventScroll: true });
+              }}
+            >
               <motion.div
+                ref={surface}
                 className={cn(
-                  "fixed z-50 flex flex-col bg-background shadow-[0_24px_80px_-20px_rgb(16_26_16/0.35)] outline-none",
+                  "fixed z-50 flex flex-col overflow-hidden bg-background shadow-[0_24px_80px_-20px_rgb(16_26_16/0.35)] outline-none",
                   desktop
                     ? "inset-y-3 right-3 w-[26rem] rounded-3xl"
                     : "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-3xl pb-[env(safe-area-inset-bottom)]",
@@ -129,25 +189,30 @@ export function Panel({
                   <motion.div
                     layout="position"
                     transition={spring}
-                    className="relative min-w-0 flex-1 overflow-hidden"
+                    className="flex min-w-0 flex-1 items-center gap-0.5"
                   >
-                    <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-                      <motion.div
-                        key={page.key}
-                        custom={direction}
-                        initial={{ opacity: 0, x: direction * (offset / 2) }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: -direction * (offset / 2) }}
-                        transition={spring}
-                      >
-                        <span className="flex min-w-0 items-center gap-0.5">
+                    <div className="relative min-w-0 overflow-hidden">
+                      <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+                        <motion.div
+                          key={page.key}
+                          custom={direction}
+                          initial={{ opacity: 0, x: direction * (offset / 2) }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: -direction * (offset / 2) }}
+                          transition={spring}
+                        >
                           <Dialog.Title className="truncate text-[15px] font-semibold">
                             {page.title}
                           </Dialog.Title>
-                          {page.info && <InfoTip label={`${page.title}說明`}>{page.info}</InfoTip>}
-                        </span>
-                      </motion.div>
-                    </AnimatePresence>
+                        </motion.div>
+                      </AnimatePresence>
+                    </div>
+                    {/* Outside the clipped title, so its focus ring is whole. */}
+                    {page.info && (
+                      <InfoTip key={page.key} label={`${page.title}說明`}>
+                        {page.info}
+                      </InfoTip>
+                    )}
                   </motion.div>
                   <Dialog.Close
                     aria-label="關閉"
@@ -168,14 +233,7 @@ export function Panel({
                       transition={spring}
                       className="flex min-h-0 w-full flex-auto flex-col"
                     >
-                      <div className="min-h-0 flex-auto overflow-y-auto overscroll-contain px-4 pb-4 lg:px-5">
-                        {page.content}
-                      </div>
-                      {page.footer && (
-                        <div className="shrink-0 border-t border-border/60 bg-background px-4 py-3 lg:px-5">
-                          {page.footer}
-                        </div>
-                      )}
+                      <PageBody page={page} />
                     </motion.div>
                   </AnimatePresence>
                 </AutoHeight>

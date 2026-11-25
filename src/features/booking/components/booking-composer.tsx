@@ -1,14 +1,22 @@
-import { Check, Search } from "lucide-react";
+import { Check, ChevronRight, Search } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import {
+  bookingCategories,
+  bookingCategory,
+  progressIsPublic,
+  purposeFor,
+  type BookingCategory,
+} from "@/features/booking/lib/booking-categories";
 import type { TimeRange } from "@/features/booking/lib/booking-availability";
 import { dayKey, dayLabel, timeLabel } from "@/features/booking/lib/calendar-view";
 import { getBookingOptions } from "@/features/booking/server/calendar.functions";
 import { inviteToBookingFn, requestBookingFn } from "@/features/booking/server/booking.functions";
 import type { ActionResult } from "@/features/booking/hooks/use-calendar";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
+import { categoryDot, categoryFill } from "./category-tag";
 import { FieldRow, Group } from "./form-rows";
 import type { PanelPage } from "./panel";
 
@@ -27,6 +35,13 @@ export function lengthLabel(range: TimeRange) {
     .join(" ");
 }
 
+function statusLabel({ status }: Person) {
+  if (!status) return "";
+  if (status.kind === "busy")
+    return status.until ? `忙碌到 ${timeLabel(new Date(status.until))}` : "整天忙碌";
+  return { free: "現在有空", off: "休假中", outside: "工作時間外" }[status.kind];
+}
+
 /**
  * Picking people and the meeting's details. The time itself is chosen on the calendar,
  * which shows everyone's calendars (see CalendarApp's arranging mode). Also "invite more
@@ -36,20 +51,26 @@ export function useBookingComposer({
   run,
   onPeople,
   onDone,
+  onFailed,
 }: {
   run: (action: () => Promise<ActionResult>, success: string) => Promise<boolean>;
   /** A new meeting: the people are chosen, go arrange a time on the calendar. */
   onPeople: (people: Person[]) => void;
   onDone: () => void;
+  /** Sending was refused: what is shown may be out of date. */
+  onFailed: () => void;
 }) {
   const id = useId();
   const reduced = useReducedMotion();
   const [inviteTo, setInviteTo] = useState<{ bookingId: string; existing: string[] } | null>(null);
+  // A new meeting whose people are not chosen yet: a teacher can be picked in one tap.
+  const [direct, setDirect] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [slot, setSlot] = useState<TimeRange | null>(null);
   const [options, setOptions] = useState<Options | null>(null);
   const [loading, setLoading] = useState(false);
+  const [category, setCategory] = useState<BookingCategory | null>(null);
   const [details, setDetails] = useState({ purpose: "", location: "", url: "", notes: "" });
   const [sending, setSending] = useState(false);
   const [requestKey, setRequestKey] = useState(() => crypto.randomUUID());
@@ -70,9 +91,11 @@ export function useBookingComposer({
 
   const reset = () => {
     setInviteTo(null);
+    setDirect(false);
     setSelected([]);
     setSearch("");
     setSlot(null);
+    setCategory(null);
     setDetails({ purpose: "", location: "", url: "", notes: "" });
     setRequestKey(crypto.randomUUID());
   };
@@ -87,7 +110,7 @@ export function useBookingComposer({
     );
 
   async function send() {
-    if (!slot || !details.purpose.trim()) return;
+    if (!slot || !category || !details.purpose.trim()) return;
     setSending(true);
     const ok = await run(
       () =>
@@ -98,6 +121,7 @@ export function useBookingComposer({
             endsAt: slot.endsAt.toISOString(),
             timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             requestKey,
+            category,
             purpose: details.purpose.trim(),
             location: details.location.trim() || null,
             url: details.url.trim() || null,
@@ -110,7 +134,7 @@ export function useBookingComposer({
     if (ok) {
       reset();
       onDone();
-    }
+    } else onFailed();
   }
 
   async function invite() {
@@ -134,10 +158,28 @@ export function useBookingComposer({
       (!search.trim() || person.displayName.toLowerCase().includes(search.trim().toLowerCase())),
   );
 
+  const groups = [
+    { label: "老師", people: filtered.filter((person) => person.teacher) },
+    {
+      label: "最近約過",
+      people: filtered
+        .filter((person) => !person.teacher && person.recent !== null)
+        .sort((a, b) => a.recent! - b.recent!),
+    },
+    {
+      label: "其他成員",
+      people: filtered.filter((person) => !person.teacher && person.recent === null),
+    },
+  ].filter((group) => group.people.length > 0);
+  const pick = (picked: Person[]) => {
+    setDirect(false);
+    onPeople(picked);
+  };
+
   const peoplePage: PanelPage = {
     key: "people",
     title: inviteTo ? "邀請更多人" : "找誰約時間",
-    info: "最多 8 人。選好後在行事曆上看大家的行程，直接拖曳選時間。",
+    info: "點老師會直接到行事曆選時間，之後仍可加人。最多 8 人，選好後在行事曆上看大家的行程，直接拖曳選時間。",
     content: (
       <div className="grid gap-3 pt-1">
         <div className="relative">
@@ -150,6 +192,7 @@ export function useBookingComposer({
           </label>
           <input
             id={`${id}-search`}
+            data-autofocus=""
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="搜尋成員"
@@ -162,7 +205,7 @@ export function useBookingComposer({
               initial={reduced ? false : { height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
-              className="flex flex-wrap gap-1.5 overflow-hidden"
+              className="-m-1 flex flex-wrap gap-1.5 overflow-hidden p-1"
             >
               {chosen.map((person) => (
                 <motion.button
@@ -190,61 +233,86 @@ export function useBookingComposer({
         ) : filtered.length === 0 ? (
           <p className="py-6 text-center text-[13px] text-muted-foreground">沒有可邀請的成員。</p>
         ) : (
-          <ul className="grid gap-0.5">
-            {filtered.map((person) => {
-              const on = selected.includes(person.id);
-              return (
-                <li key={person.id}>
-                  <button
-                    type="button"
-                    onClick={() => toggle(person.id)}
-                    aria-pressed={on}
-                    disabled={!on && (selected.length >= maxPeople || !person.accepting)}
-                    className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-muted disabled:opacity-50"
-                  >
-                    <MemberAvatar
-                      memberId={person.id}
-                      name={person.displayName}
-                      hasPhoto={person.hasPhoto}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium">
-                        {person.displayName}
-                      </span>
-                      <span className="block truncate text-[12px] text-muted-foreground">
-                        {!person.accepting ? "目前不開放別人約" : person.title || "成員"}
-                      </span>
-                    </span>
-                    <span
-                      className={cn(
-                        "grid size-6 place-items-center rounded-full ring-1 transition-colors",
-                        on ? "bg-primary text-primary-foreground ring-primary" : "ring-border",
-                      )}
-                      aria-hidden
-                    >
-                      {on && <Check className="size-3.5" />}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          groups.map((group) => (
+            <section key={group.label} className="grid gap-0.5">
+              {groups.length > 1 && (
+                <h3 className="px-2 pt-1 text-[12px] font-medium text-muted-foreground">
+                  {group.label}
+                </h3>
+              )}
+              <ul className="grid gap-0.5">
+                {group.people.map((person) => {
+                  const on = selected.includes(person.id);
+                  // One tap on a teacher goes straight to the calendar.
+                  const straight = direct && !selected.length && person.teacher;
+                  return (
+                    <li key={person.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          toggle(person.id);
+                          if (straight) pick([person]);
+                        }}
+                        aria-pressed={straight ? undefined : on}
+                        disabled={!on && (selected.length >= maxPeople || !person.accepting)}
+                        className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-muted disabled:opacity-50"
+                      >
+                        <MemberAvatar
+                          memberId={person.id}
+                          name={person.displayName}
+                          hasPhoto={person.hasPhoto}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14px] font-medium">
+                            {person.displayName}
+                          </span>
+                          <span className="block truncate text-[12px] text-muted-foreground">
+                            {[
+                              person.title,
+                              person.accepting ? statusLabel(person) : "目前不開放別人約",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || "成員"}
+                          </span>
+                        </span>
+                        {straight ? (
+                          <span className="flex items-center gap-0.5 text-[13px] font-medium text-primary">
+                            選時間
+                            <ChevronRight className="size-4" aria-hidden />
+                          </span>
+                        ) : (
+                          <span
+                            className={cn(
+                              "grid size-6 place-items-center rounded-full ring-1 transition-colors",
+                              on
+                                ? "bg-primary text-primary-foreground ring-primary"
+                                : "ring-border",
+                            )}
+                            aria-hidden
+                          >
+                            {on && <Check className="size-3.5" />}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))
         )}
       </div>
     ),
-    footer: inviteTo ? (
-      <Button
-        className="w-full"
-        disabled={!selected.length || sending}
-        onClick={() => void invite()}
-      >
-        {sending ? "送出中…" : selected.length ? `邀請 ${selected.length} 人` : "選擇要邀請的人"}
-      </Button>
-    ) : (
-      <Button className="w-full" disabled={!selected.length} onClick={() => onPeople(chosen)}>
-        {selected.length ? `在行事曆上選時間（${selected.length} 人）` : "選擇至少一位"}
-      </Button>
-    ),
+    footer:
+      selected.length === 0 ? null : inviteTo ? (
+        <Button className="w-full" disabled={sending} onClick={() => void invite()}>
+          {sending ? "送出中…" : `邀請 ${selected.length} 人`}
+        </Button>
+      ) : (
+        <Button className="w-full" onClick={() => pick(chosen)}>
+          {`在行事曆上選時間（${selected.length} 人）`}
+        </Button>
+      ),
   };
 
   const detailsPage: PanelPage = {
@@ -262,6 +330,52 @@ export function useBookingComposer({
             </p>
           )}
         </div>
+        <fieldset className="grid gap-2">
+          <legend className="mb-2 px-1 text-[13px] font-medium">這次要談什麼？</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {bookingCategories.map((key) => (
+              <label
+                key={key}
+                className={cn(
+                  "flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 text-[14px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                  category === key ? categoryFill[key] : "bg-muted/60 hover:bg-muted",
+                )}
+              >
+                <input
+                  type="radio"
+                  name={`${id}-category`}
+                  className="sr-only"
+                  checked={category === key}
+                  onChange={() => {
+                    setCategory(key);
+                    setDetails((current) => ({
+                      ...current,
+                      purpose: purposeFor(key, current.purpose),
+                    }));
+                  }}
+                />
+                {bookingCategory[key].label}
+                {category === key ? (
+                  <Check className="size-4" aria-hidden />
+                ) : (
+                  <span className={cn("size-2.5 rounded-full", categoryDot[key])} aria-hidden />
+                )}
+              </label>
+            ))}
+          </div>
+          <AnimatePresence initial={false}>
+            {category === "PROGRESS" && (
+              <motion.p
+                initial={reduced ? false : { height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                className="overflow-hidden px-1 text-[12.5px] leading-relaxed text-muted-foreground"
+              >
+                {progressIsPublic}
+              </motion.p>
+            )}
+          </AnimatePresence>
+        </fieldset>
         <Group>
           <FieldRow
             id={`${id}-purpose`}
@@ -270,7 +384,6 @@ export function useBookingComposer({
             onChange={(purpose) => setDetails({ ...details, purpose })}
             maxLength={200}
             required
-            focusOnOpen
           />
           <FieldRow
             id={`${id}-place`}
@@ -305,13 +418,13 @@ export function useBookingComposer({
         </Group>
       </div>
     ),
-    footer: (
+    footer: category && (
       <Button
         className="w-full"
         disabled={!details.purpose.trim() || sending}
         onClick={() => void send()}
       >
-        {sending ? "送出中…" : "送出邀請"}
+        {sending ? "送出中…" : details.purpose.trim() ? "送出邀請" : "填寫主題後送出"}
       </Button>
     ),
   };
@@ -324,6 +437,7 @@ export function useBookingComposer({
     remove: (personId: string) => toggle(personId),
     startNew() {
       reset();
+      setDirect(true);
       void load();
     },
     /** Back to the people page while arranging, keeping who is chosen. */

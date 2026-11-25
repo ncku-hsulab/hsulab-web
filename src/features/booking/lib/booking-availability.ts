@@ -126,3 +126,30 @@ export function intersectRanges(groups: readonly (readonly TimeRange[])[]): Time
     mergeRanges(groups[0]!),
   );
 }
+
+/** Working time assumed for suggestions when a member has set none: weekdays 09:00–18:00. */
+export const defaultWorkingHours: WeeklyRule[] = [1, 2, 3, 4, 5].map((weekday) => ({
+  weekday,
+  startMinute: 540,
+  endMinute: 1080,
+}));
+
+/**
+ * The soonest times everyone is free, at most one per free stretch so the choices differ
+ * (not 09:00, 09:15, 09:30). Starts fall on quarter hours.
+ */
+export function suggestSlots(
+  groups: readonly (readonly TimeRange[])[],
+  { from, minutes, count }: { from: Date; minutes: number; count: number },
+): TimeRange[] {
+  const step = 15 * 60_000;
+  const length = minutes * 60_000;
+  return mergeRanges(intersectRanges(groups))
+    .flatMap((range) => {
+      const start = Math.ceil(Math.max(range.startsAt.getTime(), from.getTime()) / step) * step;
+      return start + length <= range.endsAt.getTime()
+        ? [{ startsAt: new Date(start), endsAt: new Date(start + length) }]
+        : [];
+    })
+    .slice(0, count);
+}

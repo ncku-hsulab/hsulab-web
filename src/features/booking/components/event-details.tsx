@@ -12,6 +12,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { bookingCategory, progressIsPublic } from "@/features/booking/lib/booking-categories";
 import { alertLabel, rangeLabel, recurrenceLabel } from "@/features/booking/lib/calendar-view";
 import {
   acceptBookingFn,
@@ -22,8 +23,12 @@ import {
 } from "@/features/booking/server/booking.functions";
 import type { ActionResult, Calendar, CalendarEvent } from "@/features/booking/hooks/use-calendar";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
+import { CategoryTag } from "./category-tag";
+import { InfoTip } from "./info-tip";
+import type { getPeopleCalendarsFn } from "@/features/booking/server/calendar.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
 
+type PublicEvent = Awaited<ReturnType<typeof getPeopleCalendarsFn>>[number]["events"][number];
 type Participant = Calendar["events"][number] extends { booking: infer B }
   ? B extends { participants: infer P }
     ? P extends (infer Item)[]
@@ -35,7 +40,9 @@ type Participant = Calendar["events"][number] extends { booking: infer B }
 export type Detail =
   | { kind: "event"; event: CalendarEvent }
   | { kind: "invitation"; invitation: Calendar["invitations"][number] }
-  | { kind: "organizing"; booking: Calendar["organizing"][number] };
+  | { kind: "organizing"; booking: Calendar["organizing"][number] }
+  /** Someone else's progress report, read-only. */
+  | { kind: "public"; event: PublicEvent; meeting: NonNullable<PublicEvent["meeting"]> };
 
 const responses: Record<string, { label: string; className: string }> = {
   ACCEPTED: { label: "已接受", className: "bg-success-soft text-success" },
@@ -138,25 +145,57 @@ export function EventDetails({
             notes: detail.invitation.notes,
             booking: null,
           }
-        : {
-            title: detail.booking.purpose,
-            startsAt: detail.booking.startsAt,
-            endsAt: detail.booking.endsAt,
-            allDay: false,
-            location: detail.booking.location,
-            url: detail.booking.url,
-            notes: detail.booking.notes,
-            booking: null,
-          };
+        : detail.kind === "public"
+          ? {
+              title: detail.meeting.purpose,
+              startsAt: detail.event.startsAt,
+              endsAt: detail.event.endsAt,
+              allDay: false,
+              location: detail.event.location,
+              url: null,
+              notes: null,
+              booking: null,
+            }
+          : {
+              title: detail.booking.purpose,
+              startsAt: detail.booking.startsAt,
+              endsAt: detail.booking.endsAt,
+              allDay: false,
+              location: detail.booking.location,
+              url: detail.booking.url,
+              notes: detail.booking.notes,
+              booking: null,
+            };
   const event = detail.kind === "event" ? detail.event : null;
+  const category =
+    detail.kind === "event"
+      ? detail.event.booking?.category
+      : detail.kind === "invitation"
+        ? detail.invitation.category
+        : detail.kind === "public"
+          ? detail.meeting.category
+          : detail.booking.category;
 
   return (
     <div className="grid gap-4 pt-1">
       <div>
+        {category && (
+          <p className="mb-0.5 flex min-h-7 items-center gap-0.5">
+            <CategoryTag category={category} className="text-[13px]" />
+            {category === "PROGRESS" && (
+              <InfoTip label={`${bookingCategory[category].label}說明`}>{progressIsPublic}</InfoTip>
+            )}
+          </p>
+        )}
         <h2 className="text-[22px] leading-snug font-semibold text-balance">{view.title}</h2>
         <p className="mt-1 text-[14px] text-muted-foreground">
           {rangeLabel(view.startsAt, view.endsAt, view.allDay)}
         </p>
+        {detail.kind === "public" && detail.event.pending && (
+          <p className="mt-2 inline-flex rounded-full bg-warning-soft px-2.5 py-1 text-[12px] font-medium text-warning">
+            待回覆，時間還沒確定
+          </p>
+        )}
         {detail.kind === "invitation" && (
           <p className="mt-2 inline-flex rounded-full bg-warning-soft px-2.5 py-1 text-[12px] font-medium text-warning">
             {detail.invitation.from} 邀請你 · 請在{" "}
@@ -205,6 +244,12 @@ export function EventDetails({
             organizer={detail.invitation.from}
             participants={detail.invitation.participants}
           />
+        )}
+        {detail.kind === "public" && (
+          <Line icon={Users}>
+            <p className="text-[12px] text-muted-foreground">發起人：{detail.meeting.organizer}</p>
+            <p className="mt-0.5">{detail.meeting.people.join("、")}</p>
+          </Line>
         )}
         {detail.kind === "organizing" && (
           <People organizer="你" participants={detail.booking.participants} />

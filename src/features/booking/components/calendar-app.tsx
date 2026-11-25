@@ -14,14 +14,18 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { dayKey, dayStart, viewWindow } from "@/features/booking/lib/calendar-view";
-import type { TimeRange } from "@/features/booking/lib/booking-availability";
-import { getPeopleCalendarsFn } from "@/features/booking/server/calendar.functions";
+import { mergeRanges, type TimeRange } from "@/features/booking/lib/booking-availability";
+import {
+  getPeopleCalendarsFn,
+  getSuggestedTimesFn,
+} from "@/features/booking/server/calendar.functions";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import {
   useCalendar,
   type CalendarEvent,
   type CalendarPreload,
 } from "@/features/booking/hooks/use-calendar";
+import { meetingTitle } from "@/features/booking/lib/booking-categories";
 import { ErrorState } from "@/features/workspace/components/page-layout";
 import { Segmented } from "@/features/workspace/components/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,6 +42,8 @@ import { WeekStrip } from "./week-strip";
 type Mode = "calendar" | "booking";
 type Step = "detail" | "form" | ComposerStep | SettingsStep;
 type PeopleCalendars = Awaited<ReturnType<typeof getPeopleCalendarsFn>>;
+/** Invitees get until 30 minutes before to answer, so it cannot start sooner. */
+const minimumNotice = 30 * 60_000;
 const overlaps = (a: TimeRange, b: { startsAt: string | Date; endsAt: string | Date }) =>
   a.startsAt < new Date(b.endsAt) && a.endsAt > new Date(b.startsAt);
 const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
@@ -67,7 +73,12 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
   // Arranging a meeting: the chosen people's calendars over mine, and a dragged draft time.
   const [arranging, setArranging] = useState(false);
   const [draft, setDraft] = useState<TimeRange | null>(null);
-  const [others, setOthers] = useState<PeopleCalendars>([]);
+  const [loaded, setLoaded] = useState<{
+    key: string;
+    people: PeopleCalendars;
+    failed: boolean;
+  } | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const composer = useBookingComposer({
     run: state.run,
     onPeople: () => {
@@ -81,8 +92,10 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       close();
       setArranging(false);
       setDraft(null);
-      setOthers([]);
+      setTarget(null);
+      setLoaded(null);
     },
+    onFailed: () => setAttempt((current) => current + 1),
   });
   const chosenIds = composer.chosen.map((person) => person.id).join(",");
   const settings = useCalendarSettings({
@@ -148,21 +161,83 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     if (!arranging || !chosenIds) return;
     let live = true;
     const [from, to] = windowKey.split("|");
+    const key = `${windowKey}|${chosenIds}|${attempt}`;
     getPeopleCalendarsFn({
       data: { startsAt: from!, endsAt: to!, memberIds: chosenIds.split(",") },
     })
-      .then((result) => live && setOthers(result))
-      .catch(() => live && setOthers([]));
+      .then((people) => live && setLoaded({ key, people, failed: false }))
+      .catch(() => live && setLoaded({ key, people: [], failed: true }));
     return () => {
       live = false;
     };
-  }, [arranging, chosenIds, windowKey]);
+  }, [arranging, chosenIds, windowKey, attempt]);
+  // Only an answer for exactly these people and days says who is free; until it arrives the
+  // previous calendars may stay on screen, but a time cannot be sent.
+  const current = loaded?.key === `${windowKey}|${chosenIds}|${attempt}`;
+  const others = useMemo(
+    () => (loaded?.people ?? []).filter((person) => chosenIds.split(",").includes(person.id)),
+    [loaded, chosenIds],
+  );
+  // Someone who can no longer be booked is missing from the answer: not free either.
+  const complete = chosenIds.split(",").every((id) => others.some((person) => person.id === id));
+  // The soonest times everyone is free: one tap instead of dragging.
+  const [suggested, setSuggested] = useState<{ key: string; times: TimeRange[] | null } | null>(
+    null,
+  );
+  const suggestKey = `${chosenIds}|${attempt}`;
+  useEffect(() => {
+    if (!arranging || !chosenIds) return;
+    let live = true;
+    getSuggestedTimesFn({ data: { memberIds: chosenIds.split(",") } })
+      .then(
+        (times) =>
+          live &&
+          setSuggested({
+            key: suggestKey,
+            times: times.map((time) => ({
+              startsAt: new Date(time.startsAt),
+              endsAt: new Date(time.endsAt),
+            })),
+          }),
+      )
+      // Only a shortcut: dragging on the calendar still works without it.
+      .catch(() => live && setSuggested({ key: suggestKey, times: null }));
+    return () => {
+      live = false;
+    };
+  }, [arranging, chosenIds, suggestKey]);
+  // While arranging the day opens at working hours; a suggested time scrolls into view.
+  const [target, setTarget] = useState<Date | null>(null);
+  const show = (startsAt: Date) => {
+    setTarget(startsAt);
+    if (startsAt < windowStart || startsAt >= windowEnd) state.goTo(dayKey(startsAt));
+  };
+  const focus = !arranging
+    ? undefined
+    : target && target >= windowStart && target < windowEnd
+      ? { key: target.toISOString(), hour: Math.max(target.getHours() - 1, 0) }
+      : { key: "working-hours", hour: 8 };
   const items: GridItem[] = useMemo(() => {
     if (!calendar) return [];
     return [
       ...calendar.events.map((event) => ({
         key: event.key,
-        title: event.title || "（無標題）",
+        title: event.booking
+          ? meetingTitle(
+              event.booking.category,
+              event.title,
+              // Many share one subject, so a progress report also says with whom.
+              event.booking.category !== "PROGRESS"
+                ? ""
+                : event.booking.isOrganizer
+                  ? event.booking.participants
+                      .filter((person) => ["ACCEPTED", "PENDING"].includes(person.response))
+                      .map((person) => person.name)
+                      .join("、")
+                  : event.booking.organizer,
+            )
+          : event.title || "（無標題）",
+        category: event.booking?.category,
         startsAt: event.startsAt,
         endsAt: event.endsAt,
         allDay: event.allDay,
@@ -176,7 +251,12 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       // Invitations waiting for my answer appear as tentative, like the iPhone's.
       ...calendar.invitations.map((invitation) => ({
         key: `invitation:${invitation.bookingId}`,
-        title: `${invitation.purpose}（待回覆）`,
+        title: `${meetingTitle(
+          invitation.category,
+          invitation.purpose,
+          invitation.category === "PROGRESS" ? invitation.from : "",
+        )}（待回覆）`,
+        category: invitation.category,
         startsAt: invitation.startsAt,
         endsAt: invitation.endsAt,
         allDay: false,
@@ -189,17 +269,43 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     if (!arranging) return items;
     return [
       ...items,
-      ...others.flatMap((person) =>
-        person.events.map((event) => ({
-          key: `other:${event.key}`,
-          title: `${person.displayName}・${event.title ?? "忙碌"}`,
-          startsAt: event.startsAt,
-          endsAt: event.endsAt,
-          allDay: event.allDay,
-          location: event.location,
-          tone: (event.title === null ? "private" : "other") as GridItem["tone"],
-          readOnly: true,
-        })),
+      ...others.flatMap((person, index) =>
+        // A meeting we share is already there as mine.
+        person.events
+          .filter((event) => !event.shared)
+          // Two chosen people in one progress report: shown once.
+          .filter(
+            (event) =>
+              !event.meeting ||
+              !others
+                .slice(0, index)
+                .some((earlier) =>
+                  earlier.events.some((other) => other.meeting?.id === event.meeting!.id),
+                ),
+          )
+          .map((event) => ({
+            key: `other:${event.key}`,
+            title: event.meeting
+              ? `${meetingTitle(
+                  event.meeting.category,
+                  event.meeting.purpose,
+                  `${event.meeting.organizer} ↔ ${event.meeting.people.join("、")}`,
+                )}${event.pending ? "（待回覆）" : ""}`
+              : `${person.displayName}・${event.title ?? "忙碌"}`,
+            category: event.meeting?.category,
+            startsAt: event.startsAt,
+            endsAt: event.endsAt,
+            allDay: event.allDay,
+            location: event.location,
+            tone: (event.meeting
+              ? event.pending
+                ? "tentative"
+                : "booking"
+              : event.title === null
+                ? "private"
+                : "other") as GridItem["tone"],
+            readOnly: !event.meeting,
+          })),
       ),
       ...(draft
         ? [
@@ -215,7 +321,21 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
         : []),
     ];
   }, [arranging, items, others, draft]);
-  const shade = arranging ? others.flatMap((person) => person.outside) : [];
+  const shade = arranging
+    ? [
+        ...mergeRanges(
+          others.flatMap((person) =>
+            person.outside.map((range) => ({
+              startsAt: new Date(range.startsAt),
+              endsAt: new Date(range.endsAt),
+            })),
+          ),
+        ),
+        ...others.flatMap((person) =>
+          person.timeOff.map((range) => ({ ...range, label: `${person.displayName} 休假` })),
+        ),
+      ]
+    : [];
   // Who the draft collides with (blocks sending) and who it is outside working hours for.
   const conflicts = draft
     ? [
@@ -225,7 +345,9 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
           ? ["你"]
           : []),
         ...others
-          .filter((person) => person.events.some((event) => overlaps(draft, event)))
+          .filter((person) =>
+            person.events.some((event) => !event.pending && overlaps(draft, event)),
+          )
           .map((person) => person.displayName),
       ]
     : [];
@@ -235,24 +357,58 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
         .map((person) => person.displayName)
         .filter((name) => !conflicts.includes(name))
     : [];
+  const offFor = draft
+    ? others
+        .filter((person) => person.timeOff.some((range) => overlaps(draft, range)))
+        .map((person) => person.displayName)
+        .filter((name) => !conflicts.includes(name))
+    : [];
+  const check: ArrangeCheck = !draft
+    ? { state: "none" }
+    : draft.startsAt.getTime() <= now.getTime() + minimumNotice
+      ? {
+          state: "blocked",
+          message:
+            draft.startsAt <= now
+              ? "這個時間已經過了，請換個時間"
+              : "至少要在 30 分鐘後開始，請換個時間",
+        }
+      : draft.startsAt < windowStart || draft.endsAt > windowEnd
+        ? { state: "elsewhere" }
+        : (current && (loaded?.failed || !complete)) || (state.failed && state.stale)
+          ? { state: "failed" }
+          : !current || state.stale
+            ? { state: "checking" }
+            : conflicts.length > 0
+              ? { state: "blocked", message: `和${conflicts.join("、")}的行程衝突，請換個時間` }
+              : { state: "ready", outsideFor, offFor };
   const endArranging = () => {
     setArranging(false);
     setDraft(null);
-    setOthers([]);
+    setTarget(null);
+    setLoaded(null);
     composer.reset();
   };
 
   const openItem = (key: string) => {
     if (!calendar) return;
     if (key === "draft") return void proceed();
-    if (key.startsWith("invitation:")) {
+    if (key.startsWith("other:")) {
+      const event = others
+        .flatMap((person) => person.events)
+        .find((item) => `other:${item.key}` === key);
+      if (!event?.meeting) return;
+      setDetail({ kind: "public", event, meeting: event.meeting });
+    } else if (key.startsWith("invitation:")) {
       const invitation = calendar.invitations.find(
         (item) => `invitation:${item.bookingId}` === key,
       );
-      if (invitation) setDetail({ kind: "invitation", invitation });
+      if (!invitation) return;
+      setDetail({ kind: "invitation", invitation });
     } else {
       const event = calendar.events.find((item) => item.key === key);
-      if (event) setDetail({ kind: "event", event });
+      if (!event) return;
+      setDetail({ kind: "event", event });
     }
     open("detail");
   };
@@ -309,7 +465,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     open("people");
   };
   function proceed() {
-    if (!draft || conflicts.length) return;
+    if (!draft || check.state !== "ready") return;
     composer.setSlot(draft);
     open("details");
   }
@@ -375,7 +531,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
         {arranging ? (
           // One line: who (scrolls sideways when many), add, and on wide screens day/week.
           <div className="flex w-full min-w-0 items-center gap-2">
-            <div className="-ml-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pl-4 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] lg:ml-0 lg:pl-0">
+            <div className="-my-1.5 -ml-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1.5 pl-4 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] lg:-ml-1.5 lg:pl-1.5">
               {composer.chosen.map((person) => (
                 <button
                   key={person.id}
@@ -542,6 +698,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
                             now={now}
                             busy={state.loading}
                             showDayHeader={view !== "day"}
+                            focus={focus}
                             onOpen={openItem}
                             onCreate={(selected) => {
                               if (arranging) return setDraft(selected);
@@ -564,8 +721,17 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       {arranging && (
         <ArrangeBar
           draft={draft}
-          conflicts={conflicts}
-          outsideFor={outsideFor}
+          check={check}
+          onShow={() => draft && show(draft.startsAt)}
+          suggestions={suggested?.key === suggestKey ? suggested.times : undefined}
+          onSuggestion={(time) => {
+            setDraft(time);
+            show(time.startsAt);
+          }}
+          onRetry={() => {
+            setAttempt((value) => value + 1);
+            if (state.stale) void state.refresh();
+          }}
           onClear={() => setDraft(null)}
           onNext={proceed}
         />
@@ -636,29 +802,49 @@ function FloatingAdd({ onEvent, onBooking }: { onEvent: () => void; onBooking: (
   );
 }
 
+type ArrangeCheck =
+  | { state: "none" | "elsewhere" | "checking" | "failed" }
+  | { state: "blocked"; message: string }
+  | { state: "ready"; outsideFor: string[]; offFor: string[] };
+
 /** The time being arranged, its length, and what stands in the way, with the next step. */
 function ArrangeBar({
   draft,
-  conflicts,
-  outsideFor,
+  check,
+  onShow,
+  suggestions,
+  onSuggestion,
+  onRetry,
   onClear,
   onNext,
 }: {
   draft: TimeRange | null;
-  conflicts: string[];
-  outsideFor: string[];
+  check: ArrangeCheck;
+  onShow: () => void;
+  /** undefined while loading, null when they could not be read. */
+  suggestions: TimeRange[] | null | undefined;
+  onSuggestion: (time: TimeRange) => void;
+  onRetry: () => void;
   onClear: () => void;
   onNext: () => void;
 }) {
   const reduced = useReducedMotion();
   const desktop = useMediaQuery("(min-width: 1024px)");
-  const day = draft
-    ? new Intl.DateTimeFormat("zh-TW", {
-        month: "numeric",
-        day: "numeric",
-        weekday: "short",
-      }).format(draft.startsAt)
-    : "";
+  const dayOf = (at: Date) =>
+    new Intl.DateTimeFormat("zh-TW", {
+      month: "numeric",
+      day: "numeric",
+      weekday: "short",
+    }).format(at);
+  const hints =
+    check.state === "ready"
+      ? [
+          check.offFor.length ? `${check.offFor.join("、")}那時休假` : "",
+          check.outsideFor.length ? `在${check.outsideFor.join("、")}的工作時間外` : "",
+        ]
+          .filter(Boolean)
+          .join("；")
+      : "";
   const time = (at: Date) =>
     at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   return (
@@ -666,41 +852,78 @@ function ArrangeBar({
       initial={reduced ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring}
-      className="shrink-0 border-t border-border bg-background/95 px-4 py-2.5 backdrop-blur lg:mx-5 lg:mb-5 lg:rounded-2xl lg:border-0 lg:bg-card lg:shadow-soft"
+      className="shrink-0 bg-background/95 px-4 py-2.5 backdrop-blur lg:mx-5 lg:mb-5 lg:rounded-2xl lg:bg-card lg:shadow-soft"
     >
       {!draft ? (
-        <p className="truncate text-[13.5px] text-muted-foreground">
-          {desktop ? "在行事曆上拖曳選擇時間，以 15 分鐘為單位" : "按住空白處再拖曳，選擇時間"}
-        </p>
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+          {suggestions && suggestions.length > 0 && (
+            <div className="no-scrollbar -mx-4 -my-1 flex min-w-0 items-center gap-2 overflow-x-auto px-4 py-1">
+              <span className="shrink-0 text-[13px] font-medium">最近大家都有空</span>
+              {suggestions.map((item) => (
+                <Button
+                  key={item.startsAt.toISOString()}
+                  variant="secondary"
+                  size="sm"
+                  className="rounded-full tabular-nums"
+                  onClick={() => onSuggestion(item)}
+                >
+                  {dayOf(item.startsAt)} {time(item.startsAt)}–{time(item.endsAt)}
+                </Button>
+              ))}
+            </div>
+          )}
+          <p className="truncate text-[13.5px] text-muted-foreground">
+            {suggestions?.length === 0 && "兩週內的工作時間沒有共同空檔。"}
+            {desktop ? "在行事曆上拖曳選擇時間，以 15 分鐘為單位" : "按住空白處再拖曳，選擇時間"}
+          </p>
+        </div>
       ) : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold tabular-nums">
-              {day} {time(draft.startsAt)}–{time(draft.endsAt)}
+              {dayOf(draft.startsAt)} {time(draft.startsAt)}–{time(draft.endsAt)}
               <span className="ml-2 text-[13px] font-normal whitespace-nowrap text-muted-foreground">
                 {lengthLabel(draft)}
               </span>
             </p>
-            {conflicts.length > 0 ? (
-              <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-destructive">
-                <TriangleAlert className="size-3.5 shrink-0" aria-hidden />和{conflicts.join("、")}
-                的行程衝突，請換個時間
-              </p>
-            ) : (
-              outsideFor.length > 0 && (
-                <p className="mt-0.5 text-[13px] text-warning">
-                  在{outsideFor.join("、")}的工作時間外，對方仍可決定是否接受
+            <div aria-live="polite">
+              {check.state === "blocked" && (
+                <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-destructive">
+                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+                  {check.message}
                 </p>
-              )
-            )}
+              )}
+              {check.state === "failed" && (
+                <p className="mt-0.5 flex items-center gap-1.5 text-[13px] text-destructive">
+                  <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+                  讀不到大家的行程，還不能確認空檔
+                </p>
+              )}
+              {check.state === "checking" && (
+                <p className="mt-0.5 text-[13px] text-muted-foreground">正在確認大家的空檔…</p>
+              )}
+              {hints && (
+                <p className="mt-0.5 text-[13px] text-warning">{hints}，對方仍可決定是否接受</p>
+              )}
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={onClear}>
               重選
             </Button>
-            <Button size="sm" disabled={conflicts.length > 0} onClick={onNext}>
-              下一步
-            </Button>
+            {check.state === "elsewhere" ? (
+              <Button size="sm" onClick={onShow}>
+                回到這個時間
+              </Button>
+            ) : check.state === "failed" ? (
+              <Button size="sm" onClick={onRetry}>
+                重試
+              </Button>
+            ) : (
+              <Button size="sm" disabled={check.state !== "ready"} onClick={onNext}>
+                下一步
+              </Button>
+            )}
           </div>
         </div>
       )}

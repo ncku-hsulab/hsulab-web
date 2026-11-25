@@ -44,6 +44,14 @@ enum BookingStatus {
   EXPIRED
 }
 
+// Labels and subject templates: features/booking/lib/booking-categories.ts.
+enum BookingCategory {
+  PROGRESS
+  PAPER
+  MEETING
+  OTHER
+}
+
 enum EventStatus {
   CONFIRMED
   CANCELED
@@ -347,6 +355,7 @@ model Booking {
   // The organizer. Invitees are BookingParticipant rows, each answering on their own.
   requesterId   String
   requester     Member               @relation("BookingRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  category      BookingCategory      @default(MEETING)
   purpose       String               @db.VarChar(200)
   location      String?              @db.VarChar(300)
   url           String?              @db.VarChar(2000)

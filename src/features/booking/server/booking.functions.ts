@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { bookingCategories } from "@/features/booking/lib/booking-categories";
 import { websiteDb } from "@/server/db.server";
 import {
   acceptBooking,
@@ -25,6 +26,7 @@ const requestSchema = z.object({
   endsAt: z.iso.datetime(),
   timeZone: z.string().min(1).max(100),
   requestKey: z.uuid(),
+  category: z.enum(bookingCategories),
   purpose: z.string().trim().min(1).max(200),
   location: optionalText(300),
   url: z.url().max(2000).nullable().optional(),
@@ -62,6 +64,7 @@ export const requestBookingFn = createServerFn({ method: "POST" })
         expiresAt,
         timeZone: data.timeZone,
         requestKey: data.requestKey,
+        category: data.category,
         purpose: data.purpose,
         location: data.location,
         url: data.url,

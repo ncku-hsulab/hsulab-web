@@ -2,7 +2,11 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { BookingStatus, ParticipantResponse } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
-import { listBookableRecipients, peopleCalendars } from "./booking-availability.server";
+import {
+  listBookableRecipients,
+  peopleCalendars,
+  suggestTimes,
+} from "./booking-availability.server";
 import { BookingError, listBookingHistory } from "./booking.server";
 import { eventOccurrences, bookingPolicy } from "./calendar-time.server";
 import { requireMember } from "./member-guard.server";
@@ -126,6 +130,7 @@ export const getCalendar = createServerFn({ method: "GET" })
           booking: booking
             ? {
                 id: booking.id,
+                category: booking.category,
                 organizer: booking.requester.displayName,
                 isOrganizer: booking.requesterId === memberId,
                 status: booking.status,
@@ -137,6 +142,7 @@ export const getCalendar = createServerFn({ method: "GET" })
       invitations: invitations.map(({ booking, expiresAt }) => ({
         bookingId: booking.id,
         from: booking.requester.displayName,
+        category: booking.category,
         purpose: booking.purpose,
         location: booking.location,
         url: booking.url,
@@ -148,6 +154,7 @@ export const getCalendar = createServerFn({ method: "GET" })
       })),
       organizing: organizing.map((booking) => ({
         bookingId: booking.id,
+        category: booking.category,
         purpose: booking.purpose,
         location: booking.location,
         url: booking.url,
@@ -174,6 +181,11 @@ export const getPeopleCalendarsFn = createServerFn({ method: "GET" })
     const window = boundedWindow(data, 8);
     return peopleCalendars(memberId, data.memberIds, window);
   });
+
+/** The soonest times the chosen people and I are all free. */
+export const getSuggestedTimesFn = createServerFn({ method: "GET" })
+  .validator(z.object({ memberIds: z.array(z.string().min(8).max(128)).min(1).max(8) }))
+  .handler(async ({ data }) => suggestTimes(await requireMember(), data.memberIds));
 
 export const getBookingHistory = createServerFn({ method: "GET" }).handler(async () =>
   listBookingHistory(await requireMember(), new Date()),

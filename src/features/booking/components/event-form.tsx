@@ -7,6 +7,7 @@ import { createEventFn, updateEventFn } from "@/features/booking/server/booking.
 import type { ActionResult, CalendarEvent } from "@/features/booking/hooks/use-calendar";
 import { Segmented } from "@/features/workspace/components/segmented";
 import { FieldRow, Group, Row, inputClass } from "./form-rows";
+import { PanelFooter } from "./panel";
 
 type Repeat = "none" | "daily" | "weekly" | "biweekly" | "monthly" | "yearly";
 const repeatChoices: { value: Repeat; label: string }[] = [
@@ -481,14 +482,16 @@ export function EventForm({
           {error}
         </p>
       )}
-      <div className="sticky -bottom-4 -mx-4 flex justify-end gap-2 bg-background/95 px-4 pt-2 pb-4 backdrop-blur lg:-mx-5 lg:px-5">
-        <Button type="button" variant="ghost" onClick={onDone}>
-          取消
-        </Button>
-        <Button type="submit" disabled={saving}>
-          {saving ? "儲存中…" : event ? "儲存" : "新增"}
-        </Button>
-      </div>
+      <PanelFooter>
+        <div className="flex gap-2">
+          <Button type="button" variant="ghost" onClick={onDone}>
+            取消
+          </Button>
+          <Button type="submit" form={`${id}-form`} disabled={saving} className="flex-1">
+            {saving ? "儲存中…" : event ? "儲存" : "新增"}
+          </Button>
+        </div>
+      </PanelFooter>
     </form>
   );
 }

@@ -28,6 +28,11 @@
   --success-soft: #e3efe4;
   --warning: #97600f;
   --warning-soft: #f7ecd6;
+  /* Booking categories: progress report (teal blue) and paper discussion (violet). */
+  --progress: #1b6884;
+  --progress-soft: #cfe6ee;
+  --paper: #69509c;
+  --paper-soft: #e3daf2;
   --border: #e3e1d9;
   --input: #d9d7ce;
   --ring: #4b7a5c;
@@ -70,6 +75,10 @@
   --color-success-soft: var(--success-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
+  --color-progress: var(--progress);
+  --color-progress-soft: var(--progress-soft);
+  --color-paper: var(--paper);
+  --color-paper-soft: var(--paper-soft);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

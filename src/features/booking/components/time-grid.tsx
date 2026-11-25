@@ -9,6 +9,9 @@ import {
   timeLabel,
 } from "@/features/booking/lib/calendar-view";
 
+import type { BookingCategory } from "@/features/booking/lib/booking-categories";
+import { categoryFill, categoryStripes } from "./category-tag";
+
 export type GridItem = {
   key: string;
   title: string;
@@ -18,6 +21,8 @@ export type GridItem = {
   location?: string | null;
   /** "other": someone else's public event; "private": someone's private (busy) time. */
   tone: "booking" | "busy" | "free" | "tentative" | "other" | "private" | "draft";
+  /** A meeting's category colours it, solid or (waiting for an answer) striped. */
+  category?: BookingCategory;
   /** Not opened on click (other people's events). */
   readOnly?: boolean;
 };
@@ -48,6 +53,7 @@ export function TimeGrid({
   busy,
   showDayHeader = true,
   shade = [],
+  focus,
 }: {
   days: string[];
   items: GridItem[];
@@ -57,8 +63,10 @@ export function TimeGrid({
   busy?: boolean;
   /** Off when a week strip above already names the day. */
   showDayHeader?: boolean;
-  /** Greyed, hatched background: e.g. outside someone's working hours (a hint only). */
-  shade?: { startsAt: string; endsAt: string }[];
+  /** The hour to open at, and to scroll to whenever the key changes. */
+  focus?: { key: string; hour: number };
+  /** Hatched background: outside someone's working hours; with a label, their time off. */
+  shade?: { startsAt: string | Date; endsAt: string | Date; label?: string }[];
 }) {
   const reduced = useReducedMotion();
   const scroller = useRef<HTMLDivElement>(null);
@@ -74,10 +82,19 @@ export function TimeGrid({
   useLayoutEffect(() => {
     if (!scroller.current || scrolled.current) return;
     scrolled.current = true;
-    const hour = days.includes(today) ? Math.max(now.getHours() - 1, 0) : 8;
+    const hour = focus ? focus.hour : days.includes(today) ? Math.max(now.getHours() - 1, 0) : 8;
     // A little short of the hour, so its label is not cut off at the top edge.
     scroller.current.scrollTop = Math.max(0, Math.min(hour, 16) * hourHeight - 12);
-  }, [days, now, today]);
+  }, [days, now, today, focus]);
+  const focusKey = useRef(focus?.key);
+  useEffect(() => {
+    if (!focus || focusKey.current === focus.key) return;
+    focusKey.current = focus.key;
+    scroller.current?.scrollTo({
+      top: Math.max(0, Math.min(focus.hour, 16) * hourHeight - 12),
+      behavior: reduced ? "auto" : "smooth",
+    });
+  }, [focus, reduced]);
 
   // While a touch selection is active, the page must not scroll under the finger.
   useEffect(() => {
@@ -182,10 +199,11 @@ export function TimeGrid({
                       <button
                         key={item.key}
                         type="button"
+                        disabled={item.readOnly}
                         onClick={() => onOpen(item.key)}
                         className={cn(
                           "truncate rounded-md px-1.5 py-0.5 text-left text-[11.5px] font-medium",
-                          tone(item.tone),
+                          tone(item),
                         )}
                       >
                         {item.title}
@@ -286,20 +304,32 @@ export function TimeGrid({
                   setSelection(null);
                 }}
               >
-                {shade.map((range) => {
+                {shade.map((range, index) => {
                   const from = Math.max(new Date(range.startsAt).getTime(), start);
                   const to = Math.min(new Date(range.endsAt).getTime(), start + span);
                   if (to <= from) return null;
                   return (
                     <div
-                      key={`shade:${range.startsAt}`}
-                      aria-hidden
-                      className="pointer-events-none absolute inset-x-0 z-[1] bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--muted-foreground)_12%,transparent)_0_4px,transparent_4px_9px)]"
+                      key={`shade:${index}`}
+                      aria-hidden={!range.label}
+                      className={cn(
+                        "pointer-events-none absolute inset-x-0 z-[1]",
+                        range.label
+                          ? "bg-warning-soft/70"
+                          : "bg-[repeating-linear-gradient(135deg,color-mix(in_oklab,var(--muted-foreground)_12%,transparent)_0_4px,transparent_4px_9px)]",
+                      )}
                       style={{
                         top: `${((from - start) / span) * 100}%`,
                         height: `${((to - from) / span) * 100}%`,
                       }}
-                    />
+                    >
+                      {range.label && (
+                        // Stays in view while a whole day off scrolls by.
+                        <span className="sticky top-16 block truncate px-1.5 py-1 text-[11px] font-medium text-warning">
+                          {range.label}
+                        </span>
+                      )}
+                    </div>
                   );
                 })}
                 {placed.map(({ item, top, height, column, columns }) => (
@@ -322,7 +352,7 @@ export function TimeGrid({
                     className={cn(
                       "absolute z-[5] overflow-hidden rounded-lg px-1.5 py-1 text-left text-[11.5px] leading-tight hover:z-10 focus-visible:z-10 disabled:cursor-default",
                       item.tone === "draft" && "z-[7]",
-                      tone(item.tone),
+                      tone(item),
                     )}
                   >
                     <strong className="block truncate font-semibold">{item.title}</strong>
@@ -365,7 +395,13 @@ export function TimeGrid({
   );
 }
 
-export function tone(kind: GridItem["tone"]) {
+export function tone({ tone: kind, category }: GridItem) {
+  if (kind === "booking" && category) return cn(categoryFill[category], "shadow-soft");
+  if (kind === "tentative" && category)
+    return cn(
+      categoryStripes[category],
+      "bg-card bg-[repeating-linear-gradient(135deg,var(--stripe)_0_6px,transparent_6px_10px)] text-foreground shadow-soft",
+    );
   return {
     booking: "bg-primary text-primary-foreground shadow-soft",
     busy: "bg-accent text-accent-foreground shadow-soft",

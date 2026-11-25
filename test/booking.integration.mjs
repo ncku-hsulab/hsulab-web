@@ -109,6 +109,12 @@ test("pending, confirmation, and cancellation are atomic and idempotent", async 
     ["REQUESTED"],
   );
   assert.equal((await requestBooking(input)).id, pending.id);
+  assert.equal(pending.category, "MEETING");
+  await assert.rejects(
+    requestBooking({ ...input, category: "PROGRESS" }),
+    (error) => error instanceof BookingError && error.code === "CONFLICT",
+    "a replay with another category is a different request",
+  );
   assert.equal(
     (await requestBooking({ ...input, expiresAt: new Date(expiresAt.getTime() - 1000) })).id,
     pending.id,

@@ -210,7 +210,7 @@ export function useCalendarSettings({
             />
             <RootRow
               icon={Plane}
-              label="休假與不開放"
+              label="休假"
               value={availability?.timeOff.length ? `${availability.timeOff.length} 段` : "無"}
               onOpen={() => push("timeoff")}
             />
@@ -403,10 +403,10 @@ export function useCalendarSettings({
           </Group>
         </div>
       ),
-      footer: (
+      footer: (rulesDirty || busy) && (
         <Button
           className="w-full"
-          disabled={!rulesDirty || busy}
+          disabled={busy}
           onClick={async () => {
             setBusy(true);
             const ok = await report(await saveWeeklyRulesFn({ data: { rules } }), "已儲存每週時段");
@@ -417,16 +417,19 @@ export function useCalendarSettings({
             }
           }}
         >
-          {rulesDirty ? "儲存每週時段" : "已儲存"}
+          {busy ? "儲存中…" : "儲存每週時段"}
         </Button>
       ),
     },
     timeoff: {
       key: "timeoff",
-      title: "休假與不開放",
+      title: "休假",
       content: (
         <div className="grid gap-4 pt-1">
-          <Group title="快速加入" hint="這些日期整天不開放預約，不影響你自己的行程。">
+          <Group
+            title="快速加入"
+            hint="別人約時間時會看到你休假，仍可提出邀請，由你決定接不接受；不影響你自己的行程。"
+          >
             <div className="flex flex-wrap gap-1.5 p-3">
               {presets.map((preset) => (
                 <Button

@@ -33,7 +33,7 @@ export async function listBookingNotifications(
             title: true,
             location: true,
             allDay: true,
-            booking: { select: { purpose: true, location: true } },
+            booking: { select: { category: true, purpose: true, location: true } },
           },
         },
       },
@@ -73,6 +73,7 @@ export async function listBookingNotifications(
       booking: booking
         ? {
             id: booking.id,
+            category: booking.category,
             purpose: booking.purpose,
             location: booking.location,
             otherMember:
@@ -88,6 +89,7 @@ export async function listBookingNotifications(
       reminder: item.event
         ? {
             eventId: item.event.id,
+            category: item.event.booking?.category ?? null,
             title: item.event.booking?.purpose ?? item.event.title ?? "",
             location: item.event.booking?.location ?? item.event.location,
             allDay: item.event.allDay,
