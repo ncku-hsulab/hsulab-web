@@ -43,7 +43,7 @@ const settingsButton: Step = {
   reveal: calendarMode,
   anchor: "calendar-sync",
   tap: true,
-  title: "同步與通知",
+  title: "打開設定",
   body: "訂閱同步、通知、工作時間和休假，都在這裡設定。",
   action: "點它打開。",
 };
@@ -71,7 +71,7 @@ const bookingSteps: Step[] = [
     path: CALENDAR,
     anchor: "calendar-mode-booking",
     tap: true,
-    title: "預約",
+    title: "切到預約",
     body: "等你回覆的邀請、你發起的會議和最新動態，都在這裡。",
     action: "點「預約」切過去。",
   },
@@ -167,7 +167,7 @@ const researchSteps: Step[] = [
     path: PUBLISH,
     anchor: "drill-publications",
     tap: true,
-    title: "研究與成果",
+    title: "打開研究與成果",
     body: "論文和其他研究成果都在這裡維護。",
     action: "點這一列進去。",
   },
@@ -192,7 +192,7 @@ const blogSteps: Step[] = [
     path: PUBLISH,
     anchor: "drill-blog",
     tap: true,
-    title: "部落格",
+    title: "打開部落格",
     body: ({ editor }) =>
       editor
         ? "實驗室的部落格文章都在這裡，也可以只看自己寫的。"
@@ -282,7 +282,7 @@ export const tourTopics: Topic[] = [
       {
         anchor: "nav-profile",
         tap: true,
-        title: "我的公開頁",
+        title: "打開我的公開頁",
         body: "網站上的個人頁面由你自己維護。",
         action: "點它進去。",
       },
@@ -292,7 +292,7 @@ export const tourTopics: Topic[] = [
       {
         anchor: "nav-profile",
         tap: true,
-        title: "我的公開頁",
+        title: "打開我的公開頁",
         body: "網站上的個人頁面在「公開頁」分頁，由你自己維護。",
         action: "點它進去。",
       },

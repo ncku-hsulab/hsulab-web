@@ -93,12 +93,12 @@ export function InstallPrompt({ hidden }: { hidden: boolean }) {
         >
           <img src="/app/icon-192.png" alt="" className="size-11 shrink-0 rounded-[12px]" />
           <div className="min-w-0 flex-1 pt-0.5">
-            <p id="install-title" className="text-[15px] font-semibold text-balance">
+            <p id="install-title" className="text-[15px] font-semibold break-keep wrap-anywhere">
               把網站管理加到主畫面
             </p>
             {offer === "prompt" ? (
               <>
-                <p className="mt-1 text-[13.5px] leading-[1.6] text-pretty text-muted-foreground">
+                <p className="mt-1 text-[13.5px] leading-[1.6] break-keep wrap-anywhere text-muted-foreground">
                   之後從主畫面點一下就能打開。
                 </p>
                 <Button
@@ -110,7 +110,7 @@ export function InstallPrompt({ hidden }: { hidden: boolean }) {
               </>
             ) : (
               <>
-                <p className="mt-1 text-[13.5px] leading-[1.75] text-pretty text-muted-foreground">
+                <p className="mt-1 text-[13.5px] leading-[1.75] break-keep wrap-anywhere text-muted-foreground">
                   點{safari ? "下方工具列的" : "網址列旁的"}
                   <Share
                     className="mx-0.5 inline size-[15px] -translate-y-px text-foreground"
@@ -123,7 +123,7 @@ export function InstallPrompt({ hidden }: { hidden: boolean }) {
                   />
                   「加入主畫面」。
                 </p>
-                <p className="mt-1 text-[12.5px] leading-[1.6] text-pretty text-muted-foreground">
+                <p className="mt-1 text-[12.5px] leading-[1.6] break-keep wrap-anywhere text-muted-foreground">
                   從主畫面打開，才能收到預約通知。
                 </p>
               </>

@@ -183,3 +183,13 @@ test("the offer shows until this revision is finished or closed", () => {
   assert.equal(tourDue(WORKSPACE_TOUR_VERSION), false);
   assert.equal(tourDue(3, 2), false);
 });
+
+test("a step's title never just repeats its unit's name", () => {
+  for (const viewport of ["desktop", "mobile"])
+    for (const step of buildPlan(tourTopics, {
+      allows: () => true,
+      viewport,
+      facts: { touch: viewport === "mobile", editor: true },
+    }))
+      assert.notEqual(step.title, step.topicLabel, `${step.topic} ${step.anchors[0]}`);
+});

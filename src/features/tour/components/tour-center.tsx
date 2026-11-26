@@ -1,6 +1,5 @@
 import { Check, ChevronRight, Compass, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -39,16 +38,12 @@ export function TourButton({ onOpen, className }: { onOpen: () => void; classNam
   );
 }
 
-/** "預約、我的行事曆和同步與通知等": the first few, each kept on one line. */
+/** "預約、我的行事曆和同步與通知等": the first few, so the offer says what it covers. */
 function coverage(labels: string[]) {
   const named = labels.slice(0, 3);
-  return named.map((label, index) => (
-    <Fragment key={label}>
-      {index === 0 ? "" : index === named.length - 1 ? "和" : "、"}
-      <span className="whitespace-nowrap">{label}</span>
-      {index === named.length - 1 && labels.length > named.length ? "等" : ""}
-    </Fragment>
-  ));
+  const list =
+    named.length > 1 ? `${named.slice(0, -1).join("、")}和${named.at(-1)}` : (named[0] ?? "");
+  return labels.length > named.length ? `${list}等` : list;
 }
 
 /**
@@ -96,14 +91,15 @@ export function TourOffer({
         <span className="size-1.5 rounded-full bg-marker ring-1 ring-foreground/10" aria-hidden />
         使用導覽
       </p>
-      <h2 id="tour-offer-title" className="mt-1 pr-8 text-[16px] font-semibold text-balance">
+      <h2
+        id="tour-offer-title"
+        className="mt-1 pr-8 text-[16px] font-semibold break-keep wrap-anywhere"
+      >
         第一次用網站管理？
       </h2>
-      {/* Phrases stay whole, so lines break between them rather than inside a word. */}
-      <p className="mt-1.5 text-[14px] leading-[1.65] text-pretty text-muted-foreground">
-        在實際畫面上帶你看一遍{coverage(labels)}。
-        <span className="whitespace-nowrap">隨時可以關掉，</span>
-        <span className="whitespace-nowrap">之後按指南針再開。</span>
+      {/* Chinese breaks between phrases (punctuation), not inside a word. */}
+      <p className="mt-1.5 text-[14px] leading-[1.65] break-keep wrap-anywhere text-muted-foreground">
+        在實際畫面上帶你看一遍{coverage(labels)}。隨時可以關掉，之後按指南針再開。
       </p>
       <div className="mt-4 flex items-center gap-1.5">
         <Button className="h-10 rounded-full px-5 pointer-coarse:h-11" onClick={onStart}>
@@ -153,7 +149,7 @@ export function TourCenter({
             <X className="size-4" aria-hidden />
           </DialogClose>
           <DialogTitle className="text-[20px] font-semibold">使用導覽</DialogTitle>
-          <DialogDescription className="mt-1.5 pr-6 text-[14px] leading-[1.65] text-balance">
+          <DialogDescription className="mt-1.5 pr-6 text-[14px] leading-[1.65] break-keep wrap-anywhere">
             在實際畫面上一步步指給你看，只介紹你的權限用得到的功能。
           </DialogDescription>
         </div>
@@ -164,7 +160,7 @@ export function TourCenter({
           </h3>
           {resumeAt ? (
             <>
-              <p className="mt-1 text-[14px] leading-6 text-pretty">
+              <p className="mt-1 text-[14px] leading-6 break-keep wrap-anywhere">
                 上次停在「{resumeAt.label}」的第 {memory.resume?.position} 步。
               </p>
               <div className="mt-3 flex gap-2">
@@ -182,7 +178,7 @@ export function TourCenter({
             </>
           ) : (
             <>
-              <p className="mt-1 text-[14px] leading-6 text-pretty">
+              <p className="mt-1 text-[14px] leading-6 break-keep wrap-anywhere">
                 {topics.length} 個單元依序走一遍。中途離開的話，下次可以接著看。
               </p>
               <Button className="mt-3 h-11 w-full rounded-full" onClick={() => onStart()}>
@@ -208,7 +204,7 @@ export function TourCenter({
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-medium">{topic.label}</span>
-                      <span className="block text-[13px] leading-5 text-pretty text-muted-foreground">
+                      <span className="block text-[13px] leading-5 break-keep wrap-anywhere text-muted-foreground">
                         {topic.summary}
                       </span>
                     </span>

@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
+import { useTourRunning } from "@/features/tour/hooks/use-tour-running";
 import { useMediaQuery } from "@/hooks/use-media-query";
 
 const storageKey = "hsulab-calendar-select-hint";
@@ -32,7 +33,9 @@ export function SelectionHint({ learned }: { learned: boolean }) {
     // oxlint-disable-next-line react/set-state-in-effect -- browser storage is read once mounted
     setDone(readDone());
   }, []);
-  const visible = !done && !learned;
+  // The guided tour explains selecting itself; the pill would sit under its note.
+  const touring = useTourRunning();
+  const visible = !done && !learned && !touring;
   return (
     <AnimatePresence>
       {visible && (
