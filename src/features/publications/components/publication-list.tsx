@@ -92,13 +92,21 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
         description="發布後，作者的成員頁都看得到這筆成果；打開「收錄」才會出現在公開成果頁。"
         className="max-lg:mb-0"
         actions={
-          <Button className="max-lg:hidden" onClick={() => void actions.create()} disabled={busy}>
+          <Button
+            className="max-lg:hidden"
+            data-tour="list-create"
+            onClick={() => void actions.create()}
+            disabled={busy}
+          >
             <Plus />
             新增成果
           </Button>
         }
       />
-      <div className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:border-b lg:border-border/60 lg:px-10">
+      <div
+        data-tour="publications-filters"
+        className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:border-b lg:border-border/60 lg:px-10"
+      >
         <FilterTabs
           label="成果類別"
           className="w-full lg:w-auto lg:flex-1"

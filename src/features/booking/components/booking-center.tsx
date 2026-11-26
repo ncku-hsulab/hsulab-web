@@ -102,6 +102,7 @@ export function BookingCenter({
         <Segmented
           variant="plain"
           label="預約分類"
+          tour="booking-tabs"
           value={tab.value}
           options={[
             {

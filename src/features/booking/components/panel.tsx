@@ -111,6 +111,11 @@ export function Panel({
               asChild
               forceMount
               aria-describedby={undefined}
+              // The guided tour's popover sits outside the panel; using it must not close it.
+              onInteractOutside={(event) => {
+                if (event.target instanceof Element && event.target.closest(".driver-popover"))
+                  event.preventDefault();
+              }}
               onOpenAutoFocus={(event) => {
                 // Not the ⓘ, the first button: the page's field, or on touch the panel itself
                 // (focusing a field there would raise the keyboard).
@@ -216,6 +221,7 @@ export function Panel({
                   </motion.div>
                   <Dialog.Close
                     aria-label="關閉"
+                    data-tour="panel-close"
                     onPointerDown={(event) => event.stopPropagation()}
                     className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
                   >

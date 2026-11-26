@@ -96,6 +96,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               {taxonomyButton}
               <Button
                 className="rounded-full"
+                data-tour="list-create"
                 onClick={() => void actions.newDraft()}
                 disabled={status.busy || list.loading}
               >

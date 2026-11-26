@@ -40,6 +40,7 @@ export function SidebarLink({
     <Link
       {...workspaceLinkProps(item.href)}
       aria-current={active ? "page" : undefined}
+      data-tour={`nav-${item.key}`}
       className={cn(
         "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-[13.5px] transition-colors",
         active

@@ -61,7 +61,11 @@ function summaries(item: Item): Record<ProfileSection, string> {
 /** Who this is and whether the public page is live; the photo opens the photos page. */
 function IdentityCard({ item, lang }: { item: Item; lang: EditLanguage }) {
   return (
-    <section className="overflow-hidden rounded-3xl bg-card shadow-soft" aria-label="公開頁身分">
+    <section
+      className="overflow-hidden rounded-3xl bg-card shadow-soft"
+      aria-label="公開頁身分"
+      data-tour="profile-identity"
+    >
       <div className="relative h-20 bg-primary">
         <div
           aria-hidden
@@ -199,7 +203,7 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
         )}
       >
         <IdentityCard item={item} lang={lang} />
-        <nav aria-label="公開頁分類">
+        <nav aria-label="公開頁分類" data-tour="profile-sections">
           <ul className="grid gap-0.5 rounded-3xl bg-card p-1.5 shadow-soft">
             {(Object.keys(pages) as ProfileSection[]).map((key, index) => (
               <Row

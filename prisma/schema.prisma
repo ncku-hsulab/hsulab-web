@@ -138,6 +138,7 @@ model Member {
   notificationPreference      NotificationPreference?
   pushSubscriptions           PushSubscription[]
   calendarFeed                CalendarFeed?
+  tourProgress                MemberTourProgress?
   createdAt                   DateTime                @default(now())
   updatedAt                   DateTime                @updatedAt
 
@@ -492,6 +493,15 @@ model NotificationPreference {
   pushUpdates    Boolean  @default(true)
   pushReminders  Boolean  @default(true)
   updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+}
+
+// The workspace tour revision a member has finished or closed; offered again when raised.
+// Its own table so dismissing a tour never touches the public profile's updatedAt.
+model MemberTourProgress {
+  memberId  String   @id
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  version   Int
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
 // One per browser/device that granted push permission. Keys are the browser's public

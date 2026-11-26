@@ -16,12 +16,16 @@ import { MobileTabBar } from "./mobile-tab-bar";
 import { BrandMark, SidebarLink, SiteCard, CollapseButton, AccountMenu } from "./sidebar";
 import { RouteView } from "./route-view";
 import { InstallPrompt } from "./install-prompt";
+import { TourButton, TourCenter, TourOffer } from "@/features/tour/components/tour-center";
+import { useWorkspaceTour } from "@/features/tour/hooks/use-workspace-tour";
 
 export type ShellUser = {
   displayName: string;
   level: WebsiteLevel;
   pending: number;
   drafts: number;
+  /** Offer the guided tour on this visit. */
+  tourDue: boolean;
 };
 
 const collapseKey = "hsulab.workspace.sidebar";
@@ -55,6 +59,7 @@ export function WorkspaceShell({
       .catch(() => undefined);
   }, []);
   const reduced = useReducedMotion();
+  const tour = useWorkspaceTour({ level: user?.level ?? null, due: Boolean(user?.tourDue) });
   const pageKey = useRouterState({ select: (state) => state.matches.at(-1)?.id });
   const pagePath = useRouterState({
     select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
@@ -178,6 +183,7 @@ export function WorkspaceShell({
               <div className="min-w-0 flex-1">
                 <AccountMenu user={user} collapsed={collapsed} side="right" />
               </div>
+              {user && <TourButton onOpen={tour.openCenter} />}
               {collapsed && <CollapseButton collapsed={collapsed} onToggle={toggleCollapsed} />}
             </div>
           </div>
@@ -229,6 +235,7 @@ export function WorkspaceShell({
               </motion.div>
             )}
           </AnimatePresence>
+          {user && <TourButton onOpen={tour.openCenter} className="hover:bg-muted" />}
           <AccountMenu user={user} collapsed side="bottom" />
         </header>
 
@@ -270,7 +277,21 @@ export function WorkspaceShell({
           </main>
         </div>
 
-        <InstallPrompt hidden={focused} />
+        {/* One card at a time in that corner: the tour offer first, then installing. */}
+        <InstallPrompt hidden={focused || tour.offer || tour.running} />
+        {tour.offer && !focused && (
+          <TourOffer
+            onStart={() => tour.start()}
+            onPick={tour.openCenter}
+            onDismiss={tour.dismissOffer}
+          />
+        )}
+        <TourCenter
+          level={user?.level ?? null}
+          open={tour.centerOpen}
+          onClose={tour.closeCenter}
+          onStart={tour.start}
+        />
 
         {/* Mobile bottom tab bar */}
         <MobileTabBar

@@ -99,15 +99,18 @@ function Section({
   title,
   status,
   note,
+  tour,
   children,
 }: {
   title: string;
+  /** A `data-tour` anchor for the guided tour. */
+  tour?: string;
   status: Status | null;
   note?: string;
   children: ReactNode;
 }) {
   return (
-    <section className="grid gap-2">
+    <section data-tour={tour} className="grid gap-2">
       <div className="px-1">
         <h3 className="text-[15px] font-semibold">{title}</h3>
         <p
@@ -239,6 +242,7 @@ export function useCalendarSettings({
       content: (
         <div className="grid gap-6 pt-1">
           <Section
+            tour="calendar-settings-feed"
             title="訂閱同步"
             status={unread.feed ? failedStatus : feedStatus(feed)}
             note={syncDelayNote}
@@ -251,6 +255,7 @@ export function useCalendarSettings({
             />
           </Section>
           <Section
+            tour="calendar-settings-notify"
             title="通知"
             status={unread.notifications ? failedStatus : notificationStatus(notifications)}
           >
@@ -260,20 +265,22 @@ export function useCalendarSettings({
               onOpen={() => push("notifications")}
             />
           </Section>
-          <Group title="別人找你約時間">
-            <RootRow
-              icon={CalendarClock}
-              label="工作時間"
-              value={hoursSummary}
-              onOpen={() => push("hours")}
-            />
-            <RootRow
-              icon={Plane}
-              label="休假"
-              value={availability?.timeOff.length ? `${availability.timeOff.length} 段` : "無"}
-              onOpen={() => push("timeoff")}
-            />
-          </Group>
+          <div data-tour="calendar-settings-hours">
+            <Group title="別人找你約時間">
+              <RootRow
+                icon={CalendarClock}
+                label="工作時間"
+                value={hoursSummary}
+                onOpen={() => push("hours")}
+              />
+              <RootRow
+                icon={Plane}
+                label="休假"
+                value={availability?.timeOff.length ? `${availability.timeOff.length} 段` : "無"}
+                onOpen={() => push("timeoff")}
+              />
+            </Group>
+          </div>
         </div>
       ),
     },

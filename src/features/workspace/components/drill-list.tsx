@@ -26,6 +26,7 @@ export function DrillList({ rows, label }: { rows: DrillRow[]; label: string }) 
           >
             <Link
               {...workspaceLinkProps(item.href)}
+              data-tour={`drill-${item.key}`}
               className="group flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none"
             >
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground/80">

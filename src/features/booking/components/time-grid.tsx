@@ -148,6 +148,7 @@ export function TimeGrid({
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="region"
         aria-label="時間表，可捲動；拖曳空白處選取時段，觸控請先按住再拖曳"
+        data-tour="calendar-grid"
         className="min-h-0 flex-1 overflow-auto overscroll-contain outline-none"
       >
         <div className="grid min-w-full" style={{ gridTemplateColumns: columns }}>

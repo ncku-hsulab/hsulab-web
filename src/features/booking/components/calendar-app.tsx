@@ -572,6 +572,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               variant="ghost"
               size="sm"
               aria-label="同步與通知（行事曆設定）"
+              data-tour="calendar-sync"
               title="訂閱同步、通知、工作時間與休假"
               className="max-sm:size-9 max-sm:px-0"
               onClick={() => {
@@ -591,11 +592,11 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
           )}
           {desktop && !arranging && (
             <>
-              <Button variant="outline" size="sm" onClick={findTime}>
+              <Button variant="outline" size="sm" data-tour="calendar-find-time" onClick={findTime}>
                 <Users />
                 找人約時間
               </Button>
-              <Button size="sm" onClick={newEvent}>
+              <Button size="sm" data-tour="calendar-new-event" onClick={newEvent}>
                 <Plus />
                 新增行程
               </Button>
@@ -659,8 +660,12 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               label="行事曆模式"
               value={mode}
               options={[
-                { value: "calendar", label: "行事曆" },
-                { value: "booking", label: invitations ? `預約 · ${invitations}` : "預約" },
+                { value: "calendar", label: "行事曆", tour: "calendar-mode-calendar" },
+                {
+                  value: "booking",
+                  label: invitations ? `預約 · ${invitations}` : "預約",
+                  tour: "calendar-mode-booking",
+                },
               ]}
               onChange={setMode}
             />
@@ -677,11 +682,12 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               <Segmented
                 label="檢視"
                 className="ml-auto"
+                tour="calendar-views"
                 value={view}
                 options={[
-                  { value: "day", label: "日" },
-                  { value: "week", label: "週" },
-                  { value: "month", label: "月" },
+                  { value: "day", label: "日", tour: "calendar-view-day" },
+                  { value: "week", label: "週", tour: "calendar-view-week" },
+                  { value: "month", label: "月", tour: "calendar-view-month" },
                 ]}
                 onChange={state.setView}
               />
@@ -879,6 +885,7 @@ function FloatingAdd({ onEvent, onBooking }: { onEvent: () => void; onBooking: (
       <motion.button
         type="button"
         aria-label={open ? "收合" : "新增"}
+        data-tour="calendar-add"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         animate={{ rotate: open ? 45 : 0 }}

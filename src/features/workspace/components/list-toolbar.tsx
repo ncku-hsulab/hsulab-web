@@ -208,6 +208,7 @@ export function FilterDock({
               type="button"
               aria-label={create.label}
               title={create.label}
+              data-tour="list-create"
               disabled={create.disabled}
               onClick={create.onClick}
               initial={{ scale: 0.6, opacity: 0 }}

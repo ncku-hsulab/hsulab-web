@@ -57,6 +57,7 @@ function WorkspaceLayout() {
                   level: summary.level,
                   pending: badges?.pending ?? 0,
                   drafts: badges?.drafts ?? 0,
+                  tourDue: summary.tourDue,
                 }
               : null
           }

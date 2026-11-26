@@ -38,6 +38,7 @@ export function MobileTabBar({
               <Link
                 {...workspaceLinkProps(item.href)}
                 aria-current={item.key === section ? "page" : undefined}
+                data-tour={`nav-${item.key}`}
                 className="relative flex h-16 flex-col items-center justify-center gap-1 text-[11px] text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-primary"
               >
                 <span className="relative">

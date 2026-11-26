@@ -6,6 +6,8 @@ import { readWorkspaceBadges } from "./workspace-badges.server";
 import { websiteDb } from "@/server/db.server";
 import { eventOccurrences } from "@/features/booking/server/calendar-time.server";
 import { listAdminContent } from "@/features/content/server/content-admin.functions";
+import { readTourVersion } from "@/features/tour/server/tour-progress.server";
+import { tourDue } from "@/features/tour/lib/tour-version";
 
 export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -32,7 +34,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
           }
         : entry;
     });
-  const [events, badges, pages, members, history] = await Promise.all([
+  const [events, badges, pages, members, history, tourVersion] = await Promise.all([
     // The next occurrences (repeats expanded); meetings are named by their purpose.
     eventOccurrences(
       db,
@@ -75,6 +77,8 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
           },
         })
       : Promise.resolve([]),
+    // A missing table or row must not take the workspace down; the offer simply waits.
+    readTourVersion(memberId).catch(() => Number.MAX_SAFE_INTEGER),
   ]);
   // Name the actor and the item so the activity reads as "who did what to which".
   const ids = (kinds: string[]) => [
@@ -114,6 +118,8 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
     summary: {
       level,
       canManage,
+      /** Offer the guided tour: this revision is neither finished nor closed. */
+      tourDue: tourDue(tourVersion),
       recentDrafts,
       pages,
       ...badges,
