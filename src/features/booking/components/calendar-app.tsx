@@ -435,19 +435,19 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       const { state, arranging, mode, panelOpen, open } = keys.current;
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
       if (panelOpen || document.querySelector("[role=dialog],[role=alertdialog]")) return;
-      const target = event.target as HTMLElement | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input,textarea,select,[contenteditable=true],[role=tablist]")) return;
       if (mode !== "calendar" && !arranging) return;
       const views: Record<string, "day" | "week" | "month"> = { d: "day", w: "week", m: "month" };
       const key = event.key.toLowerCase();
       if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
         // A focused timeline scrolls sideways itself when it is wider than the screen.
-        const region = target?.closest<HTMLElement>("[role=region]");
+        const region = target?.closest("[role=region]");
         if (region && region.scrollWidth > region.clientWidth) return;
         state.step(event.key === "ArrowLeft" ? -1 : 1);
       } else if (key === "t") state.today();
       else if (key in views && !(arranging && key === "m")) state.setView(views[key]!);
-      else if (event.key === "/" && !arranging) open("search");
+      else if ((event.key === "/" || event.code === "Slash") && !arranging) open("search");
       else return;
       event.preventDefault();
     };
@@ -524,7 +524,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
 
   return (
     <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] flex-col overflow-hidden lg:h-dvh">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-3 pb-2 lg:px-6 lg:pt-5">
+      <header className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 px-4 pt-3 pb-2 sm:gap-x-3 lg:px-6 lg:pt-5">
         <motion.h1
           key={title}
           initial={reduced ? false : { opacity: 0, y: -4 }}
@@ -566,7 +566,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
             </Button>
           </div>
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center sm:gap-2">
           {!arranging && (
             <Button
               variant="ghost"

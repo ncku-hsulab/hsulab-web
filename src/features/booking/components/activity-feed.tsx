@@ -15,7 +15,14 @@ import { CategoryTag } from "./category-tag";
 
 type Page = Awaited<ReturnType<typeof getBookingNotificationsFn>>;
 type Item = Page["notifications"][number];
-export type Feed = { items: Item[]; unreadCount: number; next: Page["nextCursor"] };
+/** `fresh`: unread when loaded; sections keep it so reading an item does not move it. */
+export type Feed = {
+  items: Item[];
+  unreadCount: number;
+  next: Page["nextCursor"];
+  fresh: Set<string>;
+};
+const freshOf = (items: Item[]) => new Set(items.filter((item) => !item.readAt).map((i) => i.id));
 
 const kinds: Record<string, string> = {
   REQUESTED: "邀請",
@@ -107,7 +114,12 @@ export function ActivityFeed({
   const reload = useCallback(async () => {
     try {
       const page = await getBookingNotificationsFn();
-      setFeed({ items: page.notifications, unreadCount: page.unreadCount, next: page.nextCursor });
+      setFeed({
+        items: page.notifications,
+        unreadCount: page.unreadCount,
+        next: page.nextCursor,
+        fresh: freshOf(page.notifications),
+      });
       setFailed(false);
       onUnread(page.unreadCount);
     } catch {
@@ -126,7 +138,12 @@ export function ActivityFeed({
     setMore(true);
     try {
       const page = await getBookingNotificationsFn({ data: feed.next });
-      setFeed({ ...feed, items: [...feed.items, ...page.notifications], next: page.nextCursor });
+      setFeed({
+        ...feed,
+        items: [...feed.items, ...page.notifications],
+        next: page.nextCursor,
+        fresh: new Set([...feed.fresh, ...freshOf(page.notifications)]),
+      });
     } finally {
       setMore(false);
     }
@@ -175,8 +192,8 @@ export function ActivityFeed({
       </div>
     );
 
-  const unread = feed.items.filter((item) => !item.readAt);
-  const read = feed.items.filter((item) => item.readAt);
+  const unread = feed.items.filter((item) => feed.fresh.has(item.id));
+  const read = feed.items.filter((item) => !feed.fresh.has(item.id));
   const sections = [
     { key: "new", title: "新的", items: unread },
     { key: "earlier", title: unread.length ? "較早" : "", items: read },
@@ -190,7 +207,7 @@ export function ActivityFeed({
             {section.title && (
               <h3 className="text-[12px] font-medium text-muted-foreground">{section.title}</h3>
             )}
-            {section.key === "new" && (
+            {section.key === "new" && feed.unreadCount > 0 && (
               <Button
                 variant="ghost"
                 size="sm"
@@ -238,7 +255,7 @@ export function ActivityFeed({
                   >
                     <span
                       className={cn(
-                        "size-2 shrink-0 self-start rounded-full mt-1.5",
+                        "mt-1.5 size-2.5 shrink-0 self-start rounded-full transition-colors",
                         item.readAt ? "bg-transparent" : "bg-primary",
                       )}
                     />
@@ -252,7 +269,12 @@ export function ActivityFeed({
                         {item.actor ? ` · ${item.actor}` : ""}
                         <span className="ml-auto tabular-nums">{sentLabel(item.createdAt)}</span>
                       </span>
-                      <span className="mt-0.5 block truncate text-[14.5px] font-medium">
+                      <span
+                        className={cn(
+                          "mt-0.5 block truncate text-[14.5px]",
+                          item.readAt ? "font-normal" : "font-semibold",
+                        )}
+                      >
                         {record.title}
                       </span>
                       <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground tabular-nums">
