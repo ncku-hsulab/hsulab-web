@@ -82,7 +82,8 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
   });
   assert.equal(original.readAt, null);
   assert.match(original.id, /^c/);
-  const sameTime = new Date("2026-01-01T00:00:00Z");
+  // Within 動態's 30-day window; identical timestamps exercise the cursor.
+  const sameTime = new Date(Math.floor(Date.now() / 1000) * 1000 - 3_600_000);
   // More than one page, including identical timestamps, plus a different inbox.
   await db.notificationOutbox.createMany({
     data: Array.from({ length: 26 }, (_, i) => ({

@@ -167,10 +167,17 @@ export async function deleteEvent(memberId: string, eventId: string, occurrence?
       (item) => item.startsAt.getTime() === occurrence.getTime(),
     );
     if (!exists) throw new BookingError("NOT_FOUND");
-    await db.memberEvent.update({
-      where: { id: event.id },
-      data: { exdates: { push: occurrence }, sequence: { increment: 1 } },
-    });
+    await db.$transaction([
+      db.memberEvent.update({
+        where: { id: event.id },
+        data: { exdates: { push: occurrence }, sequence: { increment: 1 } },
+      }),
+      // A reminder for the removed occurrence leaves 動態 and is not delivered late.
+      db.notificationOutbox.updateMany({
+        where: { eventId: event.id, kind: "REMINDER", occurrenceAt: occurrence },
+        data: { occurrenceEnd: new Date() },
+      }),
+    ]);
     return;
   }
   await db.memberEvent.update({

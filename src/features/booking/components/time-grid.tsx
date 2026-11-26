@@ -76,6 +76,19 @@ export function TimeGrid({
   );
   const selecting = useRef(false);
   const today = dayKey(now);
+  // All-day events stay pinned under the day headers while the hours scroll, as on the iPhone.
+  const header = useRef<HTMLDivElement>(null);
+  const [headerHeight, setHeaderHeight] = useState(0);
+  useLayoutEffect(() => {
+    const element = header.current;
+    if (!element) return setHeaderHeight(0);
+    const measure = () => setHeaderHeight(element.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [showDayHeader]);
 
   // Open at 08:00 (or just before now, if today is visible) and keep the position after.
   const scrolled = useRef(false);
@@ -147,7 +160,9 @@ export function TimeGrid({
       >
         <div className="grid min-w-full" style={{ gridTemplateColumns: columns }}>
           {/* Day headers */}
-          {showDayHeader && <div className="sticky top-0 left-0 z-20 bg-background lg:bg-card" />}
+          {showDayHeader && (
+            <div ref={header} className="sticky top-0 left-0 z-20 bg-background lg:bg-card" />
+          )}
           {showDayHeader &&
             days.map((day) => {
               const isToday = day === today;
@@ -179,7 +194,10 @@ export function TimeGrid({
           {/* All-day row */}
           {allDay.length > 0 && (
             <>
-              <div className="sticky left-0 z-10 flex items-center justify-end bg-background pr-2 lg:bg-card text-[10.5px] text-muted-foreground">
+              <div
+                className="sticky left-0 z-20 flex items-center justify-end bg-background pr-2 text-[10.5px] text-muted-foreground lg:bg-card"
+                style={{ top: Math.max(headerHeight - 1, 0) }}
+              >
                 全天
               </div>
               {days.map((day) => {
@@ -193,7 +211,8 @@ export function TimeGrid({
                 return (
                   <div
                     key={day}
-                    className="grid min-h-8 content-start gap-0.5 border-b border-border/60 p-0.5"
+                    className="sticky z-10 grid min-h-8 content-start gap-0.5 bg-background p-0.5 shadow-[0_1px_0_var(--border)] lg:bg-card"
+                    style={{ top: Math.max(headerHeight - 1, 0) }}
                   >
                     {here.map((item) => (
                       <button

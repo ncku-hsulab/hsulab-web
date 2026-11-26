@@ -18,7 +18,6 @@ import {
   acceptBookingFn,
   cancelBookingFn,
   declineBookingFn,
-  deleteEventFn,
   withdrawBookingFn,
 } from "@/features/booking/server/booking.functions";
 import type { ActionResult, Calendar, CalendarEvent } from "@/features/booking/hooks/use-calendar";
@@ -27,6 +26,8 @@ import { CategoryTag } from "./category-tag";
 import { InfoTip } from "./info-tip";
 import type { getPeopleCalendarsFn } from "@/features/booking/server/calendar.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import type { SubjectRecord } from "@/features/booking/lib/calendar-subject";
+import { EventDeletion } from "./event-deletion";
 
 type PublicEvent = Awaited<ReturnType<typeof getPeopleCalendarsFn>>[number]["events"][number];
 type Participant = Calendar["events"][number] extends { booking: infer B }
@@ -42,7 +43,9 @@ export type Detail =
   | { kind: "invitation"; invitation: Calendar["invitations"][number] }
   | { kind: "organizing"; booking: Calendar["organizing"][number] }
   /** Someone else's progress report, read-only. */
-  | { kind: "public"; event: PublicEvent; meeting: NonNullable<PublicEvent["meeting"]> };
+  | { kind: "public"; event: PublicEvent; meeting: NonNullable<PublicEvent["meeting"]> }
+  /** Something no longer on the calendar (cancelled, deleted): what it was, read-only. */
+  | { kind: "record"; record: SubjectRecord };
 
 const responses: Record<string, { label: string; className: string }> = {
   ACCEPTED: { label: "已接受", className: "bg-success-soft text-success" },
@@ -96,6 +99,16 @@ function People({ organizer, participants }: { organizer: string; participants: 
   );
 }
 
+/** Who is still in (or invited to) a meeting, by name. */
+const namesOf = (people: Participant[]) =>
+  people
+    .filter((person) => person.response === "ACCEPTED" || person.response === "PENDING")
+    .map((person) => person.name)
+    .join("、");
+
+const cancelMessage = (people: Participant[]) =>
+  `${namesOf(people) || "參加者"}會收到取消通知，大家行事曆上的這場會議會移除；會議留在「紀錄」。`;
+
 const mapLink = (place: string) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}`;
 
@@ -145,28 +158,42 @@ export function EventDetails({
             notes: detail.invitation.notes,
             booking: null,
           }
-        : detail.kind === "public"
+        : detail.kind === "record"
           ? {
-              title: detail.meeting.purpose,
-              startsAt: detail.event.startsAt,
-              endsAt: detail.event.endsAt,
-              allDay: false,
-              location: detail.event.location,
+              title: detail.record.title,
+              startsAt: detail.record.startsAt,
+              endsAt: detail.record.endsAt,
+              allDay: detail.record.allDay,
+              location: detail.record.location ?? null,
               url: null,
               notes: null,
               booking: null,
             }
-          : {
-              title: detail.booking.purpose,
-              startsAt: detail.booking.startsAt,
-              endsAt: detail.booking.endsAt,
-              allDay: false,
-              location: detail.booking.location,
-              url: detail.booking.url,
-              notes: detail.booking.notes,
-              booking: null,
-            };
+          : detail.kind === "public"
+            ? {
+                title: detail.meeting.purpose,
+                startsAt: detail.event.startsAt,
+                endsAt: detail.event.endsAt,
+                allDay: false,
+                location: detail.event.location,
+                url: null,
+                notes: null,
+                booking: null,
+              }
+            : {
+                title: detail.booking.purpose,
+                startsAt: detail.booking.startsAt,
+                endsAt: detail.booking.endsAt,
+                allDay: false,
+                location: detail.booking.location,
+                url: detail.booking.url,
+                notes: detail.booking.notes,
+                booking: null,
+              };
   const event = detail.kind === "event" ? detail.event : null;
+  // A meeting that has happened is only a record; personal events stay editable.
+  const [openedAt] = useState(() => Date.now());
+  const ended = new Date(view.endsAt).getTime() <= openedAt;
   const category =
     detail.kind === "event"
       ? detail.event.booking?.category
@@ -174,7 +201,9 @@ export function EventDetails({
         ? detail.invitation.category
         : detail.kind === "public"
           ? detail.meeting.category
-          : detail.booking.category;
+          : detail.kind === "record"
+            ? detail.record.category
+            : detail.booking.category;
 
   return (
     <div className="grid gap-4 pt-1">
@@ -191,6 +220,11 @@ export function EventDetails({
         <p className="mt-1 text-[14px] text-muted-foreground">
           {rangeLabel(view.startsAt, view.endsAt, view.allDay)}
         </p>
+        {detail.kind === "record" && (
+          <p className="mt-2 inline-flex rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium text-muted-foreground">
+            {detail.record.status}
+          </p>
+        )}
         {detail.kind === "public" && detail.event.pending && (
           <p className="mt-2 inline-flex rounded-full bg-warning-soft px-2.5 py-1 text-[12px] font-medium text-warning">
             待回覆，時間還沒確定
@@ -204,13 +238,14 @@ export function EventDetails({
               day: "numeric",
               hour: "2-digit",
               minute: "2-digit",
+              hourCycle: "h23",
             })}{" "}
             前回覆
           </p>
         )}
       </div>
 
-      <div className="divide-y divide-border/60 rounded-2xl bg-muted/45 px-3.5">
+      <div className="divide-y divide-border/60 rounded-2xl bg-muted/45 px-3.5 empty:hidden">
         {event?.recurrence && <Line icon={Repeat}>{recurrenceLabel(event.recurrence)}</Line>}
         {view.location && (
           <Line icon={MapPin}>
@@ -244,6 +279,9 @@ export function EventDetails({
             organizer={detail.invitation.from}
             participants={detail.invitation.participants}
           />
+        )}
+        {detail.kind === "record" && detail.record.people && (
+          <Line icon={Users}>{detail.record.people}</Line>
         )}
         {detail.kind === "public" && (
           <Line icon={Users}>
@@ -321,11 +359,14 @@ export function EventDetails({
                 className="text-destructive"
                 onClick={async () => {
                   if (
-                    await confirm("撤回後所有受邀者都會收到通知。", {
-                      title: "撤回這個邀請？",
-                      confirmLabel: "撤回",
-                      destructive: true,
-                    })
+                    await confirm(
+                      `${namesOf(detail.booking.participants) || "受邀者"}會收到撤回通知，這個邀請移到「紀錄」。`,
+                      {
+                        title: "撤回這個邀請？",
+                        confirmLabel: "撤回",
+                        destructive: true,
+                      },
+                    )
                   )
                     void act(
                       () => withdrawBookingFn({ data: { bookingId: detail.booking.bookingId } }),
@@ -343,7 +384,7 @@ export function EventDetails({
                 className="text-destructive"
                 onClick={async () => {
                   if (
-                    await confirm("所有參加者都會收到取消通知。", {
+                    await confirm(cancelMessage(detail.booking.participants), {
                       title: "取消這個會議？",
                       confirmLabel: "取消會議",
                       destructive: true,
@@ -362,10 +403,15 @@ export function EventDetails({
         )}
         {event && (
           <>
-            <Button variant="outline" disabled={busy} onClick={() => onEdit(event)}>
-              {event.booking ? "設定提醒" : "編輯"}
-            </Button>
-            {event.booking?.isOrganizer && (
+            {(!event.booking || !ended) && (
+              <Button variant="outline" disabled={busy} onClick={() => onEdit(event)}>
+                {event.booking ? "設定提醒" : "編輯"}
+              </Button>
+            )}
+            {event.booking && ended && (
+              <p className="text-[13px] text-muted-foreground">這場會議已經結束。</p>
+            )}
+            {event.booking?.isOrganizer && !ended && (
               <Button
                 variant="outline"
                 disabled={busy}
@@ -380,7 +426,7 @@ export function EventDetails({
                 邀請更多人
               </Button>
             )}
-            {event.booking && (
+            {event.booking && !ended && (
               <Button
                 variant="ghost"
                 disabled={busy}
@@ -389,7 +435,9 @@ export function EventDetails({
                   const organizer = event.booking!.isOrganizer;
                   if (
                     await confirm(
-                      organizer ? "所有參加者都會收到取消通知。" : "發起人會收到你退出的通知。",
+                      organizer
+                        ? cancelMessage(event.booking!.participants)
+                        : `${event.booking!.organizer}會收到你退出的通知，其他人的會議照常；若你是最後一位參加者，會議會取消。`,
                       {
                         title: organizer ? "取消這個會議？" : "退出這個會議？",
                         confirmLabel: organizer ? "取消會議" : "退出",
@@ -409,50 +457,21 @@ export function EventDetails({
             {!event.booking && (
               <>
                 {event.recurrence && (
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    className="text-destructive"
-                    onClick={async () => {
-                      if (
-                        await confirm("只刪除這一次，其他重複保留。", {
-                          title: "刪除這次活動？",
-                          confirmLabel: "刪除此活動",
-                          destructive: true,
-                        })
-                      )
-                        void act(
-                          () =>
-                            deleteEventFn({
-                              data: { eventId: event.id, occurrence: event.startsAt },
-                            }),
-                          "已刪除此活動",
-                        );
-                    }}
-                  >
-                    刪除此活動
-                  </Button>
+                  <EventDeletion
+                    event={event}
+                    scope="occurrence"
+                    label="刪除此活動"
+                    run={run}
+                    onDeleted={onClose}
+                  />
                 )}
-                <Button
-                  variant="ghost"
-                  disabled={busy}
-                  className="text-destructive"
-                  onClick={async () => {
-                    if (
-                      await confirm(
-                        event.recurrence ? "所有重複的活動都會刪除。" : "刪除後無法復原。",
-                        {
-                          title: event.recurrence ? "刪除整個重複系列？" : "刪除這個行程？",
-                          confirmLabel: "刪除",
-                          destructive: true,
-                        },
-                      )
-                    )
-                      void act(() => deleteEventFn({ data: { eventId: event.id } }), "已刪除行程");
-                  }}
-                >
-                  {event.recurrence ? "刪除所有重複" : "刪除"}
-                </Button>
+                <EventDeletion
+                  event={event}
+                  scope="all"
+                  label={event.recurrence ? "刪除所有重複" : "刪除"}
+                  run={run}
+                  onDeleted={onClose}
+                />
               </>
             )}
           </>

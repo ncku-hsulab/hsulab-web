@@ -62,6 +62,7 @@ export async function queueReminders(now = new Date()) {
           eventId: event.id,
           bookingId: event.bookingId,
           occurrenceAt: occurrence.startsAt,
+          occurrenceEnd: occurrence.endsAt,
           recipientId: event.memberId,
           kind: "REMINDER",
           dedupeKey: `${event.id}:${occurrence.startsAt.getTime()}:reminder:${minutes}`,
