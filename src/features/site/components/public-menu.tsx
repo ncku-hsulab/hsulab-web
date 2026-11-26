@@ -15,20 +15,13 @@ import { useI18n } from "@/lib/i18n/use-i18n";
 import { LanguageSwitch } from "./language-switch";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
+import { ArrowRight, ArrowUpRight, Search } from "lucide-react";
+import { PublicMenuLinks, publicSections, type PublicSection } from "./public-menu-links";
 import "@/features/site/styles/public-menu.css";
-
-export const publicSections = [
-  { href: "/", current: "home" },
-  { href: "/research", current: "research" },
-  { href: "/publications", current: "publications" },
-  { href: "/news", current: "news" },
-  { href: "/blogs", current: "blogs" },
-  { href: "/members", current: "members" },
-] as const;
 
 const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 };
 
-export function PublicMenu({ current }: { current?: (typeof publicSections)[number]["current"] }) {
+export function PublicMenu({ current }: { current?: PublicSection }) {
   const { t, path } = useI18n();
   const [open, setOpen] = useState(false);
   // Shared elements belong to one page, never to a menu left behind by navigation.
@@ -66,14 +59,6 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
     };
   }, [current]);
 
-  const item = {
-    closed: { opacity: 0, y: 10 },
-    open: {
-      opacity: 1,
-      y: 0,
-      transition: { type: "spring" as const, stiffness: 320, damping: 26 },
-    },
-  };
   const close = () => setOpen(false);
   const capsule = (
     <>
@@ -209,50 +194,19 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                           animate={{ opacity: 1, transition: { delay: 0.06, duration: 0.2 } }}
                           exit={{ opacity: 0, transition: { duration: 0.06 } }}
                         >
-                          <motion.nav
-                            className="public-menu__links"
-                            aria-label={t.site.siteNav}
-                            initial="closed"
-                            animate="open"
-                            variants={{
-                              open: { transition: { staggerChildren: 0.025, delayChildren: 0.1 } },
-                            }}
-                          >
-                            {publicSections.map(({ href, current: page }, index) => (
-                              <motion.a
-                                key={href}
-                                href={path(href)}
-                                aria-current={current === page ? "page" : undefined}
-                                variants={item}
-                                onClick={close}
-                              >
-                                <small aria-hidden="true">
-                                  {String(index + 1).padStart(2, "0")}
-                                </small>
-                                <span>{t.nav[page]}</span>
-                                <b aria-hidden="true">↗</b>
-                              </motion.a>
-                            ))}
-                          </motion.nav>
+                          <PublicMenuLinks current={current} pages={pages} onNavigate={close} />
                           <div className="public-menu__secondary">
-                            {pages.map((page) => (
-                              <a
-                                key={page.slug}
-                                href={path(`/pages/${encodeURIComponent(page.slug)}`)}
-                                onClick={close}
-                              >
-                                {page.navigationLabel || page.title}
-                                <span aria-hidden="true">↗</span>
-                              </a>
-                            ))}
                             <a href={path("/search")} onClick={close}>
-                              {t.nav.search} <span aria-hidden="true">↗</span>
+                              <span>{t.nav.search}</span>
+                              <Search aria-hidden="true" />
                             </a>
                             <a href={t.home.collegeHref} onClick={close}>
-                              {t.nav.backToCollege} <span aria-hidden="true">↗</span>
+                              <span>{t.nav.backToCollege}</span>
+                              <ArrowUpRight aria-hidden="true" />
                             </a>
                             <a href={t.home.universityHref} onClick={close}>
-                              {t.nav.backToUniversity} <span aria-hidden="true">↗</span>
+                              <span>{t.nav.backToUniversity}</span>
+                              <ArrowUpRight aria-hidden="true" />
                             </a>
                           </div>
                           <div className="public-menu__foot">
@@ -265,7 +219,7 @@ export function PublicMenu({ current }: { current?: (typeof publicSections)[numb
                                 <span className="public-menu__cta-dot" aria-hidden="true" />
                               )}
                               {signedIn ? t.nav.workspace : t.nav.login}
-                              <span aria-hidden="true">↗</span>
+                              <ArrowRight aria-hidden="true" />
                             </a>
                           </div>
                         </motion.div>

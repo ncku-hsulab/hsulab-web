@@ -242,8 +242,8 @@ test("changed incoming references and slug history reject stale confirmation; fr
 });
 
 test("deleting a published navigation page removes its computed link without affecting another page", async () => {
-  const selected = await draft("page", { showInNavigation: true, navigationLabel: "Selected" });
-  const other = await draft("page", { showInNavigation: true, navigationLabel: "Other" });
+  const selected = await draft("page", { menuPlacement: "GROUP", navigationLabel: "Selected" });
+  const other = await draft("page", { menuPlacement: "MAIN", navigationLabel: "Other" });
   await applyContentChange(actor, { ...selected, action: "publish" });
   await applyContentChange(actor, { ...other, action: "publish" });
   const selectedPage = await db.customPage.findUniqueOrThrow({ where: { id: selected.id } });

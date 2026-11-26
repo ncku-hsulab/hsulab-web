@@ -8,13 +8,15 @@ import { currentIdentity } from "@/features/auth/server/identity.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { Locale, PostKind } from "@/generated/prisma/enums.js";
 import type { Prisma } from "@/generated/prisma/client.js";
+import { menuPositionMax } from "@/features/site/lib/menu-pages";
 
 const kindSchema = z.enum(["news", "blog", "page"]);
 const bodyFormatSchema = z.enum(["PLAIN", "RICH_HTML"]);
 const pageFields = {
   visibility: z.enum(["PUBLIC", "INTERNAL"]).optional(),
   navigationLabel: z.string().trim().max(60).nullable().optional(),
-  showInNavigation: z.boolean().optional(),
+  menuPlacement: z.enum(["NONE", "MAIN", "GROUP"]).optional(),
+  menuPosition: z.number().int().min(0).max(menuPositionMax).optional(),
 };
 const idSchema = z
   .string()
@@ -368,7 +370,13 @@ export const readAdminContent = createServerOnlyFn(async (identity: Identity, in
     kind === "page"
       ? await db.customPage.findUnique({
           where: { id },
-          select: { ...select, visibility: true, navigationLabel: true, showInNavigation: true },
+          select: {
+            ...select,
+            visibility: true,
+            navigationLabel: true,
+            menuPlacement: true,
+            menuPosition: true,
+          },
         })
       : null;
   const post =
@@ -424,7 +432,8 @@ export const readAdminContent = createServerOnlyFn(async (identity: Identity, in
     version: item.version,
     visibility: page?.visibility ?? "PUBLIC",
     navigationLabel: page?.navigationLabel ?? null,
-    showInNavigation: page?.showInNavigation ?? false,
+    menuPlacement: page?.menuPlacement ?? "NONE",
+    menuPosition: page?.menuPosition ?? 0,
     locale: post ? localeName(post.locale) : null,
     summary: post?.summary ?? null,
     categoryId: post?.categoryId ?? null,
@@ -517,7 +526,7 @@ async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string)
     ...row._count,
     translations,
     incoming,
-    navigation: "showInNavigation" in row && row.showInNavigation ? 1 : 0,
+    navigation: "menuPlacement" in row && row.menuPlacement !== "NONE" ? 1 : 0,
     publicationHistory: published,
     publishedState: row.status === "PUBLISHED" ? 1 : 0,
   };
@@ -629,7 +638,8 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
               ...data,
               visibility: change.visibility ?? "PUBLIC",
               navigationLabel: change.navigationLabel || null,
-              showInNavigation: change.showInNavigation ?? false,
+              menuPlacement: change.menuPlacement ?? "NONE",
+              menuPosition: change.menuPosition ?? 0,
             },
             select: { id: true },
           });
@@ -769,9 +779,12 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
                       ...(change.navigationLabel === undefined
                         ? {}
                         : { navigationLabel: change.navigationLabel || null }),
-                      ...(change.showInNavigation === undefined
+                      ...(change.menuPlacement === undefined
                         ? {}
-                        : { showInNavigation: change.showInNavigation }),
+                        : { menuPlacement: change.menuPlacement }),
+                      ...(change.menuPosition === undefined
+                        ? {}
+                        : { menuPosition: change.menuPosition }),
                     }
                   : {}),
               },

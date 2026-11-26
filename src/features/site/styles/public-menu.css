@@ -206,32 +206,114 @@
   gap: 2px;
   padding: 22px 8px;
 }
-.public-menu__links a {
+.public-menu__row {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) 20px;
   align-items: center;
   gap: 12px;
+  width: 100%;
   min-height: 56px;
   padding: 8px;
+  border: 0;
   border-radius: 12px;
+  background: transparent;
   color: inherit;
+  text-align: left;
   text-decoration: none;
+  font: inherit;
   font-size: clamp(20px, 4vw, 26px);
   font-weight: 650;
-  transition:
-    background 180ms ease,
-    transform 180ms ease;
+  cursor: pointer;
+  transition: background 180ms ease;
 }
-.public-menu__links :is(small, b) {
+.public-menu__row > small {
   color: #5b6e50;
   font-size: 12px;
   font-weight: 500;
 }
-.public-menu__links a:is(:hover, :focus-visible, [aria-current="page"]) {
+/* Long Chinese labels: even lines, at most two, never a lone character on the second. */
+.public-menu__row-label {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  transition: translate 180ms ease;
+}
+/* Internal links: a quiet arrow that only appears on intent; outbound links keep ↗. */
+.public-menu__row-go {
+  width: 16px;
+  height: 16px;
+  color: #5b6e50;
+  opacity: 0;
+  translate: -4px 0;
+  transition:
+    opacity 180ms ease,
+    translate 180ms ease;
+}
+.public-menu__row:is(:hover, :focus-visible, [aria-current="page"]),
+.public-menu__group-panel a:is(:hover, :focus-visible, [aria-current="page"]) {
   background: #edf1e5;
 }
-.public-menu__links a:hover {
-  transform: translateX(4px);
+.public-menu__row:hover > .public-menu__row-label {
+  translate: 4px 0;
+}
+:is(.public-menu__row, .public-menu__group-panel a):is(:hover, :focus-visible)
+  > .public-menu__row-go {
+  opacity: 1;
+  translate: 0 0;
+}
+/* The pages group: the toggle reads like its sibling rows; the panel is the second level. */
+.public-menu__chevron {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: #5b6e50;
+}
+.public-menu__chevron svg {
+  width: 18px;
+  height: 18px;
+}
+.public-menu__row[aria-expanded="true"] {
+  background: transparent;
+}
+.public-menu__row[aria-expanded]:is(:hover, :focus-visible) {
+  background: #edf1e5;
+}
+.public-menu__row[data-holds-current] > small {
+  color: #171915;
+}
+.public-menu__group-panel {
+  height: 0;
+  overflow: hidden;
+}
+.public-menu__group-panel ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  /* Aligns the sub-items with the labels above, past the number column. */
+  padding: 2px 0 8px 34px;
+  list-style: none;
+}
+.public-menu__group-panel a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  color: #2c3428;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 550;
+  transition: background 180ms ease;
+}
+.public-menu__group-panel a[aria-current="page"] {
+  color: #171915;
 }
 .public-menu__secondary {
   display: grid;
@@ -248,9 +330,19 @@
   color: inherit;
   text-decoration: none;
 }
-.public-menu__secondary a:hover {
+.public-menu__secondary svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: #5b6e50;
+}
+.public-menu__secondary a:hover > span {
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+.public-menu__cta svg {
+  width: 16px;
+  height: 16px;
 }
 .public-menu :focus-visible,
 .public-menu__dialog :focus-visible {
@@ -301,11 +393,16 @@
   .public-menu__dialog {
     transition: none;
   }
-  .public-menu__links a {
+  .public-menu__row,
+  .public-menu__row-label,
+  .public-menu__row-go,
+  .public-menu__group-panel a {
     transition: none;
   }
-  .public-menu__links a:hover,
+  .public-menu__row:hover > .public-menu__row-label,
+  .public-menu__row-go,
   .public-menu__cta:hover {
+    translate: none;
     transform: none;
   }
 }

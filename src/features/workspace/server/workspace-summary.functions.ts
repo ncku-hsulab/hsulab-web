@@ -50,9 +50,9 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
     }),
     readWorkspaceBadges(memberId, canManage),
     db.customPage.findMany({
-      where: { status: "PUBLISHED", visibility: "INTERNAL", showInNavigation: true },
+      where: { status: "PUBLISHED", visibility: "INTERNAL", menuPlacement: { not: "NONE" } },
       select: { slug: true, title: true, navigationLabel: true },
-      orderBy: { title: "asc" },
+      orderBy: [{ menuPosition: "asc" }, { title: "asc" }],
       take: 30,
     }),
     canManage ? db.member.count() : Promise.resolve(0),
