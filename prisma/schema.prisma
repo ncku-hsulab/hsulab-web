@@ -311,7 +311,8 @@ model CustomPage {
   title            String
   visibility       PageVisibility    @default(PUBLIC)
   navigationLabel  String?
-  showInNavigation Boolean           @default(false)
+  menuPlacement    MenuPlacement     @default(NONE)
+  menuPosition     Int               @default(0)
   body             String            @db.Text
   bodyFormat       ContentBodyFormat @default(PLAIN)
   status           ContentStatus     @default(DRAFT)
@@ -333,6 +334,13 @@ model PageSlugHistory {
 enum PageVisibility {
   PUBLIC
   INTERNAL
+}
+
+// Where a custom page appears in the public menu (internal pages: the workspace home).
+enum MenuPlacement {
+  NONE
+  MAIN
+  GROUP
 }
 
 model ContentAudit {

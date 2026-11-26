@@ -38,7 +38,7 @@ const pages = [
   visibility,
   status,
   publishedAt: status === "PUBLISHED" ? new Date() : null,
-  showInNavigation: true,
+  menuPlacement: "GROUP",
   navigationLabel: name,
 }));
 const [publicPage, internalPage] = pages;
@@ -142,12 +142,13 @@ test("admin create/update persists visibility and navigation fields without weak
     action: "create",
     visibility: "INTERNAL",
     navigationLabel: "Internal guide",
-    showInNavigation: true,
+    menuPlacement: "GROUP",
   });
   const stored = () => db.customPage.findUniqueOrThrow({ where: { id: current.id } });
   assert.equal((await stored()).visibility, "INTERNAL");
   assert.equal((await stored()).navigationLabel, "Internal guide");
-  assert.equal((await stored()).showInNavigation, true);
+  assert.equal((await stored()).menuPlacement, "GROUP");
+  assert.equal((await stored()).menuPosition, 0);
   assert.deepEqual(await readPublishedPage(fields.slug, member), { state: "not-found" });
 
   current = await applyContentChange(actor, {
@@ -156,24 +157,40 @@ test("admin create/update persists visibility and navigation fields without weak
     action: "update",
     visibility: "PUBLIC",
     navigationLabel: "Public guide",
-    showInNavigation: false,
+    menuPlacement: "MAIN",
+    menuPosition: 3,
   });
   assert.equal((await stored()).visibility, "PUBLIC");
   assert.equal((await stored()).navigationLabel, "Public guide");
-  assert.equal((await stored()).showInNavigation, false);
+  assert.equal((await stored()).menuPlacement, "MAIN");
+  assert.equal((await stored()).menuPosition, 3);
+  for (const invalid of [
+    { menuPlacement: "FOOTER" },
+    { menuPlacement: null },
+    { menuPosition: -1 },
+    { menuPosition: 1000 },
+    { menuPosition: 1.5 },
+    { showInNavigation: true },
+  ])
+    await assert.rejects(
+      applyContentChange(actor, { ...fields, ...current, action: "update", ...invalid }),
+      (error) => error instanceof ContentError && error.code === "INVALID",
+    );
+  assert.equal((await stored()).menuPlacement, "MAIN");
   current = await applyContentChange(actor, {
     ...fields,
     ...current,
     action: "update",
     visibility: "INTERNAL",
     navigationLabel: null,
-    showInNavigation: true,
+    menuPlacement: "NONE",
   });
   current = await applyContentChange(actor, { ...fields, ...current, action: "update" });
   const row = await stored();
   assert.equal(row.visibility, "INTERNAL", "omitted fields must not reset visibility to public");
   assert.equal(row.navigationLabel, null);
-  assert.equal(row.showInNavigation, true);
+  assert.equal(row.menuPlacement, "NONE");
+  assert.equal(row.menuPosition, 3, "omitted position must survive a placement change");
   for (const identity of [null, guest, member, { ...actor, member: null }]) {
     await assert.rejects(
       applyContentChange(identity, {

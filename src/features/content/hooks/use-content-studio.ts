@@ -9,6 +9,7 @@ import {
 } from "@/features/content/server/content-admin.functions";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import type { MenuPlacement } from "@/features/site/lib/menu-pages";
 
 export type ContentItem = Extract<
   Awaited<ReturnType<typeof getAdminContentItem>>,
@@ -36,7 +37,8 @@ type DraftFields = {
   body: string;
   visibility: "PUBLIC" | "INTERNAL";
   navigationLabel: string;
-  showInNavigation: boolean;
+  menuPlacement: MenuPlacement;
+  menuPosition: number;
 } & PostFields;
 const emptyPost: PostFields = {
   locale: "zh",
@@ -150,7 +152,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const [body, setBody] = useState("<p></p>");
   const [visibility, setVisibility] = useState<"PUBLIC" | "INTERNAL">("PUBLIC");
   const [navigationLabel, setNavigationLabel] = useState("");
-  const [showInNavigation, setShowInNavigation] = useState(false);
+  const [menuPlacement, setMenuPlacement] = useState<MenuPlacement>("NONE");
+  const [menuPosition, setMenuPosition] = useState(0);
   const [post, setPost] = useState<PostFields>(emptyPost);
   const updatePost = (patch: Partial<PostFields>) =>
     setPost((current) => ({ ...current, ...patch }));
@@ -178,7 +181,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       body !== saved.body ||
       visibility !== saved.visibility ||
       navigationLabel !== saved.navigationLabel ||
-      showInNavigation !== saved.showInNavigation ||
+      menuPlacement !== saved.menuPlacement ||
+      menuPosition !== saved.menuPosition ||
       !samePost(post, saved));
   const autoReady =
     slug.length <= 80 &&
@@ -199,7 +203,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
           sourceOpen ||
           visibility !== "PUBLIC" ||
           navigationLabel ||
-          showInNavigation ||
+          menuPlacement !== "NONE" ||
+          menuPosition !== 0 ||
           !samePost(post, emptyPost),
         )
       : mode === "edit" && (dirty || sourceOpen || autoSaving);
@@ -239,7 +244,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       body,
       visibility,
       navigationLabel,
-      showInNavigation,
+      menuPlacement,
+      menuPosition,
       ...post,
     };
     const timer = window.setTimeout(async () => {
@@ -288,7 +294,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     body,
     visibility,
     navigationLabel,
-    showInNavigation,
+    menuPlacement,
+    menuPosition,
     post,
     sourceOpen,
     busy,
@@ -374,7 +381,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       setBody(html);
       setVisibility(result.item.visibility);
       setNavigationLabel(result.item.navigationLabel ?? "");
-      setShowInNavigation(result.item.showInNavigation);
+      setMenuPlacement(result.item.menuPlacement);
+      setMenuPosition(result.item.menuPosition);
       const loadedPost: PostFields = {
         locale: result.item.locale ?? "zh",
         summary: result.item.summary ?? "",
@@ -395,7 +403,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         body: html,
         visibility: result.item.visibility,
         navigationLabel: result.item.navigationLabel ?? "",
-        showInNavigation: result.item.showInNavigation,
+        menuPlacement: result.item.menuPlacement,
+        menuPosition: result.item.menuPosition,
         ...loadedPost,
       });
       setAutoError("");
@@ -435,7 +444,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     setBody("<p></p>");
     setVisibility("PUBLIC");
     setNavigationLabel("");
-    setShowInNavigation(false);
+    setMenuPlacement("NONE");
+    setMenuPosition(0);
     setPost(emptyPost);
     setSaved(null);
     setAutoError("");
@@ -473,7 +483,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
                 body,
                 visibility,
                 navigationLabel,
-                showInNavigation,
+                menuPlacement,
+                menuPosition,
                 ...post,
               }),
               bodyFormat: "RICH_HTML",
@@ -487,7 +498,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
                 body,
                 visibility,
                 navigationLabel,
-                showInNavigation,
+                menuPlacement,
+                menuPosition,
                 ...post,
               });
               // With no authors chosen, the server makes the writer the first author.
@@ -643,8 +655,10 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       setVisibility,
       navigationLabel,
       setNavigationLabel,
-      showInNavigation,
-      setShowInNavigation,
+      menuPlacement,
+      setMenuPlacement,
+      menuPosition,
+      setMenuPosition,
       post,
       updatePost,
     },

@@ -19,7 +19,6 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
@@ -42,6 +41,9 @@ import {
   kindPaths,
   type ContentStudio,
 } from "@/features/content/hooks/use-content-studio";
+import { menuPositionMax } from "@/features/site/lib/menu-pages";
+
+const placementNames = { MAIN: "主選單", GROUP: "活動與專頁" } as const;
 
 export type SettingsView =
   | "slug"
@@ -223,7 +225,13 @@ export function SettingsNavigator({
           <Row
             icon={Eye}
             label="閱讀權限與導覽"
-            value={fields.visibility === "INTERNAL" ? "內部成員" : "公開"}
+            value={`${fields.visibility === "INTERNAL" ? "內部成員" : "公開"} · ${
+              fields.menuPlacement === "NONE"
+                ? "不在選單"
+                : fields.visibility === "INTERNAL"
+                  ? "管理首頁"
+                  : placementNames[fields.menuPlacement]
+            }`}
             onOpen={() => open("page")}
           />
         </Group>
@@ -465,14 +473,67 @@ export function SettingsNavigator({
                 onChange={(event) => fields.setNavigationLabel(event.target.value)}
               />
             </div>
-            <label className="flex min-h-12 items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2 text-sm">
-              <span>顯示於{fields.visibility === "PUBLIC" ? "公開導覽" : "管理首頁"}</span>
-              <Switch
-                checked={fields.showInNavigation}
+            {fields.visibility === "PUBLIC" ? (
+              <Choices
+                label="選單位置"
+                value={fields.menuPlacement}
                 disabled={locked}
-                onCheckedChange={(checked) => fields.setShowInNavigation(checked)}
+                options={[
+                  { value: "NONE", label: "不顯示", hint: "仍可由網址與搜尋開啟" },
+                  { value: "MAIN", label: "主選單", hint: "排在「成員」之後，與主要區段同層" },
+                  { value: "GROUP", label: "「活動與專頁」群組", hint: "收在選單的展開群組裡" },
+                ]}
+                onChange={(value) => fields.setMenuPlacement(value)}
               />
-            </label>
+            ) : (
+              <Choices
+                label="管理首頁"
+                value={fields.menuPlacement === "NONE" ? "NONE" : "GROUP"}
+                disabled={locked}
+                options={[
+                  { value: "NONE", label: "不顯示" },
+                  { value: "GROUP", label: "顯示於管理首頁", hint: "成員登入後在總覽看到" },
+                ]}
+                onChange={(value) => fields.setMenuPlacement(value)}
+              />
+            )}
+            <AnimatePresence initial={false}>
+              {fields.menuPlacement !== "NONE" && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="overflow-hidden"
+                >
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2">
+                    <span className="grid gap-0.5">
+                      <Label htmlFor="content-menu-position">排列順序</Label>
+                      <span className="text-xs text-muted-foreground">
+                        數字小的在前；相同時依名稱排列
+                      </span>
+                    </span>
+                    <Input
+                      id="content-menu-position"
+                      type="number"
+                      min={0}
+                      max={menuPositionMax}
+                      inputMode="numeric"
+                      value={fields.menuPosition}
+                      disabled={locked}
+                      className="w-20 text-right"
+                      onChange={(event) => {
+                        const value = Number.parseInt(event.target.value, 10);
+                        fields.setMenuPosition(
+                          Number.isFinite(value) && value > 0
+                            ? Math.min(value, menuPositionMax)
+                            : 0,
+                        );
+                      }}
+                    />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         );
       case "history":

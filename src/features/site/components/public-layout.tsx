@@ -1,6 +1,7 @@
 import { type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/use-i18n";
-import { PublicMenu, publicSections } from "./public-menu";
+import { PublicMenu } from "./public-menu";
+import type { PublicSection } from "./public-menu-links";
 import { FooterBar } from "./footer-bar";
 import { PublicToaster } from "./public-toaster";
 import { BrandLink } from "@/features/brand/components/brand-link";
@@ -9,7 +10,7 @@ import { Logo } from "@/features/brand/components/logo";
 export function PublicLayout({
   children,
   current,
-}: Readonly<{ children: ReactNode; current?: (typeof publicSections)[number]["current"] }>) {
+}: Readonly<{ children: ReactNode; current?: PublicSection }>) {
   const { locale, t, path } = useI18n();
   return (
     <div className="inner-page" id="top">
