@@ -13,6 +13,8 @@ export type Board = {
 };
 
 export const FEATURED = "featured";
+/** The server keeps at most this many featured people. */
+export const FEATURED_LIMIT = 20;
 export const UNGROUPED = "ungrouped";
 /** Drag ids: groups and empty-box drop zones are told apart from member ids by a prefix. */
 export const GROUP = "group:";
@@ -37,6 +39,7 @@ export function moveAcross(board: Board, personId: string, overId: string): Boar
   const to = boxOf(board, overId);
   if (!from || !to || from === to) return board;
   const target = board.boxes[to]!;
+  if (to === FEATURED && target.length >= FEATURED_LIMIT) return board;
   const at = overId.startsWith(BOX) ? target.length : Math.max(0, target.indexOf(overId));
   return {
     ...board,

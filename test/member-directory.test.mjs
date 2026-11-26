@@ -5,6 +5,7 @@ import {
   BOX,
   dropWithin,
   FEATURED,
+  FEATURED_LIMIT,
   layoutOf,
   moveAcross,
   moveGroup,
@@ -75,4 +76,12 @@ test("the saved layout lists every box in order, and new groups learn their ids"
   const saved = withSavedIds(created, created.order, ["g1", "g2", "g3"]);
   assert.equal(saved.groups["new-1"].id, "g3");
   assert.equal(saved.groups.phd.id, "g1");
+});
+
+test("a full featured box refuses more people instead of producing an invalid layout", () => {
+  const full = Array.from({ length: FEATURED_LIMIT }, (_, index) => `f${index}`);
+  const start = { ...board(), boxes: { ...board().boxes, [FEATURED]: full } };
+  assert.equal(moveAcross(start, "a", `${BOX}${FEATURED}`), start);
+  assert.equal(moveAcross(start, "a", "f3"), start);
+  assert.equal(layoutOf(start).featured.length, FEATURED_LIMIT);
 });

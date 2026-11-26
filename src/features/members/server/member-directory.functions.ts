@@ -105,66 +105,69 @@ export const applyMemberDirectory = createServerOnlyFn(
     const groupIds = layout.groups.flatMap((group) => (group.id ? [group.id] : []));
     if (new Set(groupIds).size !== groupIds.length) throw new MemberError("INVALID");
     try {
-      return await websiteDb().$transaction(async (tx) => {
-        // Lock the layout row so concurrent saves queue up and the revision check holds.
-        await tx.memberDirectoryLayout.upsert({
-          where: { id: LAYOUT_ID },
-          create: { id: LAYOUT_ID },
-          update: {},
-        });
-        const [current] = await tx.$queryRaw<{ revision: number }[]>`
-          SELECT "revision" FROM "MemberDirectoryLayout" WHERE "id" = ${LAYOUT_ID} FOR UPDATE`;
-        if (current?.revision !== layout.revision) throw new MemberError("CONFLICT");
-        if ((await tx.member.count({ where: { id: { in: placed } } })) !== placed.length)
-          throw new MemberError("INVALID");
-        const existing = await tx.memberGroup.findMany({ select: { id: true } });
-        if (groupIds.some((id) => !existing.some((group) => group.id === id)))
-          throw new MemberError("CONFLICT");
-
-        // Groups: keep, rename and reorder the listed ones, create new ones, drop the rest.
-        const ids: string[] = [];
-        for (const [position, group] of layout.groups.entries()) {
-          const data = { name: group.name, nameEn: group.nameEn, position };
-          const row = group.id
-            ? await tx.memberGroup.update({ where: { id: group.id }, data })
-            : await tx.memberGroup.create({ data });
-          ids.push(row.id);
-        }
-        await tx.memberGroup.deleteMany({ where: { id: { notIn: ids } } });
-
-        // Placements; members not mentioned (added meanwhile) keep theirs.
-        for (const [position, id] of layout.featured.entries())
-          await tx.member.update({
-            where: { id },
-            data: { featured: true, featuredPosition: position, groupId: null, groupPosition: 0 },
+      return await websiteDb().$transaction(
+        async (tx) => {
+          // Lock the layout row so concurrent saves queue up and the revision check holds.
+          await tx.memberDirectoryLayout.upsert({
+            where: { id: LAYOUT_ID },
+            create: { id: LAYOUT_ID },
+            update: {},
           });
-        for (const [index, group] of layout.groups.entries())
-          for (const [position, id] of group.members.entries())
+          const [current] = await tx.$queryRaw<{ revision: number }[]>`
+          SELECT "revision" FROM "MemberDirectoryLayout" WHERE "id" = ${LAYOUT_ID} FOR UPDATE`;
+          if (current?.revision !== layout.revision) throw new MemberError("CONFLICT");
+          if ((await tx.member.count({ where: { id: { in: placed } } })) !== placed.length)
+            throw new MemberError("INVALID");
+          const existing = await tx.memberGroup.findMany({ select: { id: true } });
+          if (groupIds.some((id) => !existing.some((group) => group.id === id)))
+            throw new MemberError("CONFLICT");
+
+          // Groups: keep, rename and reorder the listed ones, create new ones, drop the rest.
+          const ids: string[] = [];
+          for (const [position, group] of layout.groups.entries()) {
+            const data = { name: group.name, nameEn: group.nameEn, position };
+            const row = group.id
+              ? await tx.memberGroup.update({ where: { id: group.id }, data })
+              : await tx.memberGroup.create({ data });
+            ids.push(row.id);
+          }
+          await tx.memberGroup.deleteMany({ where: { id: { notIn: ids } } });
+
+          // Placements; members not mentioned (added meanwhile) keep theirs.
+          for (const [position, id] of layout.featured.entries())
             await tx.member.update({
               where: { id },
-              data: { featured: false, groupId: ids[index]!, groupPosition: position },
+              data: { featured: true, featuredPosition: position, groupId: null, groupPosition: 0 },
             });
-        for (const [position, id] of layout.ungrouped.entries())
-          await tx.member.update({
-            where: { id },
-            data: { featured: false, groupId: null, groupPosition: position },
-          });
+          for (const [index, group] of layout.groups.entries())
+            for (const [position, id] of group.members.entries())
+              await tx.member.update({
+                where: { id },
+                data: { featured: false, groupId: ids[index]!, groupPosition: position },
+              });
+          for (const [position, id] of layout.ungrouped.entries())
+            await tx.member.update({
+              where: { id },
+              data: { featured: false, groupId: null, groupPosition: position },
+            });
 
-        const saved = await tx.memberDirectoryLayout.update({
-          where: { id: LAYOUT_ID },
-          data: { revision: { increment: 1 } },
-        });
-        await tx.contentAudit.create({
-          data: {
-            ...actor,
-            kind: "member",
-            contentId: "directory",
-            action: "layout",
-            version: saved.revision,
-          },
-        });
-        return { revision: saved.revision, groupIds: ids };
-      });
+          const saved = await tx.memberDirectoryLayout.update({
+            where: { id: LAYOUT_ID },
+            data: { revision: { increment: 1 } },
+          });
+          await tx.contentAudit.create({
+            data: {
+              ...actor,
+              kind: "member",
+              contentId: "directory",
+              action: "layout",
+              version: saved.revision,
+            },
+          });
+          return { revision: saved.revision, groupIds: ids };
+        },
+        { timeout: 15_000, maxWait: 10_000 },
+      );
     } catch (error) {
       throw new MemberError(failure(error));
     }
@@ -184,7 +187,8 @@ export const getMemberDirectory = createServerFn({ method: "GET" }).handler(asyn
 });
 
 export const saveMemberDirectory = createServerFn({ method: "POST" })
-  .validator(layoutSchema)
+  // Validated inside applyMemberDirectory, so a bad layout returns INVALID instead of a 500.
+  .validator((data: DirectoryLayoutInput) => data)
   .handler(async ({ data }) => {
     noStore();
     try {

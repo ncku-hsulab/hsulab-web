@@ -60,6 +60,7 @@ import {
   BOX,
   dropWithin,
   FEATURED,
+  FEATURED_LIMIT,
   GROUP,
   layoutOf,
   moveAcross,
@@ -561,6 +562,14 @@ export function DirectoryBoard({
         );
       return;
     }
+    const featured = boardRef.current.boxes[FEATURED] ?? [];
+    if (
+      overId &&
+      !featured.includes(activeId) &&
+      featured.length >= FEATURED_LIMIT &&
+      (overId === `${BOX}${FEATURED}` || featured.includes(overId))
+    )
+      toast.info(`精選最多 ${FEATURED_LIMIT} 人，請先移出一位。`);
     change((current) => dropWithin(current, activeId, overId));
   }
 

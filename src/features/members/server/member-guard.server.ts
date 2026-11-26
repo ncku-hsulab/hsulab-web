@@ -49,7 +49,18 @@ export function validated<T>(schema: z.ZodType<T>, input: unknown): T {
 
 export function failure(error: unknown): Code {
   if (error instanceof MemberError) return error.code;
-  console.error("Website member admin operation failed");
+  // The error's kind and Prisma code only: never a query, values or member data.
+  const code =
+    error && typeof error === "object" && "code" in error && typeof error.code === "string"
+      ? error.code
+      : undefined;
+  console.error(
+    JSON.stringify({
+      event: "member.admin.failed",
+      kind: error instanceof Error ? error.name : typeof error,
+      ...(code ? { code } : {}),
+    }),
+  );
   return "UNAVAILABLE";
 }
 
