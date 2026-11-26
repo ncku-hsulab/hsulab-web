@@ -6,7 +6,12 @@ import { type ContentKind } from "@/features/content/hooks/use-content-studio";
 import { ContentStudioPage } from "@/features/content/pages/content-studio-page";
 
 export const Route = createFileRoute("/workspace/content")({
-  beforeLoad: ({ location }) => requireWorkspaceAccess(location.href, "admin"),
+  // Members write blog posts; news and custom pages belong to editors.
+  beforeLoad: ({ location, search }) =>
+    requireWorkspaceAccess(
+      location.href,
+      search.kind === "news" || search.kind === "page" ? "editor" : "member",
+    ),
   // Blog is the default; leaving it out of the URL avoids a normalising redirect.
   // `id` opens that item straight away (edit shortcuts on public pages link here).
   validateSearch: (search: Record<string, unknown>): { kind?: ContentKind; id?: string } => ({

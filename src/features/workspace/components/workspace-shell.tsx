@@ -3,6 +3,7 @@ import { ChevronLeft } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import type { WebsiteLevel } from "@/features/auth/lib/website-level";
 import {
   activeNavKey,
   navItem,
@@ -18,7 +19,7 @@ import { InstallPrompt } from "./install-prompt";
 
 export type ShellUser = {
   displayName: string;
-  canManage: boolean;
+  level: WebsiteLevel;
   pending: number;
   drafts: number;
 };
@@ -60,7 +61,7 @@ export function WorkspaceShell({
   });
   const pageDepth = parentOf[activeNavKey(pagePath, "")] ? 1 : 0;
   const navigating = useRouterState({ select: (state) => state.isLoading });
-  const groups = visibleGroups(Boolean(user?.canManage));
+  const groups = visibleGroups(user?.level ?? null);
   const activeItem = navItem(active);
   const parent = parentOf[active] ? navItem(parentOf[active]) : null;
 
@@ -275,7 +276,7 @@ export function WorkspaceShell({
         <MobileTabBar
           hidden={focused}
           active={active}
-          canManage={Boolean(user?.canManage)}
+          level={user?.level ?? null}
           pending={user?.pending ?? 0}
           drafts={user?.drafts ?? 0}
         />

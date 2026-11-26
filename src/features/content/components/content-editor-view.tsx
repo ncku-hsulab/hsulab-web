@@ -38,6 +38,7 @@ import { localeNames, usePostOptions } from "./post-settings";
 import { LanguageTabs } from "./language-tabs";
 import { publicPath, SettingsNavigator, type SettingsView } from "./settings-navigator";
 import { TaxonomyManager } from "./taxonomy-manager";
+import { hasLevel } from "@/features/auth/lib/website-level";
 import { DraftDeletion } from "./draft-deletion";
 
 const panelKey = "hsulab.workspace.editor-panel";
@@ -58,6 +59,9 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   const isPost = kind !== "page";
   const postOptions = usePostOptions(isPost);
   const [taxonomyOpen, setTaxonomyOpen] = useState(false);
+  // Members pick existing categories and series; editors also create and rename them.
+  const canManageTaxonomy = isPost && hasLevel(studio.viewer?.level, "editor");
+  const manageTaxonomy = canManageTaxonomy ? () => setTaxonomyOpen(true) : undefined;
   useFocusMode(true);
 
   useEffect(() => {
@@ -84,7 +88,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
     <SettingsNavigator
       studio={studio}
       options={isPost ? postOptions.options : null}
-      onManageTaxonomy={() => setTaxonomyOpen(true)}
+      onManageTaxonomy={manageTaxonomy}
       formId={formId}
       request={request}
     />
@@ -349,7 +353,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
           <SettingsNavigator
             studio={studio}
             options={isPost ? postOptions.options : null}
-            onManageTaxonomy={() => setTaxonomyOpen(true)}
+            onManageTaxonomy={manageTaxonomy}
             formId={formId}
             request={request}
             onClose={() => setSheetOpen(false)}
@@ -372,7 +376,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
         </SheetContent>
       </Sheet>
 
-      {isPost && (
+      {canManageTaxonomy && (
         <TaxonomyManager
           open={taxonomyOpen}
           onOpenChange={setTaxonomyOpen}

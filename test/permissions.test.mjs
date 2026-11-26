@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { hasLevel, websiteLevel } from "../src/features/auth/lib/website-level.ts";
+import {
+  canEditPost,
+  canEditPublication,
+  identityLevel,
+  keepsSelfAsAuthor,
+  ownItemsOnly,
+  requireAdmin,
+  requireEditor,
+  requireMember,
+  withSelfAsAuthor,
+} from "../src/features/auth/server/permissions.server.ts";
+import { visibleGroups, canOpen, subPages } from "../src/features/workspace/lib/nav.ts";
+
+const identity = (roles, member = { id: "member-1" }) => ({
+  state: "authenticated",
+  issuer: "https://portal.invalid",
+  subject: "subject-1",
+  roles,
+  member,
+});
+const refuse = (code) => Object.assign(new Error(code), { code });
+const refused = (code) => (error) => error.code === code;
+
+/** Records author lookups; `authored` lists the "table:id" rows naming member-1. */
+function authorTables(authored) {
+  const queries = [];
+  const table = (name, key) => ({
+    count: async ({ where }) => {
+      queries.push({ table: name, where });
+      const kindOk = name !== "postAuthor" || where.post?.kind === "BLOG";
+      return kindOk && where.memberId === "member-1" && authored.includes(`${name}:${where[key]}`)
+        ? 1
+        : 0;
+    },
+  });
+  return {
+    queries,
+    db: {
+      postAuthor: table("postAuthor", "postId"),
+      publicationAuthor: table("publicationAuthor", "publicationId"),
+    },
+  };
+}
+
+test("roles are hierarchical: admin includes editor includes member", () => {
+  assert.equal(websiteLevel(["member", "admin"]), "admin");
+  assert.equal(websiteLevel(["editor"]), "editor");
+  assert.equal(websiteLevel(["member"]), "member");
+  assert.equal(websiteLevel([]), null);
+  assert.equal(hasLevel("admin", "editor"), true);
+  assert.equal(hasLevel("editor", "member"), true);
+  assert.equal(hasLevel("editor", "admin"), false);
+  assert.equal(hasLevel("member", "editor"), false);
+  assert.equal(hasLevel(null, "member"), false);
+  assert.equal(identityLevel(identity(["editor"])), "editor");
+  assert.equal(identityLevel(identity(["admin"], null)), null);
+  assert.equal(identityLevel({ state: "unavailable" }), null);
+  assert.equal(identityLevel(null), null);
+});
+
+test("requirements refuse below the level and report outages separately", () => {
+  assert.throws(() => requireMember(null, refuse), refused("FORBIDDEN"));
+  assert.throws(() => requireMember({ state: "unavailable" }, refuse), refused("UNAVAILABLE"));
+  assert.throws(() => requireMember(identity(["member"], null), refuse), refused("FORBIDDEN"));
+  assert.throws(() => requireMember(identity([]), refuse), refused("FORBIDDEN"));
+  assert.throws(() => requireEditor(identity(["member"]), refuse), refused("FORBIDDEN"));
+  assert.throws(() => requireAdmin(identity(["editor"]), refuse), refused("FORBIDDEN"));
+  assert.deepEqual(requireEditor(identity(["admin"]), refuse), {
+    level: "admin",
+    actorIssuer: "https://portal.invalid",
+    actorSubject: "subject-1",
+    actorMemberId: "member-1",
+  });
+  assert.equal(ownItemsOnly(requireMember(identity(["member"]), refuse)), true);
+  assert.equal(ownItemsOnly(requireMember(identity(["editor"]), refuse)), false);
+});
+
+test("members edit only blog posts and outputs whose stored authors include them", async () => {
+  const member = requireMember(identity(["member"]), refuse);
+  const { db, queries } = authorTables(["postAuthor:own-post", "publicationAuthor:own-output"]);
+  assert.equal(await canEditPost(db, member, "own-post"), true);
+  assert.equal(await canEditPost(db, member, "other-post"), false);
+  assert.equal(await canEditPublication(db, member, "own-output"), true);
+  assert.equal(await canEditPublication(db, member, "other-output"), false);
+  assert.deepEqual(queries[0], {
+    table: "postAuthor",
+    where: { postId: "own-post", memberId: "member-1", post: { kind: "BLOG" } },
+  });
+  for (const roles of [["editor"], ["admin"]]) {
+    const editor = requireMember(identity(roles), refuse);
+    const before = queries.length;
+    assert.equal(await canEditPost(db, editor, "other-post"), true);
+    assert.equal(await canEditPublication(db, editor, "other-output"), true);
+    assert.equal(queries.length, before, "editors need no authorship lookup");
+  }
+});
+
+test("a member's save keeps them as an author; new items add them when left out", () => {
+  const member = requireMember(identity(["member"]), refuse);
+  const editor = requireMember(identity(["editor"]), refuse);
+  const others = [
+    { memberId: "member-2", externalName: null },
+    { memberId: null, externalName: "Ada" },
+  ];
+  assert.equal(keepsSelfAsAuthor(member, others), false);
+  assert.equal(
+    keepsSelfAsAuthor(member, [...others, { memberId: "member-1", externalName: null }]),
+    true,
+  );
+  assert.equal(keepsSelfAsAuthor(editor, others), true);
+  assert.deepEqual(withSelfAsAuthor(member, others), [
+    ...others,
+    { memberId: "member-1", externalName: null },
+  ]);
+  assert.deepEqual(withSelfAsAuthor(editor, others), others);
+});
+
+test("workspace navigation follows the level", () => {
+  const keys = (level) =>
+    visibleGroups(level).flatMap((group) => group.items.map((item) => item.key));
+  assert.deepEqual(keys("member"), ["home", "calendar", "profile", "content"]);
+  assert.deepEqual(keys("editor"), ["home", "calendar", "profile", "content", "system"]);
+  assert.deepEqual(keys("admin"), keys("editor"));
+  assert.deepEqual(keys(null), []);
+  const open = (level) => subPages.filter((item) => canOpen(item, level)).map((item) => item.key);
+  assert.deepEqual(open("member"), ["blog", "publications"]);
+  assert.deepEqual(open("editor"), ["blog", "news", "page", "publications", "analytics"]);
+  assert.deepEqual(open("admin"), [
+    "blog",
+    "news",
+    "page",
+    "publications",
+    "members",
+    "activity",
+    "analytics",
+  ]);
+});

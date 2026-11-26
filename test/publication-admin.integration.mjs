@@ -67,7 +67,7 @@ test("publication drafts preserve author order, permission, version, and audit",
     ],
   };
   await assert.rejects(
-    applyPublicationChange({ ...actor, roles: ["member"] }, input),
+    applyPublicationChange({ ...actor, roles: [] }, input),
     rejected("FORBIDDEN"),
   );
   await assert.rejects(listAdminPublications(null), rejected("FORBIDDEN"));
@@ -188,7 +188,7 @@ test("publication drafts preserve author order, permission, version, and audit",
   };
   try {
     await assert.rejects(
-      lookupPublicationDoi({ ...actor, roles: ["member"] }, { doi: normalized }),
+      lookupPublicationDoi({ ...actor, roles: [] }, { doi: normalized }),
       rejected("FORBIDDEN"),
     );
     const metadata = await lookupPublicationDoi(actor, { doi: normalized.toUpperCase() });
@@ -240,7 +240,7 @@ test("publication drafts preserve author order, permission, version, and audit",
 
 test("DOI title lookup rejects unauthorized and unbounded queries before contacting Crossref", async () => {
   await assert.rejects(
-    searchPublicationDoi({ ...actor, roles: ["member"] }, { title: "A valid paper title" }),
+    searchPublicationDoi({ ...actor, roles: [] }, { title: "A valid paper title" }),
     rejected("FORBIDDEN"),
   );
   for (const title of ["  ", "x".repeat(301)]) {
@@ -288,7 +288,7 @@ test("research and projects validate rich content, URLs, filters, and publicatio
   };
   assert.throws(() => renderPublicationPreview(null, { body: input.body }), rejected("FORBIDDEN"));
   assert.throws(
-    () => renderPublicationPreview({ ...actor, roles: ["member"] }, { body: input.body }),
+    () => renderPublicationPreview({ ...actor, roles: [] }, { body: input.body }),
     rejected("FORBIDDEN"),
   );
   assert.throws(

@@ -110,7 +110,9 @@ export function AuthorEditor({
   disabled,
   onChange,
   fallbackNames,
+  lockedMemberId,
 }: {
+  lockedMemberId?: string | null;
   authors: PostAuthorDraft[];
   members: { id: string; displayName: string }[];
   disabled?: boolean;
@@ -124,6 +126,7 @@ export function AuthorEditor({
       disabled={disabled}
       onChange={onChange}
       fallbackNames={fallbackNames}
+      lockedMemberId={lockedMemberId}
       emptyText="尚未指定作者；建立時會預設為你。"
       label="作者"
     />

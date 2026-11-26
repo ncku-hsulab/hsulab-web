@@ -54,7 +54,7 @@ function WorkspaceLayout() {
             summary
               ? {
                   displayName,
-                  canManage: summary.canManage,
+                  level: summary.level,
                   pending: badges?.pending ?? 0,
                   drafts: badges?.drafts ?? 0,
                 }

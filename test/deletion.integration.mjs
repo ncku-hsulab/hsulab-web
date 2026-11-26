@@ -47,7 +47,8 @@ const actor = {
   roles: ["admin"],
   member: { id: randomUUID(), displayName: "Deletion test", title: null },
 };
-const denied = { ...actor, roles: ["member"] };
+// No website role; member-level ownership rules are covered in roles.integration.mjs.
+const denied = { ...actor, roles: [] };
 const code = (expected) => (error) => error.code === expected;
 async function member(data = {}) {
   const row = await db.member.create({ data: { displayName: "Deletion fixture", ...data } });

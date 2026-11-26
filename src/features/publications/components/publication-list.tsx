@@ -15,6 +15,8 @@ import {
 import { Segmented } from "@/features/workspace/components/segmented";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import { PublicationDeletion } from "./publication-deletion";
+import { MineToggle } from "@/features/workspace/components/mine-toggle";
+import { hasLevel } from "@/features/auth/lib/website-level";
 import {
   typeLabels,
   type FilterType,
@@ -43,26 +45,36 @@ const showcases: { value: Showcase; label: string }[] = [
 ];
 
 export function PublicationList({ admin }: { admin: PublicationAdmin }) {
-  const { listing, filters, actions, loading, busy, notice, switching } = admin;
+  const { listing, filters, actions, loading, busy, notice, switching, viewer } = admin;
+  // Members list only their own outputs; editors choose what joins the public selection.
+  const editor = hasLevel(viewer?.level, "editor");
   const [searchOpen, setSearchOpen] = useState(false);
   const items = listing.state === "ready" ? listing.items : [];
   const filtered =
     Boolean(filters.applied.query) ||
     filters.applied.status !== "all" ||
     filters.applied.type !== "all" ||
-    filters.applied.showcase !== "all";
+    filters.applied.showcase !== "all" ||
+    filters.applied.mine;
   const searched =
     Boolean(filters.applied.query) ||
     filters.applied.status !== "all" ||
     filters.applied.showcase !== "all";
   const load = (
-    next: Partial<{ query: string; status: Status; type: FilterType; showcase: Showcase }>,
+    next: Partial<{
+      query: string;
+      status: Status;
+      type: FilterType;
+      showcase: Showcase;
+      mine: boolean;
+    }>,
   ) =>
     void actions.loadFirst({
       query: filters.query,
       status: filters.status,
       type: filters.filterType,
       showcase: filters.showcase,
+      mine: filters.mine,
       ...next,
     });
   const setShowcase = (next: Showcase) => {
@@ -98,6 +110,18 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           }}
           onSearch={() => setSearchOpen(true)}
           filtered={searched}
+          trailing={
+            editor && (
+              <MineToggle
+                checked={filters.mine}
+                disabled={loading}
+                onCheckedChange={(next) => {
+                  filters.setMine(next);
+                  load({ mine: next });
+                }}
+              />
+            )
+          }
         />
         <form
           className="relative min-w-0 max-lg:hidden lg:w-64"
@@ -124,13 +148,15 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           options={statuses}
           onChange={setStatus}
         />
-        <Segmented
-          label="公開成果收錄"
-          className="max-lg:hidden"
-          value={filters.showcase}
-          options={showcases}
-          onChange={setShowcase}
-        />
+        {editor && (
+          <Segmented
+            label="公開成果收錄"
+            className="max-lg:hidden"
+            value={filters.showcase}
+            options={showcases}
+            onChange={setShowcase}
+          />
+        )}
       </div>
       {notice && (
         <Notice tone={notice.tone} className="mb-4">
@@ -152,7 +178,9 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           title={filtered ? "沒有符合條件的成果" : "還沒有研究成果"}
           description={
             filtered
-              ? "試試其他關鍵字或類別。"
+              ? filters.applied.mine
+                ? "試試其他關鍵字或類別，或關閉「只看我的」。"
+                : "試試其他關鍵字或類別。"
               : "新增論文時可貼上 DOI，從 Crossref 帶入標題與作者。"
           }
           action={
@@ -200,23 +228,34 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
                   </span>
                 </button>
                 <div className="absolute right-4 bottom-3 left-4 flex items-center gap-2.5 sm:right-5 sm:bottom-4 sm:left-5">
-                  <Switch
-                    id={`showcase-${entry.id}`}
-                    checked={entry.showcased}
-                    disabled={switching.has(entry.id) || loading}
-                    onCheckedChange={(next) => void actions.changeShowcase(entry, next)}
-                  />
-                  <label
-                    htmlFor={`showcase-${entry.id}`}
-                    className="cursor-pointer text-[13px] text-muted-foreground select-none"
-                  >
-                    收錄至公開成果
-                    {entry.showcased && entry.status === "DRAFT" && (
-                      <span className="text-muted-foreground/80"> · 發布後顯示</span>
-                    )}
-                  </label>
-                  {switching.has(entry.id) && (
-                    <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-hidden />
+                  {editor ? (
+                    <>
+                      <Switch
+                        id={`showcase-${entry.id}`}
+                        checked={entry.showcased}
+                        disabled={switching.has(entry.id) || loading}
+                        onCheckedChange={(next) => void actions.changeShowcase(entry, next)}
+                      />
+                      <label
+                        htmlFor={`showcase-${entry.id}`}
+                        className="cursor-pointer text-[13px] text-muted-foreground select-none"
+                      >
+                        收錄至公開成果
+                        {entry.showcased && entry.status === "DRAFT" && (
+                          <span className="text-muted-foreground/80"> · 發布後顯示</span>
+                        )}
+                      </label>
+                      {switching.has(entry.id) && (
+                        <Loader2
+                          className="size-3.5 animate-spin text-muted-foreground"
+                          aria-hidden
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <span className="text-[13px] text-muted-foreground">
+                      {entry.showcased ? "已收錄至公開成果" : "未收錄，只在作者的成員頁"}
+                    </span>
                   )}
                 </div>
                 <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
@@ -270,13 +309,15 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           options={statuses}
           onChange={setStatus}
         />
-        <Segmented
-          label="公開成果收錄"
-          className="w-full [&>button]:flex-1"
-          value={filters.showcase}
-          options={showcases}
-          onChange={setShowcase}
-        />
+        {editor && (
+          <Segmented
+            label="公開成果收錄"
+            className="w-full [&>button]:flex-1"
+            value={filters.showcase}
+            options={showcases}
+            onChange={setShowcase}
+          />
+        )}
       </FilterDock>
     </Page>
   );

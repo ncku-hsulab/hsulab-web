@@ -2,6 +2,8 @@ import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import { identityLevel } from "@/features/auth/server/permissions.server";
+import { hasLevel } from "@/features/auth/lib/website-level";
 import {
   admin,
   failure,
@@ -482,7 +484,7 @@ export const getOwnProfile = createServerFn({ method: "GET" }).handler(async () 
       ? {
           state: "ready" as const,
           item,
-          canManageContent: identity?.state === "authenticated" && identity.roles.includes("admin"),
+          canManageContent: hasLevel(identityLevel(identity), "editor"),
         }
       : { state: "FORBIDDEN" as const };
   } catch (error) {

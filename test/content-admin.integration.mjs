@@ -40,7 +40,7 @@ function rejected(code) {
   return (error) => error instanceof ContentError && error.code === code;
 }
 
-test("only a bound central admin can change content; writes are versioned and audited", async () => {
+test("only a bound website role can change content; writes are versioned and audited", async () => {
   await db.member.create({
     data: {
       id: memberId,
@@ -64,7 +64,11 @@ test("only a bound central admin can change content; writes are versioned and au
     applyContentChange({ ...actor, member: null }, input),
     rejected("FORBIDDEN"),
   );
-  await assert.rejects(listAdminContent({ ...actor, roles: ["member"] }), rejected("FORBIDDEN"));
+  await assert.rejects(
+    listAdminContent({ ...actor, roles: ["member"] }, { kind: "news" }),
+    rejected("FORBIDDEN"),
+  );
+  await assert.rejects(listAdminContent({ ...actor, roles: [] }), rejected("FORBIDDEN"));
   await assert.rejects(listAdminContent({ state: "unavailable" }), rejected("UNAVAILABLE"));
   await assert.rejects(
     readAdminContent(null, { kind: "news", id: "missing-id" }),

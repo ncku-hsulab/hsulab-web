@@ -34,6 +34,8 @@ import { Trash2 } from "lucide-react";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { DeletionActions } from "@/features/workspace/components/deletion-wizard";
 import { DraftDeletion } from "./draft-deletion";
+import { MineToggle } from "@/features/workspace/components/mine-toggle";
+import { hasLevel } from "@/features/auth/lib/website-level";
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "全部" },
@@ -48,17 +50,28 @@ const descriptions: Record<ContentKind, string> = {
 };
 
 export function ContentList({ studio }: { studio: ContentStudio }) {
-  const { kind, listing, items, filters, list, status, actions, notice } = studio;
-  const filtered = filters.applied.status !== "all" || Boolean(filters.applied.query);
+  const { kind, listing, items, filters, list, status, actions, notice, viewer } = studio;
+  const filtered =
+    filters.applied.status !== "all" || Boolean(filters.applied.query) || filters.applied.mine;
   const isPost = kind !== "page";
+  const editor = hasLevel(viewer?.level, "editor");
+  const current = { kind, status: filters.statusFilter, query: filters.query, mine: filters.mine };
   const [taxonomyOpen, setTaxonomyOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const postOptions = usePostOptions(isPost && taxonomyOpen);
   const setStatus = (next: StatusFilter) => {
     filters.setStatusFilter(next);
-    void list.loadFirst({ kind, status: next, query: filters.query });
+    void list.loadFirst({ ...current, status: next });
   };
-  const taxonomyButton = isPost && (
+  const setMine = (next: boolean) => {
+    filters.setMine(next);
+    void list.loadFirst({ ...current, mine: next });
+  };
+  // Pages have no authors, so only articles offer the filter; members only ever see their own.
+  const mineToggle = isPost && editor && (
+    <MineToggle checked={filters.mine} onCheckedChange={setMine} disabled={list.loading} />
+  );
+  const taxonomyButton = isPost && editor && (
     <Button
       variant="outline"
       className="rounded-full max-lg:size-10 max-lg:px-0"
@@ -72,7 +85,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
 
   return (
     <Page className="max-lg:pt-0 max-lg:pb-40">
-      <KindTabs kind={kind} />
+      {editor && <KindTabs kind={kind} />}
       <PageHeader
         title={kindNames[kind]}
         description={descriptions[kind]}
@@ -96,8 +109,8 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
 
       {listing.state === "FORBIDDEN" ? (
         <ErrorState
-          title="需要網站管理權限"
-          description="請先以已授權的網站管理員帳號登入。"
+          title="登入已失效"
+          description="請重新登入後再管理內容。"
           action={
             <Button asChild>
               <a
@@ -129,13 +142,18 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               onChange={setStatus}
               onSearch={() => setSearchOpen(true)}
               filtered={Boolean(filters.applied.query)}
-              trailing={<span className="lg:hidden">{taxonomyButton}</span>}
+              trailing={
+                <>
+                  {mineToggle}
+                  <span className="lg:hidden">{taxonomyButton}</span>
+                </>
+              }
             />
             <form
               className="relative w-64 min-w-0 max-lg:hidden"
               onSubmit={(event) => {
                 event.preventDefault();
-                void list.loadFirst({ kind, status: filters.statusFilter, query: filters.query });
+                void list.loadFirst(current);
               }}
             >
               <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -172,7 +190,9 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               title={filtered ? "沒有符合條件的內容" : `還沒有${kindNames[kind]}`}
               description={
                 filtered
-                  ? "試試其他關鍵字，或切換到「全部」。"
+                  ? filters.applied.mine
+                    ? "試試其他關鍵字，或關閉「只看我的」。"
+                    : "試試其他關鍵字，或切換到「全部」。"
                   : "建立第一篇草稿，完成後再發布到公開網站。"
               }
               action={
@@ -298,15 +318,13 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
             summary={list.loading ? "更新中…" : `${items.length} 筆`}
             query={filters.query}
             onQueryChange={filters.setQuery}
-            onSubmit={() =>
-              void list.loadFirst({ kind, status: filters.statusFilter, query: filters.query })
-            }
+            onSubmit={() => void list.loadFirst(current)}
             placeholder="標題或網址"
             searchLabel={`搜尋${kindNames[kind]}`}
             filtered={Boolean(filters.applied.query)}
             onClear={() => {
               filters.setQuery("");
-              void list.loadFirst({ kind, status: filters.statusFilter, query: "" });
+              void list.loadFirst({ ...current, query: "" });
             }}
             create={{
               label: createLabels[kind],
@@ -316,7 +334,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           />
         </section>
       )}
-      {isPost && (
+      {isPost && editor && (
         <TaxonomyManager
           open={taxonomyOpen}
           onOpenChange={setTaxonomyOpen}

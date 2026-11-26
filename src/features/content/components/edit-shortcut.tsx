@@ -1,23 +1,23 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n/use-i18n";
-import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
+import { getPostEditAccess } from "@/features/content/server/content-access.functions";
 import { Kind } from "@/features/content/lib/post-view";
 
-/** For administrators only: a shortcut into the workspace editor for this post. */
+/** For whoever may edit this post (editors, or a member who authors it): a workspace shortcut. */
 export function EditShortcut({ kind, id }: { kind: Kind; id: string }) {
   const { t } = useI18n();
   const [allowed, setAllowed] = useState(false);
   useEffect(() => {
     let active = true;
-    void getPublicAuthStatus()
-      .then((status) => {
-        if (active) setAllowed(status.canEditContent);
+    void getPostEditAccess({ data: { kind, id } })
+      .then((editable) => {
+        if (active) setAllowed(editable);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [kind, id]);
   if (!allowed) return null;
   return (
     <a

@@ -6,6 +6,16 @@ import { createHash } from "node:crypto";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import {
+  auditActor,
+  authoredBy,
+  canEditPost,
+  keepsSelfAsAuthor,
+  ownItemsOnly,
+  requireMember,
+  withSelfAsAuthor,
+  type Actor,
+} from "@/features/auth/server/permissions.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { Locale, PostKind } from "@/generated/prisma/enums.js";
 import type { Prisma } from "@/generated/prisma/client.js";
@@ -89,6 +99,8 @@ const listSchema = z.strictObject({
   kind: z.enum(["all", "news", "blog", "page"]).default("all"),
   status: z.enum(["all", "DRAFT", "PUBLISHED"]).default("all"),
   query: z.string().trim().max(100).default(""),
+  // Items the caller authors; always applied for members. Custom pages have no authors.
+  mine: z.boolean().default(false),
   cursor: z
     .strictObject({ kind: kindSchema, id: target.id, updatedAt: z.iso.datetime() })
     .nullable()
@@ -105,6 +117,7 @@ type Code =
   | "CONFLICT"
   | "DUPLICATE_SLUG"
   | "TRANSLATION_EXISTS"
+  | "AUTHOR_REQUIRED"
   | "UNAVAILABLE";
 type PostKindName = Exclude<Kind, "page">;
 const postKinds = { blog: PostKind.BLOG, news: PostKind.NEWS } as const;
@@ -117,15 +130,13 @@ export class ContentError extends Error {
   }
 }
 
-function admin(identity: Identity) {
-  if (identity?.state === "unavailable") throw new ContentError("UNAVAILABLE");
-  if (identity?.state !== "authenticated" || !identity.member || !identity.roles.includes("admin"))
-    throw new ContentError("FORBIDDEN");
-  return {
-    actorIssuer: identity.issuer,
-    actorSubject: identity.subject,
-    actorMemberId: identity.member.id,
-  };
+/** Any website role signs in here; what it may reach is narrowed by `requireKind`. */
+const contentActor = (identity: Identity): Actor =>
+  requireMember(identity, (code) => new ContentError(code));
+
+/** Members reach blog posts only (and only their own); news and pages need an editor. */
+function requireKind(actor: Actor, kind: Kind | "all") {
+  if (ownItemsOnly(actor) && kind !== "blog" && kind !== "all") throw new ContentError("FORBIDDEN");
 }
 
 function validated<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -241,8 +252,13 @@ async function writePostRelations(
 
 export const listAdminContent = createServerOnlyFn(
   async (identity: Identity, input: unknown = {}) => {
-    admin(identity);
-    const { kind, status, query, cursor } = validated(listSchema, input);
+    const actor = contentActor(identity);
+    const parsed = validated(listSchema, input);
+    requireKind(actor, parsed.kind);
+    const { status, query, cursor } = parsed;
+    const own = ownItemsOnly(actor);
+    const mine = own || parsed.mine;
+    const kind = own && parsed.kind === "all" ? "blog" : parsed.kind;
     const db = websiteDb();
     const select = {
       id: true,
@@ -276,9 +292,13 @@ export const listAdminContent = createServerOnlyFn(
       });
       const { AND: after, ...filters } = whereFor(postKind);
       const matching =
-        status !== "all" || query
+        status !== "all" || query || mine
           ? await db.post.findMany({
-              where: { kind: enumKind, ...filters },
+              where: {
+                kind: enumKind,
+                ...filters,
+                ...(mine ? authoredBy(actor.actorMemberId) : {}),
+              },
               select: { slug: true },
             })
           : null;
@@ -300,7 +320,7 @@ export const listAdminContent = createServerOnlyFn(
     const [news, blogs, pages] = await Promise.all([
       posts("news"),
       posts("blog"),
-      kind === "all" || kind === "page"
+      (kind === "all" || kind === "page") && !mine
         ? db.customPage.findMany({ where: whereFor("page"), select, orderBy, take: pageSize + 1 })
         : Promise.resolve([]),
     ]);
@@ -346,6 +366,7 @@ export const listAdminContent = createServerOnlyFn(
     const last = items.at(-1);
     return {
       items,
+      viewer: { level: actor.level, memberId: actor.actorMemberId },
       nextCursor:
         rows.length > pageSize && last
           ? { kind: last.kind, id: last.id, updatedAt: last.updatedAt }
@@ -355,9 +376,12 @@ export const listAdminContent = createServerOnlyFn(
 );
 
 export const readAdminContent = createServerOnlyFn(async (identity: Identity, input: unknown) => {
-  admin(identity);
+  const actor = contentActor(identity);
   const { kind, id } = validated(readSchema, input);
+  requireKind(actor, kind);
   const db = websiteDb();
+  // Someone else's post reads as missing, so its existence is not disclosed.
+  if (kind !== "page" && !(await canEditPost(db, actor, id))) return null;
   const select = {
     id: true,
     slug: true,
@@ -542,11 +566,17 @@ async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string)
 }
 
 export const readDraftDeletion = createServerOnlyFn(async (identity: Identity, input: unknown) => {
-  admin(identity);
+  const actor = contentActor(identity);
   const { kind, id } = validated(readSchema, input);
-  return websiteDb().$transaction((tx) => draftImpact(tx, kind, id), {
-    isolationLevel: "RepeatableRead",
-  });
+  requireKind(actor, kind);
+  return websiteDb().$transaction(
+    async (tx) => {
+      if (kind !== "page" && !(await canEditPost(tx, actor, id)))
+        throw new ContentError("FORBIDDEN");
+      return draftImpact(tx, kind, id);
+    },
+    { isolationLevel: "RepeatableRead" },
+  );
 });
 
 export const getDraftDeletion = createServerFn({ method: "GET" })
@@ -561,10 +591,14 @@ export const getDraftDeletion = createServerFn({ method: "GET" })
   });
 
 export const applyContentChange = createServerOnlyFn(async (identity: Identity, input: unknown) => {
-  const actor = admin(identity);
+  const member = contentActor(identity);
   const change: Change = validated(changeSchema, input);
-  const db = websiteDb();
   const kind: Kind = change.kind;
+  requireKind(member, kind);
+  const actor = auditActor(member);
+  const db = websiteDb();
+  if (change.action === "update" && change.authors && !keepsSelfAsAuthor(member, change.authors))
+    throw new ContentError("AUTHOR_REQUIRED");
   // `/blogs/series` is the series index, so no blog post may take that address.
   if ("slug" in change && kind === "blog" && change.slug === "series")
     throw new ContentError("INVALID");
@@ -572,6 +606,13 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
     const apply = async (tx: Prisma.TransactionClient) => {
       // ponytail: serialize CMS slug ownership per kind; finer locks if concurrent editing grows.
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`hsulab-content-slugs:${kind}`}, 0))::text`;
+      // Ownership follows the stored authors, never the ones submitted with the change.
+      if (
+        change.action !== "create" &&
+        kind !== "page" &&
+        !(await canEditPost(tx, member, change.id))
+      )
+        throw new ContentError("FORBIDDEN");
       let renamed: { id: string; version: number }[] = [];
       if ("slug" in change) {
         if (kind === "page") {
@@ -654,10 +695,12 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
             },
             select: { id: true },
           });
-          // The writer is the default first author.
+          // The writer is the default first author; a member always stays on the list.
           await writePostRelations(tx, row.id, {
             ...change,
-            authors: change.authors ?? [{ memberId: actor.actorMemberId, externalName: null }],
+            authors: change.authors
+              ? withSelfAsAuthor(member, change.authors)
+              : [{ memberId: actor.actorMemberId, externalName: null }],
           });
         }
         await tx.contentAudit.create({
@@ -879,7 +922,7 @@ export const previewAdminContent = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     noStore();
     try {
-      admin(await currentIdentity());
+      contentActor(await currentIdentity());
       const body = safeBody(data.bodyFormat, data.body);
       return {
         ok: true as const,

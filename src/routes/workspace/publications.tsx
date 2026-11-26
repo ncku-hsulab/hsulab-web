@@ -8,7 +8,7 @@ import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { PublicationsAdminPage } from "@/features/publications/pages/publications-admin-page";
 
 export const Route = createFileRoute("/workspace/publications")({
-  beforeLoad: () => requireWorkspaceAccess("/workspace/publications", "admin"),
+  beforeLoad: () => requireWorkspaceAccess("/workspace/publications", "member"),
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "研究與成果 — HsuLab 網站管理" }] }),
   loader: async () => {

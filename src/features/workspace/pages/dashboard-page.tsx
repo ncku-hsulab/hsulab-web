@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { hasLevel } from "@/features/auth/lib/website-level";
 import { Button } from "@/components/ui/button";
 import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 import { ActivityList } from "@/features/workspace/components/activity-list";
@@ -67,10 +68,11 @@ export function DashboardPage({
   const now = new Date();
   const today = formatTaipei(now, "monthDay");
   const next = summary.events[0];
+  const editor = hasLevel(summary.level, "editor");
   const brief = [
     summary.pending ? `${summary.pending} 筆預約等你回覆` : "沒有待回覆的預約",
     summary.events.length ? `接下來有 ${summary.events.length} 個行程` : "近期沒有排定行程",
-    ...(summary.canManage && summary.drafts ? [`${summary.drafts} 篇草稿尚未發布`] : []),
+    ...(summary.drafts ? [`${summary.drafts} 篇草稿尚未發布`] : []),
   ];
 
   const shortcuts: { href: string; icon: LucideIcon; label: string; attention?: boolean }[] = [
@@ -81,14 +83,14 @@ export function DashboardPage({
       attention: summary.pending > 0,
     },
     { href: "/workspace/profile", icon: CircleUserRound, label: "我的公開頁" },
-    ...(summary.canManage
+    { href: "/workspace/content?kind=blog", icon: Newspaper, label: "部落格" },
+    ...(editor
       ? [
-          { href: "/workspace/content?kind=blog", icon: Newspaper, label: "部落格" },
           { href: "/workspace/content?kind=news", icon: Megaphone, label: "最新消息" },
           { href: "/workspace/content?kind=page", icon: FileText, label: "自訂頁面" },
-          { href: "/workspace/publications", icon: FlaskConical, label: "研究與成果" },
         ]
       : []),
+    { href: "/workspace/publications", icon: FlaskConical, label: "研究與成果" },
   ];
 
   return (
@@ -118,16 +120,16 @@ export function DashboardPage({
             <p className="mt-2 max-w-xl text-sm text-pretty text-primary-foreground/75">
               {brief.join("，")}。
             </p>
-            {summary.canManage && (
-              <div className="mt-5 flex flex-wrap gap-2">
-                <Link
-                  to="/workspace/content"
-                  search={{ kind: "blog" }}
-                  className="inline-flex h-10 items-center gap-2 rounded-full bg-marker px-4 text-sm font-semibold text-foreground transition-transform hover:-translate-y-px active:scale-[0.98]"
-                >
-                  <PenLine className="size-4" />
-                  撰寫文章
-                </Link>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link
+                to="/workspace/content"
+                search={{ kind: "blog" }}
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-marker px-4 text-sm font-semibold text-foreground transition-transform hover:-translate-y-px active:scale-[0.98]"
+              >
+                <PenLine className="size-4" />
+                撰寫文章
+              </Link>
+              {editor && (
                 <Link
                   to="/workspace/content"
                   search={{ kind: "news" }}
@@ -136,8 +138,8 @@ export function DashboardPage({
                   <Megaphone className="size-4" />
                   發布消息
                 </Link>
-              </div>
-            )}
+              )}
+            </div>
           </div>
           <Link
             to="/workspace/calendar"
@@ -195,7 +197,7 @@ export function DashboardPage({
           value={summary.events.length}
           href="/workspace/calendar"
         />
-        {summary.canManage ? (
+        {editor ? (
           <>
             <Stat
               icon={FilePen}
@@ -203,7 +205,16 @@ export function DashboardPage({
               value={summary.drafts}
               href="/workspace/content?kind=blog"
             />
-            <Stat icon={Users} label="成員檔案" value={summary.members} href="/workspace/members" />
+            {summary.canManage ? (
+              <Stat
+                icon={Users}
+                label="成員檔案"
+                value={summary.members}
+                href="/workspace/members"
+              />
+            ) : (
+              <Stat icon={FileText} label="內部資料" value={summary.pages.length} />
+            )}
           </>
         ) : (
           <>
@@ -233,7 +244,7 @@ export function DashboardPage({
             </ul>
           </section>
 
-          {summary.canManage && summary.recentDrafts.length > 0 && (
+          {summary.recentDrafts.length > 0 && (
             <section aria-labelledby="home-drafts">
               <h2 id="home-drafts" className="mb-3 text-sm font-semibold">
                 最近草稿

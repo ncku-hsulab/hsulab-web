@@ -1,6 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { currentIdentity, hasWebsiteSession } from "./identity.server";
+import { identityLevel } from "./permissions.server";
+import { hasLevel } from "@/features/auth/lib/website-level";
 
 export const getPublicAuthStatus = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -10,9 +12,7 @@ export const getPublicAuthStatus = createServerFn({ method: "GET" }).handler(asy
   const identity = await currentIdentity().catch(() => null);
   return {
     signedIn,
-    canEditContent:
-      identity?.state === "authenticated" &&
-      Boolean(identity.member) &&
-      identity.roles.includes("admin"),
+    // Editors may edit any content; members are checked per post (see getPostEditAccess).
+    canEditContent: hasLevel(identityLevel(identity ?? null), "editor"),
   };
 });

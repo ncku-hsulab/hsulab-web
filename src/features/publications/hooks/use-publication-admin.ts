@@ -36,6 +36,7 @@ export const messages: Record<string, string> = {
     "請檢查必填欄位、正文長度、DOI 與作者資料；網址須為完整 HTTP(S) 網址，進度只接受純文字。",
   CONFLICT: "這筆資料已變更。請重新開啟後再操作。",
   DUPLICATE_DOI: "這個 DOI 已存在。",
+  AUTHOR_REQUIRED: "名單需要保留你自己，否則儲存後就無法再編輯這筆成果。",
   NOT_FOUND: "Crossref 查不到這個 DOI；請檢查字串，或保留手動輸入。",
   RATE_LIMIT: "DOI 查詢太頻繁或來源暫時限流，請稍後再試。",
   UNSUPPORTED: "來源資料不完整或不屬於目前支援的期刊／會議論文，請手動輸入。",
@@ -90,11 +91,13 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<Status>("all");
   const [filterType, setFilterType] = useState<FilterType>("all");
+  const [mine, setMine] = useState(false);
   const [applied, setApplied] = useState({
     query: "",
     status: "all" as Status,
     type: "all" as FilterType,
     showcase: "all" as Showcase,
+    mine: false,
   });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -128,6 +131,10 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   const [previewDraft, setPreviewDraft] = useState("");
   const requestNumber = useRef(0);
   const members = people.state === "ready" ? people.members : [];
+  /** Who is listing: members see and edit only outputs they author. */
+  const viewer = listing.state === "ready" ? listing.viewer : null;
+  // A member's new output starts with them on it; the server requires them to stay listed.
+  const selfId = viewer?.level === "member" ? viewer.memberId : null;
   const memberNames = new Map(members.map((member) => [member.id, member.displayName]));
   const isPaper = type === "JOURNAL_ARTICLE" || type === "CONFERENCE_PAPER";
   const readOnly = busy || item?.status === "PUBLISHED";
@@ -163,7 +170,9 @@ export function usePublicationAdmin(initial: Listing, people: People) {
           codeUrl ||
           pages ||
           Object.values(english).some(Boolean) ||
-          authors.some((author) => author.memberId || author.externalName),
+          authors.some(
+            (author) => (author.memberId && author.memberId !== selfId) || author.externalName,
+          ),
         )
       : item !== null && JSON.stringify(current) !== JSON.stringify(draftFrom(item)));
 
@@ -186,6 +195,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     status: Status;
     type: FilterType;
     showcase: Showcase;
+    mine: boolean;
   }) {
     const request = ++requestNumber.current;
     setLoading(true);
@@ -298,9 +308,11 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     setDoi("");
     setDoiPaper(null);
     setAuthors(
-      nextType === "JOURNAL_ARTICLE" || nextType === "CONFERENCE_PAPER"
-        ? [{ memberId: null, externalName: "" }]
-        : [],
+      selfId
+        ? [{ memberId: selfId, externalName: null }]
+        : nextType === "JOURNAL_ARTICLE" || nextType === "CONFERENCE_PAPER"
+          ? [{ memberId: null, externalName: "" }]
+          : [],
     );
     setNotice(null);
     setShowPreview(false);
@@ -536,7 +548,10 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     loading,
     notice,
     switching,
+    viewer,
     filters: {
+      mine,
+      setMine,
       query,
       setQuery,
       status,

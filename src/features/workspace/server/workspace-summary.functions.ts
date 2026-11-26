@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { currentIdentity, isIdentityConfigured } from "@/features/auth/server/identity.server";
+import { identityLevel } from "@/features/auth/server/permissions.server";
 import { readWorkspaceBadges } from "./workspace-badges.server";
 import { websiteDb } from "@/server/db.server";
 import { eventOccurrences } from "@/features/booking/server/calendar-time.server";
@@ -14,19 +15,23 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
     return { identity, configured, summary: null };
   const db = websiteDb();
   const memberId = identity.member.id;
-  const canManage = identity.roles.includes("admin");
-  const recentDrafts = canManage
-    ? (await listAdminContent(identity, { status: "DRAFT" })).items.slice(0, 5).map((entry) => {
-        const draft = entry.languages.find((language) => language.status === "DRAFT");
-        return draft
-          ? {
-              ...entry,
-              id: draft.id,
-              title: `${draft.locale === "en" ? "English" : "中文"} · ${draft.title}`,
-            }
-          : entry;
-      })
-    : [];
+  // A linked identity always carries at least one website role.
+  const level = identityLevel(identity) ?? "member";
+  // Administrators manage members and read the activity log; drafts follow content access.
+  const canManage = level === "admin";
+  // Members see their own blog drafts; the listing applies that scope on the server.
+  const recentDrafts = (await listAdminContent(identity, { status: "DRAFT" })).items
+    .slice(0, 5)
+    .map((entry) => {
+      const draft = entry.languages.find((language) => language.status === "DRAFT");
+      return draft
+        ? {
+            ...entry,
+            id: draft.id,
+            title: `${draft.locale === "en" ? "English" : "中文"} · ${draft.title}`,
+          }
+        : entry;
+    });
   const [events, badges, pages, members, history] = await Promise.all([
     // The next occurrences (repeats expanded); meetings are named by their purpose.
     eventOccurrences(
@@ -48,7 +53,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
         startsAt,
       }));
     }),
-    readWorkspaceBadges(memberId, canManage),
+    readWorkspaceBadges(memberId, level),
     db.customPage.findMany({
       where: { status: "PUBLISHED", visibility: "INTERNAL", menuPlacement: { not: "NONE" } },
       select: { slug: true, title: true, navigationLabel: true },
@@ -107,6 +112,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
     identity,
     configured,
     summary: {
+      level,
       canManage,
       recentDrafts,
       pages,

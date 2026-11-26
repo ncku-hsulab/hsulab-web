@@ -1,5 +1,6 @@
 import { redirect } from "@tanstack/react-router";
 import { getWorkspaceAccess } from "@/features/auth/server/workspace-access.functions";
+import { hasLevel, type WebsiteLevel } from "@/features/auth/lib/website-level";
 
 type Access = Awaited<ReturnType<typeof getWorkspaceAccess>>;
 
@@ -10,6 +11,9 @@ type Access = Awaited<ReturnType<typeof getWorkspaceAccess>>;
 const reuseFor = 30_000;
 let shared: { at: number; access: Promise<Access> } | null = null;
 
+const isLevel = (result: Access): result is WebsiteLevel =>
+  result === "member" || result === "editor" || result === "admin";
+
 function readAccess(): Promise<Access> {
   if (typeof window === "undefined") return getWorkspaceAccess();
   if (shared && Date.now() - shared.at < reuseFor) return shared.access;
@@ -18,7 +22,7 @@ function readAccess(): Promise<Access> {
   shared = entry;
   access.then(
     (result) => {
-      if ((result !== "member" && result !== "admin") || shared !== entry) shared = null;
+      if (!isLevel(result) || shared !== entry) shared = null;
     },
     () => {
       if (shared === entry) shared = null;
@@ -27,12 +31,9 @@ function readAccess(): Promise<Access> {
   return access;
 }
 
-export async function requireWorkspaceAccess(
-  returnTo: string,
-  level: "member" | "admin" = "member",
-) {
+export async function requireWorkspaceAccess(returnTo: string, level: WebsiteLevel = "member") {
   const result = await readAccess();
-  if (result === "admin" || (result === "member" && level === "member")) return;
+  if (isLevel(result) && hasLevel(result, level)) return;
   // Route `headers()` do not apply to redirects, so private caching is set here.
   const headers = { "Cache-Control": "private, no-store" };
   if (result === "login")
@@ -43,7 +44,7 @@ export async function requireWorkspaceAccess(
     });
   throw redirect({
     to: "/access",
-    search: { reason: result === "member" ? "forbidden" : result },
+    search: { reason: isLevel(result) ? "forbidden" : result },
     headers,
   });
 }

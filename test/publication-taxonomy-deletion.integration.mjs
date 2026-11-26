@@ -133,7 +133,7 @@ test("all five publication types delete drafts, published and formerly published
       assert.equal(impact.counts.authors, 2);
       assert.match(impact.impactKey, /^[a-f0-9]{64}$/);
       const confirmed = { ...row, impactKey: impact.impactKey };
-      for (const identity of [null, { ...actor, roles: ["member"] }, { ...actor, member: null }]) {
+      for (const identity of [null, { ...actor, roles: [] }, { ...actor, member: null }]) {
         await assert.rejects(
           readPublicationDeletion(identity, { id: row.id }),
           rejected("FORBIDDEN"),
