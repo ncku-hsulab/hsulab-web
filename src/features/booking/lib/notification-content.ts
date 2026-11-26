@@ -85,7 +85,7 @@ export function notificationText(input: NotificationFacts) {
   const action: Partial<Record<NotificationFacts["kind"], string>> = {
     REQUESTED: "前往接受或婉拒",
     CONFIRMED: "在網站查看詳情或加入行事曆",
-    CANCELED: "已匯入外部行事曆的活動可能需要手動移除",
+    CANCELED: "訂閱的外部行事曆要等它下次更新才會移除，可能要幾小時",
   };
   const title = headline[facts.kind];
   const body = [when(facts), facts.location].filter(Boolean).join(" · ");
@@ -98,7 +98,7 @@ export function notificationText(input: NotificationFacts) {
     ...(action[facts.kind] ? [`${action[facts.kind]}：`] : ["查看："]),
     facts.url,
     "",
-    "— HsuLab 工作區（可在行事曆的「通知設定」調整通知方式）",
+    "— HsuLab 工作區（可在行事曆的「同步與通知」調整通知方式）",
   ].join("\n");
   return { title, body, subject: `[HsuLab] ${title}`.slice(0, 160), text };
 }

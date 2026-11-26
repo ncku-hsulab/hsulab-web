@@ -8,7 +8,7 @@ import {
   Smartphone,
   Trash2,
 } from "lucide-react";
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -46,9 +46,11 @@ import {
 import type { ActionResult } from "@/features/booking/hooks/use-calendar";
 import { messages } from "@/features/booking/hooks/use-calendar";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import { feedStatus, notificationStatus, type Status } from "@/features/booking/lib/sync-status";
 import { Group, Row, inputClass } from "./form-rows";
 import { HoursPainter } from "./hours-painter";
 import type { PanelPage } from "./panel";
+import { SyncTiming, syncDelayNote } from "./sync-timing";
 
 export type SettingsStep = "settings" | "hours" | "timeoff" | "notifications" | "subscribe";
 type Availability = Awaited<ReturnType<typeof getAvailabilitySettingsFn>>;
@@ -92,6 +94,38 @@ function RootRow({
   );
 }
 
+/** A settings topic with its current state in one line, then its rows. */
+function Section({
+  title,
+  status,
+  note,
+  children,
+}: {
+  title: string;
+  status: Status | null;
+  note?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="grid gap-2">
+      <div className="px-1">
+        <h3 className="text-[15px] font-semibold">{title}</h3>
+        <p
+          aria-live="polite"
+          className={cn(
+            "mt-0.5 min-h-5 text-[13px]",
+            status?.on ? "text-success" : "text-muted-foreground",
+          )}
+        >
+          {status?.text ?? "讀取中…"}
+        </p>
+      </div>
+      <div className="overflow-hidden rounded-2xl bg-muted/45">{children}</div>
+      {note && <p className="px-1 text-[12px] leading-relaxed text-muted-foreground">{note}</p>}
+    </section>
+  );
+}
+
 async function report(result: ActionResult, success: string) {
   if (result.ok) toast.success(success);
   else toast.error(messages[result.error] ?? messages.UNAVAILABLE);
@@ -116,6 +150,9 @@ export function useCalendarSettings({
   const [fullDay, setFullDay] = useState(false);
   const [thisDevice, setThisDevice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Which states could not be read, so the line says so instead of loading forever.
+  const [unread, setUnread] = useState({ feed: false, notifications: false });
+  const failedStatus = { text: "暫時讀不到，請稍後再開一次", on: false };
   const [custom, setCustom] = useState({
     from: dayKey(new Date()),
     to: dayKey(new Date()),
@@ -198,9 +235,31 @@ export function useCalendarSettings({
     settings: {
       key: "settings",
       title: "行事曆設定",
-      info: "小技巧：在行事曆上按住空白處並拖曳，可直接新增行程。",
+      info: "小技巧：在行事曆上拖曳空白處可直接新增行程；手機請先按住再拖曳。",
       content: (
-        <div className="grid gap-5 pt-1">
+        <div className="grid gap-6 pt-1">
+          <Section
+            title="訂閱同步"
+            status={unread.feed ? failedStatus : feedStatus(feed)}
+            note={syncDelayNote}
+          >
+            <RootRow
+              icon={Link2}
+              label="加入 iPhone、Mac 或 Google 日曆"
+              value={feed ? "管理" : feed === null ? "建立" : undefined}
+              onOpen={() => push("subscribe")}
+            />
+          </Section>
+          <Section
+            title="通知"
+            status={unread.notifications ? failedStatus : notificationStatus(notifications)}
+          >
+            <RootRow
+              icon={Bell}
+              label="Email、推播與通知項目"
+              onOpen={() => push("notifications")}
+            />
+          </Section>
           <Group title="別人找你約時間">
             <RootRow
               icon={CalendarClock}
@@ -215,31 +274,13 @@ export function useCalendarSettings({
               onOpen={() => push("timeoff")}
             />
           </Group>
-          <Group title="通知與同步">
-            <RootRow
-              icon={Bell}
-              label="通知"
-              value={
-                notifications?.devices.length
-                  ? `推播 · ${notifications.devices.length} 台裝置`
-                  : "Email"
-              }
-              onOpen={() => push("notifications")}
-            />
-            <RootRow
-              icon={Link2}
-              label="訂閱與匯出"
-              value={feed ? "已建立" : "未建立"}
-              onOpen={() => push("subscribe")}
-            />
-          </Group>
         </div>
       ),
     },
     hours: {
       key: "hours",
       title: "工作時間",
-      info: "別人找你約時間時，工作時間以外會反灰提醒（對方仍可約，由你決定接不接受）。拖曳塗抹工作的時段；從已塗的格子開始拖曳則是清除。沒有設定時視為全天。",
+      info: "別人找你約時間時，工作時間以外會反灰提醒（對方仍可約，由你決定接不接受）。拖曳塗抹工作的時段；在已塗的時段內拖曳或點一下會清除，拖到空白處則是延伸。沒有設定時視為全天。",
       content: (
         <div className="grid gap-4 pt-1">
           {policy && (
@@ -538,28 +579,27 @@ export function useCalendarSettings({
           settings={notifications}
           thisDevice={thisDevice}
           reload={loadNotifications}
+          onSaved={(preferences) =>
+            setNotifications((current) => (current ? { ...current, preferences } : current))
+          }
         />
       ),
     },
     subscribe: {
       key: "subscribe",
-      title: "訂閱與匯出",
+      title: "訂閱同步",
       info: (
         <div className="grid gap-2">
-          <p>
-            訂閱後，iPhone、Mac 或 Google 日曆會自動同步你已確認的行程（約每 15
-            分鐘到數小時更新一次）。待確認的邀請不會出現。
-          </p>
+          <p>訂閱後，外部行事曆會定期抓取你已確認的行程；待回覆的邀請不會出現。</p>
           <p>訂閱連結等同密碼，拿到的人都能看到你的行程，請勿公開分享。</p>
-          <p>
-            單一行程可在它的詳細資料按「加入其他行事曆（.ics）」，那是當下的快照，之後的變更不會自動更新。
-          </p>
         </div>
       ),
       content: (
-        <div className="grid gap-4 pt-1">
+        <div className="grid gap-5 pt-1">
           {feed === undefined ? (
-            <p className="py-6 text-center text-[13px] text-muted-foreground">讀取中…</p>
+            <p className="py-6 text-center text-[13px] text-muted-foreground">
+              {unread.feed ? failedStatus.text : "讀取中…"}
+            </p>
           ) : !feed ? (
             <Button
               disabled={busy}
@@ -598,17 +638,21 @@ export function useCalendarSettings({
               }}
               onRevoke={async () => {
                 if (
-                  !(await confirm("所有裝置都會停止同步。", {
-                    title: "停止訂閱？",
-                    confirmLabel: "停止",
-                    destructive: true,
-                  }))
+                  !(await confirm(
+                    "已訂閱的行事曆之後抓不到新變更；已顯示的行程要在那邊移除訂閱才會消失。",
+                    {
+                      title: "停止訂閱？",
+                      confirmLabel: "停止",
+                      destructive: true,
+                    },
+                  ))
                 )
                   return;
                 if (await report(await revokeCalendarFeedFn(), "已停止訂閱")) await loadFeed();
               }}
             />
           )}
+          <SyncTiming />
         </div>
       ),
     },
@@ -617,9 +661,12 @@ export function useCalendarSettings({
     pages,
     /** Read when the settings open, never on every calendar load. */
     load() {
+      setUnread({ feed: false, notifications: false });
       void loadAvailability().catch(() => undefined);
-      void loadNotifications().catch(() => undefined);
-      void loadFeed().catch(() => undefined);
+      void loadNotifications().catch(() =>
+        setUnread((current) => ({ ...current, notifications: true })),
+      );
+      void loadFeed().catch(() => setUnread((current) => ({ ...current, feed: true })));
     },
   };
 }
@@ -685,8 +732,8 @@ function FeedActions({
       </Group>
       <p className="px-1 text-[12px] text-muted-foreground">
         {feed.lastReadAt
-          ? `最近同步：${new Date(feed.lastReadAt).toLocaleString("zh-TW")}`
-          : "還沒有裝置同步過"}
+          ? `外部行事曆最近一次來抓取：${new Date(feed.lastReadAt).toLocaleString("zh-TW")}`
+          : "還沒有外部行事曆來抓取過"}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" size="sm" disabled={busy} onClick={onRotate}>
@@ -711,10 +758,12 @@ function NotificationPage({
   settings,
   thisDevice,
   reload,
+  onSaved,
 }: {
   settings: Notifications;
   thisDevice: string | null;
   reload: () => Promise<void>;
+  onSaved: (preferences: Notifications["preferences"]) => void;
 }) {
   const [preferences, setPreferences] = useState(settings.preferences);
   const [working, setWorking] = useState(false);
@@ -725,8 +774,9 @@ function NotificationPage({
   const save = async (patch: Partial<typeof preferences>) => {
     const next = { ...preferences, ...patch };
     setPreferences(next);
-    if (!(await report(await saveNotificationPreferencesFn({ data: next }), "已更新通知設定")))
-      setPreferences(preferences);
+    if (await report(await saveNotificationPreferencesFn({ data: next }), "已更新通知設定"))
+      onSaved(next);
+    else setPreferences(preferences);
   };
   const categories = [
     { key: "Requests", label: "預約邀請", hint: "有人邀請你" },
