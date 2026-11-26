@@ -853,12 +853,13 @@ function FloatingAdd({ onEvent, onBooking }: { onEvent: () => void; onBooking: (
       <AnimatePresence>
         {open &&
           [
-            { label: "找人約時間", icon: Users, action: onBooking },
-            { label: "新增行程", icon: CalendarPlus, action: onEvent },
+            { label: "找人約時間", icon: Users, action: onBooking, tour: "calendar-add-booking" },
+            { label: "新增行程", icon: CalendarPlus, action: onEvent, tour: "calendar-add-event" },
           ].map((item, index) => (
             <motion.button
               key={item.label}
               type="button"
+              data-tour={item.tour}
               initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.9 }}
               animate={{
                 opacity: 1,

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { keepOpenForTour, usePanelModal } from "@/features/tour/hooks/use-tour-running";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "./info-tip";
@@ -85,6 +86,8 @@ export function Panel({
   const reduced = useReducedMotion();
   const drag = useDragControls();
   const surface = useRef<HTMLDivElement>(null);
+  // While the guided tour points into the panel, its note must keep focus: no trap.
+  const modal = usePanelModal(open);
   const page = pages.at(-1);
   // Pages slide by depth: deeper pages come from the right, going back from the left.
   const [last, setLast] = useState({ depth: pages.length, direction: 1 });
@@ -94,7 +97,7 @@ export function Panel({
   const offset = reduced ? 0 : 36;
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()} modal={modal}>
       <AnimatePresence>
         {open && page && (
           <Dialog.Portal forceMount>
@@ -112,10 +115,7 @@ export function Panel({
               forceMount
               aria-describedby={undefined}
               // The guided tour's popover sits outside the panel; using it must not close it.
-              onInteractOutside={(event) => {
-                if (event.target instanceof Element && event.target.closest(".driver-popover"))
-                  event.preventDefault();
-              }}
+              onInteractOutside={keepOpenForTour}
               onOpenAutoFocus={(event) => {
                 // Not the ⓘ, the first button: the page's field, or on touch the panel itself
                 // (focusing a field there would raise the keyboard).

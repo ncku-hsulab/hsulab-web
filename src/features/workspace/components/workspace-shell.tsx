@@ -277,20 +277,28 @@ export function WorkspaceShell({
           </main>
         </div>
 
-        {/* One card at a time in that corner: the tour offer first, then installing. */}
-        <InstallPrompt hidden={focused || tour.offer || tour.running} />
-        {tour.offer && !focused && (
-          <TourOffer
-            onStart={() => tour.start()}
-            onPick={tour.openCenter}
-            onDismiss={tour.dismissOffer}
-          />
-        )}
+        {/* One suggestion per visit: the tour first; installing waits for a later visit. */}
+        <InstallPrompt
+          hidden={focused || tour.offeredThisVisit || tour.running || tour.centerOpen}
+        />
+        <AnimatePresence>
+          {tour.offer && !focused && (
+            <TourOffer
+              key="tour-offer"
+              level={user?.level ?? null}
+              onStart={() => tour.start()}
+              onPick={tour.openCenter}
+              onDismiss={tour.dismissOffer}
+            />
+          )}
+        </AnimatePresence>
         <TourCenter
           level={user?.level ?? null}
           open={tour.centerOpen}
+          memory={tour.memory}
           onClose={tour.closeCenter}
           onStart={tour.start}
+          onResume={tour.resume}
         />
 
         {/* Mobile bottom tab bar */}

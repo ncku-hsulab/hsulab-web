@@ -7,7 +7,7 @@ import { WorkspaceShell } from "@/features/workspace/components/workspace-shell"
 import { ConfirmationProvider } from "@/features/workspace/components/confirm";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useWorkspaceBadges } from "@/features/workspace/hooks/use-workspace-badges";
-import { Toaster } from "@/components/ui/sonner";
+import { WorkspaceToaster } from "@/features/workspace/components/workspace-toaster";
 
 export const Route = createFileRoute("/workspace")({
   beforeLoad: ({ location }) => requireWorkspaceAccess(location.href),
@@ -64,7 +64,7 @@ function WorkspaceLayout() {
         >
           <Outlet />
         </WorkspaceShell>
-        <Toaster position="bottom-right" richColors={false} closeButton />
+        <WorkspaceToaster />
       </ConfirmationProvider>
     </TooltipProvider>
   );
