@@ -7,10 +7,10 @@ export const Route = createFileRoute("/auth/logout")({
       POST: async ({ request }) => {
         if (request.headers.get("origin") !== new URL(request.url).origin)
           return new Response("Forbidden", { status: 403 });
-        await endSession();
+        const location = await endSession();
         return new Response(null, {
           status: 303,
-          headers: { location: "/", "cache-control": "no-store" },
+          headers: { location, "cache-control": "no-store" },
         });
       },
     },

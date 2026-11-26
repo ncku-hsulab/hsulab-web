@@ -32,7 +32,7 @@ export function LoginPage({
           <h1 id="login-title">{signedIn ? "你已登入" : "登入網站管理"}</h1>
           <p className="login__note">
             {signedIn
-              ? "可以直接進入網站管理；要切換帳號請先到單一入口登出。"
+              ? "可以直接進入網站管理；要切換帳號，先在網站管理登出即可。"
               : "使用 HsuLab 單一入口帳號登入。"}
           </p>
           <a className="login__primary" href={signedIn ? returnTo : loginHref}>

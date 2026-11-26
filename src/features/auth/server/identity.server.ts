@@ -339,7 +339,8 @@ export async function currentIdentity() {
     checked = {
       subject,
       roles,
-      until: Date.now() + 60_000,
+      // Short, so a Portal logout or role change reaches this site within seconds.
+      until: Date.now() + 10_000,
       displayName:
         z.string().trim().min(1).max(200).safeParse(info.name).data ??
         z.string().trim().min(1).max(200).safeParse(info.preferred_username).data ??
@@ -419,18 +420,32 @@ export async function hasWebsiteSession(): Promise<boolean> {
   }
 }
 
-export async function endSession(): Promise<void> {
-  if (!isIdentityConfigured()) return;
+/**
+ * Ends this site's session and returns where the browser goes next: Portal's sign-out page,
+ * which ends the central session and every app's sign-in ("log out everywhere"), then comes
+ * back to the home page. Falls back to the home page when Portal is unreachable.
+ */
+export async function endSession(): Promise<string> {
+  if (!isIdentityConfigured()) return "/";
   const config = settings();
   const session = await websiteSession(config);
   if (session.data.accessToken) verifiedUsers.delete(session.data.accessToken);
   const { refreshToken } = session.data;
   await session.clear();
-  if (refreshToken)
-    // Best effort: Portal also rejects it once the central session ends.
-    await oidc
-      .tokenRevocation(await provider(config), refreshToken, { token_type_hint: "refresh_token" })
-      .catch(() => undefined);
+  try {
+    const client = await provider(config);
+    if (refreshToken)
+      // Best effort: Portal also rejects it once the central session ends.
+      await oidc
+        .tokenRevocation(client, refreshToken, { token_type_hint: "refresh_token" })
+        .catch(() => undefined);
+    return oidc.buildEndSessionUrl(client, {
+      client_id: config.clientId,
+      post_logout_redirect_uri: `${config.origin.origin}/`,
+    }).href;
+  } catch {
+    return "/";
+  }
 }
 
 const directorySchema = z.object({

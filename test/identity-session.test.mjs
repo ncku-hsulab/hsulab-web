@@ -114,7 +114,7 @@ test("verified website roles provision private members; the identity cache and r
   await currentIdentity();
   assert.equal(state.provisions.length, 1, "repeated checks do not create duplicates");
   state.info.hsulab_roles = ["website:member"];
-  now += 59999;
+  now += 9999;
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
   assert.equal(state.calls, 1);
   assert.equal(state.snapshots.length, 1, "cached identity does not write another snapshot");
@@ -122,7 +122,7 @@ test("verified website roles provision private members; the identity cache and r
   assert.deepEqual((await currentIdentity()).roles, ["member"]);
   assert.equal(state.calls, 2);
   state.info.hsulab_roles = ["admin"];
-  now += 60000;
+  now += 10000;
   assert.equal(await currentIdentity(), null, "global admin does not renew site access");
   assert.equal(state.provisions.length, 1, "global admin cannot provision a website member");
   assert.equal(state.clears, 1);
@@ -130,7 +130,7 @@ test("verified website roles provision private members; the identity cache and r
   state.info.hsulab_roles = ["website:admin"];
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
   state.outage = true;
-  now += 60000;
+  now += 10000;
   assert.deepEqual(await currentIdentity(), { state: "unavailable" });
   state.outage = false;
   state.rejected = true;
