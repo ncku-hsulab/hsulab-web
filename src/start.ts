@@ -1,4 +1,4 @@
-import { createMiddleware, createStart } from "@tanstack/react-start";
+import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
 import { refreshAfterWrite } from "@/app/router-refresh";
 
 /**
@@ -14,6 +14,11 @@ const refreshLoadersAfterWrite = createMiddleware({ type: "function" }).client(
   },
 );
 
+// Start adds this by default only while src/start.ts does not exist; server functions are
+// same-origin RPC endpoints and must refuse cross-site requests.
+const csrfMiddleware = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" });
+
 export const startInstance = createStart(() => ({
+  requestMiddleware: [csrfMiddleware],
   functionMiddleware: [refreshLoadersAfterWrite],
 }));
