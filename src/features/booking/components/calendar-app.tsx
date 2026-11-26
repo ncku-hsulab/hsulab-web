@@ -2,7 +2,9 @@ import {
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Globe,
   Plus,
+  Search,
   Settings2,
   TriangleAlert,
   UserPlus,
@@ -10,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { dayKey, dayStart, viewWindow } from "@/features/booking/lib/calendar-view";
@@ -33,6 +35,9 @@ import { BookingCenter } from "./booking-center";
 import { lengthLabel, useBookingComposer, type ComposerStep } from "./booking-composer";
 import { useCalendarSettings, type SettingsStep } from "./calendar-settings";
 import { EventDetails, type Detail } from "./event-details";
+import { findSubject } from "@/features/booking/lib/calendar-subject";
+import { useSubjectOpener } from "@/features/booking/hooks/use-subject-opener";
+import { CalendarSearch } from "./calendar-search";
 import { EventForm } from "./event-form";
 import { MonthView } from "./month-view";
 import { Panel, type PanelPage } from "./panel";
@@ -40,7 +45,7 @@ import { TimeGrid, type GridItem } from "./time-grid";
 import { WeekStrip } from "./week-strip";
 
 type Mode = "calendar" | "booking";
-type Step = "detail" | "form" | ComposerStep | SettingsStep;
+type Step = "detail" | "form" | "search" | ComposerStep | SettingsStep;
 type PeopleCalendars = Awaited<ReturnType<typeof getPeopleCalendarsFn>>;
 /** Invitees get until 30 minutes before to answer, so it cannot start sooner. */
 const minimumNotice = 30 * 60_000;
@@ -130,22 +135,11 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       return;
     }
     if (state.stale || state.loading) return;
-    const invitation = calendar.invitations.find((item) => item.bookingId === deepLink.booking);
-    const own = calendar.organizing.find((item) => item.bookingId === deepLink.booking);
-    const event = calendar.events.find(
-      (item) =>
-        (deepLink.booking && item.booking?.id === deepLink.booking) ||
-        (deepLink.event &&
-          item.id === deepLink.event &&
-          (!deepLink.at || item.startsAt === new Date(deepLink.at).toISOString())),
-    );
-    const found: Detail | null = invitation
-      ? { kind: "invitation", invitation }
-      : own
-        ? { kind: "organizing", booking: own }
-        : event
-          ? { kind: "event", event }
-          : null;
+    const found = findSubject(calendar, {
+      bookingId: deepLink.booking,
+      eventId: deepLink.event,
+      at: deepLink.at,
+    });
     // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once, after its data arrives
     setDeepLink(null);
     window.history.replaceState(window.history.state, "", window.location.pathname);
@@ -154,6 +148,12 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       setStack(["detail"]);
     }
   }, [deepLink, calendar, date, state, settings]);
+
+  const opener = useSubjectOpener(calendar, (next, stacked) => {
+    setDetail(next);
+    if (stacked) push("detail");
+    else open("detail");
+  });
 
   const { days, startsAt: windowStart, endsAt: windowEnd } = viewWindow(view, date);
   const windowKey = `${windowStart.toISOString()}|${windowEnd.toISOString()}`;
@@ -416,6 +416,44 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
   const title = new Intl.DateTimeFormat("zh-TW", { year: "numeric", month: "long" }).format(
     dayStart(date),
   );
+  const unit = view === "day" ? "天" : view === "week" ? "週" : "個月";
+  // The calendar shows the device's time, like the iPhone; say so when it is not the
+  // member's own calendar time zone (e.g. while travelling).
+  const [deviceZone] = useState(() =>
+    typeof window === "undefined" ? null : Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+  const otherZone = calendar && deviceZone && deviceZone !== calendar.timeZone ? deviceZone : null;
+
+  // Keyboard: ←/→ move, T today, D/W/M switch views, / searches (not while typing or with
+  // a panel open, and never over a modifier shortcut).
+  const keys = useRef({ state, arranging, mode, panelOpen: stack.length > 0, open });
+  useEffect(() => {
+    keys.current = { state, arranging, mode, panelOpen: stack.length > 0, open };
+  });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const { state, arranging, mode, panelOpen, open } = keys.current;
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (panelOpen || document.querySelector("[role=dialog],[role=alertdialog]")) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input,textarea,select,[contenteditable=true],[role=tablist]")) return;
+      if (mode !== "calendar" && !arranging) return;
+      const views: Record<string, "day" | "week" | "month"> = { d: "day", w: "week", m: "month" };
+      const key = event.key.toLowerCase();
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        // A focused timeline scrolls sideways itself when it is wider than the screen.
+        const region = target?.closest<HTMLElement>("[role=region]");
+        if (region && region.scrollWidth > region.clientWidth) return;
+        state.step(event.key === "ArrowLeft" ? -1 : 1);
+      } else if (key === "t") state.today();
+      else if (key in views && !(arranging && key === "m")) state.setView(views[key]!);
+      else if (event.key === "/" && !arranging) open("search");
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const pageFor = (step: Step): PanelPage | null => {
     if (step === "detail" && detail)
       return {
@@ -425,7 +463,9 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
             ? "邀請"
             : detail.kind === "organizing"
               ? "我發起的會議"
-              : "行程",
+              : detail.kind === "record"
+                ? "紀錄"
+                : "行程",
         content: (
           <EventDetails
             detail={detail}
@@ -448,6 +488,17 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
         key: `form:${editing?.id ?? "new"}`,
         title: editing ? (editing.booking ? "我的提醒" : "編輯行程") : "新增行程",
         content: <EventForm event={editing} range={range} run={state.run} onDone={close} />,
+      };
+    if (step === "search")
+      return {
+        key: "search",
+        title: "搜尋行程",
+        content: (
+          <CalendarSearch
+            opening={opener.opening}
+            onOpen={(key, subject, record) => void opener.open(key, subject, record, true)}
+          />
+        ),
       };
     if (step === "people" || step === "details") return composer.pages[step];
     if (step in settings.pages) return settings.pages[step as SettingsStep];
@@ -484,18 +535,50 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
         </motion.h1>
         {(mode === "calendar" || arranging) && (
           <div className="flex items-center">
-            <Button variant="ghost" size="icon" aria-label="上一段" onClick={() => state.step(-1)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`上一${unit}`}
+              aria-keyshortcuts="ArrowLeft"
+              title={`上一${unit}（←）`}
+              onClick={() => state.step(-1)}
+            >
               <ChevronLeft />
             </Button>
-            <Button variant="ghost" size="sm" onClick={state.today}>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-keyshortcuts="T"
+              title="今天（T）"
+              onClick={state.today}
+            >
               今天
             </Button>
-            <Button variant="ghost" size="icon" aria-label="下一段" onClick={() => state.step(1)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`下一${unit}`}
+              aria-keyshortcuts="ArrowRight"
+              title={`下一${unit}（→）`}
+              onClick={() => state.step(1)}
+            >
               <ChevronRight />
             </Button>
           </div>
         )}
         <div className="ml-auto flex items-center gap-2">
+          {!arranging && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="搜尋行程"
+              aria-keyshortcuts="/"
+              title="搜尋行程（/）"
+              onClick={() => open("search")}
+            >
+              <Search />
+            </Button>
+          )}
           {!arranging && (
             <Button
               variant="ghost"
@@ -590,6 +673,15 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               ]}
               onChange={setMode}
             />
+            {otherZone && mode === "calendar" && (
+              <span
+                className="flex items-center gap-1 text-[12px] text-muted-foreground"
+                title={`你的行事曆時區是 ${calendar?.timeZone}`}
+              >
+                <Globe className="size-3.5" aria-hidden />
+                以裝置時區 {otherZone} 顯示
+              </span>
+            )}
             {mode === "calendar" && (
               <Segmented
                 label="檢視"
@@ -637,6 +729,8 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
                 <BookingCenter
                   calendar={calendar}
                   run={state.run}
+                  opening={opener.opening}
+                  onOpenSubject={(key, subject, record) => void opener.open(key, subject, record)}
                   onCompose={findTime}
                   onOpen={(next) => {
                     setDetail(next);

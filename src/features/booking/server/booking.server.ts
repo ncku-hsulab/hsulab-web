@@ -628,7 +628,9 @@ export async function listBookingHistory(memberId: string, now: Date) {
   });
   return bookings.map((booking) => ({
     id: booking.id,
+    category: booking.category,
     purpose: booking.purpose,
+    location: booking.location,
     otherMember:
       booking.requesterId === memberId
         ? booking.participants.map((row) => row.member.displayName).join("、")
@@ -639,6 +641,7 @@ export async function listBookingHistory(memberId: string, now: Date) {
         ? "ENDED"
         : booking.status) as HistoryStatus,
     startsAt: booking.startsAt.toISOString(),
+    endsAt: booking.endsAt.toISOString(),
     updatedAt: booking.updatedAt.toISOString(),
   }));
 }

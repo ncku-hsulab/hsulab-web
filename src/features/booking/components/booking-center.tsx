@@ -1,43 +1,21 @@
-import { CalendarPlus, CheckCheck, Inbox } from "lucide-react";
+import { CalendarPlus, ChevronRight, Inbox, Loader2 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CategoryTag } from "./category-tag";
 import { cn } from "@/lib/utils";
 import { rangeLabel } from "@/features/booking/lib/calendar-view";
 import { acceptBookingFn, declineBookingFn } from "@/features/booking/server/booking.functions";
 import { getBookingHistory } from "@/features/booking/server/calendar.functions";
-import {
-  getBookingNotificationsFn,
-  markAllNotificationsReadFn,
-  markBookingNotificationReadFn,
-} from "@/features/booking/server/notification.functions";
 import type { ActionResult, Calendar } from "@/features/booking/hooks/use-calendar";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { Segmented } from "@/features/workspace/components/segmented";
 import type { Detail } from "./event-details";
+import type { Subject, SubjectRecord } from "@/features/booking/lib/calendar-subject";
+import { ActivityFeed, closedNames } from "./activity-feed";
 
 type Tab = "invitations" | "organizing" | "activity" | "history";
-type Notifications = Awaited<ReturnType<typeof getBookingNotificationsFn>>;
 type History = Awaited<ReturnType<typeof getBookingHistory>>;
-
-const kinds: Record<string, string> = {
-  REQUESTED: "邀請",
-  CONFIRMED: "已確認",
-  WITHDRAWN: "已撤回",
-  DECLINED: "婉拒",
-  CANCELED: "已取消",
-  EXPIRED: "逾期",
-  RESPONDED: "回覆",
-  REMINDER: "提醒",
-};
-const historyNames: Record<string, string> = {
-  WITHDRAWN: "已撤回",
-  DECLINED: "已婉拒",
-  CANCELED: "已取消",
-  EXPIRED: "已逾期",
-  ENDED: "已結束",
-};
 
 /** A quiet empty state; where there is a next step, it offers it. */
 function Empty({
@@ -67,12 +45,17 @@ function Empty({
 export function BookingCenter({
   calendar,
   run,
+  opening,
   onOpen,
+  onOpenSubject,
   onCompose,
 }: {
   calendar: Calendar;
   run: (action: () => Promise<ActionResult>, success: string) => Promise<boolean>;
+  /** The list item whose detail is loading. */
+  opening: string | null;
   onOpen: (detail: Detail) => void;
+  onOpenSubject: (key: string, subject: Subject, record: SubjectRecord) => void;
   onCompose: () => void;
 }) {
   const reduced = useReducedMotion();
@@ -81,20 +64,26 @@ export function BookingCenter({
     value: calendar.invitations.length ? "invitations" : "organizing",
     direction: 1,
   });
-  const [notifications, setNotifications] = useState<Notifications | null>(null);
-  const [history, setHistory] = useState<History | null>(null);
+  const [history, setHistory] = useState<{ for: Calendar; rows: History } | null>(null);
   const [busy, setBusy] = useState("");
+  // The feed's own count once it is open (it changes as items are read).
+  const [unreadSeen, setUnreadSeen] = useState<{ for: Calendar; count: number } | null>(null);
+  const onUnread = useCallback(
+    (count: number) => setUnreadSeen({ for: calendar, count }),
+    [calendar],
+  );
 
+  // Reloaded with the calendar, so an answer given in a detail shows here too.
   useEffect(() => {
-    if (tab.value === "activity" && !notifications)
-      void getBookingNotificationsFn()
-        .then(setNotifications)
-        .catch(() => undefined);
-    if (tab.value === "history" && !history)
-      void getBookingHistory()
-        .then(setHistory)
-        .catch(() => undefined);
-  }, [tab.value, notifications, history]);
+    if (tab.value !== "history" || history?.for === calendar) return;
+    let live = true;
+    void getBookingHistory()
+      .then((rows) => live && setHistory({ for: calendar, rows }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [tab.value, history, calendar]);
 
   const answer = async (bookingId: string, accept: boolean) => {
     setBusy(bookingId);
@@ -105,7 +94,7 @@ export function BookingCenter({
     setBusy("");
   };
 
-  const unread = calendar.unreadCount;
+  const unread = unreadSeen?.for === calendar ? unreadSeen.count : calendar.unreadCount;
   return (
     // Same side gutter as the page header (16px on phones, 24px with the wide frame's 20px).
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 lg:px-1">
@@ -263,118 +252,70 @@ export function BookingCenter({
                 })
               ))}
             {tab.value === "activity" && (
-              <>
-                {notifications && notifications.unreadCount > 0 && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="justify-self-end"
-                    onClick={async () => {
-                      await markAllNotificationsReadFn();
-                      setNotifications(await getBookingNotificationsFn());
-                    }}
-                  >
-                    <CheckCheck />
-                    全部標為已讀
-                  </Button>
-                )}
-                {!notifications ? (
-                  <p className="py-6 text-center text-[13px] text-muted-foreground">讀取中…</p>
-                ) : notifications.notifications.length === 0 ? (
-                  <Empty text="還沒有通知。" />
-                ) : (
-                  notifications.notifications.map((item) => {
-                    const subject = item.booking?.purpose ?? item.reminder?.title ?? "";
-                    const category = item.booking?.category ?? item.reminder?.category;
-                    const when = item.booking?.startsAt ?? item.reminder?.occurrenceAt;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={async () => {
-                          if (!item.readAt) {
-                            await markBookingNotificationReadFn({ data: { id: item.id } });
-                            setNotifications(await getBookingNotificationsFn());
-                          }
-                          const invitation = calendar.invitations.find(
-                            (entry) => entry.bookingId === item.booking?.id,
-                          );
-                          const own = calendar.organizing.find(
-                            (entry) => entry.bookingId === item.booking?.id,
-                          );
-                          if (invitation) onOpen({ kind: "invitation", invitation });
-                          else if (own) onOpen({ kind: "organizing", booking: own });
-                        }}
-                        className="flex items-start gap-3 rounded-2xl bg-card p-3.5 text-left shadow-soft"
-                      >
-                        <span
-                          className={cn(
-                            "mt-1.5 size-2 shrink-0 rounded-full",
-                            item.readAt ? "bg-transparent" : "bg-primary",
-                          )}
-                          aria-label={item.readAt ? undefined : "未讀"}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted-foreground">
-                            {category && (
-                              <CategoryTag category={category} className="text-foreground" />
-                            )}
-                            {kinds[item.kind] ?? item.kind}
-                            {item.actor ? ` · ${item.actor}` : ""}
-                          </span>
-                          <span className="block truncate text-[14px] font-medium">{subject}</span>
-                          {when && (
-                            <span className="block text-[12px] text-muted-foreground">
-                              {new Date(when).toLocaleString("zh-TW", {
-                                month: "numeric",
-                                day: "numeric",
-                                weekday: "short",
-                                hour: "2-digit",
-                                minute: "2-digit",
-                              })}
-                            </span>
-                          )}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          {new Date(item.createdAt).toLocaleDateString("zh-TW", {
-                            month: "numeric",
-                            day: "numeric",
-                          })}
-                        </span>
-                      </button>
-                    );
-                  })
-                )}
-              </>
+              <ActivityFeed
+                version={calendar}
+                opening={opening}
+                onUnread={onUnread}
+                onOpenSubject={onOpenSubject}
+              />
             )}
             {tab.value === "history" &&
               (!history ? (
                 <p className="py-6 text-center text-[13px] text-muted-foreground">讀取中…</p>
-              ) : history.length === 0 ? (
-                <Empty text="還沒有預約紀錄。" />
+              ) : history.rows.length === 0 ? (
+                <Empty text="還沒有預約紀錄。結束、取消或婉拒的會議會留在這裡。" />
               ) : (
-                history.map((entry) => (
-                  <div
-                    key={entry.id}
-                    className="flex items-center gap-3 rounded-2xl bg-card p-3.5 shadow-soft"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium">
-                        {entry.purpose}
+                history.rows.map((entry) => {
+                  const key = `history:${entry.id}`;
+                  const status = closedNames[entry.status] ?? entry.status;
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      disabled={opening === key}
+                      onClick={() =>
+                        onOpenSubject(
+                          key,
+                          { bookingId: entry.id, startsAt: entry.startsAt, endsAt: entry.endsAt },
+                          {
+                            title: entry.purpose,
+                            category: entry.category,
+                            startsAt: entry.startsAt,
+                            endsAt: entry.endsAt,
+                            allDay: false,
+                            location: entry.location,
+                            people: entry.otherMember,
+                            status,
+                          },
+                        )
+                      }
+                      className="flex items-center gap-3 rounded-2xl bg-card p-3.5 text-left shadow-soft transition-transform active:scale-[0.99] motion-reduce:transition-none"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                          <CategoryTag category={entry.category} className="text-foreground" />
+                        </span>
+                        <span className="block truncate text-[14px] font-medium">
+                          {entry.purpose}
+                        </span>
+                        <span className="block truncate text-[12px] text-muted-foreground tabular-nums">
+                          {entry.otherMember} · {rangeLabel(entry.startsAt, entry.endsAt, false)}
+                        </span>
                       </span>
-                      <span className="block truncate text-[12px] text-muted-foreground">
-                        {entry.otherMember} ·{" "}
-                        {new Date(entry.startsAt).toLocaleDateString("zh-TW", {
-                          month: "numeric",
-                          day: "numeric",
-                        })}
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                        {status}
                       </span>
-                    </span>
-                    <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                      {historyNames[entry.status] ?? entry.status}
-                    </span>
-                  </div>
-                ))
+                      {opening === key ? (
+                        <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
+                      ) : (
+                        <ChevronRight
+                          className="size-4 shrink-0 text-muted-foreground"
+                          aria-hidden
+                        />
+                      )}
+                    </button>
+                  );
+                })
               ))}
           </motion.div>
         </AnimatePresence>

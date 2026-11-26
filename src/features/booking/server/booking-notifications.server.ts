@@ -1,16 +1,49 @@
+import { EventStatus, type Prisma } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { BookingError } from "./booking.server";
+
+/** How long a notification stays in 動態 at most. */
+export const activityDays = 30;
+
+/**
+ * 動態 is what is still current: notifications from the last 30 days whose subject has not
+ * passed. A booking notice stays until that meeting ends; a reminder until its occurrence
+ * ends, and never for an event that was deleted. Finished meetings live on in 紀錄, and
+ * the unread badge counts exactly what the list can show.
+ */
+export function activityWhere(memberId: string, now: Date): Prisma.NotificationOutboxWhereInput {
+  return {
+    recipientId: memberId,
+    createdAt: { gte: new Date(now.getTime() - activityDays * 86_400_000) },
+    OR: [
+      { kind: { not: "REMINDER" }, booking: { is: { endsAt: { gt: now } } } },
+      {
+        kind: "REMINDER",
+        occurrenceEnd: { gt: now },
+        event: { is: { status: EventStatus.CONFIRMED } },
+      },
+    ],
+  };
+}
+
+/** Unread notifications that 動態 shows (the badge). */
+export function countUnreadActivity(memberId: string, now = new Date()) {
+  return websiteDb().notificationOutbox.count({
+    where: { ...activityWhere(memberId, now), readAt: null },
+  });
+}
 
 // Trusted server callers must authenticate the recipient, as for booking.server.
 export async function listBookingNotifications(
   memberId: string,
   before?: { id: string; createdAt: string },
+  at = new Date(),
 ) {
   const db = websiteDb();
   const [rows, unreadCount] = await Promise.all([
     db.notificationOutbox.findMany({
       where: {
-        recipientId: memberId,
+        AND: [activityWhere(memberId, at)],
         ...(before && {
           OR: [
             { createdAt: { lt: new Date(before.createdAt) } },
@@ -38,7 +71,7 @@ export async function listBookingNotifications(
         },
       },
     }),
-    db.notificationOutbox.count({ where: { recipientId: memberId, readAt: null } }),
+    countUnreadActivity(memberId, at),
   ]);
   const actorIds = [...new Set(rows.map((row) => row.actorId).filter(Boolean))] as string[];
   const actors = actorIds.length
@@ -47,7 +80,7 @@ export async function listBookingNotifications(
         select: { id: true, displayName: true },
       })
     : [];
-  const now = Date.now();
+  const now = at.getTime();
   const notifications = rows.slice(0, 20).map((item) => {
     const booking = item.booking;
     const actor = actors.find((member) => member.id === item.actorId)?.displayName ?? null;
@@ -94,6 +127,7 @@ export async function listBookingNotifications(
             location: item.event.booking?.location ?? item.event.location,
             allDay: item.event.allDay,
             occurrenceAt: item.occurrenceAt?.toISOString() ?? null,
+            occurrenceEnd: item.occurrenceEnd?.toISOString() ?? null,
           }
         : null,
     };

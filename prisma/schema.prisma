@@ -462,6 +462,8 @@ model NotificationOutbox {
   event         MemberEvent?            @relation(fields: [eventId], references: [id], onDelete: Restrict)
   // Reminders: the occurrence they announce (recurring events have many).
   occurrenceAt  DateTime?               @db.Timestamptz(3)
+  // Reminders: when that occurrence ends; the activity feed drops them afterwards.
+  occurrenceEnd DateTime?               @db.Timestamptz(3)
   // Who caused it, e.g. the participant who accepted.
   actorId       String?
   recipientId   String

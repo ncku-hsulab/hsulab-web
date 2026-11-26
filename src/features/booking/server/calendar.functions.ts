@@ -8,6 +8,8 @@ import {
   suggestTimes,
 } from "./booking-availability.server";
 import { BookingError, listBookingHistory } from "./booking.server";
+import { countUnreadActivity } from "./booking-notifications.server";
+import { searchCalendar } from "./calendar-search.server";
 import { eventOccurrences, bookingPolicy } from "./calendar-time.server";
 import { requireMember } from "./member-guard.server";
 
@@ -92,7 +94,7 @@ export const getCalendar = createServerFn({ method: "GET" })
         include: { participants: participantView },
       }),
       bookingPolicy(db, memberId),
-      db.notificationOutbox.count({ where: { recipientId: memberId, readAt: null } }),
+      countUnreadActivity(memberId, now),
     ]);
     const bookingIds = [...new Set(found.map((item) => item.event.bookingId).filter(Boolean))];
     const bookings = bookingIds.length
@@ -190,3 +192,11 @@ export const getSuggestedTimesFn = createServerFn({ method: "GET" })
 export const getBookingHistory = createServerFn({ method: "GET" }).handler(async () =>
   listBookingHistory(await requireMember(), new Date()),
 );
+
+/**
+ * My own events and meetings matching a title, place or note. POST keeps the search text
+ * out of URLs and access logs.
+ */
+export const searchCalendarFn = createServerFn({ method: "POST" })
+  .validator(z.object({ query: z.string().trim().min(1).max(60) }))
+  .handler(async ({ data }) => searchCalendar(await requireMember(), data.query));
