@@ -73,12 +73,39 @@ export const readMemberDirectoryPage = createServerOnlyFn(async (locale: Locale)
     }),
     db.memberGroup.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
   ]);
+  const credits = await db.publicationAuthor.findMany({
+    where: {
+      memberId: { in: rows.map((row) => row.id) },
+      publication: { status: ContentStatus.PUBLISHED },
+    },
+    orderBy: [{ publication: { year: "desc" } }, { publication: { title: "asc" } }],
+    select: {
+      memberId: true,
+      publication: { select: { id: true, title: true, titleEn: true, year: true } },
+    },
+  });
+  const worksOf = new Map<string, { count: number; latest: { title: string; year: number } }>();
+  for (const { memberId, publication } of credits) {
+    if (!memberId) continue;
+    const seen = worksOf.get(memberId);
+    if (seen) seen.count += 1;
+    else
+      worksOf.set(memberId, {
+        count: 1,
+        latest: {
+          title: pick(locale, publication.title, publication.titleEn),
+          year: publication.year,
+        },
+      });
+  }
   const interestsOf = (row: (typeof rows)[number]) =>
     pickOptional(locale, row.researchInterests, row.researchInterestsEn);
   // The directory shows a little about everyone; the profile page has the rest.
   const card = (row: (typeof rows)[number]) => {
     const displayName = pick(locale, row.displayName, row.displayNameEn);
-    const other = locale === "en" ? row.displayName : row.displayNameEn;
+    // Chinese pages pair the name with its English form; English pages stay English only.
+    const other = locale === "zh" ? row.displayNameEn : null;
+    const works = worksOf.get(row.id);
     return {
       id: row.id,
       avatarUrl: memberPhotoUrl(row.id, "avatar", row.avatarUpdatedAt),
@@ -88,6 +115,9 @@ export const readMemberDirectoryPage = createServerOnlyFn(async (locale: Locale)
       altName: other && other !== displayName ? other : null,
       title: pickOptional(locale, row.title, row.titleEn),
       interests: interestTags(interestsOf(row)).slice(0, 2),
+      // Published outputs crediting this member, and the newest one, for the roster line.
+      outputCount: works?.count ?? 0,
+      latestOutput: works?.latest ?? null,
     };
   };
   const placed = rows.filter((row) => !row.featured);
@@ -109,7 +139,7 @@ export const readMemberDirectoryPage = createServerOnlyFn(async (locale: Locale)
         id: group.id,
         name: pick(locale, group.name, group.nameEn),
         // The other language's name, shown as a display line beside the heading.
-        altName: (locale === "en" ? group.name : group.nameEn) || null,
+        altName: locale === "zh" ? group.nameEn || null : null,
         items: placed.filter((row) => row.groupId === group.id).map(card),
       })),
       // Not yet placed: shown last, under the page's own heading.
@@ -181,7 +211,7 @@ export const readPublicMember = createServerOnlyFn(async (id: string, locale: Lo
     // Local previews still render without a configured public origin.
   }
   const displayName = pick(locale, member.displayName, member.displayNameEn);
-  const otherName = locale === "en" ? member.displayName : member.displayNameEn;
+  const otherName = locale === "zh" ? member.displayNameEn : null;
   const englishBio = locale === "en" && Boolean(member.bioHtmlEn || member.bioEn);
   const bioHtml = englishBio ? member.bioHtmlEn : member.bioHtml;
   return {

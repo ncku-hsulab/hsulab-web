@@ -246,25 +246,28 @@
   text-transform: uppercase;
 }
 .roster__list {
+  /* Desktop sets the roster in columns so short groups do not trail a long empty row. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  column-gap: clamp(24px, 3vw, 48px);
   margin: 0;
   padding: 0;
-  border-top: 1px solid #c3cab6;
   list-style: none;
 }
 .roster__list > li {
-  border-bottom: 1px solid #c3cab6;
+  border-top: 1px solid #c3cab6;
 }
 .roster__row {
   display: grid;
-  grid-template-columns: 64px minmax(0, 1.25fr) minmax(0, 0.7fr) minmax(0, 1.4fr) 24px;
+  grid-template-columns: 72px minmax(0, 1fr) 20px;
   align-items: center;
-  gap: 24px;
-  padding: 16px 0;
+  gap: 18px;
+  padding: 16px 0 18px;
   color: inherit;
   text-decoration: none;
 }
 .roster__photo {
-  width: 64px;
+  width: 72px;
   aspect-ratio: 4 / 5;
   border-radius: 10px;
 }
@@ -289,18 +292,33 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.roster__role {
-  color: #3f5a2c;
+.roster__about {
+  margin-top: 4px;
+  overflow: hidden;
+  color: #4f5a4a;
+  font-size: 13.5px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.roster__works {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+  color: #5f6f55;
   font:
-    600 12px/1.5 "IBM Plex Mono",
+    500 12px/1.5 "IBM Plex Mono",
     "Noto Sans TC",
     monospace;
 }
-.roster__interests {
+.roster__count {
+  flex: none;
+  color: #3f5a2c;
+  font-weight: 600;
+}
+.roster__latest {
   overflow: hidden;
-  color: #4f5a4a;
-  font-size: 14px;
-  line-height: 1.6;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -476,8 +494,7 @@
   }
   .roster__name,
   .roster__alt,
-  .roster__role,
-  .roster__interests {
+  .roster__about {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -488,16 +505,16 @@
   .roster__alt {
     font-size: 12px;
   }
-  .roster__role {
-    margin-top: 4px;
+  .roster__about {
+    font-size: 12px;
+  }
+  /* The rail card is too narrow for the newest title; the count stays. */
+  .roster__works {
+    margin-top: 3px;
     font-size: 11px;
   }
-  .roster__role:empty,
-  .roster__interests:empty {
+  .roster__latest {
     display: none;
-  }
-  .roster__interests {
-    font-size: 12.5px;
   }
   .roster__go {
     display: none;

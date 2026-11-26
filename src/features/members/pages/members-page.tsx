@@ -82,7 +82,12 @@ function Lead({ person, index }: { person: Featured; index: number }) {
 }
 
 function RosterRow({ member }: { member: Card }) {
-  const { path } = useI18n();
+  const { t, path, format } = useI18n();
+  const about = [member.title, member.interests.join(" / ")].filter(Boolean).join(" · ");
+  const outputs =
+    member.outputCount === 1
+      ? t.members.output
+      : format(t.members.outputs, { n: member.outputCount });
   return (
     <li>
       <a className="roster__row" href={path(`/members/${encodeURIComponent(member.id)}`)}>
@@ -90,9 +95,17 @@ function RosterRow({ member }: { member: Card }) {
         <span className="roster__who">
           <span className="roster__name">{member.displayName}</span>
           {member.altName && <span className="roster__alt">{member.altName}</span>}
+          {about && <span className="roster__about">{about}</span>}
+          {member.latestOutput && (
+            <span className="roster__works">
+              <span className="roster__count">{outputs}</span>
+              <span className="roster__latest">
+                <span className="sr-only">{t.members.latest}: </span>
+                {member.latestOutput.year} · {member.latestOutput.title}
+              </span>
+            </span>
+          )}
         </span>
-        <span className="roster__role">{member.title}</span>
-        <span className="roster__interests">{member.interests.join(" / ")}</span>
         <ArrowUpRight className="roster__go" aria-hidden />
       </a>
     </li>
