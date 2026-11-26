@@ -5,10 +5,12 @@ import { setTimeout } from "node:timers/promises";
 import { websiteDb } from "@/server/db.server";
 import { expireBookings } from "./booking-expiry.server";
 import { deliverNotifications } from "./delivery.server";
+import { pruneHistory } from "@/server/retention.server";
 
 // The booking worker: expires unanswered invitations every minute and delivers
 // notifications (email, Web Push, event reminders) every 15 seconds. The entry point
-// keeps its name so existing deployments and health checks continue to work.
+// keeps its name so existing deployments and health checks continue to work. Once an hour it
+// also prunes notification and audit history past the retention window.
 const heartbeat = join(tmpdir(), "hsulab-booking-expiry-heartbeat");
 const once = process.argv.slice(2).includes("--once");
 if (
@@ -28,6 +30,7 @@ const shutdown = new AbortController();
 for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => shutdown.abort());
 rmSync(heartbeat, { force: true });
 let lastExpiry = 0;
+let lastPrune = 0;
 try {
   do {
     try {
@@ -37,6 +40,12 @@ try {
         lastExpiry = Date.now();
       }
       const delivered = await deliverNotifications();
+      if (!once && Date.now() - lastPrune >= 3_600_000) {
+        lastPrune = Date.now();
+        const pruned = await pruneHistory().catch(() => null);
+        if (pruned && (pruned.notifications || pruned.audits))
+          console.log(JSON.stringify({ event: "history.pruned", ...pruned }));
+      }
       // One heartbeat per completed tick, written before the tick is reported.
       if (!once) writeFileSync(heartbeat, String(Date.now()), { mode: 0o600 });
       if (expired !== null) console.log(JSON.stringify({ event: "booking.expiry", expired }));
