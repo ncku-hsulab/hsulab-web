@@ -249,13 +249,12 @@
   /* Desktop sets the roster in columns so short groups do not trail a long empty row. */
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  column-gap: clamp(24px, 3vw, 48px);
+  gap: 8px clamp(24px, 3vw, 48px);
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.roster__list > li {
+  /* One rule under the heading spans the whole group; people are set apart by space. */
+  padding: 8px 0 0;
   border-top: 1px solid #c3cab6;
+  list-style: none;
 }
 .roster__row {
   display: grid;
