@@ -1,4 +1,5 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { readOnlyRequest } from "@/app/read-only-request";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { createHash } from "node:crypto";
@@ -663,6 +664,7 @@ export const renderPublicationPreview = createServerOnlyFn((identity: Identity, 
 });
 
 export const previewPublicationBody = createServerFn({ method: "POST" })
+  .middleware([readOnlyRequest])
   .validator(z.strictObject({ body: bodySchema }))
   .handler(async ({ data }) => {
     noStore();

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { readOnlyRequest } from "@/app/read-only-request";
 import { z } from "zod";
 import { BookingStatus, ParticipantResponse } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
@@ -198,5 +199,6 @@ export const getBookingHistory = createServerFn({ method: "GET" }).handler(async
  * out of URLs and access logs.
  */
 export const searchCalendarFn = createServerFn({ method: "POST" })
+  .middleware([readOnlyRequest])
   .validator(z.object({ query: z.string().trim().min(1).max(60) }))
   .handler(async ({ data }) => searchCalendar(await requireMember(), data.query));
