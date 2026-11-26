@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  ChartColumn,
   CircleUserRound,
   FileText,
   FlaskConical,
@@ -24,7 +25,8 @@ export type NavKey =
   | "publications"
   | "system"
   | "members"
-  | "activity";
+  | "activity"
+  | "analytics";
 
 export type NavItem = {
   key: NavKey;
@@ -123,6 +125,13 @@ export const subPages: NavItem[] = [
     icon: History,
     href: "/workspace/activity",
   },
+  {
+    key: "analytics",
+    label: "網站分析",
+    short: "分析",
+    icon: ChartColumn,
+    href: "/workspace/analytics",
+  },
 ];
 
 export const parentOf: Partial<Record<NavKey, NavKey>> = {
@@ -132,6 +141,7 @@ export const parentOf: Partial<Record<NavKey, NavKey>> = {
   publications: "content",
   members: "system",
   activity: "system",
+  analytics: "system",
 };
 
 const allItems = [...navGroups.flatMap((group) => group.items), ...subPages];
@@ -161,7 +171,15 @@ export function activeNavKey(pathname: string, search: string): NavKey {
   }
   const segment = path.split("/")[2];
   if (segment === "publish") return "content";
-  const keys: NavKey[] = ["calendar", "profile", "publications", "system", "members", "activity"];
+  const keys: NavKey[] = [
+    "calendar",
+    "profile",
+    "publications",
+    "system",
+    "members",
+    "activity",
+    "analytics",
+  ];
   return keys.find((key) => key === segment) ?? "home";
 }
 
