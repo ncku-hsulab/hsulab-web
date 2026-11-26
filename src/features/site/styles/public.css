@@ -304,12 +304,13 @@
 }
 .footer-bar__email {
   color: inherit;
-  font-size: clamp(18px, 1.8vw, 22px);
+  /* An address reads as one unit: it never breaks, and shrinks a little before it would. */
+  font-size: clamp(16px, 1.5vw, 22px);
   font-weight: 700;
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
 }
 .footer-bar__minor {
   color: #3e4b29;

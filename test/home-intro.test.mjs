@@ -63,3 +63,16 @@ test("reduced motion skips animation but still waits for interactions; inner pag
     }
   }
 });
+
+test("the intro plays once per browser; a refresh goes straight to the page", () => {
+  const { dom, classes } = loadHead();
+  try {
+    assert.ok(classes.contains("intro"));
+    classes.remove("intro", "home-booting");
+    dom.window.eval(HOME_INTRO_SCRIPT);
+    assert.ok(!classes.contains("intro"), "second load skips the intro");
+    assert.ok(classes.contains("home-booting"), "but still waits for interactions");
+  } finally {
+    dom.window.close();
+  }
+});
