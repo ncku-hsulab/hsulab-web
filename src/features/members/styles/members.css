@@ -30,8 +30,8 @@
 
 /* Directory. Featured people open the page, each as their own spread on paper (alternating
    sides on desktop, divided by a fine rule); then a paper-to-sage section with each group as
-   an editorial roster. Phones get their own composition: centred spreads and a swipeable
-   portrait rail per group. Motion is progressive enhancement throughout. */
+   an editorial roster. Phones get their own composition: centred spreads and a
+   compact list. Motion is progressive enhancement throughout. */
 .directory {
   display: grid;
   margin-top: clamp(28px, 4.5vw, 56px);
@@ -375,20 +375,6 @@
     transform: none;
   }
 }
-/* Progress along the rail: a portrait snapped at the left gutter sits near 70%, the peeking
-   one at the right near 12%; only the peeking and departing ones soften. */
-@keyframes rail-focus {
-  0%,
-  100% {
-    opacity: 0.7;
-    scale: 0.94;
-  }
-  28%,
-  84% {
-    opacity: 1;
-    scale: 1;
-  }
-}
 @keyframes focus-in {
   from {
     opacity: 0;
@@ -443,12 +429,12 @@
     content: none;
   }
 
-  /* Each group is a rail of portraits you swipe through; the next one peeks in. */
+  /* Phones keep the list: one column of compact rows, the newest output included. */
   .roster-area {
     gap: 44px;
   }
   .roster__group {
-    margin-bottom: 14px;
+    margin-bottom: 6px;
     padding-block: 12px;
     font-size: 20px;
   }
@@ -456,76 +442,36 @@
     font-size: 26px;
   }
   .roster__list {
-    display: flex;
-    gap: 12px;
-    /* On phones the page gutter is 4.2vw (main's padding); the rail spans the screen and
-       snaps each portrait to that gutter. */
-    margin-inline: -4.2vw;
-    padding: 2px 4.2vw 8px;
-    overflow-x: auto;
-    border: 0;
-    scroll-padding-inline: 4.2vw;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
-  .roster__list::-webkit-scrollbar {
-    display: none;
-  }
-  .roster__list > li {
-    flex: 0 0 40%;
-    border: 0;
-    scroll-snap-align: start;
+    grid-template-columns: minmax(0, 1fr);
   }
   .roster__row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    padding: 0;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 14px;
+    padding: 12px 0 14px;
   }
   .roster__photo {
-    width: 100%;
-    aspect-ratio: 3 / 4;
-    margin-bottom: 10px;
-    border-radius: 16px;
+    width: 56px;
+    border-radius: 8px;
   }
   .roster__who {
-    gap: 1px;
-  }
-  .roster__name,
-  .roster__alt,
-  .roster__about {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    gap: 2px;
   }
   .roster__name {
-    font-size: 16px;
+    font-size: 17px;
   }
   .roster__alt {
     font-size: 12px;
   }
   .roster__about {
-    font-size: 12px;
+    margin-top: 2px;
+    font-size: 12.5px;
   }
-  /* The rail card is too narrow for the newest title; the count stays. */
   .roster__works {
     margin-top: 3px;
     font-size: 11px;
   }
-  .roster__latest {
-    display: none;
-  }
   .roster__go {
     display: none;
-  }
-  /* The portrait in focus is full size; those at the edges shrink and fade a little. */
-  @supports (animation-timeline: view()) {
-    .roster__list > li {
-      animation: rail-focus linear both;
-      animation-range: cover 0% cover 100%;
-      animation-timeline: view(inline);
-    }
   }
 }
 
