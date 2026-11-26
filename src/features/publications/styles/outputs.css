@@ -121,10 +121,41 @@
   height: 1px;
   background: #c9ccc1;
 }
-.output-item:target,
-.output-item[data-target] {
-  box-shadow: inset 3px 0 #b5d64a;
-  padding-left: 18px;
+/* A linked entry gets one wash that sweeps in and fades; the layout never moves. */
+.output-item {
+  isolation: isolate;
+}
+.output-item::after {
+  content: "";
+  position: absolute;
+  inset: 8px -20px 10px;
+  z-index: -1;
+  border-radius: 14px;
+  background: #e4efbf;
+  opacity: 0;
+  transform-origin: left center;
+  pointer-events: none;
+}
+.output-item[data-arrived]::after {
+  animation: output-arrive 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes output-arrive {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  28% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  55% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
 }
 .output-item__meta {
   display: flex;
@@ -346,9 +377,9 @@
   .output-item {
     padding: 18px 0 20px;
   }
-  .output-item:target,
-  .output-item[data-target] {
-    padding-left: 12px;
+  .output-item::after {
+    inset: 4px -12px 6px;
+    border-radius: 10px;
   }
   .output-item__meta {
     flex-wrap: nowrap;
@@ -634,5 +665,18 @@
   }
   .output-item__title a {
     transition: none;
+  }
+  /* No sweep: the wash only fades. */
+  .output-item[data-arrived]::after {
+    animation-name: output-arrive-still;
+  }
+}
+@keyframes output-arrive-still {
+  0%,
+  50% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

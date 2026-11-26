@@ -86,12 +86,10 @@ export function AuthorNames({ authors }: { authors: Author[] }) {
 function OutputItem({
   output,
   enter,
-  target,
   onOpen,
 }: {
   output: Output;
   enter: boolean;
-  target: boolean;
   onOpen: ReturnType<typeof useOutputDialog>["open"];
 }) {
   const { t, path } = useI18n();
@@ -103,7 +101,6 @@ function OutputItem({
       initial={enter ? { opacity: 0 } : false}
       animate={{ opacity: 1 }}
       className="output-item"
-      data-target={target || undefined}
       id={`publication-${output.id}`}
     >
       <p className="output-item__meta">
@@ -154,20 +151,47 @@ export function OutputsPage({ result }: { result: Listing }) {
   const [type, setType] = useState<"all" | Output["type"]>("all");
   const [filtered, setFiltered] = useState(false);
   const detail = useOutputDialog(result.items, false);
-  // Router navigation does not update `:target`, so mark the linked entry from the hash.
-  const [targetId, setTargetId] = useState<string | null>(null);
+  // Arriving from a link (home, search, a member page) glides to the entry and plays one
+  // brief wash once it settles; nothing stays highlighted. Router navigation does not
+  // update `:target`, so the hash is read here and the mark is set on the element directly.
   useEffect(() => {
-    const read = () => {
-      const id = decodeURIComponent(location.hash.replace(/^#publication-/, ""));
-      const element = location.hash.startsWith("#publication-")
-        ? document.getElementById(`publication-${id}`)
-        : null;
-      setTargetId(element ? id : null);
-      element?.scrollIntoView({ block: "start" });
+    let timer = 0;
+    let marked: HTMLElement | null = null;
+    let onSettled: (() => void) | null = null;
+    const stop = () => {
+      window.clearTimeout(timer);
+      if (onSettled) window.removeEventListener("scrollend", onSettled);
+      onSettled = null;
     };
-    read();
-    window.addEventListener("hashchange", read);
-    return () => window.removeEventListener("hashchange", read);
+    const arrive = () => {
+      stop();
+      if (!location.hash.startsWith("#publication-")) return;
+      const element = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (!element) return;
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      element.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+      onSettled = () => {
+        stop();
+        marked?.removeAttribute("data-arrived");
+        void element.offsetWidth; // restart the wash when the same entry is linked again
+        element.setAttribute("data-arrived", "");
+        marked = element;
+      };
+      window.addEventListener("scrollend", onSettled, { once: true });
+      // Already in place (no scroll) or no `scrollend` support.
+      timer = window.setTimeout(onSettled, still ? 0 : 650);
+    };
+    const clear = (event: AnimationEvent) => {
+      if (event.animationName === "output-arrive") marked?.removeAttribute("data-arrived");
+    };
+    arrive();
+    window.addEventListener("hashchange", arrive);
+    document.addEventListener("animationend", clear);
+    return () => {
+      stop();
+      window.removeEventListener("hashchange", arrive);
+      document.removeEventListener("animationend", clear);
+    };
   }, []);
   const items = result.items.filter((output) => type === "all" || output.type === type);
   const counts = new Map<string, number>();
@@ -249,7 +273,6 @@ export function OutputsPage({ result }: { result: Listing }) {
                             key={output.id}
                             output={output}
                             enter={filtered}
-                            target={output.id === targetId}
                             onOpen={detail.open}
                           />
                         ))}
