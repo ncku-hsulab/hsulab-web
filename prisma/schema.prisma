@@ -349,14 +349,6 @@ model ContentAudit {
   @@index([kind, contentId, createdAt])
 }
 
-model PageViewDaily {
-  day     DateTime @db.Date
-  section String   @db.VarChar(32)
-  views   Int      @default(1)
-
-  @@id([day, section])
-}
-
 model Booking {
   id            String               @id @default(cuid())
   requestKey    String               @unique
