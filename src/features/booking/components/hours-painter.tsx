@@ -1,9 +1,9 @@
 import { useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import type { WeeklyRule } from "@/features/booking/lib/booking-availability";
+import { applyStroke, weekOrder as order, type Cell } from "@/features/booking/lib/hours-stroke";
 
 const cell = 30; // minutes
-const order = [1, 2, 3, 4, 5, 6, 0]; // Monday first
 const names = ["日", "一", "二", "三", "四", "五", "六"];
 
 /** Half-hour cells per weekday, from rules (any 15-minute overlap marks the cell). */
@@ -38,8 +38,9 @@ export function cellsToRules(cells: boolean[][]): WeeklyRule[] {
 }
 
 /**
- * Drag to paint working hours: press on a free cell to add, on a painted one to erase,
- * then drag across hours and days. Touch paints instead of scrolling inside the grid.
+ * Drag to paint working hours across hours and days (a rectangle from where the stroke
+ * started). A stroke from a painted cell clears while it stays on painted time and paints
+ * once it reaches empty time. Touch paints instead of scrolling inside the grid.
  */
 export function HoursPainter({
   rules,
@@ -51,9 +52,9 @@ export function HoursPainter({
   fullDay: boolean;
 }) {
   const [cells, setCells] = useState(() => toCells(rules));
-  const paint = useRef<boolean | null>(null);
-  // The stroke's cells as painted so far; events can outrun re-renders during a fast drag.
-  const painted = useRef(cells);
+  // The cells when the stroke started, where it started, and what it shows now; events can
+  // outrun re-renders during a fast drag.
+  const stroke = useRef<{ base: boolean[][]; origin: Cell; cells: boolean[][] } | null>(null);
   const [synced, setSynced] = useState(rules);
   if (synced !== rules) {
     setSynced(rules);
@@ -63,19 +64,11 @@ export function HoursPainter({
   const end24 = fullDay ? 48 : 44; // 22:00
   const rows = Array.from({ length: end24 - first }, (_, index) => first + index);
 
-  const last = useRef<{ weekday: number; index: number } | null>(null);
-  // Fast drags skip cells between move events: fill the whole span from the last cell.
-  const apply = (weekday: number, index: number) => {
-    if (paint.current === null) return;
-    const from = last.current ?? { weekday, index };
-    last.current = { weekday, index };
-    const columns = [order.indexOf(from.weekday), order.indexOf(weekday)].sort((a, b) => a - b);
-    const rows = [from.index, index].sort((a, b) => a - b);
-    const next = painted.current.map((day) => [...day]);
-    for (let column = columns[0]!; column <= columns[1]!; column++)
-      for (let row = rows[0]!; row <= rows[1]!; row++) next[order[column]!]![row] = paint.current;
-    painted.current = next;
-    setCells(next);
+  const apply = (current: Cell) => {
+    const active = stroke.current;
+    if (!active) return;
+    active.cells = applyStroke(active.base, active.origin, current);
+    setCells(active.cells);
   };
   const target = (x: number, y: number) => {
     const element = document.elementFromPoint(x, y) as HTMLElement | null;
@@ -84,10 +77,10 @@ export function HoursPainter({
     return weekday && index ? { weekday: Number(weekday), index: Number(index) } : null;
   };
   const end = () => {
-    if (paint.current === null) return;
-    paint.current = null;
-    last.current = null;
-    onChange(cellsToRules(painted.current));
+    const active = stroke.current;
+    if (!active) return;
+    stroke.current = null;
+    onChange(cellsToRules(active.cells));
   };
 
   return (
@@ -108,9 +101,9 @@ export function HoursPainter({
           if (event.pointerType === "mouse") end();
         }}
         onPointerMove={(event) => {
-          if (paint.current === null) return;
+          if (!stroke.current) return;
           const hit = target(event.clientX, event.clientY);
-          if (hit) apply(hit.weekday, hit.index);
+          if (hit) apply(hit);
         }}
       >
         {rows.map((index) => (
@@ -129,9 +122,8 @@ export function HoursPainter({
                   onPointerDown={(event) => {
                     event.preventDefault();
                     // Moves bubble to the grid, which follows the finger cell by cell.
-                    paint.current = !on;
-                    painted.current = cells;
-                    apply(weekday, index);
+                    stroke.current = { base: cells, origin: { weekday, index }, cells };
+                    apply({ weekday, index });
                   }}
                   className={cn(
                     "h-3.5 transition-colors",

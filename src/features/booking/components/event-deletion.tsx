@@ -10,7 +10,8 @@ export function eventDeletionPlan(event: CalendarEvent, scope: "occurrence" | "a
   const title = event.title || "（無標題）";
   const when = rangeLabel(event.startsAt, event.endsAt, event.allDay);
   const alerts = event.alerts.map((minutes) => alertLabel(minutes, event.allDay)).join("、");
-  const feed = "訂閱這個行事曆的 iPhone、Mac 或 Google 日曆會在下次更新時移除";
+  // Their refresh is not instant: Google can take up to about a day.
+  const feed = "訂閱這個行事曆的 iPhone、Mac 或 Google 日曆會在它們下次更新時移除（可能要幾小時）";
   if (scope === "occurrence")
     return {
       title: `${title}（${when}）`,

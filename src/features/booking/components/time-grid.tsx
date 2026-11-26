@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
   addDays,
@@ -10,7 +10,10 @@ import {
 } from "@/features/booking/lib/calendar-view";
 
 import type { BookingCategory } from "@/features/booking/lib/booking-categories";
+import { useGridSelection } from "@/features/booking/hooks/use-grid-selection";
+import { dragRange, slot, tapLength, type Range } from "@/features/booking/lib/time-selection";
 import { categoryFill, categoryStripes } from "./category-tag";
+import { SelectionHint, markSelectionLearned } from "./selection-hint";
 
 export type GridItem = {
   key: string;
@@ -20,7 +23,7 @@ export type GridItem = {
   allDay: boolean;
   location?: string | null;
   /** "other": someone else's public event; "private": someone's private (busy) time. */
-  tone: "booking" | "busy" | "free" | "tentative" | "other" | "private" | "draft";
+  tone: "booking" | "busy" | "free" | "tentative" | "other" | "private";
   /** A meeting's category colours it, solid or (waiting for an answer) striped. */
   category?: BookingCategory;
   /** Not opened on click (other people's events). */
@@ -28,21 +31,12 @@ export type GridItem = {
 };
 
 const hourHeight = 48;
-const snap = 15 * 60_000;
-type Selection = { day: string; anchor: number; current: number; hourOnTap: boolean };
-
-function minutesAt(event: PointerEvent<HTMLElement>, day: string) {
-  const rect = event.currentTarget.getBoundingClientRect();
-  const ratio = Math.min(Math.max((event.clientY - rect.top) / rect.height, 0), 1);
-  const start = dayStart(day).getTime();
-  const end = dayStart(addDays(day, 1)).getTime();
-  return Math.floor((start + ratio * (end - start)) / snap) * snap;
-}
 
 /**
- * Day and week timeline. Mouse: drag over empty time to select, or double-click for an
- * hour. Touch: press and hold (≈0.3 s) on empty time, then drag; scrolling stays
- * normal until the hold is recognised. Selections snap to 15 minutes.
+ * Day and week timeline. Mouse: drag over empty time to select, or double-click for an hour.
+ * Touch: rest the finger (≈0.3 s) on empty time, then drag; a plain swipe still scrolls.
+ * A kept selection (while arranging a meeting) can be redrawn from anywhere, resized from its
+ * edge handles, and opened with a tap. Selections snap to 15 minutes.
  */
 export function TimeGrid({
   days,
@@ -54,6 +48,10 @@ export function TimeGrid({
   showDayHeader = true,
   shade = [],
   focus,
+  selected,
+  selectionLabel = "新行程",
+  onOpenSelection,
+  hint = false,
 }: {
   days: string[];
   items: GridItem[];
@@ -67,14 +65,30 @@ export function TimeGrid({
   focus?: { key: string; hour: number };
   /** Hatched background: outside someone's working hours; with a label, their time off. */
   shade?: { startsAt: string | Date; endsAt: string | Date; label?: string }[];
+  /** A selection that stays on the grid (with handles) until replaced; taps then select. */
+  selected?: { startsAt: Date; endsAt: Date } | null;
+  selectionLabel?: string;
+  onOpenSelection?: () => void;
+  /** Show the one-time "drag to select" hint. */
+  hint?: boolean;
 }) {
   const reduced = useReducedMotion();
   const scroller = useRef<HTMLDivElement>(null);
-  const [selection, setSelection] = useState<Selection | null>(null);
-  const hold = useRef<{ timer: number; x: number; y: number; day: string; at: number } | null>(
-    null,
-  );
-  const selecting = useRef(false);
+  const kept: Range | null = selected
+    ? { startsAt: selected.startsAt.getTime(), endsAt: selected.endsAt.getTime() }
+    : null;
+  const [learned, setLearned] = useState(false);
+  const gesture = useGridSelection({
+    scroller,
+    selected: kept,
+    tapToSelect: selected !== undefined,
+    onSelect: (range) => {
+      markSelectionLearned();
+      setLearned(true);
+      onCreate({ startsAt: new Date(range.startsAt), endsAt: new Date(range.endsAt) });
+    },
+    onOpenSelection: () => onOpenSelection?.(),
+  });
   const today = dayKey(now);
   // All-day events stay pinned under the day headers while the hours scroll, as on the iPhone.
   const header = useRef<HTMLDivElement>(null);
@@ -109,28 +123,6 @@ export function TimeGrid({
     });
   }, [focus, reduced]);
 
-  // While a touch selection is active, the page must not scroll under the finger.
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element) return;
-    const block = (event: TouchEvent) => {
-      if (selecting.current) event.preventDefault();
-    };
-    element.addEventListener("touchmove", block, { passive: false });
-    return () => element.removeEventListener("touchmove", block);
-  }, []);
-
-  const finish = () => {
-    if (!selection) return;
-    const from = Math.min(selection.anchor, selection.current);
-    const to = Math.max(selection.anchor, selection.current) + snap;
-    // A held tap without dragging gives a one-hour event, as on the iPhone.
-    const end = selection.hourOnTap && to - from <= snap ? from + 4 * snap : to;
-    selecting.current = false;
-    setSelection(null);
-    onCreate({ startsAt: new Date(from), endsAt: new Date(end) });
-  };
-
   const allDay = items.filter(
     (item) =>
       item.allDay ||
@@ -155,7 +147,7 @@ export function TimeGrid({
         tabIndex={0}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="region"
-        aria-label="時間表，可捲動；按住空白處並拖曳可新增"
+        aria-label="時間表，可捲動；拖曳空白處選取時段，觸控請先按住再拖曳"
         className="min-h-0 flex-1 overflow-auto overscroll-contain outline-none"
       >
         <div className="grid min-w-full" style={{ gridTemplateColumns: columns }}>
@@ -251,76 +243,53 @@ export function TimeGrid({
             const placed = layoutDay(timed, day);
             const start = dayStart(day).getTime();
             const span = dayStart(addDays(day, 1)).getTime() - start;
-            const chosen = selection?.day === day ? selection : null;
+            const dragging = gesture.drag?.day === day ? gesture.drag : null;
+            // A press inside the kept selection that has not moved yet leaves it as it is.
+            const holding = gesture.drag?.inside && gesture.drag.drag.tap;
+            const drawn =
+              dragging && !holding
+                ? dragRange(
+                    dragging.drag,
+                    start + span,
+                    // A mouse shows the slot it pressed; a finger that held gets the hour.
+                    dragging.pointer === "mouse" ? slot : tapLength,
+                  )
+                : null;
+            const keptHere =
+              kept &&
+              (!gesture.drag || holding) &&
+              kept.startsAt < start + span &&
+              kept.endsAt > start
+                ? kept
+                : null;
+            const shown = drawn ?? keptHere;
+            const pressing = gesture.pressing?.day === day ? gesture.pressing.at : null;
+            const position = (from: number, to: number) => ({
+              top: `${((Math.max(from, start) - start) / span) * 100}%`,
+              height: `${((Math.min(to, start + span) - Math.max(from, start)) / span) * 100}%`,
+            });
             return (
               <div
                 key={day}
                 data-day={day}
                 className={cn(
-                  "relative border-l border-border/70 select-none",
+                  "relative border-l border-border/70 select-none [-webkit-touch-callout:none]",
                   "bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,color-mix(in_oklab,var(--border)_80%,transparent)_47px,color-mix(in_oklab,var(--border)_80%,transparent)_48px)]",
                 )}
                 style={{ height: hourHeight * 24 }}
+                {...gesture.column(day)}
                 onDoubleClick={(event) => {
                   if (event.target !== event.currentTarget) return;
-                  const at = minutesAt(event as unknown as PointerEvent<HTMLElement>, day);
-                  onCreate({ startsAt: new Date(at), endsAt: new Date(at + 3_600_000) });
-                }}
-                onPointerDown={(event) => {
-                  if (event.target !== event.currentTarget || event.button !== 0) return;
-                  const at = minutesAt(event, day);
-                  if (event.pointerType === "mouse") {
-                    event.currentTarget.setPointerCapture(event.pointerId);
-                    selecting.current = true;
-                    setSelection({ day, anchor: at, current: at, hourOnTap: false });
-                    return;
-                  }
-                  const element = event.currentTarget;
-                  const pointerId = event.pointerId;
-                  hold.current = {
-                    x: event.clientX,
-                    y: event.clientY,
-                    day,
-                    at,
-                    timer: window.setTimeout(() => {
-                      if (!hold.current) return;
-                      selecting.current = true;
-                      navigator.vibrate?.(8);
-                      try {
-                        element.setPointerCapture(pointerId);
-                      } catch {
-                        // The pointer may already be gone.
-                      }
-                      setSelection({ day, anchor: at, current: at, hourOnTap: true });
-                    }, 320),
-                  };
-                }}
-                onPointerMove={(event) => {
-                  if (hold.current && !selecting.current) {
-                    const moved = Math.hypot(
-                      event.clientX - hold.current.x,
-                      event.clientY - hold.current.y,
-                    );
-                    // Moving before the hold completes means the finger is scrolling.
-                    if (moved > 8) {
-                      window.clearTimeout(hold.current.timer);
-                      hold.current = null;
-                    }
-                    return;
-                  }
-                  if (selecting.current && chosen)
-                    setSelection({ ...chosen, current: minutesAt(event, day), hourOnTap: false });
-                }}
-                onPointerUp={() => {
-                  if (hold.current) window.clearTimeout(hold.current.timer);
-                  hold.current = null;
-                  if (selecting.current) finish();
-                }}
-                onPointerCancel={() => {
-                  if (hold.current) window.clearTimeout(hold.current.timer);
-                  hold.current = null;
-                  selecting.current = false;
-                  setSelection(null);
+                  const rect = event.currentTarget.getBoundingClientRect();
+                  const ratio = Math.min(
+                    Math.max((event.clientY - rect.top) / rect.height, 0),
+                    0.9999,
+                  );
+                  const at = Math.floor((start + ratio * span) / slot) * slot;
+                  onCreate({
+                    startsAt: new Date(at),
+                    endsAt: new Date(Math.min(at + tapLength, start + span)),
+                  });
                 }}
               >
                 {shade.map((range, index) => {
@@ -369,8 +338,8 @@ export function TimeGrid({
                     }}
                     aria-label={`${item.title}，${timeLabel(item.startsAt)} 至 ${timeLabel(item.endsAt)}`}
                     className={cn(
-                      "absolute z-[5] overflow-hidden rounded-lg px-1.5 py-1 text-left text-[11.5px] leading-tight hover:z-10 focus-visible:z-10 disabled:cursor-default",
-                      item.tone === "draft" && "z-[7]",
+                      // Read-only blocks let a drag start on top of them.
+                      "absolute z-[5] overflow-hidden rounded-lg px-1.5 py-1 text-left text-[11.5px] leading-tight hover:z-10 focus-visible:z-10 disabled:pointer-events-none",
                       tone(item),
                     )}
                   >
@@ -381,20 +350,70 @@ export function TimeGrid({
                     </span>
                   </motion.button>
                 ))}
-                {chosen && (
+                {pressing !== null && (
+                  // The finger is resting: the hour it will select fades in until the hold lands.
                   <motion.div
                     aria-hidden
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
-                    className="pointer-events-none absolute inset-x-1 z-20 rounded-lg border-2 border-primary bg-primary/15 px-1.5 py-1 text-[11px] font-semibold text-primary tabular-nums"
-                    style={{
-                      top: `${((Math.min(chosen.anchor, chosen.current) - start) / span) * 100}%`,
-                      height: `${((Math.abs(chosen.current - chosen.anchor) + snap) / span) * 100}%`,
-                    }}
+                    transition={{ duration: reduced ? 0 : 0.25, delay: 0.06 }}
+                    className="pointer-events-none absolute inset-x-1 z-20 rounded-lg bg-primary/10"
+                    style={position(
+                      Math.floor(pressing / slot) * slot,
+                      Math.floor(pressing / slot) * slot + tapLength,
+                    )}
+                  />
+                )}
+                {shown && (
+                  <button
+                    type="button"
+                    data-selection=""
+                    tabIndex={keptHere && onOpenSelection ? 0 : -1}
+                    aria-hidden={!keptHere}
+                    aria-label={`${selectionLabel}，${timeLabel(new Date(shown.startsAt))} 至 ${timeLabel(new Date(shown.endsAt))}`}
+                    onClick={() => onOpenSelection?.()}
+                    // Presses go through to the day, so a new drag can start inside it.
+                    className="pointer-events-none absolute inset-x-1 z-20 rounded-lg bg-primary/15 px-1.5 py-1 text-left text-[11px] leading-tight font-semibold text-primary tabular-nums ring-2 ring-primary ring-inset shadow-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    style={position(shown.startsAt, shown.endsAt)}
                   >
-                    {timeLabel(new Date(Math.min(chosen.anchor, chosen.current)))}–
-                    {timeLabel(new Date(Math.max(chosen.anchor, chosen.current) + snap))}
-                  </motion.div>
+                    {dragging?.pointer === "touch" && !reduced && (
+                      // Lands like a tap on glass when the hold is recognised.
+                      <motion.span
+                        key={dragging.drag.anchor}
+                        aria-hidden
+                        initial={{ opacity: 0.55, scale: 1 }}
+                        animate={{ opacity: 0, scale: 1.06 }}
+                        transition={{ duration: 0.35, ease: "easeOut" }}
+                        className="absolute inset-0 rounded-lg ring-4 ring-primary/50"
+                      />
+                    )}
+                    <span className="block truncate">
+                      {timeLabel(new Date(shown.startsAt))}–{timeLabel(new Date(shown.endsAt))}
+                    </span>
+                    {shown.endsAt - shown.startsAt >= 45 * 60_000 && (
+                      <span className="block truncate font-normal opacity-80">
+                        {selectionLabel}
+                      </span>
+                    )}
+                    {selected !== undefined && (
+                      <>
+                        <span
+                          aria-hidden
+                          className="pointer-events-auto absolute -top-4 right-1 grid size-8 cursor-ns-resize touch-none place-items-center"
+                          {...gesture.handle("start", day)}
+                        >
+                          <span className="size-2.5 rounded-full bg-card ring-2 ring-primary" />
+                        </span>
+                        <span
+                          aria-hidden
+                          className="pointer-events-auto absolute -bottom-4 left-1 grid size-8 cursor-ns-resize touch-none place-items-center"
+                          {...gesture.handle("end", day)}
+                        >
+                          <span className="size-2.5 rounded-full bg-card ring-2 ring-primary" />
+                        </span>
+                      </>
+                    )}
+                  </button>
                 )}
                 {day === today && (
                   <div
@@ -410,6 +429,7 @@ export function TimeGrid({
           })}
         </div>
       </div>
+      {hint && <SelectionHint learned={learned} />}
     </div>
   );
 }
@@ -429,6 +449,5 @@ export function tone({ tone: kind, category }: GridItem) {
       "bg-[repeating-linear-gradient(135deg,var(--warning-soft)_0_6px,transparent_6px_10px)] text-foreground ring-1 ring-inset ring-warning/60",
     other: "bg-muted text-foreground ring-1 ring-inset ring-border",
     private: "bg-foreground/85 text-background",
-    draft: "bg-primary/15 text-primary ring-2 ring-inset ring-primary shadow-soft",
   }[kind];
 }

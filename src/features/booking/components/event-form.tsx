@@ -394,7 +394,7 @@ export function EventForm({
               htmlFor={`${id}-alert-${index}`}
               info={
                 index === 0
-                  ? "提醒會以你在「通知設定」選的方式送出（PWA 推播或 email）。"
+                  ? "提醒會以你在「同步與通知」選的方式送出（PWA 推播或 email）。"
                   : undefined
               }
             >

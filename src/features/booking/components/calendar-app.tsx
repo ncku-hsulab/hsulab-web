@@ -1,11 +1,11 @@
 import {
   CalendarPlus,
+  CalendarSync,
   ChevronLeft,
   ChevronRight,
   Globe,
   Plus,
   Search,
-  Settings2,
   TriangleAlert,
   UserPlus,
   Users,
@@ -307,20 +307,8 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
             readOnly: !event.meeting,
           })),
       ),
-      ...(draft
-        ? [
-            {
-              key: "draft",
-              title: "新會議",
-              startsAt: draft.startsAt.toISOString(),
-              endsAt: draft.endsAt.toISOString(),
-              allDay: false,
-              tone: "draft" as const,
-            },
-          ]
-        : []),
     ];
-  }, [arranging, items, others, draft]);
+  }, [arranging, items, others]);
   const shade = arranging
     ? [
         ...mergeRanges(
@@ -392,7 +380,6 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
 
   const openItem = (key: string) => {
     if (!calendar) return;
-    if (key === "draft") return void proceed();
     if (key.startsWith("other:")) {
       const event = others
         .flatMap((person) => person.events)
@@ -580,16 +567,20 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
             </Button>
           )}
           {!arranging && (
+            // Subscription and notifications matter, so the way in says so.
             <Button
               variant="ghost"
-              size="icon"
-              aria-label="行事曆設定"
+              size="sm"
+              aria-label="同步與通知（行事曆設定）"
+              title="訂閱同步、通知、工作時間與休假"
+              className="max-sm:size-9 max-sm:px-0"
               onClick={() => {
                 settings.load();
                 open("settings");
               }}
             >
-              <Settings2 />
+              <CalendarSync />
+              <span className="max-sm:sr-only">同步與通知</span>
             </Button>
           )}
           {arranging && (
@@ -793,6 +784,10 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
                             busy={state.loading}
                             showDayHeader={view !== "day"}
                             focus={focus}
+                            selected={arranging ? draft : undefined}
+                            selectionLabel={arranging ? "新會議" : "新行程"}
+                            onOpenSelection={proceed}
+                            hint={!arranging}
                             onOpen={openItem}
                             onCreate={(selected) => {
                               if (arranging) return setDraft(selected);
@@ -968,7 +963,9 @@ function ArrangeBar({
           )}
           <p className="truncate text-[13.5px] text-muted-foreground">
             {suggestions?.length === 0 && "兩週內的工作時間沒有共同空檔。"}
-            {desktop ? "在行事曆上拖曳選擇時間，以 15 分鐘為單位" : "按住空白處再拖曳，選擇時間"}
+            {desktop
+              ? "在行事曆上拖曳選擇時間，以 15 分鐘為單位"
+              : "點一下選一小時，或按住後拖曳選擇時間"}
           </p>
         </div>
       ) : (
