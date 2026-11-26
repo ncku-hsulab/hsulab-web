@@ -5,6 +5,7 @@ import { PhotoEditor } from "./photo-editor";
 import { MemberWorks, profileDraft, type ProfileDraft } from "./profile-parts";
 import {
   FieldCard,
+  focusFieldFromSurface,
   SectionPage,
   fieldInput,
   useProfileSave,
@@ -132,9 +133,11 @@ function IconField({
   lang?: string;
 }) {
   return (
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer convenience only; the labelled input stays keyboard-focusable.
     <div
-      className="flex items-center gap-3 rounded-2xl bg-muted/45 px-4 focus-within:bg-muted/70"
+      className="flex cursor-text items-center gap-3 rounded-2xl bg-muted/45 px-4 focus-within:bg-muted/70"
       lang={lang}
+      onClick={(event) => focusFieldFromSurface(event, id)}
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <div className="grid min-w-0 flex-1 py-2.5">

@@ -1,6 +1,6 @@
 import { Link, useBlocker } from "@tanstack/react-router";
 import { ChevronLeft, Loader2 } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -179,6 +179,30 @@ export function SectionPage({
   );
 }
 
+/**
+ * Clicking anywhere on a field's soft surface (its padding included) focuses the field, as if
+ * the whole surface were the input. Clicks on the control itself or on links keep their own
+ * behaviour.
+ */
+export function focusFieldFromSurface(event: MouseEvent<HTMLElement>, id: string) {
+  const target = event.target as HTMLElement;
+  if (target.closest("input, textarea, select, button, a, label, [contenteditable='true']")) return;
+  const field = document.getElementById(id);
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
+    field?.focus();
+    return;
+  }
+  if (field.disabled) return;
+  field.focus();
+  // Caret at the end, where a person clicking beside the text expects it.
+  const end = field.value.length;
+  try {
+    field.setSelectionRange(end, end);
+  } catch {
+    // Some input types (email, number) do not support selection ranges.
+  }
+}
+
 /** A labelled field on a soft surface; no frames. */
 export function FieldCard({
   id,
@@ -192,7 +216,11 @@ export function FieldCard({
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-1 rounded-2xl bg-muted/45 px-4 pt-3 pb-2 focus-within:bg-muted/70">
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer convenience only; the labelled field stays keyboard-focusable.
+    <div
+      className="grid cursor-text gap-1 rounded-2xl bg-muted/45 px-4 pt-3 pb-2 focus-within:bg-muted/70"
+      onClick={(event) => focusFieldFromSurface(event, id)}
+    >
       <label htmlFor={id} className="text-[12.5px] font-medium text-muted-foreground">
         {label}
       </label>
