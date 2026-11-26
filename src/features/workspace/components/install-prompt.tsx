@@ -127,7 +127,7 @@ export function InstallPrompt({ hidden }: { hidden: boolean }) {
           >
             <img src="/app/icon-192.png" alt="" className="size-11 shrink-0 rounded-xl" />
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold">安裝 HsuLab 工作區</p>
+              <p className="text-[15px] font-semibold">安裝 HsuLab 網站管理</p>
               <p className="mt-0.5 text-[13px] leading-relaxed text-muted-foreground">
                 從主畫面直接開啟，之後也能接收預約通知。
               </p>

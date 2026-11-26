@@ -18,7 +18,7 @@ export const Route = createFileRoute("/workspace")({
       { name: "theme-color", content: "#f6f5f0" },
       // Installed from the Home Screen, iOS opens the workspace without browser chrome.
       { name: "mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-title", content: "HsuLab" },
+      { name: "apple-mobile-web-app-title", content: "網站管理" },
       { name: "apple-mobile-web-app-status-bar-style", content: "default" },
     ],
     links: [

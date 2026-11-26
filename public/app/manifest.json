@@ -1,7 +1,7 @@
 {
   "id": "/workspace",
-  "name": "HsuLab 工作區",
-  "short_name": "HsuLab",
+  "name": "HsuLab 網站管理",
+  "short_name": "網站管理",
   "description": "HsuLab 網站管理、行事曆與預約。",
   "lang": "zh-Hant",
   "start_url": "/workspace",
@@ -10,8 +10,23 @@
   "background_color": "#f6f5f0",
   "theme_color": "#f6f5f0",
   "icons": [
-    { "src": "/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/app/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/app/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
