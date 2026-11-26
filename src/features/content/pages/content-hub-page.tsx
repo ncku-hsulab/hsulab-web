@@ -18,33 +18,45 @@ export function ContentHubPage({ overview }: { overview: Overview }) {
   if (overview.state !== "ready")
     return (
       <Page>
-        <EmptyState title="需要網站管理權限" description="請以網站管理員帳號登入後再查看。" />
+        <EmptyState title="需要網站成員權限" description="請以已開通的帳號登入後再查看。" />
       </Page>
     );
-  return (
-    <Page width="narrow">
-      <PageHeader title="內容" description="網站上的文章、頁面與研究成果。" />
-      <h2 className="mb-2 px-1 text-[13px] font-medium text-muted-foreground">文章與頁面</h2>
-      <DrillList
-        label="文章與頁面"
-        rows={[
-          {
-            item: navItem("blog"),
-            summary: describe(overview.blog, "篇"),
-            highlight: overview.blog.drafts > 0,
-          },
+  const own = overview.level === "member";
+  const posts = [
+    {
+      item: navItem("blog"),
+      summary: describe(overview.blog, "篇"),
+      highlight: overview.blog.drafts > 0,
+    },
+    ...(overview.news
+      ? [
           {
             item: navItem("news"),
             summary: describe(overview.news, "則"),
             highlight: overview.news.drafts > 0,
           },
+        ]
+      : []),
+    ...(overview.page
+      ? [
           {
             item: navItem("page"),
             summary: describe(overview.page, "頁"),
             highlight: overview.page.drafts > 0,
           },
-        ]}
+        ]
+      : []),
+  ];
+  return (
+    <Page width="narrow">
+      <PageHeader
+        title="內容"
+        description={own ? "你是作者的文章與研究成果。" : "網站上的文章、頁面與研究成果。"}
       />
+      <h2 className="mb-2 px-1 text-[13px] font-medium text-muted-foreground">
+        {own ? "文章" : "文章與頁面"}
+      </h2>
+      <DrillList label={own ? "文章" : "文章與頁面"} rows={posts} />
       <h2 className="mt-7 mb-2 px-1 text-[13px] font-medium text-muted-foreground">研究</h2>
       <DrillList
         label="研究"

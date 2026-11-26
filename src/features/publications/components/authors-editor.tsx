@@ -3,7 +3,7 @@ import { PeopleOrderEditor } from "@/features/workspace/components/people-order-
 import { type PublicationAdmin } from "@/features/publications/hooks/use-publication-admin";
 
 export function Authors({ admin }: { admin: PublicationAdmin }) {
-  const { item, fields, busy, isPaper, members, people } = admin;
+  const { item, fields, busy, isPaper, members, people, viewer } = admin;
   const locked = busy || item?.status === "PUBLISHED";
   const noun = isPaper ? "作者" : "參與者";
   return (
@@ -28,6 +28,7 @@ export function Authors({ admin }: { admin: PublicationAdmin }) {
         externalLabel={`外部${noun}`}
         requireNames
         minCount={isPaper ? 1 : 0}
+        lockedMemberId={viewer?.level === "member" ? viewer.memberId : null}
         label={noun}
       />
     </div>

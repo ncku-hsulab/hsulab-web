@@ -31,6 +31,7 @@ import {
 import { Field } from "./field";
 import { PreviewDialog } from "./preview-dialog";
 import { PublicationSettings, View } from "./publication-settings";
+import { hasLevel } from "@/features/auth/lib/website-level";
 import { PublicationDeletion } from "./publication-deletion";
 
 /**
@@ -349,7 +350,13 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                         <Switch
                           id="publication-showcase"
                           checked={item.showcased}
-                          disabled={admin.switching.has(item.id) || busy || dirty}
+                          // Choosing the public selection is an editor's call.
+                          disabled={
+                            admin.switching.has(item.id) ||
+                            busy ||
+                            dirty ||
+                            !hasLevel(admin.viewer?.level, "editor")
+                          }
                           onCheckedChange={(next) => void actions.changeShowcase(item, next)}
                         />
                         <label

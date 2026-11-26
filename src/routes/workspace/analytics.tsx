@@ -14,7 +14,7 @@ const search = z.object({
 export const Route = createFileRoute("/workspace/analytics")({
   validateSearch: (input: Record<string, unknown>) =>
     search.parse({ days: input.days === undefined ? undefined : Number(input.days) }),
-  beforeLoad: () => requireWorkspaceAccess("/workspace/analytics", "admin"),
+  beforeLoad: () => requireWorkspaceAccess("/workspace/analytics", "editor"),
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "網站分析 — HsuLab 網站管理" }] }),
   loaderDeps: ({ search: { days } }) => ({ days }),

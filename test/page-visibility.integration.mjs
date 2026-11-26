@@ -93,8 +93,8 @@ test("internal pages return only a denial state to anonymous, unbound, or guest 
   }
 });
 
-test("bound members and administrators may read published internal pages", async () => {
-  for (const identity of [member, actor]) {
+test("bound members, editors and administrators may read published internal pages", async () => {
+  for (const identity of [member, { ...actor, roles: ["editor"] }, actor]) {
     const result = await readPublishedPage(internalPage.slug, identity);
     assert.equal(result.state, "ready");
     assert.equal(result.item.body, internalPage.body);

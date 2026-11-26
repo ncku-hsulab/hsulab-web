@@ -1,4 +1,5 @@
 import type { ShellUser } from "./workspace-shell";
+import { levelLabels } from "@/features/auth/lib/website-level";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, Globe2, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { motion } from "motion/react";
@@ -183,7 +184,7 @@ export function AccountMenu({
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[13px] font-medium">{name}</span>
             <span className="block text-[11px] text-muted-foreground">
-              {user?.canManage ? "網站管理員" : "實驗室成員"}
+              {levelLabels[user?.level ?? "member"]}
             </span>
           </span>
         )}
@@ -197,7 +198,7 @@ export function AccountMenu({
         <DropdownMenuLabel className="font-normal">
           <span className="block text-sm font-medium">{name}</span>
           <span className="block text-xs text-muted-foreground">
-            {user?.canManage ? "網站管理員" : "實驗室成員"}
+            {levelLabels[user?.level ?? "member"]}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

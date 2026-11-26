@@ -3,6 +3,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import { identityLevel } from "@/features/auth/server/permissions.server";
 import {
   deletePhoto,
   maxPhotoBytes,
@@ -41,7 +42,7 @@ function authorize(identity: Identity, memberId: string) {
   if (identity?.state === "unavailable") throw new MemberPhotoError("UNAVAILABLE");
   if (identity?.state !== "authenticated" || !identity.member)
     throw new MemberPhotoError("FORBIDDEN");
-  if (identity.member.id !== memberId && !identity.roles.includes("admin"))
+  if (identity.member.id !== memberId && identityLevel(identity) !== "admin")
     throw new MemberPhotoError("FORBIDDEN");
   return {
     actorIssuer: identity.issuer,

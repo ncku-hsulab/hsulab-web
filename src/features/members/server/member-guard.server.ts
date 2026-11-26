@@ -1,6 +1,7 @@
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { currentIdentity } from "@/features/auth/server/identity.server";
+import { auditActor, requireAdmin } from "@/features/auth/server/permissions.server";
 
 /** Shared checks for the member admin and directory server functions (server only). */
 
@@ -19,15 +20,9 @@ export class MemberError extends Error {
   }
 }
 
+/** Member management is for website administrators only. */
 export function admin(identity: Identity) {
-  if (identity?.state === "unavailable") throw new MemberError("UNAVAILABLE");
-  if (identity?.state !== "authenticated" || !identity.member || !identity.roles.includes("admin"))
-    throw new MemberError("FORBIDDEN");
-  return {
-    actorIssuer: identity.issuer,
-    actorSubject: identity.subject,
-    actorMemberId: identity.member.id,
-  };
+  return auditActor(requireAdmin(identity, (code) => new MemberError(code)));
 }
 
 export function linkedMember(identity: Identity) {

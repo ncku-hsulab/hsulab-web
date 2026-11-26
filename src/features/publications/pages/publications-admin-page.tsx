@@ -22,8 +22,8 @@ export function PublicationsAdminPage({
     return (
       <Page width="narrow">
         <ErrorState
-          title="需要網站管理權限"
-          description="請先以已授權的網站管理員帳號登入。"
+          title="登入已失效"
+          description="請重新登入後再管理研究與成果。"
           action={
             <Button asChild>
               <a href="/auth/login?returnTo=%2Fworkspace%2Fpublications">前往登入</a>

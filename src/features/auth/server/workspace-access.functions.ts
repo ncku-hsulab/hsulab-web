@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import { websiteLevel } from "@/features/auth/lib/website-level";
 import { currentIdentity } from "./identity.server";
 
 /**
@@ -12,5 +13,5 @@ export const getWorkspaceAccess = createServerFn({ method: "GET" }).handler(asyn
   if (!identity) return "login" as const;
   if (identity.state === "unavailable") return "unavailable" as const;
   if (!identity.member) return "forbidden" as const;
-  return identity.roles.includes("admin") ? ("admin" as const) : ("member" as const);
+  return websiteLevel(identity.roles) ?? ("forbidden" as const);
 });

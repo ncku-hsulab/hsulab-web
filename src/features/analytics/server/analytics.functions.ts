@@ -2,12 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import { identityLevel } from "@/features/auth/server/permissions.server";
+import { hasLevel } from "@/features/auth/lib/website-level";
 import { type SearchReport, type TrafficReport } from "@/features/analytics/lib/report";
 import { cached } from "./cache.server";
 import { searchConsoleSettings, searchReport } from "./search-console.server";
 import { trafficReport, umamiSettings } from "./umami.server";
 
-/** Administrator-only reads of Umami traffic and Search Console data; never writes. */
+/** Editor and administrator reads of Umami traffic and Search Console data; never writes. */
 
 export type ReportResult<T> =
   | { state: "ready"; report: T }
@@ -25,9 +27,7 @@ const reason = (error: unknown) =>
 async function authorized() {
   setResponseHeader("Cache-Control", "private, no-store");
   const identity = await currentIdentity();
-  return (
-    identity?.state === "authenticated" && !!identity.member && identity.roles.includes("admin")
-  );
+  return hasLevel(identityLevel(identity), "editor");
 }
 
 export const getTrafficReport = createServerFn({ method: "GET" })

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import { requireEditor, requireMember } from "@/features/auth/server/permissions.server";
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
 type Code = "FORBIDDEN" | "INVALID" | "DUPLICATE_SLUG" | "IN_USE" | "CONFLICT" | "UNAVAILABLE";
@@ -54,11 +55,7 @@ const changeSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("delete-series"), id: idSchema }),
 ]);
 
-function admin(identity: Identity) {
-  if (identity?.state === "unavailable") throw new TaxonomyError("UNAVAILABLE");
-  if (identity?.state !== "authenticated" || !identity.member || !identity.roles.includes("admin"))
-    throw new TaxonomyError("FORBIDDEN");
-}
+const refuse = (code: "UNAVAILABLE" | "FORBIDDEN") => new TaxonomyError(code);
 
 function failure(error: unknown): Code {
   if (error instanceof TaxonomyError) return error.code;
@@ -69,8 +66,9 @@ function failure(error: unknown): Code {
 }
 
 /** Everything the post editor offers as choices: categories, series, members, publications. */
+// Members pick existing categories and series for their own posts; editors manage them.
 export const readPostOptions = createServerOnlyFn(async (identity: Identity) => {
-  admin(identity);
+  requireMember(identity, refuse);
   const db = websiteDb();
   const [categories, series, members, publications] = await Promise.all([
     db.postCategory.findMany({
@@ -116,7 +114,7 @@ export const readPostOptions = createServerOnlyFn(async (identity: Identity) => 
 
 export const applyTaxonomyChange = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    admin(identity);
+    requireEditor(identity, refuse);
     const parsed = changeSchema.safeParse(input);
     if (!parsed.success) throw new TaxonomyError("INVALID");
     const change = parsed.data;

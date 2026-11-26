@@ -38,7 +38,7 @@ after(() => {
   delete process.env.UMAMI_API_URL;
 });
 
-test("only administrators read analytics, and responses are never cached", async () => {
+test("only editors and administrators read analytics, and responses are never cached", async () => {
   process.env.UMAMI_API_URL = "http://umami";
   for (const identity of [
     null,
@@ -52,6 +52,16 @@ test("only administrators read analytics, and responses are never cached", async
   }
   assert.equal(state.loads, 0);
   assert.equal(state.headers["Cache-Control"], "private, no-store");
+});
+
+test("editors read analytics too", async () => {
+  process.env.UMAMI_API_URL = "http://umami";
+  state.identity = { state: "authenticated", member: { id: "m" }, roles: ["editor"] };
+  assert.deepEqual(await getTrafficReport({ data: { days: 90 } }), {
+    state: "ready",
+    report: { days: 90 },
+  });
+  state.loads = 0;
 });
 
 test("ranges are validated, results cached and outages reported without details", async () => {

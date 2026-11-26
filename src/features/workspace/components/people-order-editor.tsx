@@ -32,6 +32,7 @@ export function PeopleOrderEditor({
   externalLabel = "外部作者",
   requireNames,
   minCount = 0,
+  lockedMemberId = null,
   label,
 }: {
   people: PersonDraft[];
@@ -48,6 +49,8 @@ export function PeopleOrderEditor({
   requireNames?: boolean;
   /** Keeps at least this many people (a paper needs one author). */
   minCount?: number;
+  /** This member stays listed: it can be reordered but not removed or swapped. */
+  lockedMemberId?: string | null;
   label: string;
 }) {
   const reduced = useReducedMotion();
@@ -78,6 +81,7 @@ export function PeopleOrderEditor({
       <ol className="grid" aria-label={label}>
         {authors.map((author, index) => {
           const external = !author.memberId;
+          const locked = Boolean(lockedMemberId) && author.memberId === lockedMemberId;
           const name = external
             ? author.externalName || externalLabel
             : memberName(author.memberId!);
@@ -121,14 +125,18 @@ export function PeopleOrderEditor({
                     members={members}
                     taken={taken(author.memberId)}
                     current={author.memberId}
-                    disabled={disabled}
+                    disabled={disabled || locked}
                     externalLabel={externalLabel}
                     onPick={(patch) => update(index, patch)}
                   >
                     <button
                       type="button"
-                      disabled={disabled}
-                      aria-label={`第 ${index + 1} 位：${name}，點擊更換`}
+                      disabled={disabled || locked}
+                      aria-label={
+                        locked
+                          ? `第 ${index + 1} 位：${name}`
+                          : `第 ${index + 1} 位：${name}，點擊更換`
+                      }
                       className="-mx-1 truncate rounded px-1 text-left text-sm font-medium hover:underline disabled:no-underline"
                     >
                       {name}
@@ -137,7 +145,7 @@ export function PeopleOrderEditor({
                 )}
                 <span className="text-xs text-muted-foreground">
                   {index === 0 ? "第一位" : `第 ${index + 1} 位`} ·{" "}
-                  {external ? "外部" : "實驗室成員"}
+                  {external ? "外部" : locked ? "你（不可移除）" : "實驗室成員"}
                 </span>
               </span>
               {!disabled && (
@@ -155,7 +163,7 @@ export function PeopleOrderEditor({
                   </RowAction>
                   <RowAction
                     label="移除"
-                    disabled={authors.length <= minCount}
+                    disabled={authors.length <= minCount || locked}
                     onClick={() => onChange(authors.filter((_, i) => i !== index))}
                   >
                     <X />

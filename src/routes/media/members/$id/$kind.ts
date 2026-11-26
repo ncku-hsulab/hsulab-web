@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import { identityLevel } from "@/features/auth/server/permissions.server";
 import { readPhoto, type PhotoKind } from "@/features/members/server/media.server";
 
 const notFound = () =>
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/media/members/$id/$kind")({
           const allowed =
             identity?.state === "authenticated" &&
             identity.member &&
-            (identity.member.id === member.id || identity.roles.includes("admin"));
+            (identity.member.id === member.id || identityLevel(identity) === "admin");
           if (!allowed) return notFound();
         }
         const etag = `"${kind}-${updatedAt.getTime()}"`;

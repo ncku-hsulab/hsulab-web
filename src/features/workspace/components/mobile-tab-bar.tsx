@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import type { WebsiteLevel } from "@/features/auth/lib/website-level";
 import {
-  navGroups,
   sectionOf,
+  visibleGroups,
   workspaceLinkProps,
   type NavKey,
 } from "@/features/workspace/lib/nav";
@@ -10,19 +11,17 @@ import {
 export function MobileTabBar({
   hidden,
   active,
-  canManage,
+  level,
   pending,
   drafts,
 }: {
   hidden: boolean;
   active: NavKey;
-  canManage: boolean;
+  level: WebsiteLevel | null;
   pending: number;
   drafts: number;
 }) {
-  const tabs = navGroups
-    .filter((group) => canManage || !group.adminOnly)
-    .flatMap((group) => group.items);
+  const tabs = visibleGroups(level).flatMap((group) => group.items);
   const section = sectionOf(active);
   return (
     <nav

@@ -97,7 +97,8 @@ export function SettingsNavigator({
   request?: { view: SettingsView | null; n: number };
   studio: ContentStudio;
   options: PostOptions | null;
-  onManageTaxonomy: () => void;
+  /** Omitted for members, who may choose categories and series but not manage them. */
+  onManageTaxonomy?: () => void;
   formId: string;
   onClose?: () => void;
   footer?: ReactNode;
@@ -339,10 +340,12 @@ export function SettingsNavigator({
               ]}
               onChange={(value) => fields.updatePost({ categoryId: value || null })}
             />
-            <Button type="button" variant="outline" size="sm" onClick={onManageTaxonomy}>
-              <Plus />
-              管理分類與系列
-            </Button>
+            {onManageTaxonomy && (
+              <Button type="button" variant="outline" size="sm" onClick={onManageTaxonomy}>
+                <Plus />
+                管理分類與系列
+              </Button>
+            )}
           </div>
         );
       case "series":
@@ -399,10 +402,12 @@ export function SettingsNavigator({
                 </motion.div>
               )}
             </AnimatePresence>
-            <Button type="button" variant="outline" size="sm" onClick={onManageTaxonomy}>
-              <Plus />
-              管理分類與系列
-            </Button>
+            {onManageTaxonomy && (
+              <Button type="button" variant="outline" size="sm" onClick={onManageTaxonomy}>
+                <Plus />
+                管理分類與系列
+              </Button>
+            )}
           </div>
         );
       case "tags":
@@ -426,6 +431,7 @@ export function SettingsNavigator({
               disabled={locked}
               onChange={(authors) => fields.updatePost({ authors })}
               fallbackNames={item?.authors ?? []}
+              lockedMemberId={studio.viewer?.level === "member" ? studio.viewer.memberId : null}
             />
             <p className="text-xs text-muted-foreground">
               依署名順序排列；可選實驗室成員或外部作者。

@@ -13,6 +13,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { hasLevel, type WebsiteLevel } from "@/features/auth/lib/website-level";
 
 export type NavKey =
   | "home"
@@ -36,15 +37,16 @@ export type NavItem = {
   icon: LucideIcon;
   href: string;
   badge?: "pending" | "drafts";
+  /** Lowest website level that may open it; defaults to every member. */
+  minLevel?: WebsiteLevel;
 };
 
-export type NavGroup = { label: string; adminOnly: boolean; items: NavItem[] };
+export type NavGroup = { label: string; items: NavItem[] };
 
 /** First-level pages only; the rest are reached from a list on their parent page. */
 export const navGroups: NavGroup[] = [
   {
     label: "個人",
-    adminOnly: false,
     items: [
       { key: "home", label: "總覽", short: "總覽", icon: LayoutDashboard, href: "/workspace" },
       {
@@ -66,7 +68,6 @@ export const navGroups: NavGroup[] = [
   },
   {
     label: "管理",
-    adminOnly: true,
     items: [
       {
         key: "content",
@@ -76,7 +77,14 @@ export const navGroups: NavGroup[] = [
         href: "/workspace/publish",
         badge: "drafts",
       },
-      { key: "system", label: "系統", short: "系統", icon: Settings2, href: "/workspace/system" },
+      {
+        key: "system",
+        label: "系統",
+        short: "系統",
+        icon: Settings2,
+        href: "/workspace/system",
+        minLevel: "editor",
+      },
     ],
   },
 ];
@@ -96,6 +104,7 @@ export const subPages: NavItem[] = [
     short: "消息",
     icon: Megaphone,
     href: "/workspace/content?kind=news",
+    minLevel: "editor",
   },
   {
     key: "page",
@@ -103,6 +112,7 @@ export const subPages: NavItem[] = [
     short: "頁面",
     icon: FileText,
     href: "/workspace/content?kind=page",
+    minLevel: "editor",
   },
   {
     key: "publications",
@@ -117,6 +127,7 @@ export const subPages: NavItem[] = [
     short: "成員",
     icon: Users,
     href: "/workspace/members",
+    minLevel: "admin",
   },
   {
     key: "activity",
@@ -124,6 +135,7 @@ export const subPages: NavItem[] = [
     short: "紀錄",
     icon: History,
     href: "/workspace/activity",
+    minLevel: "admin",
   },
   {
     key: "analytics",
@@ -131,6 +143,7 @@ export const subPages: NavItem[] = [
     short: "分析",
     icon: ChartColumn,
     href: "/workspace/analytics",
+    minLevel: "editor",
   },
 ];
 
@@ -183,6 +196,12 @@ export function activeNavKey(pathname: string, search: string): NavKey {
   return keys.find((key) => key === segment) ?? "home";
 }
 
-export function visibleGroups(canManage: boolean) {
-  return navGroups.filter((group) => canManage || !group.adminOnly);
+export const canOpen = (item: NavItem, level: WebsiteLevel | null) =>
+  hasLevel(level, item.minLevel ?? "member");
+
+/** First-level groups with only the pages this level may open; empty groups are dropped. */
+export function visibleGroups(level: WebsiteLevel | null) {
+  return navGroups
+    .map((group) => ({ ...group, items: group.items.filter((item) => canOpen(item, level)) }))
+    .filter((group) => group.items.length > 0);
 }

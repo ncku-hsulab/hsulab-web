@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { currentIdentity, fetchCentralAccounts } from "@/features/auth/server/identity.server";
+import { identityLevel } from "@/features/auth/server/permissions.server";
 import { websiteDb } from "@/server/db.server";
 import { LinkedElsewhere, linkAccount, previewTakeover } from "./member-account-merge.server";
 import { idSchema, MemberError } from "./member-guard.server";
@@ -10,7 +11,11 @@ import { removePhotos } from "./member-purge.server";
 async function administrator() {
   setResponseHeader("Cache-Control", "private, no-store");
   const identity = await currentIdentity();
-  if (identity?.state !== "authenticated" || !identity.member || !identity.roles.includes("admin"))
+  if (
+    identity?.state !== "authenticated" ||
+    !identity.member ||
+    identityLevel(identity) !== "admin"
+  )
     return null;
   return identity;
 }

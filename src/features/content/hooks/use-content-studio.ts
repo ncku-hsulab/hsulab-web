@@ -18,7 +18,7 @@ export type ContentItem = Extract<
 export type ContentKind = ContentItem["kind"];
 export type ContentListing = Awaited<ReturnType<typeof getAdminContent>>;
 export type StatusFilter = "all" | "DRAFT" | "PUBLISHED";
-type ListFilters = { kind: ContentKind; status: StatusFilter; query: string };
+type ListFilters = { kind: ContentKind; status: StatusFilter; query: string; mine: boolean };
 export type PostAuthorDraft = { memberId: string | null; externalName: string | null };
 export type PostLocale = "zh" | "en";
 type PostFields = {
@@ -80,6 +80,7 @@ export const contentErrors: Record<string, string> = {
   INVALID: "內容格式不符，請檢查網址代稱、標題和正文長度。",
   CONFLICT: "資料已被修改或狀態已變更。請重新選取後再操作。",
   DUPLICATE_SLUG: "同一語言已有相同網址代稱的內容，請換一個。",
+  AUTHOR_REQUIRED: "作者名單需要保留你自己，否則儲存後就無法再編輯。",
   TRANSLATION_EXISTS: "另一種語言的版本已經存在，請從語言欄開啟。",
   UNAVAILABLE: "暫時無法完成操作，請稍後再試。",
 };
@@ -143,7 +144,13 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
-  const [applied, setApplied] = useState<ListFilters>({ kind, status: "all", query: "" });
+  const [mine, setMine] = useState(false);
+  const [applied, setApplied] = useState<ListFilters>({
+    kind,
+    status: "all",
+    query: "",
+    mine: false,
+  });
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
   const listRequest = useRef(0);
@@ -209,6 +216,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         )
       : mode === "edit" && (dirty || sourceOpen || autoSaving);
   const items = listing.state === "ready" ? listing.items : [];
+  /** Who is listing: members see only their own posts and cannot manage taxonomy. */
+  const viewer = listing.state === "ready" ? listing.viewer : null;
 
   useBlocker({
     shouldBlockFn: async () => busy || autoSaving || !(await confirmLeave()),
@@ -642,7 +651,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     items,
     mode,
     item,
-    filters: { statusFilter, setStatusFilter, query, setQuery, applied },
+    viewer,
+    filters: { statusFilter, setStatusFilter, query, setQuery, mine, setMine, applied },
     list: { loading: listLoading, error: listError, loadFirst, loadMore },
     fields: {
       slug,

@@ -1,6 +1,7 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import { identityLevel } from "@/features/auth/server/permissions.server";
 import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { ContentStatus } from "@/generated/prisma/enums.js";
@@ -45,8 +46,8 @@ export const readPublishedPage = createServerOnlyFn(
     if (item.visibility === "INTERNAL") {
       if (!identity) return { state: "login" as const };
       if (identity.state === "unavailable") return { state: "unavailable" as const };
-      if (!identity.member || !identity.roles.some((role) => role === "member" || role === "admin"))
-        return { state: "not-found" as const };
+      // Any signed-in website role (member, editor or administrator) reads internal pages.
+      if (!identityLevel(identity)) return { state: "not-found" as const };
     }
     return { state: "ready" as const, item };
   },

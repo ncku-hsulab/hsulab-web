@@ -7,6 +7,17 @@ import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import type { Prisma } from "@/generated/prisma/client.js";
 import { currentIdentity } from "@/features/auth/server/identity.server";
+import {
+  auditActor,
+  authoredBy,
+  canEditPublication,
+  keepsSelfAsAuthor,
+  ownItemsOnly,
+  requireEditor,
+  requireMember,
+  withSelfAsAuthor,
+  type Actor,
+} from "@/features/auth/server/permissions.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 
 const publicationType = z.enum([
@@ -126,6 +137,8 @@ const listSchema = z.strictObject({
   status: z.enum(["all", "DRAFT", "PUBLISHED"]).default("all"),
   type: publicationType.or(z.literal("all")).default("all"),
   showcase: z.enum(["all", "yes", "no"]).default("all"),
+  // Outputs the caller authors; always applied for members.
+  mine: z.boolean().default(false),
   cursor: z.strictObject({ id: memberId, updatedAt: z.iso.datetime() }).nullable().default(null),
 });
 
@@ -136,6 +149,7 @@ type Code =
   | "CONFLICT"
   | "DUPLICATE_DOI"
   | "NOT_FOUND"
+  | "AUTHOR_REQUIRED"
   | "RATE_LIMIT"
   | "UNSUPPORTED"
   | "UNAVAILABLE";
@@ -146,16 +160,9 @@ export class PublicationError extends Error {
   }
 }
 
-function admin(identity: Identity) {
-  if (identity?.state === "unavailable") throw new PublicationError("UNAVAILABLE");
-  if (identity?.state !== "authenticated" || !identity.member || !identity.roles.includes("admin"))
-    throw new PublicationError("FORBIDDEN");
-  return {
-    actorIssuer: identity.issuer,
-    actorSubject: identity.subject,
-    actorMemberId: identity.member.id,
-  };
-}
+/** Any member works on outputs; members are limited to the ones they author. */
+const member = (identity: Identity): Actor =>
+  requireMember(identity, (code) => new PublicationError(code));
 
 function validated<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);
@@ -178,10 +185,11 @@ function noStore(): void {
 
 export const listAdminPublications = createServerOnlyFn(
   async (identity: Identity, input: unknown = {}) => {
-    admin(identity);
-    const { query, status, type, showcase, cursor } = validated(listSchema, input);
+    const actor = member(identity);
+    const { query, status, type, showcase, mine, cursor } = validated(listSchema, input);
     const items = await websiteDb().publication.findMany({
       where: {
+        ...(mine || ownItemsOnly(actor) ? authoredBy(actor.actorMemberId) : {}),
         ...(status === "all" ? {} : { status }),
         ...(type === "all" ? {} : { type }),
         ...(showcase === "all" ? {} : { showcased: showcase === "yes" }),
@@ -232,6 +240,7 @@ export const listAdminPublications = createServerOnlyFn(
     const last = page.at(-1);
     return {
       items: page,
+      viewer: { level: actor.level, memberId: actor.actorMemberId },
       nextCursor: items.length > 25 && last ? { id: last.id, updatedAt: last.updatedAt } : null,
     };
   },
@@ -239,9 +248,11 @@ export const listAdminPublications = createServerOnlyFn(
 
 export const readAdminPublication = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    admin(identity);
+    const actor = member(identity);
     const { id } = validated(z.strictObject({ id: memberId }), input);
     const db = websiteDb();
+    // Someone else's output reads as missing, so its existence is not disclosed.
+    if (!(await canEditPublication(db, actor, id))) return null;
     const item = await db.publication.findUnique({
       where: { id },
       include: {
@@ -299,7 +310,7 @@ export const readAdminPublication = createServerOnlyFn(
 );
 
 export const listPublicationMembers = createServerOnlyFn(async (identity: Identity) => {
-  admin(identity);
+  member(identity);
   return websiteDb().member.findMany({
     orderBy: [{ displayName: "asc" }, { id: "asc" }],
     select: { id: true, displayName: true },
@@ -308,7 +319,7 @@ export const listPublicationMembers = createServerOnlyFn(async (identity: Identi
 
 export const lookupPublicationDoi = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    admin(identity);
+    member(identity);
     const { doi } = validated(z.strictObject({ doi: doiSchema }), input);
     return crossrefPaper(doi);
   },
@@ -318,7 +329,7 @@ const paperSearchSchema = z.strictObject({ title: z.string().trim().min(4).max(3
 
 export const searchPublicationDoi = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    admin(identity);
+    member(identity);
     const { title } = validated(paperSearchSchema, input);
     return searchCrossrefPapers(title);
   },
@@ -326,9 +337,11 @@ export const searchPublicationDoi = createServerOnlyFn(
 
 export const verifyPublicationDoi = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    const actor = admin(identity);
+    const owner = member(identity);
+    const actor = auditActor(owner);
     const { id, version } = validated(z.strictObject(target), input);
     const db = websiteDb();
+    if (!(await canEditPublication(db, owner, id))) throw new PublicationError("FORBIDDEN");
     const item = await db.publication.findUnique({
       where: { id },
       select: { doi: true, version: true, doiVerifiedAt: true },
@@ -411,11 +424,15 @@ async function publicationDeletionImpact(tx: Prisma.TransactionClient, id: strin
 
 export const readPublicationDeletion = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    admin(identity);
+    const actor = member(identity);
     const { id } = validated(z.strictObject({ id: memberId }), input);
-    return websiteDb().$transaction((tx) => publicationDeletionImpact(tx, id), {
-      isolationLevel: "RepeatableRead",
-    });
+    return websiteDb().$transaction(
+      async (tx) => {
+        if (!(await canEditPublication(tx, actor, id))) throw new PublicationError("FORBIDDEN");
+        return publicationDeletionImpact(tx, id);
+      },
+      { isolationLevel: "RepeatableRead" },
+    );
   },
 );
 
@@ -435,11 +452,19 @@ export const getPublicationDeletion = createServerFn({ method: "GET" })
 
 export const applyPublicationChange = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    const actor = admin(identity);
+    const owner = member(identity);
+    const actor = auditActor(owner);
     const change = validated(changeSchema, input);
+    // Choosing the lab's public selection is an editorial decision.
+    if (change.action === "showcase") requireEditor(identity, (code) => new PublicationError(code));
+    if (change.action === "update" && !keepsSelfAsAuthor(owner, change.authors))
+      throw new PublicationError("AUTHOR_REQUIRED");
     try {
       return await websiteDb().$transaction(
         async (tx) => {
+          // Ownership follows the stored authors, never the ones submitted with the change.
+          if (change.action !== "create" && !(await canEditPublication(tx, owner, change.id)))
+            throw new PublicationError("FORBIDDEN");
           if (change.action === "delete") {
             await tx.$queryRaw`SELECT id FROM "Publication" WHERE id = ${change.id} FOR UPDATE`;
             const impact = await publicationDeletionImpact(tx, change.id);
@@ -477,13 +502,15 @@ export const applyPublicationChange = createServerOnlyFn(
               bodyEn: cleanBody(change.bodyEn),
               progressEn: change.progressEn || null,
             };
-            const memberIds = change.authors.flatMap((author) =>
+            const submitted =
+              change.action === "create" ? withSelfAsAuthor(owner, change.authors) : change.authors;
+            const memberIds = submitted.flatMap((author) =>
               author.memberId ? [author.memberId] : [],
             );
             if (new Set(memberIds).size !== memberIds.length) throw new PublicationError("INVALID");
             if ((await tx.member.count({ where: { id: { in: memberIds } } })) !== memberIds.length)
               throw new PublicationError("INVALID");
-            const authors = change.authors.map((author, index) => ({
+            const authors = submitted.map((author, index) => ({
               position: index + 1,
               memberId: author.memberId,
               externalName: author.externalName,
@@ -657,7 +684,7 @@ export const changePublication = createServerFn({ method: "POST" })
   });
 
 export const renderPublicationPreview = createServerOnlyFn((identity: Identity, input: unknown) => {
-  admin(identity);
+  member(identity);
   const { body } = validated(z.strictObject({ body: bodySchema }), input);
   return cleanBody(body) ?? "";
 });
