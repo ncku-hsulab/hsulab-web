@@ -28,8 +28,8 @@ const settings = await import("../src/features/booking/server/availability-setti
 const events = await import("../src/features/booking/server/events.server.ts");
 const { listBookableRecipients, peopleCalendars, suggestTimes } =
   await import("../src/features/booking/server/booking-availability.server.ts");
-const { deliverNotifications, queueReminders } =
-  await import("../src/features/booking/server/delivery.server.ts");
+const { deliverNotifications } = await import("../src/features/booking/server/delivery.server.ts");
+const { queueReminders } = await import("../src/features/booking/server/reminders.server.ts");
 const feed = await import("../src/features/booking/server/calendar-feed.server.ts");
 const { saveNotificationPreferences, savePushSubscription } =
   await import("../src/features/booking/server/notification-settings.server.ts");

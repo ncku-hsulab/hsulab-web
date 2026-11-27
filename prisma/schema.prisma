@@ -356,6 +356,8 @@ model ContentAudit {
   createdAt     DateTime @default(now()) @db.Timestamptz(3)
 
   @@index([kind, contentId, createdAt])
+  // History retention prunes by age.
+  @@index([createdAt])
 }
 
 model Booking {
@@ -445,6 +447,8 @@ model MemberEvent {
   @@unique([bookingId, memberId])
   @@index([memberId, status, startsAt])
   @@index([status, recurrenceEnd])
+  // The reminder worker's single-event window.
+  @@index([status, startsAt])
 }
 
 model NotificationOutbox {
@@ -480,6 +484,8 @@ model NotificationOutbox {
   @@index([pushState, pushNextAt])
   @@index([recipientId, createdAt, id])
   @@index([recipientId, readAt])
+  // History retention prunes by age.
+  @@index([createdAt])
 }
 
 // What reaches a member and how; defaults keep important booking news on.

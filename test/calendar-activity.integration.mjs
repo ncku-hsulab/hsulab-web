@@ -15,7 +15,7 @@ const { listBookingNotifications, countUnreadActivity } =
   await import("../src/features/booking/server/booking-notifications.server.ts");
 const { searchCalendar } = await import("../src/features/booking/server/calendar-search.server.ts");
 const events = await import("../src/features/booking/server/events.server.ts");
-const { queueReminders } = await import("../src/features/booking/server/delivery.server.ts");
+const { queueReminders } = await import("../src/features/booking/server/reminders.server.ts");
 
 const db = websiteDb();
 const members = [randomUUID(), randomUUID(), randomUUID()];

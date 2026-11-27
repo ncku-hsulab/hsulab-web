@@ -87,3 +87,57 @@ test("all-day events span whole local days and a single event is just itself", (
   assert.equal(occurrences(single, new Date("2026-10-10Z"), new Date("2026-10-11Z")).length, 1);
   assert.equal(occurrences(single, new Date("2026-10-11Z"), new Date("2026-10-12Z")).length, 0);
 });
+
+test("windows far into a series match a walk from the first occurrence", () => {
+  const rules = [
+    "FREQ=DAILY",
+    "FREQ=DAILY;INTERVAL=3",
+    "FREQ=DAILY;COUNT=900",
+    "FREQ=WEEKLY;INTERVAL=2",
+    "FREQ=WEEKLY;COUNT=200",
+    "FREQ=MONTHLY",
+    "FREQ=MONTHLY;INTERVAL=5",
+    "FREQ=MONTHLY;COUNT=40",
+    "FREQ=YEARLY",
+    "FREQ=YEARLY;INTERVAL=2;UNTIL=20400101T000000Z",
+  ];
+  const zones = ["UTC", "America/New_York", "Asia/Taipei", "Pacific/Kiritimati"];
+  const firstDays = [
+    { year: 2024, month: 1, day: 31 },
+    { year: 2024, month: 2, day: 29 },
+    { year: 2025, month: 3, day: 9 },
+  ];
+  const windows = [
+    ["2024-01-01Z", "2024-03-01Z"],
+    ["2026-11-01T05:00:00Z", "2026-11-09T05:00:00Z"],
+    ["2027-02-27Z", "2027-03-02Z"],
+    ["2031-12-30Z", "2032-03-02Z"],
+  ];
+  for (const recurrence of rules)
+    for (const timeZone of zones)
+      for (const first of firstDays)
+        // Timed, overnight and multi-day spans.
+        for (const [startMinute, spanMinutes] of [
+          [540, 60],
+          [1380, 120],
+          [0, 3 * 1440],
+        ]) {
+          const startsAt = zonedInstant(first, startMinute, timeZone);
+          const series = {
+            startsAt,
+            endsAt: new Date(startsAt.getTime() + spanMinutes * 60_000),
+            timeZone,
+            recurrence,
+          };
+          for (const [from, to] of windows.map((pair) => pair.map((value) => new Date(value)))) {
+            const expected = occurrences(series, new Date(0), to, 100_000).filter(
+              (item) => item.endsAt > from,
+            );
+            assert.deepEqual(
+              starts(occurrences(series, from, to, 100_000)),
+              starts(expected),
+              `${recurrence} ${timeZone} ${JSON.stringify(first)} ${startMinute} ${from.toISOString()}`,
+            );
+          }
+        }
+});

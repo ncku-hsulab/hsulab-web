@@ -3,15 +3,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { websiteDb } from "@/server/db.server";
+import { pruneHistory } from "@/server/retention.server";
 import { expireBookings } from "./booking-expiry.server";
 import { deliverNotifications } from "./delivery.server";
-import { pruneHistory } from "@/server/retention.server";
+import { queueReminders } from "./reminders.server";
+import { createJobScheduler, type WorkerJob } from "./worker-jobs";
 
-// The booking worker: expires unanswered invitations every minute and delivers
-// notifications (email, Web Push, event reminders) every 15 seconds. The entry point
-// keeps its name so existing deployments and health checks continue to work. Once an hour it
-// also prunes notification and audit history past the retention window.
+// The booking worker runs four jobs on their own schedules: expiring unanswered
+// invitations (every minute), queueing due event reminders and delivering notifications
+// by email and Web Push (every 15 seconds), and pruning notification and audit history
+// past the retention window (hourly). The entry point keeps its name so existing
+// deployments and health checks continue to work.
 const heartbeat = join(tmpdir(), "hsulab-booking-expiry-heartbeat");
+const tickMs = 15_000;
 const once = process.argv.slice(2).includes("--once");
 if (
   process.argv.length > 3 ||
@@ -26,38 +30,68 @@ if (process.argv[2] === "--healthcheck") {
     process.exit(1);
   }
 }
+
+const jobs: WorkerJob[] = [
+  {
+    name: "expire",
+    everyMs: 60_000,
+    retryMs: tickMs,
+    failureEvent: "booking.expiry.failed",
+    run: async () => ({ event: "booking.expiry", expired: await expireBookings() }),
+  },
+  {
+    name: "reminders",
+    everyMs: tickMs,
+    failureEvent: "notification.reminders.failed",
+    run: async () => {
+      const reminders = await queueReminders();
+      return reminders ? { event: "notification.reminders", reminders } : null;
+    },
+  },
+  {
+    name: "deliver",
+    everyMs: tickMs,
+    failureEvent: "notification.delivery.failed",
+    run: async () => {
+      const delivered = await deliverNotifications();
+      return delivered.email || delivered.push
+        ? { event: "notification.delivery", ...delivered }
+        : null;
+    },
+  },
+  {
+    name: "prune",
+    everyMs: 3_600_000,
+    failureEvent: "history.prune.failed",
+    inOnce: false,
+    // Retention can wait an hour; it does not decide whether the worker is alive.
+    affectsHealth: false,
+    run: async () => {
+      const pruned = await pruneHistory();
+      return pruned.notifications || pruned.audits ? { event: "history.pruned", ...pruned } : null;
+    },
+  },
+];
+
+const scheduler = createJobScheduler(jobs);
 const shutdown = new AbortController();
 for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => shutdown.abort());
 rmSync(heartbeat, { force: true });
-let lastExpiry = 0;
-let lastPrune = 0;
 try {
   do {
-    try {
-      let expired: number | null = null;
-      if (once || Date.now() - lastExpiry >= 60_000) {
-        expired = await expireBookings();
-        lastExpiry = Date.now();
-      }
-      const delivered = await deliverNotifications();
-      if (!once && Date.now() - lastPrune >= 3_600_000) {
-        lastPrune = Date.now();
-        const pruned = await pruneHistory().catch(() => null);
-        if (pruned && (pruned.notifications || pruned.audits))
-          console.log(JSON.stringify({ event: "history.pruned", ...pruned }));
-      }
-      // One heartbeat per completed tick, written before the tick is reported.
-      if (!once) writeFileSync(heartbeat, String(Date.now()), { mode: 0o600 });
-      if (expired !== null) console.log(JSON.stringify({ event: "booking.expiry", expired }));
-      if (delivered.reminders || delivered.email || delivered.push)
-        console.log(JSON.stringify({ event: "notification.delivery", ...delivered }));
-    } catch {
-      // Keep failures visible without logging a query, credentials or booking details.
-      console.error(JSON.stringify({ event: "booking.expiry.failed" }));
-      if (once) process.exitCode = 1;
+    const { healthy, failed, lines } = await scheduler.tick({ once });
+    // A heartbeat only while every health-relevant job's latest run succeeded, written
+    // before the tick is reported.
+    if (!once && healthy) writeFileSync(heartbeat, String(Date.now()), { mode: 0o600 });
+    // Counts, job names and error classes only: no queries, credentials or booking details.
+    for (const { stream, line } of lines)
+      (stream === "out" ? console.log : console.error)(JSON.stringify(line));
+    if (once) {
+      if (failed.length) process.exitCode = 1;
+      break;
     }
-    if (once || shutdown.signal.aborted) break;
-    await setTimeout(15_000, undefined, { signal: shutdown.signal }).catch((error: unknown) => {
+    if (shutdown.signal.aborted) break;
+    await setTimeout(tickMs, undefined, { signal: shutdown.signal }).catch((error: unknown) => {
       if (!shutdown.signal.aborted) throw error;
     });
   } while (!shutdown.signal.aborted);

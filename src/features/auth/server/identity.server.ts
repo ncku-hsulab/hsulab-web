@@ -41,6 +41,14 @@ export function loginCallbackReason(error: unknown): "login-failed" | "forbidden
 /** Browser cookie lifetime; renewal still re-checks Portal every 5 minutes. */
 const SESSION_COOKIE_SECONDS = 60 * 60 * 24 * 30;
 const VERIFIED_WINDOW_MS = 300_000;
+/**
+ * How long one UserInfo answer is reused for the same access token. Covers two 15-second
+ * workspace badge polls while a Portal logout or role change still reaches this site well
+ * inside the 60-second revocation target (REQUIREMENTS.md, central revocation).
+ */
+const VERIFIED_CACHE_MS = 30_000;
+/** After Portal fails to answer UserInfo, requests wait this long (doubling) before retrying. */
+const USERINFO_BACKOFF_MS = { first: 2_000, max: 30_000 };
 
 type Settings = {
   issuer: URL;
@@ -55,6 +63,8 @@ const verifiedUsers = new Map<
   string,
   { until: number; subject: string; roles: string[]; displayName: string; email: string | null }
 >();
+// Shared by every session: a Portal outage is not retried by each request.
+const userInfoOutage = { failures: 0, retryAt: 0 };
 
 export function isIdentityConfigured(): boolean {
   return Boolean(
@@ -308,10 +318,30 @@ export async function currentIdentity() {
   if (!issuer || !subject || !accessToken) return null;
   let checked = verifiedUsers.get(accessToken);
   if (!checked || checked.until <= Date.now()) {
+    // An expired cache entry is never extended: during an outage access is unavailable.
+    if (Date.now() < userInfoOutage.retryAt) return { state: "unavailable" as const };
     let info: Awaited<ReturnType<typeof oidc.fetchUserInfo>>;
     const observedAt = new Date(Date.now());
     try {
       info = await oidc.fetchUserInfo(await provider(config), accessToken, subject);
+    } catch (error) {
+      if (isRejectedUserInfoCredential(error)) {
+        verifiedUsers.delete(accessToken);
+        await session.clear();
+        return null;
+      }
+      userInfoOutage.failures++;
+      userInfoOutage.retryAt =
+        Date.now() +
+        Math.min(
+          USERINFO_BACKOFF_MS.first * 2 ** (userInfoOutage.failures - 1),
+          USERINFO_BACKOFF_MS.max,
+        );
+      return { state: "unavailable" as const };
+    }
+    userInfoOutage.failures = 0;
+    userInfoOutage.retryAt = 0;
+    try {
       await syncNotificationEmail(
         issuer,
         subject,
@@ -322,12 +352,7 @@ export async function currentIdentity() {
         },
         observedAt,
       );
-    } catch (error) {
-      if (isRejectedUserInfoCredential(error)) {
-        verifiedUsers.delete(accessToken);
-        await session.clear();
-        return null;
-      }
+    } catch {
       return { state: "unavailable" as const };
     }
     const roles = websiteRoles(info.hsulab_roles);
@@ -339,8 +364,7 @@ export async function currentIdentity() {
     checked = {
       subject,
       roles,
-      // Short, so a Portal logout or role change reaches this site within seconds.
-      until: Date.now() + 10_000,
+      until: Date.now() + VERIFIED_CACHE_MS,
       displayName:
         z.string().trim().min(1).max(200).safeParse(info.name).data ??
         z.string().trim().min(1).max(200).safeParse(info.preferred_username).data ??

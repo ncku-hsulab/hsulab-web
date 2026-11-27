@@ -82,8 +82,43 @@ function nthDate(first: LocalDate, rule: Recurrence, index: number): LocalDate |
 }
 
 /**
+ * First series index whose occurrence can still end after `from`: a lower bound, so the
+ * walk below starts near the window instead of at the first occurrence. COUNT rules whose
+ * frequency can skip dates (31st, 29 Feb) start at 0 so the emitted count stays exact.
+ */
+function firstIndexNear(
+  first: LocalDate,
+  spanDays: number,
+  rule: Recurrence,
+  from: Date,
+  timeZone: string,
+) {
+  if (rule.count && (rule.freq === "MONTHLY" || rule.freq === "YEARLY")) return 0;
+  // Two spare days cover the zone offset and DST shifts of the local start time.
+  const target = addDays(localDateOf(from, timeZone), -spanDays - 2);
+  const days = daysBetween(first, target);
+  if (days <= 0) return 0;
+  const months = (target.year - first.year) * 12 + target.month - first.month;
+  const steps =
+    rule.freq === "DAILY"
+      ? days
+      : rule.freq === "WEEKLY"
+        ? days / 7
+        : rule.freq === "MONTHLY"
+          ? months - 1
+          : (months - 12) / 12;
+  return Math.max(0, Math.floor(steps / rule.interval));
+}
+
+function localDateOf(instant: Date, timeZone: string): LocalDate {
+  const parts = localParts(instant, timeZone);
+  return { year: parts.year, month: parts.month, day: parts.day };
+}
+
+/**
  * Occurrences overlapping [from, to), excluding deleted ones. A single event yields
- * itself. Bounded: at most `limit` results and 20 000 steps through the series.
+ * itself. Bounded: at most `limit` results and 20 000 steps, counted from the first
+ * occurrence that can reach the window.
  */
 export function occurrences(series: Series, from: Date, to: Date, limit = 1000): Occurrence[] {
   const rule = series.recurrence ? parseRecurrence(series.recurrence) : null;
@@ -98,7 +133,9 @@ export function occurrences(series: Series, from: Date, to: Date, limit = 1000):
   const spanDays = daysBetween(first, end);
   const excluded = new Set((series.exdates ?? []).map((date) => date.getTime()));
   const found: Occurrence[] = [];
-  for (let index = 0, emitted = 0; index < 20_000; index++) {
+  const skipped = firstIndexNear(first, spanDays, rule, from, series.timeZone);
+  // `emitted` only matters for COUNT, which skips ahead only when every index is emitted.
+  for (let index = skipped, emitted = skipped; index < skipped + 20_000; index++) {
     const date = nthDate(first, rule, index);
     if (!date) continue;
     const startsAt = zonedInstant(date, start.minutes, series.timeZone);

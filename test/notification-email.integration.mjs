@@ -84,6 +84,12 @@ test("verified private contact snapshots preserve public profiles, ordering and 
   assert.equal(first.notificationEmailObservedAt.getTime(), 1000);
   assert.equal(first.updatedAt.getTime(), before.updatedAt.getTime());
   assert.equal(first.version, before.version);
+  assert.equal(
+    await sync("private@hsulab.test", true, 1500),
+    0,
+    "an unchanged address is not rewritten",
+  );
+  assert.equal((await read()).notificationEmailObservedAt.getTime(), 1000);
   for (const output of [await readPublicMember(id), await readAdminMember(actor, { id })]) {
     assert.ok(output);
     assert.ok(!("notificationEmail" in output));

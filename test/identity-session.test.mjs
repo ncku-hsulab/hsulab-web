@@ -97,6 +97,7 @@ test("verified website roles provision private members; the identity cache and r
     state.data.issuer,
     state.data.subject,
     new Date(now),
+    "verified@hsulab.test",
   ]);
   state.member = null;
   assert.equal(
@@ -114,15 +115,15 @@ test("verified website roles provision private members; the identity cache and r
   await currentIdentity();
   assert.equal(state.provisions.length, 1, "repeated checks do not create duplicates");
   state.info.hsulab_roles = ["website:member"];
-  now += 9999;
-  assert.deepEqual((await currentIdentity()).roles, ["admin"]);
+  now += 29_999;
+  assert.deepEqual((await currentIdentity()).roles, ["admin"], "two badge polls reuse one check");
   assert.equal(state.calls, 1);
   assert.equal(state.snapshots.length, 1, "cached identity does not write another snapshot");
   now++;
   assert.deepEqual((await currentIdentity()).roles, ["member"]);
   assert.equal(state.calls, 2);
   state.info.hsulab_roles = ["admin"];
-  now += 10000;
+  now += 30_000;
   assert.equal(await currentIdentity(), null, "global admin does not renew site access");
   assert.equal(state.provisions.length, 1, "global admin cannot provision a website member");
   assert.equal(state.clears, 1);
@@ -130,9 +131,27 @@ test("verified website roles provision private members; the identity cache and r
   state.info.hsulab_roles = ["website:admin"];
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
   state.outage = true;
-  now += 10000;
+  now += 30_000;
+  const before = state.calls;
   assert.deepEqual(await currentIdentity(), { state: "unavailable" });
+  assert.equal(state.calls, before + 1);
+  assert.deepEqual(
+    await currentIdentity(),
+    { state: "unavailable" },
+    "expired cache is not reused",
+  );
+  assert.equal(state.calls, before + 1, "an outage backs off instead of retrying every request");
+  now += 2000;
+  assert.deepEqual(await currentIdentity(), { state: "unavailable" });
+  assert.equal(state.calls, before + 2, "UserInfo is retried after the backoff");
+  now += 3999;
+  await currentIdentity();
+  assert.equal(state.calls, before + 2, "consecutive failures double the backoff");
+  now += 1;
   state.outage = false;
+  assert.deepEqual((await currentIdentity()).roles, ["admin"]);
+  assert.equal(state.calls, before + 3);
+  now += 30_000;
   state.rejected = true;
   assert.equal(await currentIdentity(), null);
   assert.equal(state.clears, 2);

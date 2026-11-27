@@ -15,10 +15,14 @@ export async function syncNotificationEmail(
   // Update only the private snapshot: Prisma's @updatedAt would mark the public
   // profile as edited. Bound SQL parameters and the timestamp guard also reject
   // a delayed older response and a binding removed while UserInfo was in flight.
-  await websiteDb().$executeRaw`
+  // An unchanged address is not rewritten, so routine identity checks cost no row write.
+  // A delayed older answer can then still land after a newer unchanged one, but only when
+  // the address changed while it was in flight, and the next UserInfo check corrects it.
+  return websiteDb().$executeRaw`
     UPDATE "Member" SET "notificationEmail" = ${email},
       "notificationEmailObservedAt" = ${observedAt}
     WHERE "centralIssuer" = ${issuer} AND "centralSubject" = ${subject}
       AND ("notificationEmailObservedAt" IS NULL OR "notificationEmailObservedAt" < ${observedAt})
+      AND ("notificationEmailObservedAt" IS NULL OR "notificationEmail" IS DISTINCT FROM ${email})
   `;
 }

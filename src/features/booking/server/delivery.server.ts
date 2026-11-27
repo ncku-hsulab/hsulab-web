@@ -1,9 +1,9 @@
-import { DeliveryState, EventStatus, type Prisma } from "@/generated/prisma/client.js";
+import { DeliveryState } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { categoryOf, notificationText } from "@/features/booking/lib/notification-content";
-import { occurrences } from "@/features/booking/lib/recurrence";
 import { sendMail } from "./mail.server";
 import { defaultPreferences } from "./notification-settings.server";
+import { reminderMinutesOf } from "./reminders.server";
 import { sendPush } from "./push.server";
 
 // Trusted maintenance worker only. Delivery runs after the booking transaction has
@@ -27,52 +27,6 @@ function linkFor(row: {
     if (row.occurrenceAt) url.searchParams.set("at", row.occurrenceAt.toISOString());
   }
   return url.toString();
-}
-
-/** Turns event alerts that have come due into REMINDER notifications (deduplicated). */
-export async function queueReminders(now = new Date()) {
-  const db = websiteDb();
-  const horizon = new Date(now.getTime() + 8 * 86_400_000);
-  const events = await db.memberEvent.findMany({
-    where: {
-      status: EventStatus.CONFIRMED,
-      alerts: { isEmpty: false },
-      startsAt: { lt: horizon },
-      OR: [
-        { recurrence: null, endsAt: { gt: new Date(now.getTime() - 86_400_000) } },
-        {
-          recurrence: { not: null },
-          OR: [{ recurrenceEnd: null }, { recurrenceEnd: { gt: now } }],
-        },
-      ],
-      // A booking reminder only while that meeting is still on.
-      AND: [{ OR: [{ bookingId: null }, { booking: { is: { status: "CONFIRMED" } } }] }],
-    },
-    take: 2000,
-  });
-  const due: Prisma.NotificationOutboxCreateManyInput[] = [];
-  for (const event of events) {
-    const span = { from: new Date(now.getTime() - 86_400_000), to: horizon };
-    for (const occurrence of occurrences(event, span.from, span.to, 50)) {
-      for (const minutes of event.alerts) {
-        const fireAt = occurrence.startsAt.getTime() - minutes * 60_000;
-        // Due within the last 15 minutes: a worker outage does not replay old alerts.
-        if (fireAt > now.getTime() || fireAt <= now.getTime() - 15 * 60_000) continue;
-        due.push({
-          eventId: event.id,
-          bookingId: event.bookingId,
-          occurrenceAt: occurrence.startsAt,
-          occurrenceEnd: occurrence.endsAt,
-          recipientId: event.memberId,
-          kind: "REMINDER",
-          dedupeKey: `${event.id}:${occurrence.startsAt.getTime()}:reminder:${minutes}`,
-        });
-      }
-    }
-  }
-  if (!due.length) return 0;
-  const created = await db.notificationOutbox.createMany({ data: due, skipDuplicates: true });
-  return created.count;
 }
 
 type Channel = "email" | "push";
@@ -132,10 +86,8 @@ async function content(row: Row) {
     : event
       ? event.endsAt.getTime() - event.startsAt.getTime()
       : 0;
-  const reminderMinutes =
-    row.kind === "REMINDER"
-      ? Math.round((startsAt.getTime() - row.createdAt.getTime()) / 60_000)
-      : undefined;
+  // The alert itself, not the queueing time: a late queue would announce the wrong lead.
+  const reminderMinutes = row.kind === "REMINDER" ? reminderMinutesOf(row.dedupeKey) : undefined;
   return notificationText({
     kind: row.kind,
     organizer: booking?.requesterId === row.recipientId,
@@ -258,10 +210,9 @@ async function deliverPush(row: Row, now: Date) {
   return finish(row, "push", outcome, now);
 }
 
-/** One delivery pass: due reminders, then up to `limit` emails and pushes. */
+/** One delivery pass: up to `limit` emails and pushes. Reminders are queued separately. */
 export async function deliverNotifications(now = new Date(), limit = 25) {
-  const reminders = await queueReminders(now);
-  const counts = { reminders, email: 0, push: 0 };
+  const counts = { email: 0, push: 0 };
   for (const channel of ["email", "push"] as const) {
     const claimed = await claim(channel, now, limit);
     if (!claimed.length) continue;
