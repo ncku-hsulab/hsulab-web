@@ -278,12 +278,16 @@ test("delivery retries with backoff, waits out quiet hours, honours switches and
   assert.equal((await deliveries(leased.id))[0].state, "SENT");
 });
 
+let invitationSlot = 0;
 /** Requests a meeting and delivers its push, returning the invitee's one-time token. */
 async function invitation(title, requesterId = organizer) {
-  const startsAt = new Date(
-    Math.ceil((Date.now() + 5 * day) / hour) * hour + Math.random() * 50 * hour,
-  );
-  startsAt.setUTCMinutes(0, 0, 0);
+  // Each invitation gets its own hour on a weekday inside default working hours (01:00–09:00
+  // UTC is 09:00–17:00 Taipei): random times could overlap and fail as a booking CONFLICT.
+  const slot = invitationSlot++;
+  const startsAt = new Date(Date.now() + (5 + slot) * day);
+  startsAt.setUTCHours(1 + (slot % 7), 0, 0, 0);
+  // At 01:00–08:00 UTC the UTC and Taipei dates agree, so the UTC weekday is Taipei's.
+  while ([0, 6].includes(startsAt.getUTCDay())) startsAt.setTime(startsAt.getTime() + day);
   const booking = await requestBooking({
     requesterId,
     participantIds: [invitee],
