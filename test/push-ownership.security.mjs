@@ -4,7 +4,7 @@ import { websiteDb } from "../src/server/db.server.ts";
 import {
   savePushSubscription,
   removePushSubscription,
-} from "../src/features/booking/server/notification-settings.server.ts";
+} from "../src/features/notifications/server/preferences.server.ts";
 
 // Manual security regression; never sends a push notification.
 // node --env-file=.env.local --import tsx test/push-ownership.security.mjs
