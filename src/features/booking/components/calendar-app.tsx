@@ -1,6 +1,6 @@
 import {
   CalendarPlus,
-  CalendarSync,
+  Settings,
   ChevronLeft,
   ChevronRight,
   Globe,
@@ -571,7 +571,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
             <Button
               variant="ghost"
               size="sm"
-              aria-label="同步與通知（行事曆設定）"
+              aria-label="行事曆設定"
               data-tour="calendar-sync"
               title="訂閱同步、通知、工作時間與休假"
               className="max-sm:size-9 max-sm:px-0"
@@ -580,7 +580,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
                 open("settings");
               }}
             >
-              <CalendarSync />
+              <Settings />
               <span className="max-sm:sr-only">同步與通知</span>
             </Button>
           )}
