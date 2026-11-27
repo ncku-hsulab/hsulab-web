@@ -1,7 +1,8 @@
 /**
  * The words of a booking or reminder notification, shared by email and push. Only the
  * necessary facts: no private calendar data, notes or other members' events. Links
- * open the site (GET only shows; accepting or canceling happens on the page).
+ * open the site (GET only shows; accepting or canceling happens on the page or with a
+ * push notification's one-time action buttons).
  */
 export type NotificationFacts = {
   kind:
@@ -30,12 +31,6 @@ export type NotificationFacts = {
   reminderMinutes?: number;
   allDay?: boolean;
 };
-
-export type NotificationCategory = "requests" | "updates" | "reminders";
-
-export function categoryOf(kind: NotificationFacts["kind"]): NotificationCategory {
-  return kind === "REQUESTED" ? "requests" : kind === "REMINDER" ? "reminders" : "updates";
-}
 
 function when(facts: NotificationFacts) {
   const date = new Intl.DateTimeFormat("zh-TW", {
@@ -98,7 +93,7 @@ export function notificationText(input: NotificationFacts) {
     ...(action[facts.kind] ? [`${action[facts.kind]}：`] : ["查看："]),
     facts.url,
     "",
-    "— HsuLab 工作區（可在行事曆的「同步與通知」調整通知方式）",
+    "— HsuLab 工作區（可在「個人設定」調整通知方式）",
   ].join("\n");
   return { title, body, subject: `[HsuLab] ${title}`.slice(0, 160), text };
 }

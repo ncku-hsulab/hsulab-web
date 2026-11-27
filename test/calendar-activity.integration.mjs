@@ -26,7 +26,7 @@ const now = new Date();
 
 after(async () => {
   try {
-    await db.notificationOutbox.deleteMany({ where: { recipientId: { in: members } } });
+    await db.notification.deleteMany({ where: { recipientId: { in: members } } });
     await db.memberEvent.deleteMany({ where: { memberId: { in: members } } });
     await db.bookingParticipant.deleteMany({ where: { memberId: { in: members } } });
     await db.booking.deleteMany({ where: { requesterId: { in: members } } });
@@ -59,9 +59,47 @@ const booking = (startsAt, purpose = "Activity fixture", status = "CONFIRMED") =
       },
     },
   });
-const notice = (data) =>
-  db.notificationOutbox.create({
-    data: { recipientId: me, dedupeKey: randomUUID(), kind: "CONFIRMED", ...data },
+// What notify() writes: a booking notice lasts until the meeting ends, a reminder until
+// its occurrence ends.
+const notice = ({ booking: meeting, ...rest }) =>
+  db.notification.create({
+    data: {
+      recipientId: me,
+      dedupeKey: randomUUID(),
+      topic: "booking.confirmed",
+      category: "booking",
+      subjectType: "booking",
+      subjectId: meeting.id,
+      url: `/workspace/calendar?booking=${meeting.id}`,
+      activeUntil: meeting.endsAt,
+      data: {
+        title: meeting.purpose,
+        startsAt: meeting.startsAt.toISOString(),
+        endsAt: meeting.endsAt.toISOString(),
+        organizerId: meeting.requesterId,
+      },
+      ...rest,
+    },
+  });
+const reminderNotice = (event, rest) =>
+  db.notification.create({
+    data: {
+      recipientId: me,
+      dedupeKey: randomUUID(),
+      topic: "reminder.event",
+      category: "reminder",
+      subjectType: "event",
+      subjectId: event.id,
+      url: `/workspace/calendar?event=${event.id}`,
+      activeUntil: event.endsAt,
+      data: {
+        title: event.title,
+        startsAt: event.startsAt.toISOString(),
+        endsAt: event.endsAt.toISOString(),
+        minutes: 15,
+      },
+      ...rest,
+    },
   });
 const personal = (title, startsAt, extra = {}) =>
   events.createEvent(me, {
@@ -83,28 +121,20 @@ test("動態 keeps only current notices and the badge counts exactly those", asy
   });
   const upcoming = await booking(new Date(now.getTime() + 2 * day));
   const finished = await booking(new Date(now.getTime() - 2 * day));
-  const live = await notice({ bookingId: upcoming.id });
-  await notice({ bookingId: finished.id, createdAt: new Date(now.getTime() - 3 * day) });
+  const live = await notice({ booking: upcoming });
+  await notice({ booking: finished, createdAt: new Date(now.getTime() - 3 * day) });
   // Older than the 30-day window, although that meeting is still ahead.
-  await notice({ bookingId: upcoming.id, createdAt: new Date(now.getTime() - 31 * day) });
+  await notice({ booking: upcoming, createdAt: new Date(now.getTime() - 31 * day) });
 
   // A reminder that fired for a past occurrence (the reported "提醒 Test 10/31").
   const past = await personal("Test", new Date(now.getTime() - 3 * day));
-  await notice({
-    kind: "REMINDER",
-    eventId: past.id,
-    occurrenceAt: past.startsAt,
-    occurrenceEnd: past.endsAt,
+  await reminderNotice(past, {
     createdAt: new Date(past.startsAt.getTime() - 15 * 60_000),
     readAt: new Date(past.startsAt.getTime()),
   });
   // A reminder for an event that is on now stays; once deleted, it goes.
   const ongoing = await personal("Ongoing", new Date(now.getTime() - 10 * 60_000));
-  const reminder = await notice({
-    kind: "REMINDER",
-    eventId: ongoing.id,
-    occurrenceAt: ongoing.startsAt,
-    occurrenceEnd: ongoing.endsAt,
+  const reminder = await reminderNotice(ongoing, {
     createdAt: new Date(ongoing.startsAt.getTime() - 15 * 60_000),
   });
 
@@ -137,10 +167,13 @@ test("reminders carry their occurrence end; deleting one occurrence hides its re
   });
   const at = new Date(soon.getTime() - 10 * 60_000 + 1000);
   assert.equal(await queueReminders(at), 1);
-  const row = await db.notificationOutbox.findFirstOrThrow({
-    where: { eventId: series.id, kind: "REMINDER" },
+  const row = await db.notification.findFirstOrThrow({
+    where: { subjectType: "event", subjectId: series.id, topic: "reminder.event" },
   });
-  assert.equal(row.occurrenceEnd.getTime(), soon.getTime() + hour);
+  assert.equal(row.activeUntil.getTime(), soon.getTime() + hour);
+  assert.equal(row.data.startsAt, soon.toISOString());
+  assert.equal(row.data.minutes, 10);
+  assert.equal(row.dedupeKey, `${series.id}:${soon.getTime()}:reminder:10:${me}`);
   const visible = async () =>
     (await listBookingNotifications(me, undefined, at)).notifications.some(
       (item) => item.id === row.id,

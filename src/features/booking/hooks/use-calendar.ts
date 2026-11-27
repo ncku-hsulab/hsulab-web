@@ -6,6 +6,7 @@ import {
   dayKey,
   stepDate,
   viewWindow,
+  type WeekStart,
   type CalendarView,
 } from "@/features/booking/lib/calendar-view";
 
@@ -59,7 +60,7 @@ export function useCalendar(preloaded: CalendarPreload | null) {
   const [ready, setReady] = useState(Boolean(preloaded));
   const [snapshot, setSnapshot] = useState(() =>
     preloaded
-      ? { calendar: preloaded.calendar, window: `${preloaded.view}:${preloaded.date}` }
+      ? { calendar: preloaded.calendar, window: `${preloaded.view}:${preloaded.date}:1` }
       : null,
   );
   const [loading, setLoading] = useState(!preloaded);
@@ -69,7 +70,10 @@ export function useCalendar(preloaded: CalendarPreload | null) {
   const generation = useRef(0);
   const [fresh] = useState(() =>
     preloaded && Date.now() - preloaded.fetchedAt < 10_000
-      ? `${preloaded.view}:${preloaded.date}`
+      ? // Preloaded for a Monday week; a Sunday start loads its own window.
+        preloaded.calendar.preferences.weekStart === 1
+        ? `${preloaded.view}:${preloaded.date}:1`
+        : null
       : null,
   );
   const skip = useRef(fresh);
@@ -83,16 +87,18 @@ export function useCalendar(preloaded: CalendarPreload | null) {
     setReady(true);
   }, []);
 
+  // The member's week start arrives with the calendar; Monday until then.
+  const weekStart: WeekStart = snapshot?.calendar.preferences.weekStart ?? 1;
   const load = useCallback(async () => {
     const current = ++generation.current;
     setLoading(true);
-    const { startsAt, endsAt } = viewWindow(view, date);
+    const { startsAt, endsAt } = viewWindow(view, date, weekStart);
     try {
       const calendar = await getCalendar({
         data: { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
       });
       if (current !== generation.current) return false;
-      setSnapshot({ calendar, window: `${view}:${date}` });
+      setSnapshot({ calendar, window: `${view}:${date}:${weekStart}` });
       setFailed(false);
       return true;
     } catch {
@@ -101,15 +107,15 @@ export function useCalendar(preloaded: CalendarPreload | null) {
     } finally {
       if (current === generation.current) setLoading(false);
     }
-  }, [date, view]);
+  }, [date, view, weekStart]);
 
   useEffect(() => {
     if (!ready) return;
     // Compare rather than consume, so a re-run effect (Strict Mode) still skips.
-    if (skip.current === `${view}:${date}`) return;
+    if (skip.current === `${view}:${date}:${weekStart}`) return;
     skip.current = null;
     void load();
-  }, [date, view, ready, load]);
+  }, [date, view, weekStart, ready, load]);
 
   /** Runs a server action, then reports it and refreshes; returns whether it worked. */
   const run = useCallback(
@@ -142,7 +148,8 @@ export function useCalendar(preloaded: CalendarPreload | null) {
     direction,
     calendar: snapshot?.calendar ?? null,
     // Older data stays on screen while the next window loads, so the page never flashes empty.
-    stale: Boolean(snapshot && snapshot.window !== `${view}:${date}`),
+    stale: Boolean(snapshot && snapshot.window !== `${view}:${date}:${weekStart}`),
+    weekStart,
     loading,
     failed,
     refresh: load,

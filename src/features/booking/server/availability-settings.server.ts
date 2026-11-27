@@ -3,14 +3,69 @@ import { type BookingPolicy, type WeeklyRule } from "@/features/booking/lib/book
 import { isTimeZone } from "@/features/booking/lib/zoned-time";
 import { assertMemberId, assertWindow, BookingError } from "./booking.server";
 import { bookingPolicy } from "./calendar-time.server";
+import { timedAlerts } from "./events.server";
 
 // Trusted server callers authenticate the member; this module is not an HTTP API.
+
+export type CalendarPreferences = {
+  /** 0 = Sunday, 1 = Monday. */
+  weekStart: 0 | 1;
+  /** A new event or booking spans this long, in 15-minute steps up to 8 hours. */
+  defaultMeetingMinutes: number;
+  /** A new timed event's alert in minutes before, or null for none. */
+  defaultAlertMinutes: number | null;
+};
+
+export const defaultCalendarPreferences: CalendarPreferences = {
+  weekStart: 1,
+  defaultMeetingMinutes: 60,
+  defaultAlertMinutes: 15,
+};
+
+export async function calendarPreferences(
+  db: Pick<ReturnType<typeof websiteDb>, "bookingSettings">,
+  memberId: string,
+): Promise<CalendarPreferences> {
+  const row = await db.bookingSettings.findUnique({
+    where: { memberId },
+    select: { weekStart: true, defaultMeetingMinutes: true, defaultAlertMinutes: true },
+  });
+  return row
+    ? {
+        weekStart: row.weekStart === 0 ? 0 : 1,
+        defaultMeetingMinutes: row.defaultMeetingMinutes,
+        defaultAlertMinutes: row.defaultAlertMinutes,
+      }
+    : defaultCalendarPreferences;
+}
+
+/** 個人設定 › 行事曆偏好: week start, default meeting length and default alert. */
+export async function saveCalendarPreferences(memberId: string, input: CalendarPreferences) {
+  assertMemberId(memberId);
+  if (
+    (input.weekStart !== 0 && input.weekStart !== 1) ||
+    !Number.isInteger(input.defaultMeetingMinutes) ||
+    input.defaultMeetingMinutes < 15 ||
+    input.defaultMeetingMinutes > 480 ||
+    input.defaultMeetingMinutes % 15 !== 0 ||
+    (input.defaultAlertMinutes !== null &&
+      !(timedAlerts as readonly number[]).includes(input.defaultAlertMinutes))
+  )
+    throw new BookingError("INVALID");
+  await websiteDb().bookingSettings.upsert({
+    where: { memberId },
+    create: { memberId, ...input },
+    update: input,
+  });
+  return input;
+}
 
 export async function getAvailabilitySettings(memberId: string, now = new Date()) {
   assertMemberId(memberId);
   const db = websiteDb();
-  const [policy, rules, timeOff] = await Promise.all([
+  const [policy, preferences, rules, timeOff] = await Promise.all([
     bookingPolicy(db, memberId),
+    calendarPreferences(db, memberId),
     db.availabilityRule.findMany({
       where: { memberId },
       orderBy: [{ weekday: "asc" }, { startMinute: "asc" }],
@@ -23,7 +78,7 @@ export async function getAvailabilitySettings(memberId: string, now = new Date()
       select: { id: true, startsAt: true, endsAt: true, note: true },
     }),
   ]);
-  return { policy, rules, timeOff };
+  return { policy, preferences, rules, timeOff };
 }
 
 /** Taking bookings or paused, and the time zone the weekly hours are in. */

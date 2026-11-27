@@ -10,6 +10,7 @@ import {
   Newspaper,
   Settings2,
   SquarePen,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -19,6 +20,7 @@ export type NavKey =
   | "home"
   | "calendar"
   | "profile"
+  | "settings"
   | "content"
   | "blog"
   | "news"
@@ -63,6 +65,13 @@ export const navGroups: NavGroup[] = [
         short: "公開頁",
         icon: CircleUserRound,
         href: "/workspace/profile",
+      },
+      {
+        key: "settings",
+        label: "個人設定",
+        short: "設定",
+        icon: UserCog,
+        href: "/workspace/settings",
       },
     ],
   },
@@ -187,6 +196,7 @@ export function activeNavKey(pathname: string, search: string): NavKey {
   const keys: NavKey[] = [
     "calendar",
     "profile",
+    "settings",
     "publications",
     "system",
     "members",

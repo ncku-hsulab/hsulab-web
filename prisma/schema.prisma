@@ -57,19 +57,6 @@ enum EventStatus {
   CANCELED
 }
 
-enum BookingNotificationKind {
-  REQUESTED
-  CONFIRMED
-  WITHDRAWN
-  DECLINED
-  CANCELED
-  EXPIRED
-  // A participant accepted or declined; sent to the organizer of a group booking.
-  RESPONDED
-  // An event alert (e.g. 15 minutes before); see NotificationOutbox.eventId.
-  REMINDER
-}
-
 enum ParticipantResponse {
   PENDING
   ACCEPTED
@@ -87,6 +74,19 @@ enum DeliveryState {
   SENT
   SKIPPED
   FAILED
+}
+
+// Where a member can receive a notification: the in-app inbox, email, Web Push.
+enum NotificationChannel {
+  INBOX
+  EMAIL
+  PUSH
+}
+
+// The outside channels that have a delivery queue (the inbox is the Notification row).
+enum DeliveryChannel {
+  EMAIL
+  PUSH
 }
 
 model Member {
@@ -125,6 +125,10 @@ model Member {
   // Private OIDC contact snapshot; never use the editable public contact fields for delivery.
   notificationEmail           String?                 @db.VarChar(254)
   notificationEmailObservedAt DateTime?               @db.Timestamptz(3)
+  // Website level seen at the last verified sign-in (admin, editor, member). ONLY chooses who
+  // receives administrator notifications; never authorization. Older than 30 days: unknown.
+  notifyLevel                 String?                 @db.VarChar(10)
+  notifyLevelObservedAt       DateTime?               @db.Timestamptz(3)
   authorships                 PublicationAuthor[]
   postAuthorships             PostAuthor[]
   availabilityRules           AvailabilityRule[]
@@ -134,8 +138,9 @@ model Member {
   participations              BookingParticipant[]    @relation("BookingParticipantMember")
   invitationsSent             BookingParticipant[]    @relation("BookingParticipantInviter")
   events                      MemberEvent[]
-  notifications               NotificationOutbox[]
-  notificationPreference      NotificationPreference?
+  notifications               Notification[]
+  notificationPreferences     NotificationPreference[]
+  notificationSettings        NotificationSettings?
   pushSubscriptions           PushSubscription[]
   calendarFeed                CalendarFeed?
   tourProgress                MemberTourProgress?
@@ -143,6 +148,7 @@ model Member {
   updatedAt                   DateTime                @updatedAt
 
   @@unique([centralIssuer, centralSubject])
+  @@index([notifyLevel, notifyLevelObservedAt])
 }
 
 /// An admin-ordered tier of the public member directory (e.g. 博士班, 碩二, 碩一).
@@ -387,7 +393,6 @@ model Booking {
   updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
   participants  BookingParticipant[]
   events        MemberEvent[]
-  notifications NotificationOutbox[]
 
   @@index([requesterId, status, startsAt])
   @@index([status, expiresAt, id])
@@ -442,7 +447,6 @@ model MemberEvent {
   status        EventStatus          @default(CONFIRMED)
   createdAt     DateTime             @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
-  reminders     NotificationOutbox[]
 
   @@unique([bookingId, memberId])
   @@index([memberId, status, startsAt])
@@ -451,54 +455,97 @@ model MemberEvent {
   @@index([status, startsAt])
 }
 
-model NotificationOutbox {
-  id            String                  @id @default(cuid())
-  bookingId     String?
-  booking       Booking?                @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  eventId       String?
-  event         MemberEvent?            @relation(fields: [eventId], references: [id], onDelete: Restrict)
-  // Reminders: the occurrence they announce (recurring events have many).
-  occurrenceAt  DateTime?               @db.Timestamptz(3)
-  // Reminders: when that occurrence ends; the activity feed drops them afterwards.
-  occurrenceEnd DateTime?               @db.Timestamptz(3)
-  // Who caused it, e.g. the participant who accepted.
-  actorId       String?
-  recipientId   String
-  recipient     Member                  @relation(fields: [recipientId], references: [id], onDelete: Restrict)
-  kind          BookingNotificationKind
-  dedupeKey     String                  @unique
-  createdAt     DateTime                @default(now()) @db.Timestamptz(3)
-  // Email delivery; sentAt is when the Worker (or local Mailpit) accepted it.
-  sentAt        DateTime?               @db.Timestamptz(3)
-  emailState    DeliveryState           @default(PENDING)
-  emailAttempts Int                     @default(0)
-  emailNextAt   DateTime                @default(now()) @db.Timestamptz(3)
-  pushState     DeliveryState           @default(PENDING)
-  pushAttempts  Int                     @default(0)
-  pushNextAt    DateTime                @default(now()) @db.Timestamptz(3)
-  pushSentAt    DateTime?               @db.Timestamptz(3)
-  readAt        DateTime?               @db.Timestamptz(3)
+// One notification for one recipient (features/notifications). The inbox reads this table;
+// email and Web Push are NotificationDelivery rows written in the same transaction.
+model Notification {
+  id           String                    @id @default(cuid())
+  recipientId  String
+  recipient    Member                    @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  // A registered topic, e.g. "booking.requested"; category groups preferences.
+  topic        String                    @db.VarChar(80)
+  category     String                    @db.VarChar(40)
+  // What it is about (deep link and actions); no foreign key, subjects of many kinds.
+  subjectType  String                    @db.VarChar(40)
+  subjectId    String                    @db.VarChar(128)
+  // Who caused it; never notified of their own action.
+  actorId      String?
+  // The minimum the topic needs to render it; no secrets or private notes.
+  data         Json                      @default("{}")
+  // Site-relative deep link, e.g. /workspace/calendar?booking=…
+  url          String                    @db.VarChar(2000)
+  dedupeKey    String                    @unique @db.VarChar(300)
+  createdAt    DateTime                  @default(now()) @db.Timestamptz(3)
+  // The inbox shows it until then (a meeting's end, a reminder's occurrence); null: always.
+  activeUntil  DateTime?                 @db.Timestamptz(3)
+  readAt       DateTime?                 @db.Timestamptz(3)
+  // Hidden from the inbox (e.g. the inbox channel is off for its category).
+  archivedAt   DateTime?                 @db.Timestamptz(3)
+  deliveries   NotificationDelivery[]
+  actionTokens NotificationActionToken[]
 
-  @@index([sentAt, createdAt])
-  @@index([emailState, emailNextAt])
-  @@index([pushState, pushNextAt])
   @@index([recipientId, createdAt, id])
   @@index([recipientId, readAt])
+  @@index([subjectType, subjectId])
   // History retention prunes by age.
   @@index([createdAt])
 }
 
-// What reaches a member and how; defaults keep important booking news on.
+// One outside delivery (email or push) of a notification, claimed by the worker with a
+// lease and SKIP LOCKED; retried with backoff, given up after a day.
+model NotificationDelivery {
+  id             String          @id @default(cuid())
+  notificationId String
+  notification   Notification    @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  channel        DeliveryChannel
+  state          DeliveryState   @default(PENDING)
+  attempts       Int             @default(0)
+  nextAt         DateTime        @default(now()) @db.Timestamptz(3)
+  // When the mail Worker / push service accepted it.
+  sentAt         DateTime?       @db.Timestamptz(3)
+  // A stable code only (e.g. worker_403, stale); never addresses or messages.
+  errorCode      String?         @db.VarChar(40)
+
+  @@unique([notificationId, channel])
+  @@index([state, nextAt])
+}
+
+// Recipient × category × channel; no row means the topic's default.
 model NotificationPreference {
-  memberId       String   @id
-  member         Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  emailRequests  Boolean  @default(true)
-  emailUpdates   Boolean  @default(true)
-  emailReminders Boolean  @default(false)
-  pushRequests   Boolean  @default(true)
-  pushUpdates    Boolean  @default(true)
-  pushReminders  Boolean  @default(true)
-  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  memberId  String
+  member    Member              @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  category  String              @db.VarChar(40)
+  channel   NotificationChannel
+  enabled   Boolean
+  updatedAt DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@id([memberId, category, channel])
+}
+
+// Quiet hours (minutes after local midnight; start > end spans midnight) and their zone.
+model NotificationSettings {
+  memberId   String   @id
+  member     Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  quietStart Int?
+  quietEnd   Int?
+  timeZone   String   @default("Asia/Taipei") @db.VarChar(100)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+}
+
+// A one-time token for a push notification's action buttons. Only the SHA-256 hash is
+// stored; using it once (for any of its actions) spends it.
+model NotificationActionToken {
+  id             String       @id @default(cuid())
+  notificationId String
+  notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  tokenHash      String       @unique @db.VarChar(64)
+  // The topic's actions this token may run, e.g. {accept,decline}.
+  actions        String[]
+  expiresAt      DateTime     @db.Timestamptz(3)
+  usedAt         DateTime?    @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@index([notificationId])
+  @@index([expiresAt])
 }
 
 // The workspace tour revision a member has finished or closed; offered again when raised.
@@ -542,9 +589,16 @@ model CalendarFeed {
 model BookingSettings {
   memberId  String   @id
   member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  accepting Boolean  @default(true)
-  timeZone  String   @default("Asia/Taipei")
-  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  accepting             Boolean  @default(true)
+  timeZone              String   @default("Asia/Taipei")
+  // Calendar preferences (個人設定 › 行事曆偏好).
+  // 0 = Sunday, 1 = Monday.
+  weekStart             Int      @default(1)
+  // A new event or booking spans this long by default.
+  defaultMeetingMinutes Int      @default(60)
+  // A new timed event's alert (minutes before); null: none.
+  defaultAlertMinutes   Int?     @default(15)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(3)
 }
 
 // Site-wide booking rules set by website admins (系統設定); one row, id 1.

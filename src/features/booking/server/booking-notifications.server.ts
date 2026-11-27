@@ -1,89 +1,76 @@
-import { EventStatus, type Prisma } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
+import {
+  countUnread,
+  inboxDays,
+  listInbox,
+  markAllRead,
+  markRead,
+  type InboxCursor,
+} from "@/features/notifications/server/inbox.server";
 import { BookingError } from "./booking.server";
+import { bookingKindOf } from "./booking-topics";
 
 /** How long a notification stays in 動態 at most. */
-export const activityDays = 30;
-
-/**
- * 動態 is what is still current: notifications from the last 30 days whose subject has not
- * passed. A booking notice stays until that meeting ends; a reminder until its occurrence
- * ends, and never for an event that was deleted. Finished meetings live on in 紀錄, and
- * the unread badge counts exactly what the list can show.
- */
-export function activityWhere(memberId: string, now: Date): Prisma.NotificationOutboxWhereInput {
-  return {
-    recipientId: memberId,
-    createdAt: { gte: new Date(now.getTime() - activityDays * 86_400_000) },
-    OR: [
-      { kind: { not: "REMINDER" }, booking: { is: { endsAt: { gt: now } } } },
-      {
-        kind: "REMINDER",
-        occurrenceEnd: { gt: now },
-        event: { is: { status: EventStatus.CONFIRMED } },
-      },
-    ],
-  };
-}
+export const activityDays = inboxDays;
 
 /** Unread notifications that 動態 shows (the badge). */
-export function countUnreadActivity(memberId: string, now = new Date()) {
-  return websiteDb().notificationOutbox.count({
-    where: { ...activityWhere(memberId, now), readAt: null },
-  });
-}
+export const countUnreadActivity = (memberId: string, now = new Date()) =>
+  countUnread(memberId, now);
 
-// Trusted server callers must authenticate the recipient, as for booking.server.
+/**
+ * 動態 reads the inbox (Notification) and adds what the calendar needs to open each item:
+ * a booking's current state (answered, closed, ended) or a reminder's event. Other topics
+ * (collaboration, membership, system) come with their rendered title and deep link.
+ * Trusted server callers must authenticate the recipient, as for booking.server.
+ */
 export async function listBookingNotifications(
   memberId: string,
-  before?: { id: string; createdAt: string },
+  before?: InboxCursor,
   at = new Date(),
 ) {
   const db = websiteDb();
-  const [rows, unreadCount] = await Promise.all([
-    db.notificationOutbox.findMany({
-      where: {
-        AND: [activityWhere(memberId, at)],
-        ...(before && {
-          OR: [
-            { createdAt: { lt: new Date(before.createdAt) } },
-            { createdAt: new Date(before.createdAt), id: { lt: before.id } },
-          ],
-        }),
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      take: 21,
+  const page = await listInbox(memberId, { before }, at);
+  // A reminder for a booking's event also shows that booking, as before.
+  const bookingOf = (item: (typeof page.items)[number]) =>
+    item.subject.type === "booking"
+      ? item.subject.id
+      : ((item.data as { bookingId?: string | null }).bookingId ?? null);
+  const ids = (type: string) => [
+    ...new Set(
+      page.items.flatMap((item) =>
+        type === "booking"
+          ? (bookingOf(item) ?? [])
+          : item.subject.type === type
+            ? [item.subject.id]
+            : [],
+      ),
+    ),
+  ];
+  const [bookings, events] = await Promise.all([
+    db.booking.findMany({
+      where: { id: { in: ids("booking") } },
       include: {
-        booking: {
-          include: {
-            requester: { select: { displayName: true } },
-            participants: { select: { memberId: true, response: true, expiresAt: true } },
-          },
-        },
-        event: {
-          select: {
-            id: true,
-            title: true,
-            location: true,
-            allDay: true,
-            booking: { select: { category: true, purpose: true, location: true } },
-          },
-        },
+        requester: { select: { displayName: true } },
+        participants: { select: { memberId: true, response: true, expiresAt: true } },
       },
     }),
-    countUnreadActivity(memberId, at),
+    db.memberEvent.findMany({
+      where: { id: { in: ids("event") } },
+      select: {
+        id: true,
+        title: true,
+        location: true,
+        allDay: true,
+        booking: { select: { category: true, purpose: true, location: true } },
+      },
+    }),
   ]);
-  const actorIds = [...new Set(rows.map((row) => row.actorId).filter(Boolean))] as string[];
-  const actors = actorIds.length
-    ? await db.member.findMany({
-        where: { id: { in: actorIds } },
-        select: { id: true, displayName: true },
-      })
-    : [];
   const now = at.getTime();
-  const notifications = rows.slice(0, 20).map((item) => {
-    const booking = item.booking;
-    const actor = actors.find((member) => member.id === item.actorId)?.displayName ?? null;
+  const notifications = page.items.map((item) => {
+    const bookingId = bookingOf(item);
+    const booking = bookingId ? bookings.find((row) => row.id === bookingId) : undefined;
+    const event =
+      item.subject.type === "event" ? events.find((row) => row.id === item.subject.id) : undefined;
     const mine = booking?.participants.find((row) => row.memberId === memberId);
     const status = !booking
       ? null
@@ -94,15 +81,20 @@ export async function listBookingNotifications(
             mine.expiresAt.getTime() <= now
           ? "EXPIRED"
           : booking.status;
+    const facts = item.data as { startsAt?: string; endsAt?: string };
     return {
       id: item.id,
-      kind: item.kind,
-      actor,
-      createdAt: item.createdAt.toISOString(),
-      readAt: item.readAt?.toISOString() ?? null,
-      // In-app read state and outside delivery are independent.
-      delivery: item.sentAt || item.pushSentAt ? ("sent" as const) : ("queued" as const),
-      channels: { email: item.emailState, push: item.pushState },
+      kind: bookingKindOf[item.topic] ?? null,
+      topic: item.topic,
+      category: item.category,
+      title: item.title,
+      body: item.body,
+      url: item.url,
+      actor: item.actor,
+      createdAt: item.createdAt,
+      readAt: item.readAt,
+      delivery: item.delivery,
+      channels: item.channels,
       booking: booking
         ? {
             id: booking.id,
@@ -110,7 +102,7 @@ export async function listBookingNotifications(
             purpose: booking.purpose,
             location: booking.location,
             otherMember:
-              booking.requesterId === memberId ? (actor ?? "") : booking.requester.displayName,
+              booking.requesterId === memberId ? (item.actor ?? "") : booking.requester.displayName,
             startsAt: booking.startsAt.toISOString(),
             endsAt: booking.endsAt.toISOString(),
             status,
@@ -119,45 +111,30 @@ export async function listBookingNotifications(
             incoming: booking.requesterId !== memberId,
           }
         : null,
-      reminder: item.event
-        ? {
-            eventId: item.event.id,
-            category: item.event.booking?.category ?? null,
-            title: item.event.booking?.purpose ?? item.event.title ?? "",
-            location: item.event.booking?.location ?? item.event.location,
-            allDay: item.event.allDay,
-            occurrenceAt: item.occurrenceAt?.toISOString() ?? null,
-            occurrenceEnd: item.occurrenceEnd?.toISOString() ?? null,
-          }
-        : null,
+      reminder:
+        item.topic === "reminder.event"
+          ? {
+              eventId: item.subject.id,
+              category: event?.booking?.category ?? null,
+              title: event?.booking?.purpose ?? event?.title ?? "",
+              location: event?.booking?.location ?? event?.location ?? null,
+              allDay: event?.allDay ?? false,
+              occurrenceAt: facts.startsAt ?? null,
+              occurrenceEnd: facts.endsAt ?? null,
+            }
+          : null,
     };
   });
-  const last = notifications.at(-1);
-  return {
-    notifications,
-    unreadCount,
-    nextCursor: rows.length > 20 && last ? { id: last.id, createdAt: last.createdAt } : null,
-  };
+  return { notifications, unreadCount: page.unreadCount, nextCursor: page.nextCursor };
 }
 
 export async function markBookingNotificationRead(memberId: string, id: string) {
-  const db = websiteDb();
-  await db.notificationOutbox.updateMany({
-    where: { id, recipientId: memberId, readAt: null },
-    data: { readAt: new Date() },
-  });
-  const row = await db.notificationOutbox.findFirst({
-    where: { id, recipientId: memberId },
-    select: { readAt: true },
-  });
-  if (!row) throw new BookingError("NOT_FOUND");
-  if (!row.readAt) throw new BookingError("UNAVAILABLE");
-  return row.readAt.toISOString();
+  const readAt = await markRead(memberId, id);
+  if (readAt === undefined) throw new BookingError("NOT_FOUND");
+  if (!readAt) throw new BookingError("UNAVAILABLE");
+  return readAt;
 }
 
 export async function markAllNotificationsRead(memberId: string) {
-  await websiteDb().notificationOutbox.updateMany({
-    where: { recipientId: memberId, readAt: null },
-    data: { readAt: new Date() },
-  });
+  await markAllRead(memberId);
 }

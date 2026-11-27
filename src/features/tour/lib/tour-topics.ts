@@ -108,7 +108,7 @@ const syncSteps: Step[] = [
     reveal: settingsPanel,
     anchor: "calendar-settings-notify",
     title: "通知",
-    body: "預約邀請、變更和提醒，可以各自選 email 或推播。",
+    body: "收到邀請、結果與變更、行程提醒，都可以在「個人設定」各自選站內、email 或推播。",
     action: ({ touch }) => (touch ? "iPhone 要先把網站加入主畫面，從圖示開啟後才能開推播。" : ""),
   },
 ];

@@ -1,5 +1,12 @@
 import { cn } from "@/lib/utils";
-import { addDays, dayKey, dayStart, timeLabel } from "@/features/booking/lib/calendar-view";
+import {
+  addDays,
+  dayKey,
+  dayStart,
+  timeLabel,
+  weekdayLabels,
+  type WeekStart,
+} from "@/features/booking/lib/calendar-view";
 import { categoryDot } from "./category-tag";
 import { tone, type GridItem } from "./time-grid";
 
@@ -9,6 +16,7 @@ import { tone, type GridItem } from "./time-grid";
  */
 export function MonthView({
   days,
+  weekStart = 1,
   month,
   items,
   now,
@@ -16,6 +24,7 @@ export function MonthView({
   onOpen,
 }: {
   days: string[];
+  weekStart?: WeekStart;
   /** Any day in the displayed month. */
   month: string;
   items: GridItem[];
@@ -28,7 +37,7 @@ export function MonthView({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background lg:rounded-2xl lg:bg-card lg:shadow-soft">
       <div className="grid grid-cols-7 px-1 pt-2 pb-1 text-center text-[11px] text-muted-foreground">
-        {["一", "二", "三", "四", "五", "六", "日"].map((label) => (
+        {weekdayLabels(weekStart).map((label) => (
           <span key={label}>
             <span className="max-sm:hidden">週</span>
             {label}

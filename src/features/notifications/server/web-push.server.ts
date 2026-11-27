@@ -11,7 +11,18 @@ export function pushPublicKey(): string | null {
 }
 
 export type PushTarget = { endpoint: string; p256dh: string; auth: string };
-export type PushPayload = { title: string; body: string; url: string; tag: string };
+export type PushPayload = {
+  title: string;
+  body: string;
+  /** Site-relative deep link. */
+  url: string;
+  tag: string;
+  /** Buttons the service worker shows; `token` authorizes them once. */
+  actions?: { action: string; title: string }[];
+  token?: string;
+  /** Test pushes from 個人設定. */
+  test?: boolean;
+};
 
 /** "gone": the browser dropped the subscription; delete it. */
 export async function sendPush(

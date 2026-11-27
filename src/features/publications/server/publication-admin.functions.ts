@@ -5,6 +5,10 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { CrossrefError, crossrefPaper, searchCrossrefPapers } from "./crossref.server";
 import { websiteDb } from "@/server/db.server";
+import {
+  memberAuthorIds,
+  notifyCollaborators,
+} from "@/features/content/server/collaboration-notify.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import type { Prisma } from "@/generated/prisma/client.js";
 import { currentIdentity } from "@/features/auth/server/identity.server";
@@ -451,6 +455,30 @@ export const getPublicationDeletion = createServerFn({ method: "GET" })
     }
   });
 
+/** Published, taken down or showcased: the output's member authors hear of it. */
+async function notifyPublication(
+  tx: Prisma.TransactionClient,
+  id: string,
+  change: "publish" | "unpublish" | "showcase",
+  version: number,
+  actorId: string,
+) {
+  const subject = { type: "publication" as const, id };
+  const [row, authors] = await Promise.all([
+    tx.publication.findUniqueOrThrow({ where: { id }, select: { title: true } }),
+    memberAuthorIds(tx, subject),
+  ]);
+  await notifyCollaborators(tx, {
+    subject,
+    data: { title: row.title, kind: "publication" },
+    actorId,
+    change,
+    before: authors,
+    after: authors,
+    version,
+  });
+}
+
 export const applyPublicationChange = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
     const owner = member(identity);
@@ -538,6 +566,15 @@ export const applyPublicationChange = createServerOnlyFn(
                   version: 1,
                 },
               });
+              await notifyCollaborators(tx, {
+                subject: { type: "publication", id: row.id },
+                data: { title: change.title, kind: "publication" },
+                actorId: actor.actorMemberId,
+                change: "create",
+                before: [],
+                after: [...new Set(memberIds)],
+                version: 1,
+              });
               return { id: row.id, version: 1 };
             }
             const result = await tx.publication.updateMany({
@@ -554,6 +591,8 @@ export const applyPublicationChange = createServerOnlyFn(
               },
             });
             if (result.count !== 1) throw new PublicationError("CONFLICT");
+            const subject = { type: "publication" as const, id: change.id };
+            const authorsBefore = await memberAuthorIds(tx, subject);
             await tx.publicationAuthor.deleteMany({ where: { publicationId: change.id } });
             await tx.publicationAuthor.createMany({
               data: authors.map((author) => ({ ...author, publicationId: change.id })),
@@ -566,6 +605,15 @@ export const applyPublicationChange = createServerOnlyFn(
                 action: "update",
                 version: change.version + 1,
               },
+            });
+            await notifyCollaborators(tx, {
+              subject,
+              data: { title: change.title, kind: "publication" },
+              actorId: actor.actorMemberId,
+              change: "update",
+              before: authorsBefore,
+              after: [...new Set(memberIds)],
+              version: change.version + 1,
             });
             return { id: change.id, version: change.version + 1 };
           }
@@ -584,6 +632,14 @@ export const applyPublicationChange = createServerOnlyFn(
                 version: change.version + 1,
               },
             });
+            if (change.showcased)
+              await notifyPublication(
+                tx,
+                change.id,
+                "showcase",
+                change.version + 1,
+                actor.actorMemberId,
+              );
             return { id: change.id, version: change.version + 1 };
           }
           const result = await tx.publication.updateMany({
@@ -620,6 +676,13 @@ export const applyPublicationChange = createServerOnlyFn(
               version: change.version + 1,
             },
           });
+          await notifyPublication(
+            tx,
+            change.id,
+            change.action,
+            change.version + 1,
+            actor.actorMemberId,
+          );
           return { id: change.id, version: change.version + 1 };
         },
         { isolationLevel: change.action === "delete" ? "Serializable" : "ReadCommitted" },

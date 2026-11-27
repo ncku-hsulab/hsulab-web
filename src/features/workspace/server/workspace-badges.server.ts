@@ -1,10 +1,14 @@
 import { websiteDb } from "@/server/db.server";
 import { hasLevel, type WebsiteLevel } from "@/features/auth/lib/website-level";
+import { countUnread } from "@/features/notifications/server/inbox.server";
 
-/** Pending booking replies, and drafts the viewer can act on: all for editors, own for members. */
+/**
+ * Pending booking replies, unread notifications (the inbox), and drafts the viewer can act
+ * on: all for editors, own for members.
+ */
 export async function readWorkspaceBadges(memberId: string, level: WebsiteLevel | null) {
   const db = websiteDb();
-  const [pending, drafts] = await Promise.all([
+  const [pending, unread, drafts] = await Promise.all([
     db.bookingParticipant.count({
       where: {
         memberId,
@@ -13,6 +17,7 @@ export async function readWorkspaceBadges(memberId: string, level: WebsiteLevel 
         booking: { status: { in: ["PENDING", "CONFIRMED"] } },
       },
     }),
+    countUnread(memberId),
     hasLevel(level, "editor")
       ? Promise.all([
           db.post.count({ where: { kind: "BLOG", status: "DRAFT" } }),
@@ -25,5 +30,5 @@ export async function readWorkspaceBadges(memberId: string, level: WebsiteLevel 
             .then((count) => [count])
         : Promise.resolve([]),
   ]);
-  return { pending, drafts: drafts.reduce((a, b) => a + b, 0) };
+  return { pending, unread, drafts: drafts.reduce((a, b) => a + b, 0) };
 }

@@ -24,6 +24,7 @@ const state = {
   rejected: false,
   outage: false,
   snapshots: [],
+  levels: [],
   dbFailure: false,
   provisions: [],
   audits: [],
@@ -65,8 +66,17 @@ const stubs = {
     }
   };}`,
 };
+// The notification role snapshot writes elsewhere, so the contact snapshots stay countable.
+stubs.levels = `${source} export function websiteDb(){return {
+  async $executeRaw(sql,...values) { if(state.dbFailure) throw new Error('database outage'); state.levels.push(values); return 1; },
+};}`;
 const hooks = registerHooks({
   resolve(specifier, context, next) {
+    if (
+      context.parentURL?.endsWith("/admin-recipients.server.ts") &&
+      specifier === "@/server/db.server"
+    )
+      return { url: "identity-test:levels", shortCircuit: true };
     if (
       ["/identity.server.ts", "/notification-email.server.ts"].some((path) =>
         context.parentURL?.endsWith(path),
@@ -128,6 +138,9 @@ test("verified website roles provision private members; the identity cache and r
   assert.equal(state.provisions.length, 1, "global admin cannot provision a website member");
   assert.equal(state.clears, 1);
   assert.equal(state.snapshots.at(-1)[0], null, "removed website roles clear the contact snapshot");
+  // The notification-recipient snapshot follows the verified level, and clears with it.
+  assert.equal(state.levels[0][0], "admin");
+  assert.equal(state.levels.at(-1)[0], null);
   state.info.hsulab_roles = ["website:admin"];
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
   state.outage = true;

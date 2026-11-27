@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { EventShowAs, EventStatus } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
+import { retireSubject } from "@/features/notifications/server/notify.server";
 import {
   formatRecurrence,
   occurrences,
@@ -167,21 +168,25 @@ export async function deleteEvent(memberId: string, eventId: string, occurrence?
       (item) => item.startsAt.getTime() === occurrence.getTime(),
     );
     if (!exists) throw new BookingError("NOT_FOUND");
-    await db.$transaction([
-      db.memberEvent.update({
+    await db.$transaction(async (tx) => {
+      await tx.memberEvent.update({
         where: { id: event.id },
         data: { exdates: { push: occurrence }, sequence: { increment: 1 } },
-      }),
+      });
       // A reminder for the removed occurrence leaves 動態 and is not delivered late.
-      db.notificationOutbox.updateMany({
-        where: { eventId: event.id, kind: "REMINDER", occurrenceAt: occurrence },
-        data: { occurrenceEnd: new Date() },
-      }),
-    ]);
+      await retireSubject(
+        tx,
+        { type: "event", ids: [event.id] },
+        { data: { path: ["startsAt"], equals: occurrence.toISOString() } },
+      );
+    });
     return;
   }
-  await db.memberEvent.update({
-    where: { id: event.id },
-    data: { status: EventStatus.CANCELED, sequence: { increment: 1 } },
+  await db.$transaction(async (tx) => {
+    await tx.memberEvent.update({
+      where: { id: event.id },
+      data: { status: EventStatus.CANCELED, sequence: { increment: 1 } },
+    });
+    await retireSubject(tx, { type: "event", ids: [event.id] });
   });
 }

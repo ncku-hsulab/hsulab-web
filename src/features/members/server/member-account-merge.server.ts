@@ -2,6 +2,9 @@ import type { Prisma } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import { MemberError } from "./member-guard.server";
+import { notify } from "@/features/notifications/server/notify.server";
+import { siteAdminIds } from "@/features/notifications/server/admin-recipients.server";
+import { memberBoundTopic } from "./membership-topics";
 
 import { purgeMember } from "./member-purge.server";
 
@@ -43,10 +46,11 @@ export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, 
         where: { id },
         include: {
           bookingSettings: { select: { memberId: true } },
-          notificationPreference: { select: { memberId: true } },
+          notificationSettings: { select: { memberId: true } },
           calendarFeed: { select: { memberId: true } },
           _count: {
             select: {
+              notificationPreferences: true,
               authorships: true,
               postAuthorships: true,
               availabilityRules: true,
@@ -71,7 +75,12 @@ export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, 
     where: { AND: [involves(holderId), involves(targetId)] },
   });
   const c = holder._count;
-  const keepsOwn = (key: Settings) => Boolean(holder[key] && target[key]);
+  // Notification settings are the category switches and quiet hours together.
+  const has = (member: typeof holder, key: Settings) =>
+    key === "notificationPreference"
+      ? member._count.notificationPreferences > 0 || Boolean(member.notificationSettings)
+      : Boolean(member[key]);
+  const keepsOwn = (key: Settings) => has(holder, key) && has(target, key);
   return {
     target: { id: target.id, version: target.version, linked: Boolean(target.centralSubject) },
     holder: {
@@ -83,6 +92,8 @@ export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, 
       subject: holder.centralSubject,
       notificationEmail: holder.notificationEmail,
       notificationEmailObservedAt: holder.notificationEmailObservedAt,
+      notifyLevel: holder.notifyLevel,
+      notifyLevelObservedAt: holder.notifyLevelObservedAt,
     },
     moves: {
       bookings: c.requestedBookings + c.participations,
@@ -90,7 +101,7 @@ export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, 
       events: c.events,
       availability:
         c.availabilityRules + c.availabilityExceptions + (holder.bookingSettings ? 1 : 0),
-      notifications: c.notifications + (holder.notificationPreference ? 1 : 0),
+      notifications: c.notifications + (has(holder, "notificationPreference") ? 1 : 0),
       devices: c.pushSubscriptions,
       calendarFeed: holder.calendarFeed ? 1 : 0,
     },
@@ -163,21 +174,28 @@ export async function applyTakeover(
   await tx.availabilityRule.updateMany({ where: from, data: to });
   await tx.availabilityException.updateMany({ where: from, data: to });
   await tx.pushSubscription.updateMany({ where: from, data: to });
-  await tx.notificationOutbox.updateMany({
+  await tx.notification.updateMany({
     where: { recipientId: holderId },
     data: { recipientId: targetId },
   });
-  await tx.notificationOutbox.updateMany({
+  await tx.notification.updateMany({
     where: { actorId: holderId },
     data: { actorId: targetId },
   });
+  const tables = {
+    bookingSettings: [tx.bookingSettings],
+    notificationPreference: [tx.notificationPreference, tx.notificationSettings],
+    calendarFeed: [tx.calendarFeed],
+  };
   for (const key of ["bookingSettings", "notificationPreference", "calendarFeed"] as const) {
-    const model = tx[key] as unknown as {
-      deleteMany(args: object): Promise<unknown>;
-      updateMany(args: object): Promise<unknown>;
-    };
-    if (preview.replaced.includes(key)) await model.deleteMany({ where: from });
-    else await model.updateMany({ where: from, data: to });
+    for (const table of tables[key]) {
+      const model = table as unknown as {
+        deleteMany(args: object): Promise<unknown>;
+        updateMany(args: object): Promise<unknown>;
+      };
+      if (preview.replaced.includes(key)) await model.deleteMany({ where: from });
+      else await model.updateMany({ where: from, data: to });
+    }
   }
   // The same person acted under both ids; keep their history attributed to one profile.
   await tx.contentAudit.updateMany({
@@ -213,6 +231,8 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
         let photos: readonly ("avatar" | "portrait")[] = [];
         let notificationEmail: string | null = null;
         let notificationEmailObservedAt: Date | null = null;
+        let notifyLevel: string | null = null;
+        let notifyLevelObservedAt: Date | null = null;
         if (data.takeover) {
           const pair = { targetId: data.id, holderId: data.takeover.holderId };
           // Lock both profiles in a fixed order so concurrent takeovers cannot deadlock.
@@ -236,6 +256,8 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
           // The holder's snapshot came from the same verified login; keep it for delivery.
           notificationEmail = preview.holder.notificationEmail;
           notificationEmailObservedAt = preview.holder.notificationEmailObservedAt;
+          notifyLevel = preview.holder.notifyLevel;
+          notifyLevelObservedAt = preview.holder.notifyLevelObservedAt;
           await tx.contentAudit.create({
             data: {
               ...actor,
@@ -254,6 +276,9 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
             centralSubject: data.subject,
             notificationEmail,
             notificationEmailObservedAt,
+            // The role snapshot belongs to the account; the next sign-in refreshes it.
+            notifyLevel,
+            notifyLevelObservedAt,
             version: { increment: 1 },
           },
         });
@@ -269,6 +294,19 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
             version: data.version + 1,
           },
         });
+        if (data.subject) {
+          const bound = await tx.member.findUniqueOrThrow({
+            where: { id: data.id },
+            select: { displayName: true },
+          });
+          await notify(tx, memberBoundTopic, {
+            recipients: await siteAdminIds(tx),
+            subject: { type: "member", id: data.id },
+            actorId: admin.memberId,
+            data: { name: bound.displayName, origin: "link" },
+            dedupeKey: `membership.member_bound:${data.id}:${data.version + 1}`,
+          });
+        }
         return { id: data.id, version: data.version + 1, photos };
       },
       { isolationLevel: "Serializable" },

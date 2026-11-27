@@ -1,7 +1,16 @@
 // View helpers for the workspace calendar, in the viewer's own time zone (the browser's).
-// Days are keyed "YYYY-MM-DD"; weeks start on Monday, as Taiwanese calendars do.
+// Days are keyed "YYYY-MM-DD"; weeks start on Monday, as Taiwanese calendars do, unless
+// the member chose Sunday (個人設定 › 行事曆偏好).
 
 export type CalendarView = "day" | "week" | "month";
+/** 0 = Sunday, 1 = Monday. */
+export type WeekStart = 0 | 1;
+
+/** Weekday names in display order. */
+export const weekdayLabels = (weekStart: WeekStart = 1) =>
+  weekStart === 0
+    ? ["日", "一", "二", "三", "四", "五", "六"]
+    : ["一", "二", "三", "四", "五", "六", "日"];
 
 export function dayKey(date: Date): string {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
@@ -28,28 +37,29 @@ export function addMonths(key: string, months: number): string {
   return dayKey(target);
 }
 
-export function startOfWeek(key: string): string {
-  const weekday = (dayStart(key).getDay() + 6) % 7;
+export function startOfWeek(key: string, weekStart: WeekStart = 1): string {
+  const weekday = (dayStart(key).getDay() - weekStart + 7) % 7;
   return addDays(key, -weekday);
 }
 
-/** Six Monday-first weeks covering the month of `key`. */
-export function monthGrid(key: string): string[] {
+/** Six weeks covering the month of `key`, starting on the week start. */
+export function monthGrid(key: string, weekStart: WeekStart = 1): string[] {
   const first = dayStart(key);
   first.setDate(1);
-  const start = startOfWeek(dayKey(first));
+  const start = startOfWeek(dayKey(first), weekStart);
   return Array.from({ length: 42 }, (_, index) => addDays(start, index));
 }
 
-export function viewDays(view: CalendarView, key: string): string[] {
+export function viewDays(view: CalendarView, key: string, weekStart: WeekStart = 1): string[] {
   if (view === "day") return [key];
-  if (view === "week") return Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(key), i));
-  return monthGrid(key);
+  if (view === "week")
+    return Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(key, weekStart), i));
+  return monthGrid(key, weekStart);
 }
 
 /** The window to load for a view: whole local days, DST-safe. */
-export function viewWindow(view: CalendarView, key: string) {
-  const days = viewDays(view, key);
+export function viewWindow(view: CalendarView, key: string, weekStart: WeekStart = 1) {
+  const days = viewDays(view, key, weekStart);
   return { startsAt: dayStart(days[0]!), endsAt: dayStart(addDays(days.at(-1)!, 1)), days };
 }
 

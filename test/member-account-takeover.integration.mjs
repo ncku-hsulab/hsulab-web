@@ -46,7 +46,7 @@ const preview = (targetId, holderId) =>
 after(async () => {
   const ids = [...members];
   const bookingIds = [...bookings];
-  await db.notificationOutbox.deleteMany({ where: { recipientId: { in: ids } } });
+  await db.notification.deleteMany({ where: { recipientId: { in: ids } } });
   await db.memberEvent.deleteMany({ where: { memberId: { in: ids } } });
   await db.bookingParticipant.deleteMany({ where: { bookingId: { in: bookingIds } } });
   await db.booking.deleteMany({ where: { id: { in: bookingIds } } });
@@ -90,8 +90,15 @@ test("taking over moves the login profile's activity and deletes it", async () =
   await db.availabilityRule.create({
     data: { memberId: auto.id, weekday: 1, startMinute: 540, endMinute: 600 },
   });
-  await db.notificationPreference.create({ data: { memberId: auto.id, emailUpdates: false } });
-  await db.notificationPreference.create({ data: { memberId: curated.id } });
+  await db.notificationPreference.create({
+    data: { memberId: auto.id, category: "booking", channel: "EMAIL", enabled: false },
+  });
+  await db.notificationSettings.create({
+    data: { memberId: auto.id, quietStart: 1320, quietEnd: 420 },
+  });
+  await db.notificationPreference.create({
+    data: { memberId: curated.id, category: "booking", channel: "EMAIL", enabled: true },
+  });
   await db.pushSubscription.create({
     data: {
       memberId: auto.id,
@@ -131,10 +138,19 @@ test("taking over moves the login profile's activity and deletes it", async () =
   assert.equal(await db.bookingParticipant.count({ where: { memberId: curated.id } }), 1);
   assert.equal(await db.availabilityRule.count({ where: { memberId: curated.id } }), 1);
   assert.equal(await db.pushSubscription.count({ where: { memberId: curated.id } }), 1);
-  const preference = await db.notificationPreference.findUniqueOrThrow({
+  const preferences = await db.notificationPreference.findMany({
     where: { memberId: curated.id },
   });
-  assert.equal(preference.emailUpdates, true, "the kept profile's own settings win");
+  assert.deepEqual(
+    preferences.map((row) => [row.category, row.channel, row.enabled]),
+    [["booking", "EMAIL", true]],
+    "the kept profile's own settings win",
+  );
+  assert.equal(
+    await db.notificationSettings.count({ where: { memberId: { in: [curated.id, auto.id] } } }),
+    0,
+    "the other profile's quiet hours go with its replaced notification settings",
+  );
   const audit = await db.contentAudit.findMany({
     where: { kind: "member", contentId: { in: [curated.id, auto.id] } },
     select: { action: true, contentId: true },

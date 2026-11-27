@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { feedStatus, notificationStatus } from "../src/features/booking/lib/sync-status.ts";
+import { feedStatus, notificationStatus } from "../src/features/notifications/lib/sync-status.ts";
 
-const off = {
-  emailRequests: false,
-  emailUpdates: false,
-  emailReminders: false,
-  pushRequests: false,
-  pushUpdates: false,
-  pushReminders: false,
-};
+// The matrix rows: invitations, booking updates, reminders.
+const row = (email, push) => ({ channels: { inbox: true, email, push } });
+const matrix = ({ email = [], push = [] } = {}) =>
+  [0, 1, 2].map((index) => row(email.includes(index), push.includes(index)));
 
 test("the subscription line says whether a calendar has fetched it", () => {
   assert.equal(feedStatus(undefined), null, "still loading");
@@ -23,8 +19,8 @@ test("the subscription line says whether a calendar has fetched it", () => {
 test("the notification line counts only channels that can deliver", () => {
   const base = { email: "a•••@hsulab.net", emailAvailable: true, devices: [] };
   assert.equal(notificationStatus(null), null);
-  assert.equal(notificationStatus({ ...base, preferences: off }).on, false);
-  assert.deepEqual(notificationStatus({ ...base, preferences: { ...off, emailUpdates: true } }), {
+  assert.equal(notificationStatus({ ...base, matrix: matrix() }).on, false);
+  assert.deepEqual(notificationStatus({ ...base, matrix: matrix({ email: [1] }) }), {
     text: "Email 開啟，推播未開啟",
     on: true,
   });
@@ -32,13 +28,13 @@ test("the notification line counts only channels that can deliver", () => {
     notificationStatus({
       ...base,
       emailAvailable: false,
-      preferences: { ...off, emailUpdates: true },
+      matrix: matrix({ email: [1] }),
     }).on,
     false,
     "mail is not configured here",
   );
   assert.equal(
-    notificationStatus({ ...base, preferences: { ...off, pushRequests: true } }).on,
+    notificationStatus({ ...base, matrix: matrix({ push: [0] }) }).on,
     false,
     "push switched on without any device",
   );
@@ -46,7 +42,7 @@ test("the notification line counts only channels that can deliver", () => {
     notificationStatus({
       ...base,
       devices: [{}, {}],
-      preferences: { ...off, emailRequests: true, pushRequests: true },
+      matrix: matrix({ email: [0], push: [0] }),
     }),
     { text: "Email 與推播開啟（2 台裝置）", on: true },
   );

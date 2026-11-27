@@ -13,6 +13,9 @@ import {
   markBookingNotificationReadFn,
 } from "@/features/booking/server/notification.functions";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
+import { workspaceLinkProps } from "@/features/workspace/lib/nav";
+import { categories, isCategory } from "@/features/notifications/lib/topic";
+import { Link } from "@tanstack/react-router";
 import { CategoryTag } from "./category-tag";
 
 type Page = Awaited<ReturnType<typeof getBookingNotificationsFn>>;
@@ -58,8 +61,8 @@ export function sentLabel(at: string, now = Date.now()) {
   );
 }
 
-/** Where an item points and what it was, for the shared detail. */
-export function itemSubject(item: Item): { subject: Subject; record: SubjectRecord } {
+/** Where an item points and what it was, for the shared detail; null for other topics. */
+export function itemSubject(item: Item): { subject: Subject; record: SubjectRecord } | null {
   if (item.reminder && !item.booking) {
     const startsAt = item.reminder.occurrenceAt ?? item.createdAt;
     const endsAt = item.reminder.occurrenceEnd ?? startsAt;
@@ -76,7 +79,8 @@ export function itemSubject(item: Item): { subject: Subject; record: SubjectReco
       },
     };
   }
-  const booking = item.booking!;
+  const booking = item.booking;
+  if (!booking) return null;
   return {
     subject: { bookingId: booking.id, startsAt: booking.startsAt, endsAt: booking.endsAt },
     record: {
@@ -199,7 +203,7 @@ export function ActivityFeed({
       <div className="grid place-items-center gap-2 px-6 py-14 text-center">
         <p className="text-[14px] font-medium">沒有新的動態</p>
         <p className="max-w-xs text-[13px] text-muted-foreground">
-          30 天內、還沒結束的邀請、回覆與提醒會出現在這裡；結束的會議在「紀錄」。
+          30 天內、還沒結束的邀請、回覆、提醒與其他通知會出現在這裡；結束的會議在「紀錄」。
         </p>
       </div>
     );
@@ -245,9 +249,22 @@ export function ActivityFeed({
           </div>
           <ul className="grid gap-2">
             {section.items.map((item) => {
-              const { subject, record } = itemSubject(item);
-              const closed = item.booking ? closedNames[item.booking.status ?? ""] : undefined;
+              const target = itemSubject(item);
               const delay = reduced ? 0 : Math.min(order++, 8) * 0.03;
+              if (!target)
+                return (
+                  <motion.li
+                    key={item.id}
+                    layout={!reduced}
+                    initial={reduced ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay, type: "spring", stiffness: 420, damping: 38 }}
+                  >
+                    <OtherItem item={item} onOpen={() => markRead(item)} />
+                  </motion.li>
+                );
+              const { subject, record } = target;
+              const closed = item.booking ? closedNames[item.booking.status ?? ""] : undefined;
               return (
                 <motion.li
                   key={item.id}
@@ -277,7 +294,7 @@ export function ActivityFeed({
                         {record.category && (
                           <CategoryTag category={record.category} className="text-foreground" />
                         )}
-                        {kinds[item.kind] ?? item.kind}
+                        {(item.kind && kinds[item.kind]) ?? item.kind}
                         {item.actor ? ` · ${item.actor}` : ""}
                         <span className="ml-auto tabular-nums">{sentLabel(item.createdAt)}</span>
                       </span>
@@ -333,5 +350,40 @@ export function ActivityFeed({
         顯示 30 天內、還沒結束的通知；結束的會議在「紀錄」。
       </p>
     </div>
+  );
+}
+
+/** Collaboration, membership and system notices: their own words and a link to the page. */
+function OtherItem({ item, onOpen }: { item: Item; onOpen: () => void }) {
+  return (
+    <Link
+      {...workspaceLinkProps(item.url)}
+      onClick={onOpen}
+      className="flex w-full items-center gap-3 rounded-2xl bg-card p-3.5 text-left shadow-soft transition-transform active:scale-[0.99] motion-reduce:transition-none"
+    >
+      <span
+        className={cn(
+          "mt-1.5 size-2.5 shrink-0 self-start rounded-full transition-colors",
+          item.readAt ? "bg-transparent" : "bg-primary",
+        )}
+      />
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted-foreground">
+          {!item.readAt && <span className="sr-only">未讀，</span>}
+          {isCategory(item.category) ? categories[item.category].label : "通知"}
+          <span className="ml-auto tabular-nums">{sentLabel(item.createdAt)}</span>
+        </span>
+        <span
+          className={cn(
+            "mt-0.5 block truncate text-[14.5px]",
+            item.readAt ? "font-normal" : "font-semibold",
+          )}
+        >
+          {item.title}
+        </span>
+        <span className="block truncate text-[12.5px] text-muted-foreground">{item.body}</span>
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    </Link>
   );
 }

@@ -1,15 +1,8 @@
-/** One-line states for the calendar settings: is the feed subscribed, are notifications on. */
+/** One-line states for the settings: is the feed subscribed, are notifications on. */
 export type FeedState = { path: string | null; lastReadAt: string | null } | null | undefined;
 export type NotificationState = {
-  preferences: Record<
-    | "emailRequests"
-    | "emailUpdates"
-    | "emailReminders"
-    | "pushRequests"
-    | "pushUpdates"
-    | "pushReminders",
-    boolean
-  >;
+  /** The category × channel switches. */
+  matrix: { channels: { email: boolean; push: boolean } }[];
   email: string | null;
   emailAvailable: boolean;
   devices: unknown[];
@@ -34,13 +27,10 @@ export function feedStatus(feed: FeedState): Status | null {
 
 export function notificationStatus(settings: NotificationState): Status | null {
   if (!settings) return null;
-  const { preferences: p } = settings;
-  const email =
-    settings.emailAvailable &&
-    Boolean(settings.email) &&
-    (p.emailRequests || p.emailUpdates || p.emailReminders);
+  const any = (channel: "email" | "push") => settings.matrix.some((row) => row.channels[channel]);
+  const email = settings.emailAvailable && Boolean(settings.email) && any("email");
   const devices = settings.devices.length;
-  const push = devices > 0 && (p.pushRequests || p.pushUpdates || p.pushReminders);
+  const push = devices > 0 && any("push");
   if (email && push) return { text: `Email 與推播開啟（${devices} 台裝置）`, on: true };
   if (email) return { text: "Email 開啟，推播未開啟", on: true };
   if (push) return { text: `推播開啟（${devices} 台裝置），Email 未開啟`, on: true };

@@ -11,6 +11,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     onFailed: () => setAttempt((current) => current + 1),
   });
   const chosenIds = composer.chosen.map((person) => person.id).join(",");
+  const navigate = useNavigate();
   const settings = useCalendarSettings({
     push: (step) => push(step),
     onChanged: () => void state.refresh(),
@@ -116,7 +118,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       booking: params.get("booking"),
       event: params.get("event"),
       at: params.get("at"),
-      // ?settings=hours opens booking hours (from the profile editor).
+      // ?settings=hours: booking hours now live in 個人設定 › 行事曆偏好.
       settings: params.get("settings") === "hours",
     };
   });
@@ -125,9 +127,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     if (deepLink.settings) {
       // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once
       setDeepLink(null);
-      window.history.replaceState(window.history.state, "", window.location.pathname);
-      settings.load();
-      setStack(["settings", "hours"]);
+      void navigate({ to: "/workspace/settings", search: { section: "calendar" }, replace: true });
       return;
     }
     if (deepLink.at && dayKey(new Date(deepLink.at)) !== date && !state.loading) {
@@ -147,7 +147,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       setDetail(found);
       setStack(["detail"]);
     }
-  }, [deepLink, calendar, date, state, settings]);
+  }, [deepLink, calendar, date, state, navigate]);
 
   const opener = useSubjectOpener(calendar, (next, stacked) => {
     setDetail(next);
@@ -155,7 +155,11 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     else open("detail");
   });
 
-  const { days, startsAt: windowStart, endsAt: windowEnd } = viewWindow(view, date);
+  const {
+    days,
+    startsAt: windowStart,
+    endsAt: windowEnd,
+  } = viewWindow(view, date, state.weekStart);
   const windowKey = `${windowStart.toISOString()}|${windowEnd.toISOString()}`;
   useEffect(() => {
     if (!arranging || !chosenIds) return;
@@ -474,7 +478,22 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       return {
         key: `form:${editing?.id ?? "new"}`,
         title: editing ? (editing.booking ? "我的提醒" : "編輯行程") : "新增行程",
-        content: <EventForm event={editing} range={range} run={state.run} onDone={close} />,
+        content: (
+          <EventForm
+            event={editing}
+            range={range}
+            defaults={
+              calendar
+                ? {
+                    lengthMinutes: calendar.preferences.defaultMeetingMinutes,
+                    alertMinutes: calendar.preferences.defaultAlertMinutes,
+                  }
+                : undefined
+            }
+            run={state.run}
+            onDone={close}
+          />
+        ),
       };
     if (step === "search")
       return {
@@ -573,7 +592,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               size="sm"
               aria-label="行事曆設定"
               data-tour="calendar-sync"
-              title="訂閱同步、通知、工作時間與休假"
+              title="訂閱同步、通知與可被預約的時段"
               className="max-sm:size-9 max-sm:px-0"
               onClick={() => {
                 settings.load();
@@ -739,6 +758,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
                   {view === "day" && (
                     <WeekStrip
                       date={date}
+                      weekStart={state.weekStart}
                       now={now}
                       direction={direction}
                       onPick={(day) => state.goTo(day, "day")}
@@ -775,6 +795,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
                         {view === "month" ? (
                           <MonthView
                             days={days}
+                            weekStart={state.weekStart}
                             month={date}
                             items={items}
                             now={now}

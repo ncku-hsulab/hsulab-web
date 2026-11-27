@@ -20,6 +20,7 @@ import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.serve
 import { Locale, PostKind } from "@/generated/prisma/enums.js";
 import type { Prisma } from "@/generated/prisma/client.js";
 import { menuPositionMax } from "@/features/site/lib/menu-pages";
+import { memberAuthorIds, notifyCollaborators } from "./collaboration-notify.server";
 
 const kindSchema = z.enum(["news", "blog", "page"]);
 const bodyFormatSchema = z.enum(["PLAIN", "RICH_HTML"]);
@@ -702,6 +703,15 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
               ? withSelfAsAuthor(member, change.authors)
               : [{ memberId: actor.actorMemberId, externalName: null }],
           });
+          await notifyCollaborators(tx, {
+            subject: { type: "post", id: row.id },
+            data: { title: change.title, kind },
+            actorId: actor.actorMemberId,
+            change: "create",
+            before: [],
+            after: await memberAuthorIds(tx, { type: "post", id: row.id }),
+            version: 1,
+          });
         }
         await tx.contentAudit.create({
           data: { ...actor, kind, contentId: row.id, action: "create", version: 1 },
@@ -789,6 +799,8 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         safeBody(row.bodyFormat, row.body);
       }
 
+      const subject = { type: "post" as const, id };
+      const authorsBefore = kind === "page" ? [] : await memberAuthorIds(tx, subject);
       const historyIds = [id, ...renamed.map((row) => row.id)];
       // Also preserve public rows created by the existing seed/import tooling after migration.
       await rememberPublishedSlugs(tx, kind, historyIds);
@@ -863,6 +875,18 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         });
       }
       if (change.action === "update" && kind !== "page") await writePostRelations(tx, id, change);
+      if (kind !== "page") {
+        const post = await tx.post.findUniqueOrThrow({ where: { id }, select: { title: true } });
+        await notifyCollaborators(tx, {
+          subject,
+          data: { title: post.title, kind },
+          actorId: actor.actorMemberId,
+          change: change.action,
+          before: authorsBefore,
+          after: await memberAuthorIds(tx, subject),
+          version: version + 1,
+        });
+      }
       await rememberPublishedSlugs(tx, kind, historyIds);
       await tx.contentAudit.create({
         data: { ...actor, kind, contentId: id, action: change.action, version: version + 1 },

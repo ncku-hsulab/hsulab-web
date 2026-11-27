@@ -49,7 +49,7 @@ const login = (id) => {
 };
 after(async () => {
   try {
-    await db.notificationOutbox.deleteMany({ where: { recipientId: { in: members } } });
+    await db.notification.deleteMany({ where: { recipientId: { in: members } } });
     await db.memberEvent.deleteMany({ where: { memberId: { in: members } } });
     await db.bookingParticipant.deleteMany({ where: { memberId: { in: members } } });
     await db.booking.deleteMany({ where: { requesterId: { in: members } } });
@@ -77,20 +77,33 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
   };
   const booking = await requestBooking(input);
   assert.match(booking.id, /^[a-f0-9-]{36}$/);
-  const original = await db.notificationOutbox.findFirstOrThrow({
-    where: { bookingId: booking.id },
+  const original = await db.notification.findFirstOrThrow({
+    where: { subjectType: "booking", subjectId: booking.id },
   });
   assert.equal(original.readAt, null);
-  assert.match(original.id, /^c/);
+  assert.match(original.id, /^[a-f0-9-]{36}$/);
+  assert.equal(original.topic, "booking.requested");
+  assert.equal(original.url, `/workspace/calendar?booking=${booking.id}`);
+  assert.deepEqual(
+    (await db.notificationDelivery.findMany({ where: { notificationId: original.id } }))
+      .map((row) => `${row.channel}:${row.state}`)
+      .sort(),
+    ["EMAIL:PENDING", "PUSH:PENDING"],
+    "both outside channels are queued in the booking's transaction",
+  );
   // Within 動態's 30-day window; identical timestamps exercise the cursor.
   const sameTime = new Date(Math.floor(Date.now() / 1000) * 1000 - 3_600_000);
   // More than one page, including identical timestamps, plus a different inbox.
-  await db.notificationOutbox.createMany({
+  await db.notification.createMany({
     data: Array.from({ length: 26 }, (_, i) => ({
       id: randomUUID(),
-      bookingId: booking.id,
+      subjectType: "booking",
+      subjectId: booking.id,
       recipientId: i === 25 ? requester : recipient,
-      kind: "REQUESTED",
+      topic: "booking.requested",
+      category: "invitation",
+      url: "/workspace/calendar",
+      data: original.data,
       dedupeKey: randomUUID(),
       createdAt: sameTime,
     })),
@@ -106,7 +119,7 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
   const ids = [...first.notifications, ...second.notifications].map((item) => item.id);
   assert.equal(new Set(ids).size, 26, "equal-time cursors must not skip or duplicate rows");
   assert.equal(
-    await db.notificationOutbox.count({ where: { recipientId: recipient, readAt: null } }),
+    await db.notification.count({ where: { recipientId: recipient, readAt: null } }),
     26,
   );
   for (const item of [...first.notifications, ...second.notifications]) {
@@ -131,8 +144,13 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
     await markBookingNotificationReadFn({ data: { id: original.id } }),
     readResults[0],
   );
-  const readRow = await db.notificationOutbox.findUniqueOrThrow({ where: { id: original.id } });
-  assert.equal(readRow.sentAt, null, "reading must not claim email was sent");
+  assert.equal(
+    await db.notificationDelivery.count({
+      where: { notificationId: original.id, sentAt: { not: null } },
+    }),
+    0,
+    "reading must not claim email was sent",
+  );
   assert.equal(
     (await db.booking.findUniqueOrThrow({ where: { id: booking.id } })).status,
     "PENDING",
@@ -186,7 +204,10 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
   login(requester);
   assert.deepEqual(await withdrawBookingFn({ data: { bookingId: withdrawn.id } }), { ok: true });
   login(recipient);
-  await db.notificationOutbox.update({ where: { id: original.id }, data: { sentAt: new Date() } });
+  await db.notificationDelivery.updateMany({
+    where: { notificationId: original.id, channel: "EMAIL" },
+    data: { state: "SENT", sentAt: new Date() },
+  });
   const delivered = (await getBookingNotificationsFn()).notifications.find(
     (item) => item.id === original.id,
   );

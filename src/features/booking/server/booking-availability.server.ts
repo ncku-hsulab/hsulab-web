@@ -10,6 +10,7 @@ import { bookableMemberWhere } from "./booking.server";
 import { websiteDb } from "@/server/db.server";
 import { bookableByMember, busyRanges, eventOccurrences } from "./calendar-time.server";
 import { bookingSlotMinutes } from "./booking-policy.server";
+import { calendarPreferences } from "./availability-settings.server";
 
 /** Members the viewer can invite. Trusted callers must authorize the viewer. */
 export async function listBookableRecipients(viewerId: string) {
@@ -109,7 +110,11 @@ async function statusNow(memberIds: string[]) {
  * next two weeks. Only shared free times leave the server. Trusted callers authorize the
  * viewer and cap the number of people.
  */
-export async function suggestTimes(viewerId: string, memberIds: string[], minutes = 30) {
+/**
+ * Times everyone is free. The length is the viewer's default meeting length (個人設定 ›
+ * 行事曆偏好) unless given, rounded up to whole booking units and at least one.
+ */
+export async function suggestTimes(viewerId: string, memberIds: string[], length?: number) {
   const db = websiteDb();
   const ids = [...new Set(memberIds)].filter((id) => id !== viewerId);
   const members = await db.member.count({ where: { ...bookableMemberWhere, id: { in: ids } } });
@@ -121,10 +126,14 @@ export async function suggestTimes(viewerId: string, memberIds: string[], minute
     defaultRules: defaultWorkingHours,
     ignorePause: [viewerId],
   });
-  const stepMinutes = await bookingSlotMinutes(db);
+  const [stepMinutes, preferences] = await Promise.all([
+    bookingSlotMinutes(db),
+    calendarPreferences(db, viewerId),
+  ]);
+  const minutes = length ?? preferences.defaultMeetingMinutes;
   return suggestSlots([...working.values()], {
     from,
-    minutes: Math.max(minutes, stepMinutes),
+    minutes: Math.max(Math.ceil(minutes / stepMinutes), 1) * stepMinutes,
     count: 3,
     stepMinutes,
   }).map((range) => ({

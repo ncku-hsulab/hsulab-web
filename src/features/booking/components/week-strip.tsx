@@ -1,8 +1,13 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
-import { addDays, dayKey, dayStart, startOfWeek } from "@/features/booking/lib/calendar-view";
-
-const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
+import {
+  addDays,
+  dayKey,
+  dayStart,
+  startOfWeek,
+  weekdayLabels,
+  type WeekStart,
+} from "@/features/booking/lib/calendar-view";
 
 /**
  * The day view's week, like the iPhone: seven dates, the chosen one filled, today in the
@@ -10,17 +15,20 @@ const weekdays = ["一", "二", "三", "四", "五", "六", "日"];
  */
 export function WeekStrip({
   date,
+  weekStart = 1,
   now,
   direction,
   onPick,
 }: {
   date: string;
+  weekStart?: WeekStart;
   now: Date;
   direction: 1 | -1;
   onPick: (day: string) => void;
 }) {
   const reduced = useReducedMotion();
-  const monday = startOfWeek(date);
+  const monday = startOfWeek(date, weekStart);
+  const weekdays = weekdayLabels(weekStart);
   const today = dayKey(now);
   const days = Array.from({ length: 7 }, (_, index) => addDays(monday, index));
   const long = new Intl.DateTimeFormat("zh-TW", { dateStyle: "full" });

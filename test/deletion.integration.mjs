@@ -102,7 +102,7 @@ before(async () => {
 });
 after(async () => {
   try {
-    await db.notificationOutbox.deleteMany({
+    await db.notification.deleteMany({
       where: { OR: [{ recipientId: { in: members } }, { actorId: { in: members } }] },
     });
     await db.memberEvent.deleteMany({ where: { memberId: { in: members } } });
@@ -374,11 +374,14 @@ test("every relation is deleted or detached with the member; hiding keeps them",
           timeZone: "UTC",
         },
       });
-      await db.notificationOutbox.create({
+      await db.notification.create({
         data: {
-          bookingId: own.id,
+          subjectType: "booking",
+          subjectId: own.id,
           recipientId: actor.member.id,
-          kind: "REQUESTED",
+          topic: "booking.requested",
+          category: "invitation",
+          url: "/workspace/calendar",
           dedupeKey: randomUUID(),
         },
       });
@@ -424,15 +427,23 @@ test("every relation is deleted or detached with the member; hiding keeps them",
         data: { memberId: id, startsAt: expiry, endsAt: new Date("2030-01-02"), timeZone: "UTC" },
       }),
     notifications: (id) =>
-      db.notificationOutbox.create({
+      db.notification.create({
         data: {
-          bookingId: meeting.id,
+          subjectType: "booking",
+          subjectId: meeting.id,
           recipientId: id,
-          kind: "REQUESTED",
+          topic: "booking.requested",
+          category: "invitation",
+          url: "/workspace/calendar",
           dedupeKey: randomUUID(),
         },
       }),
-    notificationPreference: (id) => db.notificationPreference.create({ data: { memberId: id } }),
+    notificationPreferences: (id) =>
+      db.notificationPreference.create({
+        data: { memberId: id, category: "booking", channel: "EMAIL", enabled: false },
+      }),
+    notificationSettings: (id) =>
+      db.notificationSettings.create({ data: { memberId: id, quietStart: 1320, quietEnd: 420 } }),
     pushSubscriptions: (id) =>
       db.pushSubscription.create({
         data: {
@@ -448,21 +459,24 @@ test("every relation is deleted or detached with the member; hiding keeps them",
         data: { memberId: id, tokenHash: randomUUID(), tokenSealed: "local-fixture" },
       }),
     outboxActor: async (id) => {
-      const row = await db.notificationOutbox.create({
+      const row = await db.notification.create({
         data: {
-          bookingId: meeting.id,
+          subjectType: "booking",
+          subjectId: meeting.id,
           actorId: id,
           recipientId: actor.member.id,
-          kind: "REQUESTED",
+          topic: "booking.requested",
+          category: "invitation",
+          url: "/workspace/calendar",
           dedupeKey: randomUUID(),
         },
       });
       return async () => {
         assert.equal(
-          (await db.notificationOutbox.findUniqueOrThrow({ where: { id: row.id } })).actorId,
+          (await db.notification.findUniqueOrThrow({ where: { id: row.id } })).actorId,
           null,
         );
-        await db.notificationOutbox.delete({ where: { id: row.id } });
+        await db.notification.delete({ where: { id: row.id } });
       };
     },
     auditActor: async (id) => {

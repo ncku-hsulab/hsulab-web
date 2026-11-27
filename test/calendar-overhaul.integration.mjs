@@ -28,11 +28,12 @@ const settings = await import("../src/features/booking/server/availability-setti
 const events = await import("../src/features/booking/server/events.server.ts");
 const { listBookableRecipients, peopleCalendars, suggestTimes } =
   await import("../src/features/booking/server/booking-availability.server.ts");
-const { deliverNotifications } = await import("../src/features/booking/server/delivery.server.ts");
+const { deliverNotifications } =
+  await import("../src/features/notifications/server/delivery.server.ts");
 const { queueReminders } = await import("../src/features/booking/server/reminders.server.ts");
 const feed = await import("../src/features/booking/server/calendar-feed.server.ts");
-const { saveNotificationPreferences, savePushSubscription } =
-  await import("../src/features/booking/server/notification-settings.server.ts");
+const { saveNotificationPreference, savePushSubscription } =
+  await import("../src/features/notifications/server/preferences.server.ts");
 const { zonedInstant } = await import("../src/features/booking/lib/zoned-time.ts");
 
 const db = websiteDb();
@@ -72,7 +73,7 @@ before(async () => {
 
 after(async () => {
   try {
-    await db.notificationOutbox.deleteMany({ where: { recipientId: { in: ids } } });
+    await db.notification.deleteMany({ where: { recipientId: { in: ids } } });
     await db.memberEvent.deleteMany({ where: { memberId: { in: ids } } });
     await db.bookingParticipant.deleteMany({ where: { memberId: { in: ids } } });
     await db.booking.deleteMany({ where: { requesterId: { in: ids } } });
@@ -88,7 +89,9 @@ test("group meetings: each invitee answers alone, more can be invited, the meeti
   assert.equal(meeting.status, "PENDING");
   assert.equal(await db.bookingParticipant.count({ where: { bookingId: meeting.id } }), 3);
   assert.equal(
-    await db.notificationOutbox.count({ where: { bookingId: meeting.id, kind: "REQUESTED" } }),
+    await db.notification.count({
+      where: { subjectType: "booking", subjectId: meeting.id, topic: "booking.requested" },
+    }),
     3,
   );
   // A decline alone does not end it while others may still accept.
@@ -108,8 +111,13 @@ test("group meetings: each invitee answers alone, more can be invited, the meeti
   );
   await booking.acceptBooking({ bookingId: meeting.id, memberId: bob });
   assert.equal(
-    await db.notificationOutbox.count({
-      where: { bookingId: meeting.id, kind: "RESPONDED", recipientId: organizer },
+    await db.notification.count({
+      where: {
+        subjectType: "booking",
+        subjectId: meeting.id,
+        topic: "booking.responded",
+        recipientId: organizer,
+      },
     }),
     1,
     "later acceptances tell the organizer",
@@ -274,21 +282,25 @@ test("recurring personal events are busy on every occurrence except deleted ones
 
 test("delivery honours preferences, records each channel and queues reminders once", async () => {
   sent.length = 0;
-  await saveNotificationPreferences(bob, {
-    emailRequests: false,
-    emailUpdates: true,
-    emailReminders: false,
-    pushRequests: true,
-    pushUpdates: true,
-    pushReminders: true,
+  await saveNotificationPreference(bob, "member", {
+    category: "invitation",
+    channel: "email",
+    enabled: false,
   });
   const meeting = await request([alice, bob], 90);
   await deliverNotifications(new Date(), 200);
-  const rows = await db.notificationOutbox.findMany({ where: { bookingId: meeting.id } });
-  const of = (memberId) => rows.find((row) => row.recipientId === memberId);
-  assert.equal(of(alice).emailState, "SENT");
-  assert.equal(of(bob).emailState, "SKIPPED", "Bob turned request emails off");
-  assert.equal(of(alice).pushState, "SKIPPED", "no browser subscribed");
+  const rows = await db.notification.findMany({
+    where: { subjectType: "booking", subjectId: meeting.id },
+    include: { deliveries: true },
+  });
+  const of = (memberId, channel) =>
+    rows
+      .find((row) => row.recipientId === memberId)
+      .deliveries.find((delivery) => delivery.channel === channel)?.state ?? "NONE";
+  assert.equal(of(alice, "EMAIL"), "SENT");
+  assert.equal(of(bob, "EMAIL"), "NONE", "Bob turned invitation emails off: none queued");
+  assert.equal(of(bob, "PUSH"), "SKIPPED", "push stays on, but Bob has no browser");
+  assert.equal(of(alice, "PUSH"), "SKIPPED", "no browser subscribed");
   // This pass also delivers earlier tests' notifications: pick the one for this meeting.
   const mail = sent.find(
     (message) =>
@@ -300,20 +312,26 @@ test("delivery honours preferences, records each channel and queues reminders on
   assert.match(mail.Text, /\/workspace\/calendar\?booking=/);
   assert.doesNotMatch(JSON.stringify(sent), /Bring updates/, "private notes never leave");
   // Old backlog is not sent late.
-  const stale = await db.notificationOutbox.create({
+  const stale = await db.notification.create({
     data: {
-      bookingId: meeting.id,
+      subjectType: "booking",
+      subjectId: meeting.id,
       recipientId: alice,
-      kind: "CONFIRMED",
+      topic: "booking.confirmed",
+      category: "booking",
+      url: "/workspace/calendar",
+      data: rows[0].data,
       dedupeKey: randomUUID(),
       createdAt: new Date(Date.now() - 2 * day),
+      deliveries: { create: { channel: "EMAIL" } },
     },
   });
   await deliverNotifications(new Date(), 200);
-  assert.equal(
-    (await db.notificationOutbox.findUniqueOrThrow({ where: { id: stale.id } })).emailState,
-    "SKIPPED",
-  );
+  const staleDelivery = await db.notificationDelivery.findFirstOrThrow({
+    where: { notificationId: stale.id },
+  });
+  assert.equal(staleDelivery.state, "SKIPPED");
+  assert.equal(staleDelivery.errorCode, "stale");
   // A reminder fires once in its 15-minute window and never twice.
   const soon = new Date(Math.ceil((Date.now() + 10 * 60_000) / 60_000) * 60_000);
   const reminded = await events.createEvent(carol, {
@@ -329,10 +347,10 @@ test("delivery honours preferences, records each channel and queues reminders on
   const now = new Date(soon.getTime() - 10 * 60_000 + 1000);
   assert.equal(await queueReminders(now), 1, "only the 10-minute alert is due");
   assert.equal(await queueReminders(now), 0, "deduplicated");
-  const reminder = await db.notificationOutbox.findFirstOrThrow({
-    where: { eventId: reminded.id, kind: "REMINDER" },
+  const reminder = await db.notification.findFirstOrThrow({
+    where: { subjectType: "event", subjectId: reminded.id, topic: "reminder.event" },
   });
-  assert.equal(reminder.occurrenceAt.getTime(), soon.getTime());
+  assert.equal(reminder.data.startsAt, soon.toISOString());
   // Push endpoints are limited to browser push services.
   await assert.rejects(
     savePushSubscription(carol, {
@@ -450,6 +468,24 @@ test("the picker leads with featured people, knows recent ones and who is busy; 
   assert.notEqual(find(alice).recent, null);
   assert.doesNotMatch(JSON.stringify(recipients), /Hidden subject|Private trip/);
 
+  // The organizer's default meeting length (an hour until set), in whole booking units.
+  const defaults = await suggestTimes(organizer, [dave]);
+  assert.ok(defaults.every((time) => new Date(time.endsAt) - new Date(time.startsAt) === hour));
+  await settings.saveCalendarPreferences(organizer, {
+    weekStart: 1,
+    defaultMeetingMinutes: 45,
+    defaultAlertMinutes: 15,
+  });
+  const rounded = await suggestTimes(organizer, [dave]);
+  assert.ok(
+    rounded.every((time) => new Date(time.endsAt) - new Date(time.startsAt) === hour),
+    "45 minutes rounds up to two 30-minute units",
+  );
+  await settings.saveCalendarPreferences(organizer, {
+    weekStart: 1,
+    defaultMeetingMinutes: 30,
+    defaultAlertMinutes: 15,
+  });
   const first = await suggestTimes(organizer, [dave]);
   assert.equal(first.length, 3);
   for (const time of first) {

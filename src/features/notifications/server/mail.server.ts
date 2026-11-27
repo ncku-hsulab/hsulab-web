@@ -1,5 +1,5 @@
 /**
- * Email transport for booking notifications. Production calls the shared Cloudflare
+ * Email transport for notifications. Production calls the shared Cloudflare
  * mail Worker with this site's own token (WEBSITE_TOKEN on the Worker); local development
  * posts to Mailpit's HTTP API. Unconfigured means "skip", so a missing setup never
  * piles up a backlog. Acceptance only: neither proves inbox delivery.

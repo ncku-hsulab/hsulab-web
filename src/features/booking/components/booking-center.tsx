@@ -12,6 +12,7 @@ import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { Segmented } from "@/features/workspace/components/segmented";
 import type { Detail } from "./event-details";
 import type { Subject, SubjectRecord } from "@/features/booking/lib/calendar-subject";
+import { useWorkspaceBadgeCounts } from "@/features/workspace/hooks/use-workspace-badges";
 import { ActivityFeed, closedNames } from "./activity-feed";
 
 type Tab = "invitations" | "organizing" | "activity" | "history";
@@ -94,7 +95,9 @@ export function BookingCenter({
     setBusy("");
   };
 
-  const unread = unreadSeen?.for === calendar ? unreadSeen.count : calendar.unreadCount;
+  // The feed's own count while open, else the workspace badge poll (fresher than the load).
+  const polled = useWorkspaceBadgeCounts()?.unread;
+  const unread = unreadSeen?.for === calendar ? unreadSeen.count : (polled ?? calendar.unreadCount);
   return (
     // Same side gutter as the page header (16px on phones, 24px with the wide frame's 20px).
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 lg:px-1">

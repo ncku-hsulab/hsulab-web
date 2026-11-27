@@ -10,6 +10,7 @@ import {
 } from "./booking-availability.server";
 import { BookingError, listBookingHistory } from "./booking.server";
 import { countUnreadActivity } from "./booking-notifications.server";
+import { calendarPreferences } from "./availability-settings.server";
 import { searchCalendar } from "./calendar-search.server";
 import { eventOccurrences, bookingPolicy } from "./calendar-time.server";
 import { requireMember } from "./member-guard.server";
@@ -62,43 +63,45 @@ export const getCalendar = createServerFn({ method: "GET" })
     const window = boundedWindow(data, 43);
     const db = websiteDb();
     const now = new Date();
-    const [found, invitations, organizing, policy, unreadCount, slotMinutes] = await Promise.all([
-      eventOccurrences(db, { memberId }, window),
-      db.bookingParticipant.findMany({
-        where: {
-          memberId,
-          response: ParticipantResponse.PENDING,
-          expiresAt: { gt: now },
-          booking: { status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] } },
-        },
-        orderBy: { expiresAt: "asc" },
-        take: 30,
-        include: {
-          booking: {
-            include: {
-              requester: { select: { displayName: true } },
-              participants: participantView,
+    const [found, invitations, organizing, policy, unreadCount, slotMinutes, preferences] =
+      await Promise.all([
+        eventOccurrences(db, { memberId }, window),
+        db.bookingParticipant.findMany({
+          where: {
+            memberId,
+            response: ParticipantResponse.PENDING,
+            expiresAt: { gt: now },
+            booking: { status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] } },
+          },
+          orderBy: { expiresAt: "asc" },
+          take: 30,
+          include: {
+            booking: {
+              include: {
+                requester: { select: { displayName: true } },
+                participants: participantView,
+              },
             },
           },
-        },
-      }),
-      db.booking.findMany({
-        where: {
-          requesterId: memberId,
-          endsAt: { gt: now },
-          OR: [
-            { status: BookingStatus.PENDING, expiresAt: { gt: now } },
-            { status: BookingStatus.CONFIRMED },
-          ],
-        },
-        orderBy: { startsAt: "asc" },
-        take: 30,
-        include: { participants: participantView },
-      }),
-      bookingPolicy(db, memberId),
-      countUnreadActivity(memberId, now),
-      bookingSlotMinutes(db),
-    ]);
+        }),
+        db.booking.findMany({
+          where: {
+            requesterId: memberId,
+            endsAt: { gt: now },
+            OR: [
+              { status: BookingStatus.PENDING, expiresAt: { gt: now } },
+              { status: BookingStatus.CONFIRMED },
+            ],
+          },
+          orderBy: { startsAt: "asc" },
+          take: 30,
+          include: { participants: participantView },
+        }),
+        bookingPolicy(db, memberId),
+        countUnreadActivity(memberId, now),
+        bookingSlotMinutes(db),
+        calendarPreferences(db, memberId),
+      ]);
     const bookingIds = [...new Set(found.map((item) => item.event.bookingId).filter(Boolean))];
     const bookings = bookingIds.length
       ? await db.booking.findMany({
@@ -112,6 +115,7 @@ export const getCalendar = createServerFn({ method: "GET" })
     return {
       timeZone: policy.timeZone,
       slotMinutes,
+      preferences,
       unreadCount,
       events: found.map(({ event, startsAt, endsAt }) => {
         const booking = bookings.find((item) => item.id === event.bookingId);

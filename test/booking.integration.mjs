@@ -77,7 +77,7 @@ before(async () => {
 
 after(async () => {
   try {
-    await db.notificationOutbox.deleteMany({ where: { recipientId: { in: members } } });
+    await db.notification.deleteMany({ where: { recipientId: { in: members } } });
     await db.memberEvent.deleteMany({ where: { memberId: { in: members } } });
     await db.bookingParticipant.deleteMany({ where: { memberId: { in: members } } });
     await db.booking.deleteMany({ where: { requesterId: { in: members } } });
@@ -103,10 +103,10 @@ test("pending, confirmation, and cancellation are atomic and idempotent", async 
   assert.equal(pending.status, "PENDING");
   assert.equal(await db.memberEvent.count({ where: { bookingId: pending.id } }), 0);
   assert.deepEqual(
-    (await db.notificationOutbox.findMany({ where: { bookingId: pending.id } })).map(
-      (row) => row.kind,
-    ),
-    ["REQUESTED"],
+    (
+      await db.notification.findMany({ where: { subjectType: "booking", subjectId: pending.id } })
+    ).map((row) => row.topic),
+    ["booking.requested"],
   );
   assert.equal((await requestBooking(input)).id, pending.id);
   assert.equal(pending.category, "MEETING");
@@ -119,7 +119,10 @@ test("pending, confirmation, and cancellation are atomic and idempotent", async 
     (await requestBooking({ ...input, expiresAt: new Date(expiresAt.getTime() - 1000) })).id,
     pending.id,
   );
-  assert.equal(await db.notificationOutbox.count({ where: { bookingId: pending.id } }), 1);
+  assert.equal(
+    await db.notification.count({ where: { subjectType: "booking", subjectId: pending.id } }),
+    1,
+  );
   await assert.rejects(
     requestBooking({ ...input, endsAt: new Date(input.endsAt.getTime() - 1000) }),
     (error) => error instanceof BookingError && error.code === "CONFLICT",
@@ -136,7 +139,9 @@ test("pending, confirmation, and cancellation are atomic and idempotent", async 
     2,
   );
   assert.equal(
-    await db.notificationOutbox.count({ where: { bookingId: pending.id, kind: "CONFIRMED" } }),
+    await db.notification.count({
+      where: { subjectType: "booking", subjectId: pending.id, topic: "booking.confirmed" },
+    }),
     2,
   );
   assert.equal(
@@ -152,7 +157,9 @@ test("pending, confirmation, and cancellation are atomic and idempotent", async 
     2,
   );
   assert.equal(
-    await db.notificationOutbox.count({ where: { bookingId: pending.id, kind: "CANCELED" } }),
+    await db.notification.count({
+      where: { subjectType: "booking", subjectId: pending.id, topic: "booking.canceled" },
+    }),
     1,
   );
   assert.equal(
@@ -160,7 +167,9 @@ test("pending, confirmation, and cancellation are atomic and idempotent", async 
     pending.id,
   );
   assert.equal(
-    await db.notificationOutbox.count({ where: { bookingId: pending.id, kind: "CANCELED" } }),
+    await db.notification.count({
+      where: { subjectType: "booking", subjectId: pending.id, topic: "booking.canceled" },
+    }),
     1,
   );
 });
@@ -196,8 +205,12 @@ test("concurrent overlapping acceptance confirms at most one booking", async () 
     2,
   );
   assert.equal(
-    await db.notificationOutbox.count({
-      where: { bookingId: { in: [first.id, second.id] }, kind: "CONFIRMED" },
+    await db.notification.count({
+      where: {
+        subjectType: "booking",
+        subjectId: { in: [first.id, second.id] },
+        topic: "booking.confirmed",
+      },
     }),
     2,
   );
@@ -242,7 +255,9 @@ test("expired, declined, and withdrawn requests never become events", async () =
   );
   assert.equal(await db.memberEvent.count({ where: { bookingId: pending.id } }), 0);
   assert.equal(
-    await db.notificationOutbox.count({ where: { bookingId: pending.id, kind: "CONFIRMED" } }),
+    await db.notification.count({
+      where: { subjectType: "booking", subjectId: pending.id, topic: "booking.confirmed" },
+    }),
     0,
   );
   await assert.rejects(
@@ -274,7 +289,9 @@ test("expired, declined, and withdrawn requests never become events", async () =
   assert.equal(await db.memberEvent.count({ where: { bookingId: declined.id } }), 0);
   assert.deepEqual(
     (
-      await db.notificationOutbox.findMany({ where: { bookingId: declined.id, kind: "DECLINED" } })
+      await db.notification.findMany({
+        where: { subjectType: "booking", subjectId: declined.id, topic: "booking.declined" },
+      })
     ).map((row) => row.recipientId),
     [requesterC],
   );
@@ -300,8 +317,8 @@ test("expired, declined, and withdrawn requests never become events", async () =
   assert.equal(await db.memberEvent.count({ where: { bookingId: withdrawn.id } }), 0);
   assert.deepEqual(
     (
-      await db.notificationOutbox.findMany({
-        where: { bookingId: withdrawn.id, kind: "WITHDRAWN" },
+      await db.notification.findMany({
+        where: { subjectType: "booking", subjectId: withdrawn.id, topic: "booking.withdrawn" },
       })
     ).map((row) => row.recipientId),
     [recipient],
@@ -365,7 +382,9 @@ test("an existing confirmed calendar event blocks acceptance", async () => {
   );
   assert.equal(await db.memberEvent.count({ where: { bookingId: pending.id } }), 0);
   assert.equal(
-    await db.notificationOutbox.count({ where: { bookingId: pending.id, kind: "CONFIRMED" } }),
+    await db.notification.count({
+      where: { subjectType: "booking", subjectId: pending.id, topic: "booking.confirmed" },
+    }),
     0,
   );
 });
@@ -385,7 +404,9 @@ test("concurrent replay of one request key creates only one request", async () =
   assert.equal(first.id, replay.id);
   assert.equal(await db.booking.count({ where: { requestKey: input.requestKey } }), 1);
   assert.equal(
-    await db.notificationOutbox.count({ where: { bookingId: first.id, kind: "REQUESTED" } }),
+    await db.notification.count({
+      where: { subjectType: "booking", subjectId: first.id, topic: "booking.requested" },
+    }),
     1,
   );
   assert.equal(await db.memberEvent.count({ where: { bookingId: first.id } }), 0);

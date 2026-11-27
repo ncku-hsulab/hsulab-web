@@ -38,6 +38,7 @@ import { Route as WorkspaceMembersRouteImport } from './routes/workspace/members
 import { Route as WorkspaceProfileRouteImport } from './routes/workspace/profile'
 import { Route as WorkspacePublicationsRouteImport } from './routes/workspace/publications'
 import { Route as WorkspacePublishRouteImport } from './routes/workspace/publish'
+import { Route as WorkspaceSettingsRouteImport } from './routes/workspace/settings'
 import { Route as WorkspaceSystemRouteImport } from './routes/workspace/system'
 import { Route as LangBlogsIndexRouteImport } from './routes/$lang/blogs/index'
 import { Route as LangBlogsSlugRouteImport } from './routes/$lang/blogs/$slug'
@@ -48,6 +49,7 @@ import { Route as LangNewsIndexRouteImport } from './routes/$lang/news/index'
 import { Route as LangNewsSlugRouteImport } from './routes/$lang/news/$slug'
 import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages/$slug'
 import { Route as LangPublicationsIdRouteImport } from './routes/$lang/publications_.$id'
+import { Route as ApiNotificationsActRouteImport } from './routes/api/notifications/act'
 import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs/series/index'
 import { Route as LangBlogsSeriesSlugRouteImport } from './routes/$lang/blogs/series/$slug'
 import { Route as MediaMembersIdKindRouteImport } from './routes/media/members/$id/$kind'
@@ -197,6 +199,11 @@ const WorkspacePublishRoute = WorkspacePublishRouteImport.update({
   path: '/publish',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
+const WorkspaceSettingsRoute = WorkspaceSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
 const WorkspaceSystemRoute = WorkspaceSystemRouteImport.update({
   id: '/system',
   path: '/system',
@@ -247,6 +254,11 @@ const LangPublicationsIdRoute = LangPublicationsIdRouteImport.update({
   path: '/publications/$id',
   getParentRoute: () => LangRouteRoute,
 } as any)
+const ApiNotificationsActRoute = ApiNotificationsActRouteImport.update({
+  id: '/api/notifications/act',
+  path: '/api/notifications/act',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LangBlogsSeriesIndexRoute = LangBlogsSeriesIndexRouteImport.update({
   id: '/series/',
   path: '/series/',
@@ -291,6 +303,7 @@ export interface FileRoutesByFullPath {
   '/workspace/profile': typeof WorkspaceProfileRoute
   '/workspace/publications': typeof WorkspacePublicationsRoute
   '/workspace/publish': typeof WorkspacePublishRoute
+  '/workspace/settings': typeof WorkspaceSettingsRoute
   '/workspace/system': typeof WorkspaceSystemRoute
   '/$lang/': typeof LangIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
@@ -300,6 +313,7 @@ export interface FileRoutesByFullPath {
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
   '/$lang/publications/$id': typeof LangPublicationsIdRoute
+  '/api/notifications/act': typeof ApiNotificationsActRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
@@ -330,6 +344,7 @@ export interface FileRoutesByTo {
   '/workspace/profile': typeof WorkspaceProfileRoute
   '/workspace/publications': typeof WorkspacePublicationsRoute
   '/workspace/publish': typeof WorkspacePublishRoute
+  '/workspace/settings': typeof WorkspaceSettingsRoute
   '/workspace/system': typeof WorkspaceSystemRoute
   '/$lang': typeof LangIndexRoute
   '/workspace': typeof WorkspaceIndexRoute
@@ -339,6 +354,7 @@ export interface FileRoutesByTo {
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
   '/$lang/publications/$id': typeof LangPublicationsIdRoute
+  '/api/notifications/act': typeof ApiNotificationsActRoute
   '/$lang/blogs': typeof LangBlogsIndexRoute
   '/$lang/members': typeof LangMembersIndexRoute
   '/$lang/news': typeof LangNewsIndexRoute
@@ -375,6 +391,7 @@ export interface FileRoutesById {
   '/workspace/profile': typeof WorkspaceProfileRoute
   '/workspace/publications': typeof WorkspacePublicationsRoute
   '/workspace/publish': typeof WorkspacePublishRoute
+  '/workspace/settings': typeof WorkspaceSettingsRoute
   '/workspace/system': typeof WorkspaceSystemRoute
   '/$lang/': typeof LangIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
@@ -384,6 +401,7 @@ export interface FileRoutesById {
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
   '/$lang/publications_/$id': typeof LangPublicationsIdRoute
+  '/api/notifications/act': typeof ApiNotificationsActRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
@@ -421,6 +439,7 @@ export interface FileRouteTypes {
     | '/workspace/profile'
     | '/workspace/publications'
     | '/workspace/publish'
+    | '/workspace/settings'
     | '/workspace/system'
     | '/$lang/'
     | '/workspace/'
@@ -430,6 +449,7 @@ export interface FileRouteTypes {
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
     | '/$lang/publications/$id'
+    | '/api/notifications/act'
     | '/$lang/blogs/'
     | '/$lang/members/'
     | '/$lang/news/'
@@ -460,6 +480,7 @@ export interface FileRouteTypes {
     | '/workspace/profile'
     | '/workspace/publications'
     | '/workspace/publish'
+    | '/workspace/settings'
     | '/workspace/system'
     | '/$lang'
     | '/workspace'
@@ -469,6 +490,7 @@ export interface FileRouteTypes {
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
     | '/$lang/publications/$id'
+    | '/api/notifications/act'
     | '/$lang/blogs'
     | '/$lang/members'
     | '/$lang/news'
@@ -504,6 +526,7 @@ export interface FileRouteTypes {
     | '/workspace/profile'
     | '/workspace/publications'
     | '/workspace/publish'
+    | '/workspace/settings'
     | '/workspace/system'
     | '/$lang/'
     | '/workspace/'
@@ -513,6 +536,7 @@ export interface FileRouteTypes {
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
     | '/$lang/publications_/$id'
+    | '/api/notifications/act'
     | '/$lang/blogs/'
     | '/$lang/members/'
     | '/$lang/news/'
@@ -533,6 +557,7 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
   CalendarFeedTokenRoute: typeof CalendarFeedTokenRoute
+  ApiNotificationsActRoute: typeof ApiNotificationsActRoute
   MediaMembersIdKindRoute: typeof MediaMembersIdKindRoute
 }
 
@@ -741,6 +766,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspacePublishRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
+    '/workspace/settings': {
+      id: '/workspace/settings'
+      path: '/settings'
+      fullPath: '/workspace/settings'
+      preLoaderRoute: typeof WorkspaceSettingsRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/workspace/system': {
       id: '/workspace/system'
       path: '/system'
@@ -810,6 +842,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$lang/publications/$id'
       preLoaderRoute: typeof LangPublicationsIdRouteImport
       parentRoute: typeof LangRouteRoute
+    }
+    '/api/notifications/act': {
+      id: '/api/notifications/act'
+      path: '/api/notifications/act'
+      fullPath: '/api/notifications/act'
+      preLoaderRoute: typeof ApiNotificationsActRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/$lang/blogs/series/': {
       id: '/$lang/blogs/series/'
@@ -923,6 +962,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceProfileRoute: typeof WorkspaceProfileRoute
   WorkspacePublicationsRoute: typeof WorkspacePublicationsRoute
   WorkspacePublishRoute: typeof WorkspacePublishRoute
+  WorkspaceSettingsRoute: typeof WorkspaceSettingsRoute
   WorkspaceSystemRoute: typeof WorkspaceSystemRoute
   WorkspaceIndexRoute: typeof WorkspaceIndexRoute
 }
@@ -936,6 +976,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceProfileRoute: WorkspaceProfileRoute,
   WorkspacePublicationsRoute: WorkspacePublicationsRoute,
   WorkspacePublishRoute: WorkspacePublishRoute,
+  WorkspaceSettingsRoute: WorkspaceSettingsRoute,
   WorkspaceSystemRoute: WorkspaceSystemRoute,
   WorkspaceIndexRoute: WorkspaceIndexRoute,
 }
@@ -956,6 +997,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,
   CalendarFeedTokenRoute: CalendarFeedTokenRoute,
+  ApiNotificationsActRoute: ApiNotificationsActRoute,
   MediaMembersIdKindRoute: MediaMembersIdKindRoute,
 }
 export const routeTree = rootRouteImport

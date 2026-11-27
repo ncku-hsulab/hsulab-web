@@ -72,9 +72,13 @@ function fromRule(rule: string | null): Pick<Draft, "repeat" | "repeatEnd" | "un
   };
 }
 
+/** A new event's defaults, from 個人設定 › 行事曆偏好. */
+export type EventDefaults = { lengthMinutes: number; alertMinutes: number | null };
+
 function initialDraft(
   event: CalendarEvent | null,
   range: { startsAt: Date; endsAt: Date } | null,
+  defaults: EventDefaults = { lengthMinutes: 60, alertMinutes: 15 },
 ): Draft {
   if (event) {
     const start = new Date(event.seriesStartsAt);
@@ -97,7 +101,7 @@ function initialDraft(
     };
   }
   const start = range?.startsAt ?? new Date(Math.ceil(Date.now() / 1_800_000) * 1_800_000);
-  const end = range?.endsAt ?? new Date(start.getTime() + 3_600_000);
+  const end = range?.endsAt ?? new Date(start.getTime() + defaults.lengthMinutes * 60_000);
   return {
     title: "",
     location: "",
@@ -112,7 +116,7 @@ function initialDraft(
     repeatEnd: "never",
     until: "",
     count: 10,
-    alerts: [15],
+    alerts: defaults.alertMinutes === null ? [] : [defaults.alertMinutes],
     showAs: "BUSY",
     // Approved 2026-10-08: new events are public unless marked otherwise.
     isPublic: true,
@@ -126,17 +130,19 @@ function initialDraft(
 export function EventForm({
   event,
   range,
+  defaults,
   run,
   onDone,
 }: {
   event: CalendarEvent | null;
   range: { startsAt: Date; endsAt: Date } | null;
+  defaults?: EventDefaults;
   run: (action: () => Promise<ActionResult>, success: string) => Promise<boolean>;
   onDone: () => void;
 }) {
   const id = useId();
   const reduced = useReducedMotion();
-  const [draft, setDraft] = useState(() => initialDraft(event, range));
+  const [draft, setDraft] = useState(() => initialDraft(event, range, defaults));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) =>
@@ -394,7 +400,7 @@ export function EventForm({
               htmlFor={`${id}-alert-${index}`}
               info={
                 index === 0
-                  ? "提醒會以你在「同步與通知」選的方式送出（PWA 推播或 email）。"
+                  ? "提醒會以你在「個人設定」選的方式送出（PWA 推播或 email）。"
                   : undefined
               }
             >

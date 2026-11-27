@@ -5,6 +5,7 @@ import {
   getAvailabilitySettings,
   removeTimeOff,
   saveBookingPolicy,
+  saveCalendarPreferences,
   saveWeeklyRules,
 } from "./availability-settings.server";
 import { act, requireMember } from "./member-guard.server";
@@ -29,6 +30,16 @@ export const saveBookingPolicyFn = createServerFn({ method: "POST" })
     }),
   )
   .handler(({ data }) => act((id) => saveBookingPolicy(id, data)));
+
+export const saveCalendarPreferencesFn = createServerFn({ method: "POST" })
+  .validator(
+    z.object({
+      weekStart: z.union([z.literal(0), z.literal(1)]),
+      defaultMeetingMinutes: z.number().int(),
+      defaultAlertMinutes: z.number().int().nullable(),
+    }),
+  )
+  .handler(({ data }) => act((id) => saveCalendarPreferences(id, data)));
 
 export const saveWeeklyRulesFn = createServerFn({ method: "POST" })
   .validator(

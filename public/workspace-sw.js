@@ -4,6 +4,21 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+const fallback = "/workspace/calendar";
+
+/** Only same-origin links are followed; anything else opens the calendar. */
+function sameOrigin(value) {
+  try {
+    const target = new URL(value ?? "", self.location.origin);
+    if (target.origin === self.location.origin) return target.href;
+  } catch {
+    // keep the fallback
+  }
+  return new URL(fallback, self.location.origin).href;
+}
+
+const text = (value, fallbackText = "") => (typeof value === "string" ? value : fallbackText);
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
@@ -11,38 +26,79 @@ self.addEventListener("push", (event) => {
   } catch {
     data = {};
   }
-  const title = typeof data.title === "string" && data.title ? data.title : "HsuLab";
+  const title = text(data.title) || "HsuLab";
+  // Action buttons (e.g. 接受／婉拒) come with the one-time token that authorizes them.
+  const actions =
+    Array.isArray(data.actions) && typeof data.token === "string"
+      ? data.actions
+          .filter(
+            (item) => item && typeof item.action === "string" && typeof item.title === "string",
+          )
+          .slice(0, 2)
+          .map((item) => ({ action: item.action, title: item.title }))
+      : [];
   event.waitUntil(
     self.registration.showNotification(title, {
-      body: typeof data.body === "string" ? data.body : "",
-      tag: typeof data.tag === "string" ? data.tag : undefined,
+      body: text(data.body),
+      tag: text(data.tag) || undefined,
       icon: "/app/icon-192.png",
       badge: "/app/icon-192.png",
       lang: "zh-Hant",
-      data: { url: typeof data.url === "string" ? data.url : "/workspace/calendar" },
+      actions,
+      data: {
+        url: text(data.url, fallback),
+        token: actions.length ? data.token : null,
+      },
     }),
   );
 });
 
-self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  // Only same-origin links are followed; anything else opens the calendar.
-  let url = new URL("/workspace/calendar", self.location.origin);
-  try {
-    const target = new URL(event.notification.data?.url ?? "", self.location.origin);
-    if (target.origin === self.location.origin) url = target;
-  } catch {
-    // keep the calendar
+/** Focus an open workspace window and take it to `url`, or open a new one. */
+async function openUrl(url) {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const open =
+    windows.find((client) => new URL(client.url).pathname.startsWith("/workspace")) ?? windows[0];
+  if (open) {
+    await open.focus();
+    if (open.url !== url && "navigate" in open) return open.navigate(url).catch(() => open);
+    return open;
   }
+  return self.clients.openWindow(url);
+}
+
+/** Runs an action button with the notification's one-time token (no cookies involved). */
+async function act(notification, action) {
+  const url = sameOrigin(notification.data?.url);
+  const token = notification.data?.token;
+  if (typeof token !== "string") return openUrl(url);
+  try {
+    const response = await fetch("/api/notifications/act", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token, action }),
+      credentials: "omit",
+      cache: "no-store",
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.ok) return openUrl(sameOrigin(result?.url ?? url));
+    // The outcome replaces the original notification (same tag).
+    return self.registration.showNotification(text(result.title, "已完成"), {
+      body: notification.title,
+      tag: notification.tag || undefined,
+      icon: "/app/icon-192.png",
+      badge: "/app/icon-192.png",
+      lang: "zh-Hant",
+      data: { url: sameOrigin(result.url ?? url), token: null },
+    });
+  } catch {
+    return openUrl(url);
+  }
+}
+
+self.addEventListener("notificationclick", (event) => {
+  const notification = event.notification;
+  notification.close();
   event.waitUntil(
-    (async () => {
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const open = windows.find((client) => new URL(client.url).pathname.startsWith("/workspace"));
-      if (open) {
-        await open.focus();
-        return open.navigate(url.href);
-      }
-      return self.clients.openWindow(url.href);
-    })(),
+    event.action ? act(notification, event.action) : openUrl(sameOrigin(notification.data?.url)),
   );
 });

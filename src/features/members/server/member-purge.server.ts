@@ -20,7 +20,6 @@ export async function memberCascade(tx: Prisma.TransactionClient, id: string) {
     where: { id },
     include: {
       bookingSettings: { select: { memberId: true } },
-      notificationPreference: { select: { memberId: true } },
       calendarFeed: { select: { memberId: true } },
       _count: {
         select: {
@@ -87,12 +86,18 @@ export async function purgeMember(
   const eventIds = (
     await tx.memberEvent.findMany({ where: bookingEvents, select: { id: true } })
   ).map((event) => event.id);
-  await tx.notificationOutbox.deleteMany({
+  // Notifications have no foreign key to their subject: remove those about what goes away.
+  await tx.notification.deleteMany({
     where: {
-      OR: [{ recipientId: id }, { bookingId: { in: owned } }, { eventId: { in: eventIds } }],
+      OR: [
+        { recipientId: id },
+        { subjectType: "booking", subjectId: { in: owned } },
+        { subjectType: "event", subjectId: { in: eventIds } },
+        { subjectType: "member", subjectId: id },
+      ],
     },
   });
-  await tx.notificationOutbox.updateMany({ where: { actorId: id }, data: { actorId: null } });
+  await tx.notification.updateMany({ where: { actorId: id }, data: { actorId: null } });
   await tx.memberEvent.deleteMany({ where: { id: { in: eventIds } } });
   await tx.bookingParticipant.deleteMany({
     where: { OR: [{ memberId: id }, { bookingId: { in: owned } }] },

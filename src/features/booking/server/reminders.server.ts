@@ -1,10 +1,12 @@
 import { EventStatus, type Prisma } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { occurrences } from "@/features/booking/lib/recurrence";
+import { notify } from "@/features/notifications/server/notify.server";
+import { reminderTopic } from "./booking-topics";
 import { allDayAlerts, timedAlerts } from "./events.server";
 
-// Trusted maintenance worker only: turns event alerts that come due into REMINDER rows in
-// the notification outbox; delivery.server sends them like any other notification.
+// Trusted maintenance worker only: turns event alerts that come due into reminder.event
+// notifications; the notification worker delivers them like any other.
 
 /** A due alert is queued at most this long after it should have fired. */
 const reminderGrace = 15 * 60_000;
@@ -39,7 +41,16 @@ type ReminderEvent = {
 /** The reminders one event has due at `now`; the dedupe key makes queueing idempotent. */
 export function dueReminders(event: ReminderEvent, now: Date) {
   const window = reminderWindow(now);
-  const due: Prisma.NotificationOutboxCreateManyInput[] = [];
+  const due: {
+    eventId: string;
+    bookingId: string | null;
+    occurrenceAt: Date;
+    occurrenceEnd: Date;
+    recipientId: string;
+    minutes: number;
+    /** Without the recipient; notify() appends it. */
+    dedupeKey: string;
+  }[] = [];
   // Overlap with [from, to] (inclusive end) yields every start that can still be due.
   const to = new Date(window.to.getTime() + 1);
   for (const occurrence of occurrences(event, window.from, to, 50)) {
@@ -53,7 +64,7 @@ export function dueReminders(event: ReminderEvent, now: Date) {
         occurrenceAt: occurrence.startsAt,
         occurrenceEnd: occurrence.endsAt,
         recipientId: event.memberId,
-        kind: "REMINDER",
+        minutes,
         dedupeKey: `${event.id}:${occurrence.startsAt.getTime()}:reminder:${minutes}`,
       });
     }
@@ -87,7 +98,7 @@ export function reminderEventsWhere(now: Date): Prisma.MemberEventWhereInput {
   };
 }
 
-/** Turns event alerts that have come due into REMINDER notifications (deduplicated). */
+/** Turns event alerts that have come due into reminder notifications (deduplicated). */
 export async function queueReminders(now = new Date()) {
   const db = websiteDb();
   const where = reminderEventsWhere(now);
@@ -109,12 +120,30 @@ export async function queueReminders(now = new Date()) {
         recurrence: true,
         exdates: true,
         alerts: true,
+        title: true,
+        location: true,
+        allDay: true,
+        booking: { select: { purpose: true, location: true } },
       },
     });
-    const due = events.flatMap((event) => dueReminders(event, now));
-    if (due.length)
-      created += (await db.notificationOutbox.createMany({ data: due, skipDuplicates: true }))
-        .count;
+    for (const event of events)
+      for (const reminder of dueReminders(event, now))
+        created += await notify(db, reminderTopic, {
+          recipients: [reminder.recipientId],
+          subject: { type: "event", id: reminder.eventId },
+          data: {
+            title: event.booking?.purpose ?? event.title ?? "行程",
+            startsAt: reminder.occurrenceAt.toISOString(),
+            endsAt: reminder.occurrenceEnd.toISOString(),
+            location: event.booking?.location ?? event.location,
+            allDay: event.allDay,
+            minutes: reminder.minutes,
+            bookingId: reminder.bookingId,
+          },
+          dedupeKey: reminder.dedupeKey,
+          // 動態 keeps a reminder until its occurrence ends.
+          activeUntil: reminder.occurrenceEnd,
+        });
     if (events.length < reminderPage) return created;
     cursor = events.at(-1)!.id;
   }

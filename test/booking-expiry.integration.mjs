@@ -75,7 +75,9 @@ const create = (options = {}) => {
   });
 };
 const notifications = (id) =>
-  db.notificationOutbox.findMany({ where: { bookingId: id, kind: "EXPIRED" } });
+  db.notification.findMany({
+    where: { subjectType: "booking", subjectId: id, topic: "booking.expired" },
+  });
 
 test("expiry workers commit notices atomically, skip locked rows and never race a successful acceptance", async () => {
   await db.member.createMany({
@@ -89,22 +91,24 @@ test("expiry workers commit notices atomically, skip locked rows and never race 
     "PENDING",
     "GET paths never perform expiry",
   );
-  const blocker = await db.notificationOutbox.create({
-    data: {
-      bookingId: due.id,
-      recipientId,
-      kind: "REQUESTED",
-      dedupeKey: `${due.id}:expired:${recipientId}:${recipientId}`,
-    },
-  });
-  await assert.rejects(expireBookings(), (error) => error.code === "P2002");
+  // A notification that cannot be written rolls the expiry back with it: state and
+  // notices commit together or not at all (this test's own database).
+  await db.$executeRawUnsafe(`CREATE FUNCTION refuse_notice() RETURNS trigger AS $$
+    BEGIN RAISE EXCEPTION 'notification refused'; END $$ LANGUAGE plpgsql`);
+  await db.$executeRawUnsafe(`CREATE TRIGGER refuse_notice BEFORE INSERT ON "Notification"
+    FOR EACH ROW WHEN (NEW."subjectId" = '${due.id}') EXECUTE FUNCTION refuse_notice()`);
+  await assert.rejects(expireBookings());
   assert.equal(
     (await db.booking.findUniqueOrThrow({ where: { id: due.id } })).status,
     "PENDING",
     "notification failure rolls back the state change",
   );
+  assert.equal(
+    (await db.bookingParticipant.findFirstOrThrow({ where: { bookingId: due.id } })).response,
+    "PENDING",
+  );
   assert.equal((await notifications(due.id)).length, 0);
-  await db.notificationOutbox.delete({ where: { id: blocker.id } });
+  await db.$executeRawUnsafe(`DROP TRIGGER refuse_notice ON "Notification"`);
   assert.equal(await expireBookings(), 1);
   assert.deepEqual(
     new Set((await notifications(due.id)).map((n) => n.recipientId)),
@@ -200,8 +204,12 @@ test("expiry workers commit notices atomically, skip locked rows and never race 
     4,
   );
   assert.equal(
-    await db.notificationOutbox.count({
-      where: { bookingId: { in: batch.map((b) => b.id) }, kind: "EXPIRED" },
+    await db.notification.count({
+      where: {
+        subjectType: "booking",
+        subjectId: { in: batch.map((b) => b.id) },
+        topic: "booking.expired",
+      },
     }),
     108,
   );

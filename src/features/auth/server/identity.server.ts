@@ -3,6 +3,13 @@ import { getCookie, useSession } from "@tanstack/react-start/server";
 import { websiteDb } from "@/server/db.server";
 import { z } from "zod";
 import { syncNotificationEmail } from "./notification-email.server";
+import { notify } from "@/features/notifications/server/notify.server";
+import {
+  siteAdminIds,
+  syncNotifyLevel,
+} from "@/features/notifications/server/admin-recipients.server";
+import { websiteLevel } from "@/features/auth/lib/website-level";
+import { memberBoundTopic } from "@/features/members/server/membership-topics";
 
 type LoginTransaction = {
   verifier?: string;
@@ -356,6 +363,17 @@ export async function currentIdentity() {
       return { state: "unavailable" as const };
     }
     const roles = websiteRoles(info.hsulab_roles);
+    try {
+      // Recipient choice for administrator notifications only; never authorization.
+      await syncNotifyLevel(
+        issuer,
+        subject,
+        info.email_verified === true ? websiteLevel(roles) : null,
+        observedAt,
+      );
+    } catch {
+      return { state: "unavailable" as const };
+    }
     if (info.email_verified !== true || roles.length === 0) {
       verifiedUsers.delete(accessToken);
       await session.clear();
@@ -395,6 +413,8 @@ export async function currentIdentity() {
               isListed: false,
               notificationEmail: email,
               notificationEmailObservedAt: new Date(),
+              notifyLevel: websiteLevel(checked.roles),
+              notifyLevelObservedAt: new Date(),
             },
             select,
           });
@@ -409,6 +429,12 @@ export async function currentIdentity() {
               actorMemberId: created.id,
               version: 1,
             },
+          });
+          await notify(tx, memberBoundTopic, {
+            recipients: await siteAdminIds(tx),
+            subject: { type: "member", id: created.id },
+            data: { name: created.displayName, origin: "auto-create" },
+            dedupeKey: `membership.member_bound:${created.id}:1`,
           });
           return created;
         });

@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  BookingNotificationKind,
   BookingStatus,
   EventStatus,
   ParticipantResponse,
@@ -11,6 +10,9 @@ import { websiteDb } from "@/server/db.server";
 import type { TimeRange } from "@/features/booking/lib/booking-availability";
 import type { BookingCategory } from "@/features/booking/lib/booking-categories";
 import { isTimeZone } from "@/features/booking/lib/zoned-time";
+import { notify, retireSubject } from "@/features/notifications/server/notify.server";
+import type { Topic } from "@/features/notifications/lib/topic";
+import { bookingTopics, type BookingNotificationData } from "./booking-topics";
 import { busyRanges } from "./calendar-time.server";
 
 // Public directory visibility does not exclude linked members from internal bookings.
@@ -236,15 +238,7 @@ export async function requestBooking(input: RequestBookingInput): Promise<Bookin
           expiresAt: input.expiresAt,
         })),
       });
-      await tx.notificationOutbox.createMany({
-        data: participantIds.map((memberId) => ({
-          bookingId: id,
-          recipientId: memberId,
-          actorId: input.requesterId,
-          kind: BookingNotificationKind.REQUESTED,
-          dedupeKey: `${id}:requested:${memberId}`,
-        })),
-      });
+      await notifyBooking(tx, booking, participantIds, bookingTopics.requested, input.requesterId);
       return booking;
     })();
 
@@ -308,34 +302,49 @@ async function settle(tx: Tx, booking: Booking, now: Date, actorId: string) {
     });
   }
   if (status === BookingStatus.CANCELED) {
-    await tx.memberEvent.updateMany({
-      where: { bookingId: booking.id, status: EventStatus.CONFIRMED },
-      data: { status: EventStatus.CANCELED },
-    });
-    await notify(tx, booking, [booking.requesterId], BookingNotificationKind.CANCELED, actorId);
+    await cancelEvents(tx, { bookingId: booking.id });
+    await notifyBooking(tx, booking, [booking.requesterId], bookingTopics.canceled, actorId);
   }
   return status;
 }
 
-async function notify(
+/** Cancels calendar entries; their reminders leave the inbox and are not sent late. */
+async function cancelEvents(tx: Tx, where: Prisma.MemberEventWhereInput) {
+  const scope = { ...where, status: EventStatus.CONFIRMED };
+  const events = await tx.memberEvent.findMany({ where: scope, select: { id: true } });
+  if (!events.length) return;
+  await tx.memberEvent.updateMany({ where: scope, data: { status: EventStatus.CANCELED } });
+  await retireSubject(tx, { type: "event", ids: events.map((event) => event.id) });
+}
+
+/**
+ * Booking notifications, in the transaction that changed the booking. The stored key is
+ * `${booking}:${key}:${recipient}`; an empty actor (the meeting itself) excludes nobody.
+ */
+async function notifyBooking(
   tx: Tx,
   booking: Booking,
   recipients: string[],
-  kind: BookingNotificationKind,
+  topic: Topic<BookingNotificationData>,
   actorId: string,
-  key = kind.toLowerCase(),
+  key = topic.key.slice("booking.".length),
+  response?: BookingNotificationData["response"],
 ) {
-  const unique = [...new Set(recipients)].filter((id) => id !== actorId);
-  if (!unique.length) return;
-  await tx.notificationOutbox.createMany({
-    data: unique.map((recipientId) => ({
-      bookingId: booking.id,
-      recipientId,
-      actorId,
-      kind,
-      dedupeKey: `${booking.id}:${key}:${recipientId}`,
-    })),
-    skipDuplicates: true,
+  await notify(tx, topic, {
+    recipients,
+    subject: { type: "booking", id: booking.id },
+    actorId: actorId || null,
+    data: {
+      title: booking.purpose,
+      startsAt: booking.startsAt.toISOString(),
+      endsAt: booking.endsAt.toISOString(),
+      location: booking.location,
+      organizerId: booking.requesterId,
+      ...(response ? { response } : {}),
+    },
+    dedupeKey: `${booking.id}:${key}`,
+    // 動態 shows a booking's news until the meeting ends.
+    activeUntil: booking.endsAt,
   });
 }
 
@@ -388,17 +397,18 @@ export async function acceptBooking(input: { bookingId: string; memberId: string
     await settle(tx, booking, now, input.memberId);
     if (wasPending) {
       // First acceptance: the meeting is on for the organizer and this invitee.
-      await notify(tx, booking, [booking.requesterId], BookingNotificationKind.CONFIRMED, "");
-      await notify(tx, booking, [input.memberId], BookingNotificationKind.CONFIRMED, "");
+      await notifyBooking(tx, booking, [booking.requesterId], bookingTopics.confirmed, "");
+      await notifyBooking(tx, booking, [input.memberId], bookingTopics.confirmed, "");
     } else {
-      await notify(tx, booking, [input.memberId], BookingNotificationKind.CONFIRMED, "");
-      await notify(
+      await notifyBooking(tx, booking, [input.memberId], bookingTopics.confirmed, "");
+      await notifyBooking(
         tx,
         booking,
         [booking.requesterId],
-        BookingNotificationKind.RESPONDED,
+        bookingTopics.responded,
         input.memberId,
         `accepted:${input.memberId}`,
+        "accepted",
       );
     }
     return tx.booking.findUniqueOrThrow({ where: { id: booking.id } });
@@ -429,11 +439,11 @@ export async function declineBooking(input: { bookingId: string; memberId: strin
       data: { response: ParticipantResponse.DECLINED, respondedAt: now },
     });
     await settle(tx, booking, now, input.memberId);
-    await notify(
+    await notifyBooking(
       tx,
       booking,
       [booking.requesterId],
-      BookingNotificationKind.DECLINED,
+      bookingTopics.declined,
       input.memberId,
       `declined:${input.memberId}`,
     );
@@ -461,11 +471,11 @@ export async function withdrawBooking(input: { bookingId: string; memberId: stri
       where: { bookingId: booking.id, response: ParticipantResponse.PENDING },
       select: { memberId: true },
     });
-    await notify(
+    await notifyBooking(
       tx,
       booking,
       invited.map((row) => row.memberId),
-      BookingNotificationKind.WITHDRAWN,
+      bookingTopics.withdrawn,
       input.memberId,
     );
     return tx.booking.findUniqueOrThrow({ where: { id: booking.id } });
@@ -491,10 +501,7 @@ export async function cancelBooking(input: { bookingId: string; memberId: string
         data: { status: BookingStatus.CANCELED, canceledAt: now, sequence: { increment: 1 } },
       });
       if (changed.count !== 1) throw new BookingError("STALE");
-      await tx.memberEvent.updateMany({
-        where: { bookingId: booking.id, status: EventStatus.CONFIRMED },
-        data: { status: EventStatus.CANCELED },
-      });
+      await cancelEvents(tx, { bookingId: booking.id });
       const others = await tx.bookingParticipant.findMany({
         where: {
           bookingId: booking.id,
@@ -502,11 +509,11 @@ export async function cancelBooking(input: { bookingId: string; memberId: string
         },
         select: { memberId: true },
       });
-      await notify(
+      await notifyBooking(
         tx,
         booking,
         others.map((row) => row.memberId),
-        BookingNotificationKind.CANCELED,
+        bookingTopics.canceled,
         input.memberId,
       );
       return tx.booking.findUniqueOrThrow({ where: { id: booking.id } });
@@ -523,19 +530,17 @@ export async function cancelBooking(input: { bookingId: string; memberId: string
       where: { id: me.id },
       data: { response: ParticipantResponse.DECLINED, respondedAt: now },
     });
-    await tx.memberEvent.updateMany({
-      where: { bookingId: booking.id, memberId: input.memberId, status: EventStatus.CONFIRMED },
-      data: { status: EventStatus.CANCELED },
-    });
+    await cancelEvents(tx, { bookingId: booking.id, memberId: input.memberId });
     const status = await settle(tx, booking, now, input.memberId);
     if (status !== BookingStatus.CANCELED)
-      await notify(
+      await notifyBooking(
         tx,
         booking,
         [booking.requesterId],
-        BookingNotificationKind.RESPONDED,
+        bookingTopics.responded,
         input.memberId,
         `left:${input.memberId}`,
+        "left",
       );
     return tx.booking.findUniqueOrThrow({ where: { id: booking.id } });
   });
@@ -588,7 +593,7 @@ export async function inviteToBooking(input: {
         expiresAt,
       })),
     });
-    await notify(tx, booking, fresh, BookingNotificationKind.REQUESTED, input.memberId);
+    await notifyBooking(tx, booking, fresh, bookingTopics.requested, input.memberId);
     return booking;
   });
 }

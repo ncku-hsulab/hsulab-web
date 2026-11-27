@@ -19,13 +19,17 @@ const ACCOUNT_ORIGIN_ACTIONS = [
 export async function pruneHistory(now = new Date()) {
   const db = websiteDb();
   const before = new Date(now.getTime() - HISTORY_RETENTION_DAYS * 24 * 60 * 60 * 1000);
-  const notifications = await db.notificationOutbox.deleteMany({
+  // Deliveries and action tokens go with their notification.
+  const notifications = await db.notification.deleteMany({
     where: {
       createdAt: { lt: before },
-      emailState: { not: "PENDING" },
-      pushState: { not: "PENDING" },
-      OR: [{ occurrenceEnd: null }, { occurrenceEnd: { lt: before } }],
+      deliveries: { none: { state: "PENDING" } },
+      OR: [{ activeUntil: null }, { activeUntil: { lt: before } }],
     },
+  });
+  // Spent or expired push action tokens are useless; drop them early.
+  await db.notificationActionToken.deleteMany({
+    where: { OR: [{ usedAt: { lt: before } }, { expiresAt: { lt: now } }] },
   });
   const audits = await db.contentAudit.deleteMany({
     where: { createdAt: { lt: before }, action: { notIn: ACCOUNT_ORIGIN_ACTIONS } },

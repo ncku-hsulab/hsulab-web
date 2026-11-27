@@ -6,7 +6,10 @@ import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { WorkspaceShell } from "@/features/workspace/components/workspace-shell";
 import { ConfirmationProvider } from "@/features/workspace/components/confirm";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { useWorkspaceBadges } from "@/features/workspace/hooks/use-workspace-badges";
+import {
+  useWorkspaceBadges,
+  WorkspaceBadgesContext,
+} from "@/features/workspace/hooks/use-workspace-badges";
 import { WorkspaceToaster } from "@/features/workspace/components/workspace-toaster";
 
 export const Route = createFileRoute("/workspace")({
@@ -62,7 +65,9 @@ function WorkspaceLayout() {
               : null
           }
         >
-          <Outlet />
+          <WorkspaceBadgesContext.Provider value={badges}>
+            <Outlet />
+          </WorkspaceBadgesContext.Provider>
         </WorkspaceShell>
         <WorkspaceToaster />
       </ConfirmationProvider>

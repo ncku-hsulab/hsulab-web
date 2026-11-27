@@ -1,8 +1,13 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { getWorkspaceBadges } from "@/features/workspace/server/workspace-badges.functions";
 import { workspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 
 type Badges = NonNullable<Awaited<ReturnType<typeof getWorkspaceBadges>>>;
+
+/** The latest polled counts, for pages that show them (e.g. 動態's unread count). */
+export const WorkspaceBadgesContext = createContext<Badges | null>(null);
+export const useWorkspaceBadgeCounts = () => useContext(WorkspaceBadgesContext);
+
 /** Keep navigation counts fresh without invalidating the page or replaying transitions. */
 export function useWorkspaceBadges(initial: Badges | null) {
   const [snapshot, setSnapshot] = useState<{ seed: Badges; badges: Badges } | null>(null);
@@ -22,6 +27,7 @@ export function useWorkspaceBadges(initial: Badges | null) {
       try {
         const badges = (await getWorkspaceBadges({ signal: AbortSignal.timeout(10_000) })) ?? {
           pending: 0,
+          unread: 0,
           drafts: 0,
         };
         if (!disposed) setSnapshot({ seed, badges });
