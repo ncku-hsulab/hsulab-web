@@ -1,9 +1,10 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Link2, Link2Off, Loader2, Plus, Search, Users } from "lucide-react";
+import { ChevronRight, Link2, Link2Off, Plus, Search, Users } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { CardItem, cardClass, FilterDock } from "@/features/workspace/components/list-toolbar";
+import { cardClass, FilterDock } from "@/features/workspace/components/list-toolbar";
+import { PagedCardGrid } from "@/features/workspace/components/paged-card-grid";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { DirectoryBoard, type Directory } from "@/features/members/components/directory-board";
@@ -158,19 +159,6 @@ export function MemberList({
       <div className={cn("transition-opacity", loading && "opacity-60")} aria-busy={loading}>
         {body}
       </div>
-      {tab === "accounts" && listing.state === "ready" && listing.nextCursor && (
-        <div className="mt-5 flex justify-center">
-          <Button
-            variant="outline"
-            className="rounded-full"
-            disabled={loading}
-            onClick={() => void actions.loadMore()}
-          >
-            {loading && <Loader2 className="animate-spin" />}
-            載入更多
-          </Button>
-        </div>
-      )}
       {tab === "accounts" && (
         <FilterDock
           open={searchOpen}
@@ -196,7 +184,7 @@ export function MemberList({
 
 /** Everyone, with whether they can sign in; opening a card edits the member. */
 function AccountList({ admin }: { admin: MemberAdmin }) {
-  const { listing, actions, loading, busy } = admin;
+  const { listing, actions, loading, moreStatus, busy } = admin;
   const items = listing.state === "ready" ? listing.items : [];
   const linked = items.filter((entry) => entry.accountLinked).length;
   return (
@@ -209,64 +197,74 @@ function AccountList({ admin }: { admin: MemberAdmin }) {
           有成員同名，可能是重複的檔案。打開要保留的那份，在「帳號」搜尋對方帳號並選擇接手，另一份會合併後刪除。
         </Notice>
       )}
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {items.map((entry, index) => (
-          <CardItem key={entry.id} index={index}>
-            <button
-              type="button"
-              disabled={busy || loading}
-              onClick={() => void actions.openMember(entry.id)}
-              className={cn(cardClass, "flex-row items-center gap-3.5")}
-            >
-              <MemberAvatar
-                memberId={entry.id}
-                name={entry.displayName}
-                hasPhoto={Boolean(entry.avatarUpdatedAt)}
-                className="size-12 text-base ring-2 ring-card transition-transform duration-300 group-hover:scale-105"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-semibold group-hover:text-primary">
-                  {entry.displayName}
-                </span>
-                <span className="block truncate text-[13px] text-muted-foreground">
-                  {entry.title || "未填職稱"}
-                </span>
-                <span className="mt-1.5 flex flex-wrap gap-1.5">
-                  <span
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                      entry.accountLinked
-                        ? "bg-success-soft text-success"
-                        : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {entry.accountLinked ? (
-                      <Link2 className="size-3" aria-hidden />
-                    ) : (
-                      <Link2Off className="size-3" aria-hidden />
-                    )}
-                    {entry.accountLinked ? "已綁定帳號" : "未綁定帳號"}
-                  </span>
-                  {entry.createdAtLogin && (
-                    <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      登入時建立
-                    </span>
-                  )}
-                  {entry.sameName && (
-                    <span className="inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning">
-                      同名
-                    </span>
-                  )}
-                </span>
+      <PagedCardGrid
+        label="成員"
+        items={items}
+        getKey={(entry) => entry.id}
+        columns={{ base: 1, sm: 2, xl: 3 }}
+        gridClassName="sm:grid-cols-2 xl:grid-cols-3"
+        estimateRowHeight={104}
+        restoreKey={`members:${JSON.stringify(admin.filters.applied)}`}
+        hasMore={listing.state === "ready" && Boolean(listing.nextCursor)}
+        status={moreStatus}
+        onLoadMore={() => actions.loadMore()}
+        onRetry={() => actions.loadMore({ retry: true })}
+        errorText="無法載入更多成員，請再試一次。"
+        renderItem={(entry) => (
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={() => void actions.openMember(entry.id)}
+            className={cn(cardClass, "flex-row items-center gap-3.5")}
+          >
+            <MemberAvatar
+              memberId={entry.id}
+              name={entry.displayName}
+              hasPhoto={Boolean(entry.avatarUpdatedAt)}
+              className="size-12 text-base ring-2 ring-card transition-transform duration-300 group-hover:scale-105"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold group-hover:text-primary">
+                {entry.displayName}
               </span>
-              <ChevronRight
-                className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-                aria-hidden
-              />
-            </button>
-          </CardItem>
-        ))}
-      </ul>
+              <span className="block truncate text-[13px] text-muted-foreground">
+                {entry.title || "未填職稱"}
+              </span>
+              <span className="mt-1.5 flex flex-wrap gap-1.5">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                    entry.accountLinked
+                      ? "bg-success-soft text-success"
+                      : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {entry.accountLinked ? (
+                    <Link2 className="size-3" aria-hidden />
+                  ) : (
+                    <Link2Off className="size-3" aria-hidden />
+                  )}
+                  {entry.accountLinked ? "已綁定帳號" : "未綁定帳號"}
+                </span>
+                {entry.createdAtLogin && (
+                  <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    登入時建立
+                  </span>
+                )}
+                {entry.sameName && (
+                  <span className="inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning">
+                    同名
+                  </span>
+                )}
+              </span>
+            </span>
+            <ChevronRight
+              className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+              aria-hidden
+            />
+          </button>
+        )}
+      />
     </>
   );
 }

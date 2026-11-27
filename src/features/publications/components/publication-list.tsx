@@ -6,12 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
-import {
-  CardItem,
-  cardClass,
-  FilterDock,
-  FilterTabs,
-} from "@/features/workspace/components/list-toolbar";
+import { cardClass, FilterDock, FilterTabs } from "@/features/workspace/components/list-toolbar";
+import { PagedCardGrid } from "@/features/workspace/components/paged-card-grid";
 import { Segmented } from "@/features/workspace/components/segmented";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import { PublicationDeletion } from "./publication-deletion";
@@ -45,7 +41,7 @@ const showcases: { value: Showcase; label: string }[] = [
 ];
 
 export function PublicationList({ admin }: { admin: PublicationAdmin }) {
-  const { listing, filters, actions, loading, busy, notice, switching, viewer } = admin;
+  const { listing, filters, actions, loading, moreStatus, busy, notice, switching, viewer } = admin;
   // Members list only their own outputs; editors choose what joins the public selection.
   const editor = hasLevel(viewer?.level, "editor");
   const [searchOpen, setSearchOpen] = useState(false);
@@ -201,95 +197,90 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           }
         />
       ) : (
-        <ul
-          aria-busy={loading}
-          className={cn("grid gap-3 transition-opacity lg:grid-cols-2", loading && "opacity-60")}
-        >
-          {items.map((entry, index) => (
-            <CardItem key={entry.id} index={index}>
-              <div className="relative h-full">
-                <button
-                  type="button"
-                  disabled={busy || loading}
-                  onClick={() => void actions.openItem(entry.id)}
-                  className={cn(cardClass, "pb-14 sm:pb-15")}
-                >
-                  <span className="flex min-h-6 items-center gap-2 pr-10 text-xs text-muted-foreground">
-                    <span className="font-mono tabular-nums">{entry.year}</span>
-                    <span aria-hidden>·</span>
-                    <span>{typeLabels[entry.type]}</span>
-                    <span className="ml-auto">
-                      <StatusBadge status={entry.status} />
-                    </span>
+        <PagedCardGrid
+          label="研究與成果"
+          items={items}
+          getKey={(entry) => entry.id}
+          columns={{ base: 1, lg: 2 }}
+          gridClassName="lg:grid-cols-2"
+          estimateRowHeight={176}
+          restoreKey={`publications:${JSON.stringify(filters.applied)}`}
+          hasMore={listing.state === "ready" && Boolean(listing.nextCursor)}
+          status={moreStatus}
+          onLoadMore={() => actions.loadMore()}
+          onRetry={() => actions.loadMore({ retry: true })}
+          errorText="無法載入更多成果，請再試一次。"
+          className={cn("transition-opacity", loading && "opacity-60")}
+          renderItem={(entry) => (
+            <div className="relative h-full">
+              <button
+                type="button"
+                disabled={busy || loading}
+                onClick={() => void actions.openItem(entry.id)}
+                className={cn(cardClass, "pb-14 sm:pb-15")}
+              >
+                <span className="flex min-h-6 items-center gap-2 pr-10 text-xs text-muted-foreground">
+                  <span className="font-mono tabular-nums">{entry.year}</span>
+                  <span aria-hidden>·</span>
+                  <span>{typeLabels[entry.type]}</span>
+                  <span className="ml-auto">
+                    <StatusBadge status={entry.status} />
                   </span>
-                  <span className="line-clamp-3 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
-                    {entry.title}
+                </span>
+                <span className="line-clamp-3 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
+                  {entry.title}
+                </span>
+                <span className="mt-auto flex items-end gap-3">
+                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+                    {[entry.venue, entry.progress, entry.doi].filter(Boolean).join(" · ") || "—"}
                   </span>
-                  <span className="mt-auto flex items-end gap-3">
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
-                      {[entry.venue, entry.progress, entry.doi].filter(Boolean).join(" · ") || "—"}
-                    </span>
-                    <ArrowUpRight
-                      className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
-                      aria-hidden
-                    />
-                  </span>
-                </button>
-                <div className="absolute right-4 bottom-3 left-4 flex items-center gap-2.5 sm:right-5 sm:bottom-4 sm:left-5">
-                  {editor ? (
-                    <>
-                      <Switch
-                        id={`showcase-${entry.id}`}
-                        checked={entry.showcased}
-                        disabled={switching.has(entry.id) || loading}
-                        onCheckedChange={(next) => void actions.changeShowcase(entry, next)}
-                      />
-                      <label
-                        htmlFor={`showcase-${entry.id}`}
-                        className="cursor-pointer text-[13px] text-muted-foreground select-none"
-                      >
-                        收錄至公開成果
-                        {entry.showcased && entry.status === "DRAFT" && (
-                          <span className="text-muted-foreground/80"> · 發布後顯示</span>
-                        )}
-                      </label>
-                      {switching.has(entry.id) && (
-                        <Loader2
-                          className="size-3.5 animate-spin text-muted-foreground"
-                          aria-hidden
-                        />
-                      )}
-                    </>
-                  ) : (
-                    <span className="text-[13px] text-muted-foreground">
-                      {entry.showcased ? "已收錄至公開成果" : "未收錄，只在作者的成員頁"}
-                    </span>
-                  )}
-                </div>
-                <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
-                  <PublicationDeletion
-                    label={entry.title}
-                    id={entry.id}
-                    onComplete={actions.afterDeletion}
+                  <ArrowUpRight
+                    className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
+                    aria-hidden
                   />
-                </div>
+                </span>
+              </button>
+              <div className="absolute right-4 bottom-3 left-4 flex items-center gap-2.5 sm:right-5 sm:bottom-4 sm:left-5">
+                {editor ? (
+                  <>
+                    <Switch
+                      id={`showcase-${entry.id}`}
+                      checked={entry.showcased}
+                      disabled={switching.has(entry.id) || loading}
+                      onCheckedChange={(next) => void actions.changeShowcase(entry, next)}
+                    />
+                    <label
+                      htmlFor={`showcase-${entry.id}`}
+                      className="cursor-pointer text-[13px] text-muted-foreground select-none"
+                    >
+                      收錄至公開成果
+                      {entry.showcased && entry.status === "DRAFT" && (
+                        <span className="text-muted-foreground/80"> · 發布後顯示</span>
+                      )}
+                    </label>
+                    {switching.has(entry.id) && (
+                      <Loader2
+                        className="size-3.5 animate-spin text-muted-foreground"
+                        aria-hidden
+                      />
+                    )}
+                  </>
+                ) : (
+                  <span className="text-[13px] text-muted-foreground">
+                    {entry.showcased ? "已收錄至公開成果" : "未收錄，只在作者的成員頁"}
+                  </span>
+                )}
               </div>
-            </CardItem>
-          ))}
-        </ul>
-      )}
-      {listing.state === "ready" && listing.nextCursor && (
-        <div className="mt-5 flex justify-center">
-          <Button
-            variant="outline"
-            className="rounded-full"
-            disabled={loading}
-            onClick={() => void actions.loadMore()}
-          >
-            {loading && <Loader2 className="animate-spin" />}
-            載入更多
-          </Button>
-        </div>
+              <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
+                <PublicationDeletion
+                  label={entry.title}
+                  id={entry.id}
+                  onComplete={actions.afterDeletion}
+                />
+              </div>
+            </div>
+          )}
+        />
       )}
       <FilterDock
         open={searchOpen}

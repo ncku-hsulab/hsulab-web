@@ -1,7 +1,9 @@
 import { CheckCheck, ChevronRight, Loader2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AutoLoadRow } from "@/components/ui/auto-load-row";
 import { Button } from "@/components/ui/button";
+import { useNextPage } from "@/hooks/use-next-page";
 import { cn } from "@/lib/utils";
 import { rangeLabel } from "@/features/booking/lib/calendar-view";
 import type { Subject, SubjectRecord } from "@/features/booking/lib/calendar-subject";
@@ -109,11 +111,13 @@ export function ActivityFeed({
   const reduced = useReducedMotion();
   const [feed, setFeed] = useState<Feed | null>(null);
   const [failed, setFailed] = useState(false);
-  const [more, setMore] = useState(false);
+  const more = useNextPage();
+  const resetMore = more.reset;
 
   const reload = useCallback(async () => {
     try {
       const page = await getBookingNotificationsFn();
+      resetMore();
       setFeed({
         items: page.notifications,
         unreadCount: page.unreadCount,
@@ -125,7 +129,7 @@ export function ActivityFeed({
     } catch {
       setFailed(true);
     }
-  }, [onUnread]);
+  }, [onUnread, resetMore]);
   const seen = useRef<unknown>(undefined);
   useEffect(() => {
     if (seen.current === version) return;
@@ -133,20 +137,28 @@ export function ActivityFeed({
     void reload();
   }, [version, reload]);
 
-  const loadMore = async () => {
-    if (!feed?.next) return;
-    setMore(true);
-    try {
-      const page = await getBookingNotificationsFn({ data: feed.next });
-      setFeed({
-        ...feed,
-        items: [...feed.items, ...page.notifications],
-        next: page.nextCursor,
-        fresh: new Set([...feed.fresh, ...freshOf(page.notifications)]),
-      });
-    } finally {
-      setMore(false);
-    }
+  // Older notifications load as the end of the feed comes near; each page once.
+  const loadMore = (options?: { retry?: boolean }) => {
+    const cursor = feed?.next;
+    if (!cursor) return;
+    void more.load(
+      cursor,
+      () => getBookingNotificationsFn({ data: cursor }),
+      (page) => {
+        setFeed((current) =>
+          current
+            ? {
+                ...current,
+                items: [...current.items, ...page.notifications],
+                next: page.nextCursor,
+                fresh: new Set([...current.fresh, ...freshOf(page.notifications)]),
+              }
+            : current,
+        );
+        return true;
+      },
+      options,
+    );
   };
 
   const markRead = (item: Item) => {
@@ -305,18 +317,18 @@ export function ActivityFeed({
           </ul>
         </section>
       ))}
-      {feed.next && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="justify-self-center"
-          disabled={more}
-          onClick={() => void loadMore()}
-        >
-          {more && <Loader2 className="animate-spin" />}
-          顯示更早的動態
-        </Button>
-      )}
+      <AutoLoadRow
+        hasMore={Boolean(feed.next)}
+        status={more.status}
+        count={feed.items.length}
+        onLoad={() => loadMore()}
+        onRetry={() => loadMore({ retry: true })}
+        errorText="無法載入更早的動態。"
+        rootMargin="0px 0px 400px 0px"
+      />
+      <output aria-live="polite" className="sr-only">
+        {more.status === "loading" ? "正在載入更早的動態…" : `已載入 ${feed.items.length} 則動態`}
+      </output>
       <p className="px-1 text-center text-[12px] text-muted-foreground">
         顯示 30 天內、還沒結束的通知；結束的會議在「紀錄」。
       </p>

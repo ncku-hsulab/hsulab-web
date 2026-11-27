@@ -12,6 +12,7 @@ import {
   linkMemberAccount,
 } from "@/features/members/server/member-accounts.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import { useNextPage } from "@/hooks/use-next-page";
 import { profileDraft, profilePayload } from "@/features/members/components/profile-parts";
 
 export type MemberItem = Extract<
@@ -60,6 +61,7 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
   const [accountBusy, setAccountBusy] = useState(false);
   const [isListed, setIsListed] = useState(false);
   const requestNumber = useRef(0);
+  const more = useNextPage();
   const succeed = (text: string) => {
     setError("");
     toast.success(text);
@@ -125,6 +127,7 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
 
   async function loadFirst(next: { query: string; visibility: Visibility }) {
     const request = ++requestNumber.current;
+    more.reset();
     setLoading(true);
     setError("");
     try {
@@ -145,30 +148,30 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
     }
   }
 
-  async function loadMore() {
-    if (listing.state !== "ready" || !listing.nextCursor || loading) return;
-    const request = ++requestNumber.current;
-    setLoading(true);
-    setError("");
-    try {
-      const result = await getAdminMembers({ data: { ...applied, cursor: listing.nextCursor } });
-      if (request !== requestNumber.current) return;
-      if (result.state === "FORBIDDEN") return setListing(result);
-      if (result.state !== "ready") throw new Error("Member list unavailable");
-      setListing((previous) =>
-        previous.state === "ready"
-          ? { ...result, items: [...previous.items, ...result.items] }
-          : result,
-      );
-    } catch {
-      if (request === requestNumber.current) setError("無法載入更多成員，請再試一次。");
-    } finally {
-      if (request === requestNumber.current) setLoading(false);
-    }
+  /** The next page, when the reader nears the end; one request at a time, each page once. */
+  function loadMore(options?: { retry?: boolean }) {
+    if (listing.state !== "ready" || loading) return;
+    const cursor = listing.nextCursor;
+    void more.load(
+      cursor,
+      () => getAdminMembers({ data: { ...applied, cursor } }),
+      (result) => {
+        if (result.state === "FORBIDDEN") return (setListing(result), true);
+        if (result.state !== "ready") return false;
+        setListing((previous) =>
+          previous.state === "ready"
+            ? { ...result, items: [...previous.items, ...result.items] }
+            : result,
+        );
+        return true;
+      },
+      options,
+    );
   }
 
   async function refresh() {
     const request = ++requestNumber.current;
+    more.reset();
     const result = await getAdminMembers({ data: { ...applied, cursor: null } });
     if (request !== requestNumber.current || result.state !== "ready")
       throw new Error("Member list unavailable");
@@ -357,6 +360,7 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
     dirty,
     busy,
     loading,
+    moreStatus: more.status,
     error,
     filters: { query, setQuery, visibility, setVisibility, applied },
     fields: {

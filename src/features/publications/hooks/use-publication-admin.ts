@@ -11,6 +11,7 @@ import {
   previewPublicationBody,
 } from "@/features/publications/server/publication-admin.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import { useNextPage } from "@/hooks/use-next-page";
 
 export type Item = Extract<
   Awaited<ReturnType<typeof getAdminPublication>>,
@@ -131,6 +132,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   const [showPreview, setShowPreview] = useState(false);
   const [previewDraft, setPreviewDraft] = useState("");
   const requestNumber = useRef(0);
+  const more = useNextPage();
   const members = people.state === "ready" ? people.members : [];
   /** Who is listing: members see and edit only outputs they author. */
   const viewer = listing.state === "ready" ? listing.viewer : null;
@@ -199,6 +201,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     mine: boolean;
   }) {
     const request = ++requestNumber.current;
+    more.reset();
     setLoading(true);
     setNotice(null);
     try {
@@ -217,32 +220,30 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     }
   }
 
-  async function loadMore() {
-    if (listing.state !== "ready" || !listing.nextCursor || loading) return;
-    const request = ++requestNumber.current;
-    setLoading(true);
-    setNotice(null);
-    try {
-      const result = await getAdminPublications({
-        data: { ...applied, cursor: listing.nextCursor },
-      });
-      if (request !== requestNumber.current) return;
-      if (result.state === "FORBIDDEN") return setListing(result);
-      if (result.state !== "ready") throw new Error("Publication list unavailable");
-      setListing((previous) =>
-        previous.state === "ready"
-          ? { ...result, items: [...previous.items, ...result.items] }
-          : result,
-      );
-    } catch {
-      if (request === requestNumber.current) fail("無法載入更多發表物，請再試一次。");
-    } finally {
-      if (request === requestNumber.current) setLoading(false);
-    }
+  /** The next page, when the reader nears the end; one request at a time, each page once. */
+  function loadMore(options?: { retry?: boolean }) {
+    if (listing.state !== "ready" || loading) return;
+    const cursor = listing.nextCursor;
+    void more.load(
+      cursor,
+      () => getAdminPublications({ data: { ...applied, cursor } }),
+      (result) => {
+        if (result.state === "FORBIDDEN") return (setListing(result), true);
+        if (result.state !== "ready") return false;
+        setListing((previous) =>
+          previous.state === "ready"
+            ? { ...result, items: [...previous.items, ...result.items] }
+            : result,
+        );
+        return true;
+      },
+      options,
+    );
   }
 
   async function refresh() {
     const request = ++requestNumber.current;
+    more.reset();
     const result = await getAdminPublications({ data: { ...applied, cursor: null } });
     if (request !== requestNumber.current || result.state !== "ready")
       throw new Error("Publication list unavailable");
@@ -549,6 +550,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     dirty,
     busy,
     loading,
+    moreStatus: more.status,
     notice,
     switching,
     viewer,

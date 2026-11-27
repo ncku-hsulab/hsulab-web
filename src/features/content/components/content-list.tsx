@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowUpRight, FileText, FolderTree, Loader2, Plus, Search } from "lucide-react";
+import { ArrowUpRight, FileText, FolderTree, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,12 +12,8 @@ import {
   Page,
   PageHeader,
 } from "@/features/workspace/components/page-layout";
-import {
-  CardItem,
-  cardClass,
-  FilterDock,
-  FilterTabs,
-} from "@/features/workspace/components/list-toolbar";
+import { cardClass, FilterDock, FilterTabs } from "@/features/workspace/components/list-toolbar";
+import { PagedCardGrid } from "@/features/workspace/components/paged-card-grid";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import {
   createLabels,
@@ -206,111 +202,104 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               }
             />
           ) : (
-            <ul
-              className={cn(
-                "grid gap-3 transition-opacity md:grid-cols-2 xl:grid-cols-3",
-                list.loading && "opacity-60",
-              )}
-            >
-              {items.map((entry, index) => (
-                <CardItem key={entry.id} index={index}>
-                  <div className="relative h-full">
-                    <button
-                      type="button"
-                      disabled={status.busy || list.loading}
-                      onClick={() => void actions.openItem(entry.kind, entry.id)}
-                      className={cardClass}
-                    >
-                      <span className="flex min-h-6 items-center gap-2 pr-10 text-xs text-muted-foreground">
-                        <time dateTime={entry.updatedAt} className="font-mono tabular-nums">
-                          {formatTaipei(entry.updatedAt, "date")}
-                        </time>
-                        <span className="ml-auto flex items-center gap-1.5">
-                          {entry.kind === "page" ? (
-                            <StatusBadge status={entry.status} />
-                          ) : (
-                            (["zh", "en"] as const).map((locale) => (
-                              <LanguageStatus
-                                key={locale}
-                                locale={locale}
-                                status={
-                                  entry.languages.find((version) => version.locale === locale)
-                                    ?.status ?? null
-                                }
-                              />
-                            ))
-                          )}
-                        </span>
+            <PagedCardGrid
+              label={`${kindNames[kind]}清單`}
+              items={items}
+              getKey={(entry) => entry.id}
+              columns={{ base: 1, md: 2, xl: 3 }}
+              gridClassName="md:grid-cols-2 xl:grid-cols-3"
+              estimateRowHeight={150}
+              restoreKey={`content:${JSON.stringify(filters.applied)}`}
+              hasMore={Boolean(listing.nextCursor)}
+              status={list.more}
+              onLoadMore={() => list.loadMore()}
+              onRetry={() => list.loadMore({ retry: true })}
+              errorText="無法載入更多內容，請再試一次。"
+              className={cn("transition-opacity", list.loading && "opacity-60")}
+              renderItem={(entry) => (
+                <div className="relative h-full">
+                  <button
+                    type="button"
+                    disabled={status.busy || list.loading}
+                    onClick={() => void actions.openItem(entry.kind, entry.id)}
+                    className={cardClass}
+                  >
+                    <span className="flex min-h-6 items-center gap-2 pr-10 text-xs text-muted-foreground">
+                      <time dateTime={entry.updatedAt} className="font-mono tabular-nums">
+                        {formatTaipei(entry.updatedAt, "date")}
+                      </time>
+                      <span className="ml-auto flex items-center gap-1.5">
+                        {entry.kind === "page" ? (
+                          <StatusBadge status={entry.status} />
+                        ) : (
+                          (["zh", "en"] as const).map((locale) => (
+                            <LanguageStatus
+                              key={locale}
+                              locale={locale}
+                              status={
+                                entry.languages.find((version) => version.locale === locale)
+                                  ?.status ?? null
+                              }
+                            />
+                          ))
+                        )}
                       </span>
-                      <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
-                        {entry.title}
-                      </span>
-                      {entry.languages
-                        .filter((version) => version.id !== entry.id)
-                        .map((version) => (
-                          <span
-                            key={version.id}
-                            lang={version.locale === "en" ? "en" : undefined}
-                            className="-mt-1.5 line-clamp-1 text-[13px] text-muted-foreground"
-                          >
-                            {version.title}
-                          </span>
-                        ))}
-                      <span className="mt-auto flex items-end gap-3">
-                        <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-                          /{entry.locale ?? "zh"}/{kindPaths[kind]}/{entry.slug}
+                    </span>
+                    <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
+                      {entry.title}
+                    </span>
+                    {entry.languages
+                      .filter((version) => version.id !== entry.id)
+                      .map((version) => (
+                        <span
+                          key={version.id}
+                          lang={version.locale === "en" ? "en" : undefined}
+                          className="-mt-1.5 line-clamp-1 text-[13px] text-muted-foreground"
+                        >
+                          {version.title}
                         </span>
-                        <ArrowUpRight
-                          className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
-                          aria-hidden
+                      ))}
+                    <span className="mt-auto flex items-end gap-3">
+                      <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+                        /{entry.locale ?? "zh"}/{kindPaths[kind]}/{entry.slug}
+                      </span>
+                      <ArrowUpRight
+                        className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
+                        aria-hidden
+                      />
+                    </span>
+                  </button>
+                  <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
+                    <DeletionActions label={`${entry.title}的選項`}>
+                      {(entry.kind === "page"
+                        ? [{ id: entry.id, locale: null }]
+                        : entry.languages
+                      ).map((language) => (
+                        <DraftDeletion
+                          key={language.id}
+                          kind={entry.kind}
+                          id={language.id}
+                          menu={false}
+                          trigger={
+                            <DropdownMenuItem
+                              variant="destructive"
+                              className="min-h-11"
+                              onSelect={(event) => event.preventDefault()}
+                            >
+                              <Trash2 aria-hidden />
+                              {entry.kind === "page"
+                                ? "刪除…"
+                                : `刪除${language.locale === "en" ? " English" : "中文"}…`}
+                            </DropdownMenuItem>
+                          }
+                          onComplete={actions.afterDeletion}
                         />
-                      </span>
-                    </button>
-                    <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
-                      <DeletionActions label={`${entry.title}的選項`}>
-                        {(entry.kind === "page"
-                          ? [{ id: entry.id, locale: null }]
-                          : entry.languages
-                        ).map((language) => (
-                          <DraftDeletion
-                            key={language.id}
-                            kind={entry.kind}
-                            id={language.id}
-                            menu={false}
-                            trigger={
-                              <DropdownMenuItem
-                                variant="destructive"
-                                className="min-h-11"
-                                onSelect={(event) => event.preventDefault()}
-                              >
-                                <Trash2 aria-hidden />
-                                {entry.kind === "page"
-                                  ? "刪除…"
-                                  : `刪除${language.locale === "en" ? " English" : "中文"}…`}
-                              </DropdownMenuItem>
-                            }
-                            onComplete={actions.afterDeletion}
-                          />
-                        ))}
-                      </DeletionActions>
-                    </div>
+                      ))}
+                    </DeletionActions>
                   </div>
-                </CardItem>
-              ))}
-            </ul>
-          )}
-          {listing.nextCursor && (
-            <div className="mt-5 flex justify-center">
-              <Button
-                variant="outline"
-                className="rounded-full"
-                disabled={list.loading}
-                onClick={() => void list.loadMore()}
-              >
-                {list.loading && <Loader2 className="animate-spin" />}
-                載入更多
-              </Button>
-            </div>
+                </div>
+              )}
+            />
           )}
           <FilterDock
             open={searchOpen}

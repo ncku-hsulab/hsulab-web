@@ -39,6 +39,7 @@
     "@prisma/client": "7.10.0",
     "@tanstack/react-router": "1.170.41",
     "@tanstack/react-start": "1.168.60",
+    "@tanstack/react-virtual": "3.14.26",
     "@tanstack/start-server-core": "1.169.39",
     "@tiptap/core": "3.31.3",
     "@tiptap/extension-code-block-lowlight": "3.31.3",

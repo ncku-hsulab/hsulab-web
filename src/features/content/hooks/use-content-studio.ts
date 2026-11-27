@@ -10,6 +10,7 @@ import {
 } from "@/features/content/server/content-admin.functions";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import { useNextPage } from "@/hooks/use-next-page";
 import type { MenuPlacement } from "@/features/site/lib/menu-pages";
 
 export type ContentItem = Extract<
@@ -155,6 +156,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
   const listRequest = useRef(0);
+  const more = useNextPage();
   const [slug, setSlug] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("<p></p>");
@@ -316,6 +318,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
 
   async function loadFirst(next: ListFilters) {
     const request = ++listRequest.current;
+    more.reset();
     setListLoading(true);
     setListError("");
     try {
@@ -335,37 +338,30 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     }
   }
 
-  async function loadMore() {
-    if (listing.state !== "ready" || !listing.nextCursor || listLoading) return;
-    const request = ++listRequest.current;
-    setListLoading(true);
-    setListError("");
-    try {
-      const result = await getAdminContent({
-        data: { ...applied, cursor: listing.nextCursor },
-      });
-      if (request !== listRequest.current) return;
-      if (result.state === "FORBIDDEN") {
-        setListing(result);
-        return;
-      }
-      if (result.state !== "ready") throw new Error("Content page unavailable");
-      setListing((current) =>
-        request !== listRequest.current
-          ? current
-          : current.state === "ready"
+  /** The next page, when the reader nears the end; one request at a time, each page once. */
+  function loadMore(options?: { retry?: boolean }) {
+    if (listing.state !== "ready" || listLoading) return;
+    const cursor = listing.nextCursor;
+    void more.load(
+      cursor,
+      () => getAdminContent({ data: { ...applied, cursor } }),
+      (result) => {
+        if (result.state === "FORBIDDEN") return (setListing(result), true);
+        if (result.state !== "ready") return false;
+        setListing((current) =>
+          current.state === "ready"
             ? { ...result, items: [...current.items, ...result.items] }
             : result,
-      );
-    } catch {
-      if (request === listRequest.current) setListError("無法載入更多內容，請再試一次。");
-    } finally {
-      if (request === listRequest.current) setListLoading(false);
-    }
+        );
+        return true;
+      },
+      options,
+    );
   }
 
   async function refresh() {
     const request = ++listRequest.current;
+    more.reset();
     const result = await getAdminContent({ data: { ...applied, cursor: null } });
     if (request !== listRequest.current) throw new Error("Content list changed");
     if (result.state === "FORBIDDEN") setListing(result);
@@ -654,7 +650,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     item,
     viewer,
     filters: { statusFilter, setStatusFilter, query, setQuery, mine, setMine, applied },
-    list: { loading: listLoading, error: listError, loadFirst, loadMore },
+    list: { loading: listLoading, error: listError, more: more.status, loadFirst, loadMore },
     fields: {
       slug,
       setSlug,
