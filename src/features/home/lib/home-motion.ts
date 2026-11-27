@@ -6,7 +6,7 @@ import "@/features/home/styles/home.css";
 import { createResearchScene } from "./hero-scene";
 import { createMarkIntro } from "@/features/brand/lib/mark-intro";
 import { addMarkIntroMotion } from "@/features/brand/lib/intro-timeline";
-import { HOME_INTRO_END } from "./intro-lifecycle";
+import { HOME_INTRO_END, holdHeroTitle } from "./intro-lifecycle";
 import { prepareHeroTitle } from "./hero-title";
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, SplitText);
@@ -91,8 +91,12 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       const shapeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-shape]")];
       const shapeLabels = shapeButtons.map((button) => button.dataset.label ?? "");
       if (playIntro) gsap.set(heroCopy, { y: 22, opacity: 0 });
-      // The title is spelled out while hidden, so it appears as the three words.
-      const heroTitle = playIntro ? prepareHeroTitle(must<HTMLElement>("#hero-title")) : undefined;
+      // Every visit: the title is spelled out while hidden, so it appears as the three words
+      // and folds into HSULAB. (after the intro, on the first load of the day).
+      const heroTitle = reduceMotion.matches
+        ? undefined
+        : prepareHeroTitle(must<HTMLElement>("#hero-title"));
+      holdHeroTitle(false);
       let loaderTimeline: gsap.core.Timeline | undefined;
       let stopMarkIntro: (() => void) | undefined;
       let startHero: (() => void) | undefined;
@@ -114,8 +118,8 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         stopMarkIntro?.();
         stopMarkIntro = undefined;
         gsap.set(heroCopy, { clearProps: "transform,opacity,visibility" });
-        // Skipped or cut short: the words still fold, without the wait.
-        heroTitle?.play(0.15);
+        // Without the intro the words hold for a moment; skipped, they fold at once.
+        heroTitle?.play(playIntro ? 0.15 : 0.6);
         startHero?.();
       }
 

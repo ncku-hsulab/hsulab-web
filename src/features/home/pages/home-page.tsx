@@ -1,8 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { PublicMenu } from "@/features/site/components/public-menu";
 import { useLocale } from "@/lib/i18n/use-i18n";
 import { HomeContent, type HomeData } from "@/features/home/components/home-content";
-import { endHomeIntro, homeInteractive } from "@/features/home/lib/intro-lifecycle";
+import { endHomeIntro, holdHeroTitle, homeInteractive } from "@/features/home/lib/intro-lifecycle";
 
 /**
  * The homepage. Motion, the 3D figure and the accordion are loaded after hydration and
@@ -11,6 +11,12 @@ import { endHomeIntro, homeInteractive } from "@/features/home/lib/intro-lifecyc
 export function HomePage({ data }: { data: HomeData }) {
   const locale = useLocale();
   const home = useRef<HTMLDivElement>(null);
+  // Before paint on in-site navigation (a full load's head script already did this): the
+  // title stays hidden until the motion spells it out, so HSULAB. never flashes first.
+  useLayoutEffect(() => {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) holdHeroTitle(true);
+    return () => holdHeroTitle(false);
+  }, [data, locale]);
   useEffect(() => {
     const element = home.current;
     document.documentElement.classList.add("js");
@@ -31,6 +37,7 @@ export function HomePage({ data }: { data: HomeData }) {
         if (!active) return;
         const loader = home.current?.querySelector<HTMLElement>("#loader");
         if (loader) loader.hidden = true;
+        holdHeroTitle(false);
         homeInteractive();
         endHomeIntro();
       });

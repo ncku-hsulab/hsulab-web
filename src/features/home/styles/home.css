@@ -141,8 +141,7 @@ a {
    into the header logo. Only on a full load of the homepage (the head script adds .intro),
    never on in-site navigation. --m is the mark's size; the Logo keeps the header's
    proportions, so the landing is one uniform scale. */
-.intro .loader,
-.home-booting .loader {
+.intro .loader {
   /* The whole lockup is about 5.6 marks wide: it fits a phone with a margin either side. */
   --m: min(15vw, 112px);
   --logo-size: var(--m);
@@ -275,6 +274,10 @@ a {
 .hero-title__word {
   display: inline-block;
   transform-origin: 0 100%;
+}
+/* Until hero-title.ts has spelled the words out, so HSULAB. never shows first. */
+.hero-fold .hero-title__word {
+  visibility: hidden;
 }
 .hero-title__lab {
   color: #d1fa55;
