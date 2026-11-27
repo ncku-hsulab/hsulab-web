@@ -105,8 +105,8 @@ export function SectionPage({
   useBlocker({
     shouldBlockFn: async () =>
       dirty &&
-      !(await confirm("尚有未儲存的資料，確定離開？", {
-        title: "離開此頁",
+      !(await confirm("還沒儲存的資料會遺失。", {
+        title: "放棄變更並離開？",
         confirmLabel: "放棄變更並離開",
         cancelLabel: "繼續編輯",
         destructive: true,

@@ -30,7 +30,7 @@ export const memberMessages: Record<string, string> = {
 };
 
 const leaveOptions = {
-  title: "離開此成員",
+  title: "放棄變更並離開？",
   confirmLabel: "放棄變更並離開",
   cancelLabel: "繼續編輯",
   destructive: true,
@@ -83,7 +83,7 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
   useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: dirty });
 
   async function confirmLeave() {
-    return !dirty || (await confirm("尚有未儲存的資料，確定離開？", leaveOptions));
+    return !dirty || (await confirm("還沒儲存的資料會遺失。", leaveOptions));
   }
 
   const [toggling, setToggling] = useState<string | null>(null);
@@ -288,16 +288,16 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
         takeover
           ? `「${takeover.holderName}」那份檔案的預約與設定會併入這位成員，接著永久刪除那份檔案。這無法復原。`
           : subject
-            ? "確定將所選帳號綁定至這位成員？"
+            ? "之後這個入口帳號登入網站時，會使用這份成員檔案。"
             : item.id === selfMemberId
-              ? "這是你自己目前登入使用的成員檔案。解除後你會立刻失去網站後台的存取權，只能請其他管理員重新綁定。確定要解除？"
-              : "確定解除此成員的帳號綁定？對方將無法再登入網站後台。",
+              ? "這是你目前登入用的檔案。解除後你會立刻失去後台權限，只能請其他管理員重新綁定。"
+              : "對方之後無法再用這個帳號登入網站後台。",
         takeover
-          ? { title: "接手帳號並合併", confirmLabel: "合併並綁定", destructive: true }
+          ? { title: "合併後綁定這個帳號？", confirmLabel: "合併並綁定", destructive: true }
           : subject
-            ? { title: "綁定帳號", confirmLabel: "綁定" }
+            ? { title: "綁定這個帳號？", confirmLabel: "綁定帳號" }
             : {
-                title: item.id === selfMemberId ? "解除你自己的帳號綁定" : "解除綁定",
+                title: item.id === selfMemberId ? "解除你自己的帳號綁定？" : "解除帳號綁定？",
                 confirmLabel: item.id === selfMemberId ? "仍要解除並登出後台" : "解除綁定",
                 destructive: true,
               },

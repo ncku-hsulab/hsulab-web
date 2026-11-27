@@ -16,6 +16,7 @@ export function eventDeletionPlan(event: CalendarEvent, scope: "occurrence" | "a
     return {
       title: `${title}（${when}）`,
       version: 0,
+      level: "confirm",
       removed: [`${when}這一次`, ...(alerts ? [`這一次的提醒（${alerts}）`] : [])],
       changed: [feed],
       kept: [`系列的其他次數（${recurrenceLabel(event.recurrence)}）`],
@@ -23,6 +24,8 @@ export function eventDeletionPlan(event: CalendarEvent, scope: "occurrence" | "a
   return {
     title,
     version: 0,
+    // A whole repeating series is many events at once; a single event is just itself.
+    level: event.recurrence ? "hold" : "confirm",
     removed: [
       event.recurrence ? `整個重複系列（${recurrenceLabel(event.recurrence)}）` : `行程（${when}）`,
       ...(alerts ? [`尚未發出的提醒（${alerts}）`] : []),
@@ -33,7 +36,7 @@ export function eventDeletionPlan(event: CalendarEvent, scope: "occurrence" | "a
   };
 }
 
-/** Delete with the shared review-then-hold flow; deleting is never blocked. */
+/** Delete with the shared flow: one confirmation, or review and hold for a series. */
 export function EventDeletion({
   event,
   scope,

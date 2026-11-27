@@ -82,6 +82,18 @@ Nested list/editor transitions use `features/workspace/components/view-transitio
 
 Navigation links preload on pointer or keyboard intent, without delaying a click. Content kind and initial list data come from the same loader result. Refreshes retain successful lists on transient failures, while permission failures clear them. The calendar selects its mobile view before its first request and initializes its timeline scroll before paint; background refreshes preserve the current scroll position. Keep the existing section, card and editor animations.
 
+## Confirmations and deletion
+
+Workspace dialogs share one surface (`src/features/workspace/styles/dialog.css`): a borderless card on desktop, a bottom sheet with safe-area padding on phones, a short opacity/scale/blur settle that becomes a fade under reduced motion.
+
+Friction follows one rule (`features/workspace/lib/deletion-friction.ts`):
+
+- **None** — undoable or unsaved changes (reordering, removing an unsaved item). No dialog.
+- **Confirm** — only the named record is affected: `useConfirm()` or a `DeletionWizard` whose plan removes just the record. Title states the consequence, one sentence of detail, action named by its verb (「刪除分類」, 「下架」); Cancel is quiet and comes first, so on phones the action is last, under the thumb.
+- **Review and hold** — other data goes with it or changes (a cascade), or a whole repeating series. `DeletionWizard` lists what is deleted, changed and kept, then `HoldButton` asks to press and hold for about a second: the red fill grows inside the button and retracts on early release, Space/Enter can be held, supporting phones get a short vibration, and reduced motion keeps the fill but drops the easing. A plan may state `level` when its lists do not show the weight.
+
+Deleting is never blocked: friction only decides how deliberate it is. Type-to-confirm is not used; there are no bulk deletions that would need it.
+
 ## Configuration and data boundaries
 
 The complete configuration contract is in `.env.example`.

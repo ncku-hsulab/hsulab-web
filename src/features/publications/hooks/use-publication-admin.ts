@@ -181,8 +181,8 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   async function confirmLeave() {
     return (
       !dirty ||
-      (await confirm("尚有未儲存的資料，確定離開？", {
-        title: "離開此成果",
+      (await confirm("還沒儲存的資料會遺失。", {
+        title: "放棄變更並離開？",
         confirmLabel: "放棄變更並離開",
         cancelLabel: "繼續編輯",
         destructive: true,
@@ -400,10 +400,12 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     if (!item || dirty) return;
     if (
       !(await confirm(
-        action === "publish" ? "確定發布？發表物會立即出現在公開網站。" : "確定下架？",
         action === "publish"
-          ? { title: "發布成果", confirmLabel: "發布" }
-          : { title: "下架成果", confirmLabel: "下架", destructive: true },
+          ? "公開成果頁會立即顯示這筆成果。"
+          : "公開成果頁會移除它，之後可以再發布。",
+        action === "publish"
+          ? { title: "發布這筆成果？", confirmLabel: "發布" }
+          : { title: "下架這筆成果？", confirmLabel: "下架", destructive: true },
       ))
     )
       return;
@@ -497,9 +499,9 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     if (!doiPaper) return;
     if (
       dirty &&
-      !(await confirm("這會覆蓋目前尚未儲存的標題、期刊、年份與作者，確定填入？", {
-        title: "填入 Crossref 資料",
-        confirmLabel: "填入",
+      !(await confirm("目前還沒儲存的標題、期刊、年份與作者會被取代。", {
+        title: "用 Crossref 資料覆蓋？",
+        confirmLabel: "填入資料",
       }))
     )
       return;

@@ -1,15 +1,6 @@
-import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import {
-  Check,
-  EyeOff,
-  Loader2,
-  MoreHorizontal,
-  PenLine,
-  ShieldCheck,
-  Trash2,
-  type LucideIcon,
-} from "lucide-react";
+import { AlertCircle, Check, Loader2, MoreHorizontal, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -27,7 +18,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { deletionFriction } from "@/features/workspace/lib/deletion-friction";
 import { cn } from "@/lib/utils";
+import { HoldButton } from "./hold-button";
 
 /** What a deletion takes with it, phrased for the operator; built by each feature. */
 export type DeletionPlan = {
@@ -38,12 +31,15 @@ export type DeletionPlan = {
   changed: string[];
   kept: string[];
   note?: string;
+  /** Overrides the friction the lists imply; see lib/deletion-friction.ts. */
+  level?: "confirm" | "hold";
   /** A softer action offered beside deletion, e.g. hiding a member. */
   alternative?: { label: string; summary: string };
 };
 
 type Action = "hide" | "delete";
-type Step = "loading" | "review" | "confirm" | "working" | "done" | "failed";
+type View = "loading" | "review" | "confirm" | "failed";
+type Phase = "idle" | "working" | "done";
 
 export function DeletionActions({
   children,
@@ -73,8 +69,9 @@ export function DeletionActions({
 }
 
 /**
- * Review what goes with the record, then hold to confirm. Deletion is always possible;
- * the server re-reads the impact and refuses only if it changed since the review.
+ * Deleting with what goes along. A record alone gets one confirmation; a cascade shows the
+ * list first, then asks to press and hold. Deletion is always possible; the server re-reads
+ * the impact and refuses only if it changed since the review, which shows the new list.
  */
 export function DeletionWizard({
   load,
@@ -94,67 +91,92 @@ export function DeletionWizard({
   triggerLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [step, setStep] = useState<Step>("loading");
+  const [view, setView] = useState<View>("loading");
+  const [phase, setPhase] = useState<Phase>("idle");
   const [plan, setPlan] = useState<DeletionPlan | null>(null);
   const [action, setAction] = useState<Action>("delete");
-  const [message, setMessage] = useState("");
+  const [notice, setNotice] = useState("");
+  const [early, setEarly] = useState(false);
   const request = useRef(0);
-  const reduced = useReducedMotion();
+  const reduced = Boolean(useReducedMotion());
 
-  async function review(notice = "") {
+  async function review(message = "") {
     const current = ++request.current;
-    setStep("loading");
-    setMessage(notice);
+    setView("loading");
+    setPhase("idle");
+    setNotice(message);
+    setEarly(false);
     try {
       const result = await load();
       if (current !== request.current) return;
       if (result.ok) {
         setPlan(result.plan);
-        setStep("review");
+        setView("review");
       } else {
-        setStep("failed");
-        setMessage("無法讀取影響，請確認管理權限後再試一次。");
+        setView("failed");
+        setNotice("讀不到會受影響的內容，請確認管理權限後再試一次。");
       }
     } catch {
       if (current !== request.current) return;
-      setStep("failed");
-      setMessage("無法讀取影響，請稍後再試一次。");
+      setView("failed");
+      setNotice("讀不到會受影響的內容，請稍後再試一次。");
     }
   }
 
-  async function commit() {
+  async function commit(chosen: Action) {
     if (!plan) return;
-    setStep("working");
+    setAction(chosen);
+    setPhase("working");
     try {
-      const result = await execute(action, plan);
+      const result = await execute(chosen, plan);
       if (!result.ok) {
-        await review("資料剛被其他操作變更，影響已重新整理，請再確認一次。");
+        await review("資料剛被其他操作變更，下面是最新的影響，請再確認一次。");
         return;
       }
     } catch {
-      setStep("failed");
-      setMessage("無法確認操作結果，請重新整理頁面後檢查。");
+      setPhase("idle");
+      setView("failed");
+      setNotice("無法確認操作結果，請重新整理頁面後檢查。");
       return;
     }
-    setStep("done");
-    await new Promise((resolve) => setTimeout(resolve, reduced ? 300 : 900));
+    setPhase("done");
+    await new Promise((resolve) => setTimeout(resolve, reduced ? 300 : 700));
     setOpen(false);
     await onComplete();
   }
 
-  const title = plan
-    ? step === "confirm" || step === "working" || step === "done"
-      ? `${action === "hide" ? "隱藏" : "刪除"}「${plan.title}」`
-      : `刪除「${plan.title}」`
-    : "刪除";
-  const slide = reduced
+  const friction = plan ? deletionFriction(plan) : "hold";
+  const busy = phase !== "idle";
+  const name = plan ? `「${plan.title}」` : "";
+  const title =
+    view === "confirm"
+      ? action === "hide"
+        ? `把${name}改為不公開？`
+        : `永久刪除${name}`
+      : view === "review" && plan
+        ? `刪除${name}？`
+        : "刪除";
+  const description =
+    view === "loading"
+      ? "正在檢查會受影響的內容。"
+      : view === "failed"
+        ? "這次沒有刪除任何東西。"
+        : view === "confirm"
+          ? action === "hide"
+            ? plan?.alternative?.summary
+            : "按住按鈕約 1 秒刪除，放開就取消。鍵盤可按住空白鍵或 Enter。"
+          : friction === "hold"
+            ? "下面這些會一起處理，刪除後無法復原。"
+            : "刪除後無法復原。";
+
+  const motionProps = reduced
     ? { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 } }
     : {
-        initial: { opacity: 0, x: 24 },
-        animate: { opacity: 1, x: 0 },
-        exit: { opacity: 0, x: -24 },
+        initial: { opacity: 0, x: 16, filter: "blur(4px)" },
+        animate: { opacity: 1, x: 0, filter: "blur(0px)" },
+        exit: { opacity: 0, x: -16, filter: "blur(4px)" },
       };
-  const transition = { duration: reduced ? 0.12 : 0.24, ease: [0.22, 1, 0.36, 1] as const };
+  const transition = { duration: reduced ? 0.12 : 0.22, ease: [0.22, 1, 0.36, 1] as const };
 
   const openTrigger = () => {
     setPlan(null);
@@ -162,11 +184,14 @@ export function DeletionWizard({
     void review();
   };
 
+  const deleteLabel = phase === "done" ? "已刪除" : phase === "working" ? "刪除中…" : "刪除";
+  const hideLabel = phase === "done" ? "已隱藏" : phase === "working" ? "處理中…" : "改為不公開";
+
   return (
     <AlertDialog
       open={open}
       onOpenChange={(next) => {
-        if (step === "working" || step === "done") return;
+        if (busy) return;
         if (!next) request.current++;
         setOpen(next);
       }}
@@ -200,129 +225,124 @@ export function DeletionWizard({
           )}
         </AlertDialogTrigger>
       )}
-      <AlertDialogContent className="max-h-[85dvh] overflow-x-hidden overflow-y-auto sm:max-w-lg motion-reduce:animate-none">
-        <AlertDialogHeader>
-          <Steps current={step === "review" || step === "loading" || step === "failed" ? 0 : 1} />
-          <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
-          <AlertDialogDescription className="sr-only">
-            先檢視會一起刪除與變更的內容，再按住按鈕確認。
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <motion.div layout={!reduced} transition={transition}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={step} {...slide} transition={transition} className="grid gap-4">
-              {message && step !== "failed" && (
-                <output className="block rounded-xl bg-warning-soft/70 px-3 py-2 text-sm">
-                  {message}
-                </output>
+      <AlertDialogContent className="overflow-x-hidden sm:max-w-[28rem]">
+        <motion.div layout={!reduced} transition={transition} className="grid gap-5">
+          <AnimatePresence mode="popLayout" initial={false}>
+            <motion.div
+              key={`${view}-${action}`}
+              {...motionProps}
+              transition={transition}
+              className="grid gap-5"
+            >
+              <AlertDialogHeader>
+                <AlertDialogTitle className="break-words">{title}</AlertDialogTitle>
+                <AlertDialogDescription id="deletion-description">
+                  {description}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              {notice && view !== "failed" && (
+                <output className="block text-sm leading-relaxed text-warning">{notice}</output>
               )}
-              {step === "loading" && (
-                <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+              {view === "loading" && (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin" aria-hidden />
-                  檢查會受影響的內容…
+                  檢查中…
                 </p>
               )}
-              {step === "failed" && (
-                <p role="alert" className="py-4 text-sm text-destructive">
-                  {message}
+              {view === "failed" && (
+                <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  {notice}
                 </p>
               )}
-              {step === "review" && plan && <Review plan={plan} reduced={Boolean(reduced)} />}
-              {step === "confirm" && plan && (
-                <div className="grid gap-2 text-sm leading-relaxed">
-                  {action === "hide" ? (
-                    <p className="text-muted-foreground">{plan.alternative?.summary}</p>
-                  ) : (
-                    <>
-                      <p>
-                        {plan.removed.length > 1
-                          ? `${plan.removed.join("、")}會一起永久刪除。`
-                          : `「${plan.title}」會永久刪除。`}
-                      </p>
-                      <p className="text-muted-foreground">
-                        刪除後無法復原。按住下方紅色按鈕 1 秒確認，放開即取消。
-                      </p>
-                    </>
-                  )}
-                </div>
-              )}
-              {step === "working" && (
-                <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
-                  {action === "hide" ? "隱藏中…" : "刪除中…"}
-                </p>
-              )}
-              {step === "done" && (
-                <output className="flex items-center gap-3 py-5 text-sm font-medium">
-                  <motion.span
-                    initial={reduced ? false : { scale: 0.4, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: "spring", stiffness: 420, damping: 22 }}
-                    className="grid size-10 place-items-center rounded-full bg-success-soft text-success"
-                  >
-                    <Check className="size-5" aria-hidden />
-                  </motion.span>
-                  {action === "hide" ? "已隱藏" : "已刪除"}
-                </output>
+              {view === "review" && plan && <Consequences plan={plan} reduced={reduced} />}
+              {view === "confirm" && plan && action === "delete" && (
+                <Summary plan={plan} early={early} />
               )}
             </motion.div>
           </AnimatePresence>
         </motion.div>
-        <AlertDialogFooter className="gap-2">
-          {step === "review" && plan && (
+
+        <AlertDialogFooter>
+          {view === "review" && plan && (
             <>
-              <AlertDialogCancel className="min-h-11">取消</AlertDialogCancel>
+              <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
               {plan.alternative && (
                 <Button
                   type="button"
-                  variant="outline"
-                  className="min-h-11"
+                  variant="secondary"
+                  disabled={busy}
                   onClick={() => {
                     setAction("hide");
-                    setStep("confirm");
+                    setView("confirm");
                   }}
                 >
-                  <EyeOff aria-hidden />
                   {plan.alternative.label}
                 </Button>
               )}
-              <Button
-                type="button"
-                variant="destructive"
-                className="min-h-11"
-                onClick={() => {
-                  setAction("delete");
-                  setStep("confirm");
-                }}
-              >
-                繼續刪除
-              </Button>
+              {friction === "hold" ? (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={() => {
+                    setAction("delete");
+                    setEarly(false);
+                    setView("confirm");
+                  }}
+                >
+                  繼續刪除
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={busy}
+                  aria-busy={busy || undefined}
+                  onClick={() => void commit("delete")}
+                >
+                  <StatusIcon phase={phase} />
+                  {deleteLabel}
+                </Button>
+              )}
             </>
           )}
-          {step === "confirm" && plan && (
+          {view === "confirm" && plan && (
             <>
               <Button
                 type="button"
-                variant="outline"
-                className="min-h-11"
-                onClick={() => setStep("review")}
+                variant="ghost"
+                className="text-muted-foreground hover:text-foreground"
+                disabled={busy}
+                onClick={() => setView("review")}
               >
                 返回
               </Button>
               {action === "hide" ? (
-                <Button type="button" className="min-h-11" onClick={() => void commit()}>
-                  確認隱藏
+                <Button
+                  type="button"
+                  disabled={busy}
+                  aria-busy={busy || undefined}
+                  onClick={() => void commit("hide")}
+                >
+                  <StatusIcon phase={phase} />
+                  {hideLabel}
                 </Button>
               ) : (
-                <HoldToConfirm onConfirm={() => void commit()} reduced={Boolean(reduced)} />
+                <HoldButton
+                  status={phase}
+                  describedBy="deletion-description"
+                  reduced={reduced}
+                  onEarlyRelease={() => setEarly(true)}
+                  onConfirm={() => void commit("delete")}
+                />
               )}
             </>
           )}
-          {(step === "loading" || step === "failed") && (
+          {(view === "loading" || view === "failed") && (
             <>
-              <AlertDialogCancel className="min-h-11">關閉</AlertDialogCancel>
-              {step === "failed" && (
-                <Button type="button" className="min-h-11" onClick={() => void review()}>
+              <AlertDialogCancel>關閉</AlertDialogCancel>
+              {view === "failed" && (
+                <Button type="button" onClick={() => void review()}>
                   再試一次
                 </Button>
               )}
@@ -334,69 +354,41 @@ export function DeletionWizard({
   );
 }
 
-function Steps({ current }: { current: 0 | 1 }) {
-  return (
-    <ol className="mb-1 flex items-center gap-2 text-xs text-muted-foreground" aria-label="步驟">
-      {["影響", "確認"].map((name, index) => (
-        <li
-          key={name}
-          aria-current={index === current ? "step" : undefined}
-          className={cn(
-            "flex items-center gap-1.5 transition-colors",
-            index === current && "font-medium text-foreground",
-          )}
-        >
-          <span
-            className={cn(
-              "h-1.5 rounded-full transition-all duration-300",
-              index === current ? "w-5 bg-destructive" : "w-1.5 bg-muted-foreground/40",
-            )}
-          />
-          {name}
-        </li>
-      ))}
-    </ol>
-  );
+function StatusIcon({ phase }: { phase: Phase }) {
+  if (phase === "working") return <Loader2 className="animate-spin" aria-hidden />;
+  if (phase === "done") return <Check aria-hidden />;
+  return null;
 }
 
-const groups: {
-  key: "removed" | "changed" | "kept";
-  heading: string;
-  icon: LucideIcon;
-  tone: string;
-}[] = [
-  { key: "removed", heading: "會一起刪除", icon: Trash2, tone: "text-destructive" },
-  { key: "changed", heading: "會跟著變更", icon: PenLine, tone: "text-warning" },
-  { key: "kept", heading: "保留", icon: ShieldCheck, tone: "text-muted-foreground" },
-];
+const groups = [
+  { key: "removed", heading: "一起刪除", dot: "bg-destructive" },
+  { key: "changed", heading: "跟著變更", dot: "bg-warning" },
+  { key: "kept", heading: "保留", dot: "bg-muted-foreground/40" },
+] as const;
 
-const markers = {
-  removed: "marker:text-destructive",
-  changed: "marker:text-warning",
-  kept: "text-muted-foreground marker:text-muted-foreground/60",
-} as const;
-
-function Review({ plan, reduced }: { plan: DeletionPlan; reduced: boolean }) {
+/** The cascade as three calm groups: what goes, what changes, what stays. */
+function Consequences({ plan, reduced }: { plan: DeletionPlan; reduced: boolean }) {
   let order = 0;
   return (
     <div className="grid gap-4">
-      {groups.map(({ key, heading, icon: Icon, tone }) =>
+      {groups.map(({ key, heading, dot }) =>
         plan[key].length ? (
-          <section key={key} className="grid gap-1.5">
-            <h3 className={cn("flex items-center gap-1.5 text-xs font-medium", tone)}>
-              <Icon className="size-3.5" aria-hidden />
-              {heading}
-            </h3>
-            <ul className="grid gap-1.5 pl-5 text-sm">
+          <section key={key} className="grid gap-1.5" aria-label={heading}>
+            <h3 className="text-xs font-medium text-muted-foreground">{heading}</h3>
+            <ul className="grid gap-1.5 text-[15px] leading-relaxed">
               {plan[key].map((line) => (
                 <motion.li
                   key={line}
-                  initial={reduced ? false : { opacity: 0, y: 6 }}
+                  initial={reduced ? false : { opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: reduced ? 0 : 0.04 * order++, duration: 0.2 }}
-                  className={cn("list-disc leading-relaxed", markers[key])}
+                  transition={{ delay: reduced ? 0 : 0.03 * order++, duration: 0.18 }}
+                  className={cn("flex gap-2.5", key === "kept" && "text-muted-foreground")}
                 >
-                  {line}
+                  <span
+                    aria-hidden
+                    className={cn("mt-[0.6em] size-1.5 shrink-0 rounded-full", dot)}
+                  />
+                  <span className="min-w-0">{line}</span>
                 </motion.li>
               ))}
             </ul>
@@ -408,86 +400,20 @@ function Review({ plan, reduced }: { plan: DeletionPlan; reduced: boolean }) {
   );
 }
 
-const holdMs = 1000;
-
-/** A press-and-hold button: releasing early cancels; Space or Enter can be held too. */
-function HoldToConfirm({ onConfirm, reduced }: { onConfirm: () => void; reduced: boolean }) {
-  const [holding, setHolding] = useState(false);
-  const [hint, setHint] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const started = useRef(0);
-  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
-  function start() {
-    if (timer.current) return;
-    started.current = Date.now();
-    setHolding(true);
-    setHint(false);
-    timer.current = setTimeout(() => {
-      timer.current = null;
-      setHolding(false);
-      onConfirm();
-    }, holdMs);
-  }
-  function stop() {
-    if (!timer.current) return;
-    clearTimeout(timer.current);
-    timer.current = null;
-    setHolding(false);
-    if (Date.now() - started.current < holdMs) setHint(true);
-  }
+/** The hold step restates the cost in one line instead of repeating the list. */
+function Summary({ plan, early }: { plan: DeletionPlan; early: boolean }) {
+  const changed = plan.changed.length;
   return (
-    <div className="relative">
-      <Button
-        type="button"
-        variant="destructive"
-        className="relative min-h-11 touch-none overflow-hidden select-none"
-        aria-describedby={hint ? "hold-hint" : undefined}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture?.(event.pointerId);
-          start();
-        }}
-        onPointerUp={stop}
-        onPointerCancel={stop}
-        onKeyDown={(event) => {
-          if ((event.key === " " || event.key === "Enter") && !event.repeat) {
-            event.preventDefault();
-            start();
-          }
-        }}
-        onKeyUp={(event) => {
-          if (event.key === " " || event.key === "Enter") stop();
-        }}
-        onContextMenu={(event) => event.preventDefault()}
-      >
-        <motion.span
-          aria-hidden
-          className="absolute inset-0 origin-left bg-black/25"
-          initial={false}
-          animate={{ scaleX: holding ? 1 : 0 }}
-          transition={{
-            duration: holding ? holdMs / 1000 : reduced ? 0 : 0.2,
-            ease: holding ? "linear" : "easeOut",
-          }}
-        />
-        <Trash2 className="relative" aria-hidden />
-        <span className="relative">按住以永久刪除</span>
-      </Button>
-      <AnimatePresence>
-        {hint && (
-          <motion.p
-            key="hint"
-            id="hold-hint"
-            role="alert"
-            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
-            animate={reduced ? { opacity: 1 } : { opacity: 1, y: 0, x: [0, -5, 5, -3, 3, 0] }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.35 }}
-            className="absolute top-full right-0 mt-1 text-xs whitespace-nowrap text-destructive"
-          >
-            請按住按鈕直到填滿
-          </motion.p>
-        )}
-      </AnimatePresence>
+    <div className="grid gap-2 text-[15px] leading-relaxed">
+      <p>
+        {plan.removed.length > 1
+          ? `${plan.removed.join("、")}會一起刪除`
+          : `「${plan.title}」會刪除`}
+        {changed > 0 ? `，另有 ${changed} 項跟著變更。` : "。"}
+      </p>
+      {early && (
+        <output className="block text-sm text-destructive">放開了，沒有刪除。要按住到填滿。</output>
+      )}
     </div>
   );
 }

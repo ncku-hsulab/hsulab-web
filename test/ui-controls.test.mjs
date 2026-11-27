@@ -156,19 +156,19 @@ test("publication deletion lists its consequences and executes only after a full
   await click(document.querySelector("[role=menuitem]"));
   await waitFor(() => /中英文內容/.test(dialogText()), "impact");
   const text = dialogText();
-  assert.match(text, /會一起刪除/);
+  assert.match(text, /一起刪除/);
   assert.match(text, /2 篇文章不再連到這筆成果/);
   assert.match(text, /連結會失效/);
   assert.match(text, /目前已公開/);
   assert.doesNotMatch(text, /preview-key|版本 9/);
   assert.equal(document.querySelector("[role=alertdialog] button:disabled"), null);
   await click(dialogButton("繼續刪除"));
-  const confirm = await waitFor(() => dialogButton("按住以永久刪除"), "hold button");
+  const confirm = await waitFor(() => dialogButton("按住刪除"), "hold button");
   await key(confirm, "keydown");
   await key(confirm, "keyup");
-  await waitFor(() => /請按住按鈕/.test(dialogText()), "hold hint");
+  await waitFor(() => /要按住到填滿/.test(dialogText()), "hold hint");
   assert.deepEqual(deletionCalls, [], "a tap does not delete");
-  await hold(dialogButton("按住以永久刪除"));
+  await hold(dialogButton("按住刪除"));
   await waitFor(() => deletionCalls.length === 1, "execution");
   assert.deepEqual(deletionCalls, [
     { action: "delete", id: "local-publication-id", version: 9, impactKey: "preview-key" },
@@ -199,14 +199,16 @@ test("a listed member can be hidden instead, and a changed impact is reviewed ag
     }),
   );
   await click(buttonIn(document, "刪除成員…"));
-  await waitFor(() => /會跟著變更/.test(dialogText()), "impact");
+  await waitFor(() => /跟著變更/.test(dialogText()), "impact");
   assert.match(dialogText(), /作者改為純文字/);
   await click(dialogButton("改為不公開"));
-  await click(await waitFor(() => dialogButton("確認隱藏"), "hide confirm"));
+  await waitFor(() => /改為不公開？/.test(dialogText()), "hide confirm");
+  await click(dialogButton("改為不公開"));
   await waitFor(() => /其他操作變更/.test(dialogText()), "refreshed impact");
   assert.equal(loads, 2);
   await click(dialogButton("改為不公開"));
-  await click(await waitFor(() => dialogButton("確認隱藏"), "hide confirm"));
+  await waitFor(() => /改為不公開？/.test(dialogText()), "hide confirm");
+  await click(dialogButton("改為不公開"));
   await waitFor(() => /已隱藏/.test(dialogText()), "done");
   assert.deepEqual(calls, [
     ["hide", 7],
@@ -272,7 +274,7 @@ test("one card menu selects a language and content deletion keeps the preview st
   assert.match(dialogText(), /2 個舊網址的轉址/);
   assert.doesNotMatch(dialogText(), /版本 4|slugHistory|publicationHistory/);
   await click(dialogButton("繼續刪除"));
-  await hold(await waitFor(() => dialogButton("按住以永久刪除"), "hold button"));
+  await hold(await waitFor(() => dialogButton("按住刪除"), "hold button"));
   await waitFor(() => contentDeletionCalls.length === 1, "execution");
   assert.deepEqual(contentDeletionCalls, [
     { action: "delete", kind: "blog", id: "English", version: 4, impactKey: "content-key" },

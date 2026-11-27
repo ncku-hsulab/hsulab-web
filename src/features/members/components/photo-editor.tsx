@@ -117,9 +117,9 @@ function PhotoTile({
   const src = stamp ? `/media/members/${encodeURIComponent(memberId)}/${kind}?t=${stamp}` : null;
   const remove = async () => {
     if (
-      !(await confirm(`移除${config.label}？公開頁會改顯示姓名縮寫。`, {
-        title: `移除${config.label}`,
-        confirmLabel: "移除",
+      !(await confirm("公開頁會改顯示姓名縮寫。", {
+        title: `移除${config.label}？`,
+        confirmLabel: `移除${config.label}`,
         destructive: true,
       }))
     )
@@ -239,9 +239,9 @@ function PhotoTile({
               aria-label={`移除${config.label}`}
               onClick={async () => {
                 if (
-                  !(await confirm(`移除${config.label}？公開頁會改顯示姓名縮寫。`, {
-                    title: `移除${config.label}`,
-                    confirmLabel: "移除",
+                  !(await confirm("公開頁會改顯示姓名縮寫。", {
+                    title: `移除${config.label}？`,
+                    confirmLabel: `移除${config.label}`,
                     destructive: true,
                   }))
                 )

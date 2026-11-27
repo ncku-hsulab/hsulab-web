@@ -2,6 +2,7 @@
    preflight and these tokens never reach the public site. */
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./dialog.css";
 
 @custom-variant dark (&:is(.dark *));
 

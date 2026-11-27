@@ -432,8 +432,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   async function confirmLeave(): Promise<boolean> {
     return (
       !unsaved ||
-      (await confirm("尚有未儲存的變更，確定離開？", {
-        title: "離開編輯器",
+      (await confirm("還沒儲存的變更會遺失。", {
+        title: "放棄變更並離開？",
         confirmLabel: "放棄變更並離開",
         cancelLabel: "繼續編輯",
         destructive: true,
@@ -549,11 +549,11 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     if (
       !(await confirm(
         action === "publish"
-          ? "確定發布？公開網站將立即可見。"
-          : "確定下架？公開網址將暫時無法閱讀。",
+          ? "公開網站會立即顯示這篇內容。"
+          : "公開網址會暫時讀不到，之後可以再發布。",
         action === "publish"
-          ? { title: "發布內容", confirmLabel: "發布" }
-          : { title: "下架內容", confirmLabel: "下架", destructive: true },
+          ? { title: "發布這篇內容？", confirmLabel: "發布" }
+          : { title: "下架這篇內容？", confirmLabel: "下架", destructive: true },
       ))
     )
       return;

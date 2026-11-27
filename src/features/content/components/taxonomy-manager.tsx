@@ -174,9 +174,9 @@ function CategoryRow({
       onEdit={() => setEditing(true)}
       onDelete={async () => {
         if (
-          (await confirm(`刪除分類「${category.nameZh}」？`, {
-            title: "刪除分類",
-            confirmLabel: "刪除",
+          (await confirm("目前沒有文章使用它，刪除後無法復原。", {
+            title: `刪除分類「${category.nameZh}」？`,
+            confirmLabel: "刪除分類",
             destructive: true,
           })) &&
           (await run({ action: "delete-category", id: category.id }, "分類已刪除。"))
@@ -209,9 +209,9 @@ function SeriesRow({ series, onChanged }: { series: Series; onChanged: () => Pro
       onEdit={() => setEditing(true)}
       onDelete={async () => {
         if (
-          (await confirm(`刪除系列「${series.titleZh}」？`, {
-            title: "刪除系列",
-            confirmLabel: "刪除",
+          (await confirm("目前沒有文章使用它，刪除後無法復原。", {
+            title: `刪除系列「${series.titleZh}」？`,
+            confirmLabel: "刪除系列",
             destructive: true,
           })) &&
           (await run({ action: "delete-series", id: series.id }, "系列已刪除。"))

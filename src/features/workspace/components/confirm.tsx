@@ -9,7 +9,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonVariants } from "@/components/ui/button";
 
 export type ConfirmOptions = {
   title?: string;
@@ -24,6 +23,10 @@ const Context = createContext<(message: string, options?: ConfirmOptions) => Pro
 );
 export const useConfirm = () => useContext(Context);
 
+/**
+ * The workspace's single confirmation (friction level "confirm"; see README). Callers give a
+ * title that states the consequence, one sentence of detail and a verb for the action.
+ */
 export function ConfirmationProvider({ children }: { children: ReactNode }) {
   const [request, setRequest] = useState<Request | null>(null);
   const [open, setOpen] = useState(false);
@@ -53,21 +56,17 @@ export function ConfirmationProvider({ children }: { children: ReactNode }) {
     >
       {children}
       <AlertDialog open={open} onOpenChange={(next) => !next && finish(false)}>
-        <AlertDialogContent className="sm:max-w-md">
+        <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{request?.title ?? "確認操作"}</AlertDialogTitle>
-            <AlertDialogDescription className="text-pretty">
-              {request?.message}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{request?.message}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel onClick={() => finish(false)}>
               {request?.cancelLabel ?? "取消"}
             </AlertDialogCancel>
             <AlertDialogAction
-              className={
-                request?.destructive ? buttonVariants({ variant: "destructive" }) : undefined
-              }
+              variant={request?.destructive ? "destructive" : "default"}
               onClick={() => finish(true)}
             >
               {request?.confirmLabel ?? "確認"}
