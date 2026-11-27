@@ -3,6 +3,7 @@ import { messages } from "@/lib/i18n/messages";
 import { langOf } from "@/features/content/lib/post-route";
 import { SeriesIndexPage } from "@/features/content/pages/series-index-page";
 import { getPublicSeriesList } from "@/features/content/server/public-posts.functions";
+import { shareMeta } from "@/features/site/lib/share-meta";
 
 export const Route = createFileRoute("/$lang/blogs/series/")({
   loader: ({ params }) => getPublicSeriesList({ data: { locale: langOf(params.lang) } }),
@@ -13,9 +14,7 @@ export const Route = createFileRoute("/$lang/blogs/series/")({
       meta: [
         { title },
         { name: "description", content: t.posts.seriesDescription },
-        { property: "og:title", content: title },
-        { property: "og:description", content: t.posts.seriesDescription },
-        { property: "og:type", content: "website" },
+        ...shareMeta({ title, description: t.posts.seriesDescription, type: "website" }),
       ],
     };
   },

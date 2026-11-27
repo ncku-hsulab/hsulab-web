@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { langOf } from "@/features/content/lib/post-route";
 import { messages } from "@/lib/i18n/messages";
 import { BrandPage } from "@/features/brand/pages/brand-page";
+import { shareMeta } from "@/features/site/lib/share-meta";
 
 export const Route = createFileRoute("/$lang/brand")({
   head: ({ params }) => {
@@ -11,9 +12,7 @@ export const Route = createFileRoute("/$lang/brand")({
       meta: [
         { title },
         { name: "description", content: t.brand.description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: t.brand.description },
-        { property: "og:type", content: "website" },
+        ...shareMeta({ title, description: t.brand.description, type: "website" }),
       ],
     };
   },

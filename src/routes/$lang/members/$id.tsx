@@ -1,5 +1,5 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { detailDescription } from "@/features/content/server/public-detail.functions";
+import { memberShareDescription } from "@/features/members/lib/share-description";
 import { MemberProfilePage } from "@/features/members/pages/member-profile-page";
 import { getPublicMember } from "@/features/members/server/public-members.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
@@ -7,6 +7,7 @@ import { messages } from "@/lib/i18n/messages";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { langOf } from "@/features/content/lib/post-route";
 import { jsonLd } from "@/features/site/lib/structured-data";
+import { shareMeta } from "@/features/site/lib/share-meta";
 
 export const Route = createFileRoute("/$lang/members/$id")({
   loader: async ({ params }) => {
@@ -16,19 +17,30 @@ export const Route = createFileRoute("/$lang/members/$id")({
     return result.member;
   },
   head: ({ loaderData, params }) => {
-    const t = messages[langOf(params.lang)];
+    const locale = langOf(params.lang);
+    const t = messages[locale];
     const member = loaderData;
     const title = member ? `${member.displayName} — HsuLab` : `${t.nav.members} — HsuLab`;
     const description = member
-      ? detailDescription(member.displayName, member.bio || member.title || "")
+      ? memberShareDescription(locale, {
+          ...member,
+          paperCount: member.publications.filter(
+            (output) => output.type === "JOURNAL_ARTICLE" || output.type === "CONFERENCE_PAPER",
+          ).length,
+        })
       : t.members.unavailable;
     return {
       meta: [
         { title },
         { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "profile" },
+        ...shareMeta({
+          title,
+          description,
+          type: "profile",
+          image: member?.shareImage,
+          // A portrait or avatar suits the small card better than a cropped wide banner.
+          card: "summary",
+        }),
         ...(member?.canonicalUrl ? [{ property: "og:url", content: member.canonicalUrl }] : []),
         ...(member ? [] : [{ name: "robots", content: "noindex" }]),
       ],

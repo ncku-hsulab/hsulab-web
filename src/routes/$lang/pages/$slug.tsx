@@ -5,6 +5,7 @@ import { messages } from "@/lib/i18n/messages";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { langOf } from "@/features/content/lib/post-route";
 import { CustomPage } from "@/features/content/pages/custom-page";
+import { shareMeta } from "@/features/site/lib/share-meta";
 
 export const Route = createFileRoute("/$lang/pages/$slug")({
   staleTime: 0,
@@ -37,9 +38,7 @@ export const Route = createFileRoute("/$lang/pages/$slug")({
       meta: [
         { title },
         { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "website" },
+        ...shareMeta({ title, description, type: "website" }),
         ...(item?.canonicalUrl ? [{ property: "og:url", content: item.canonicalUrl }] : []),
         ...(item?.visibility === "PUBLIC"
           ? []

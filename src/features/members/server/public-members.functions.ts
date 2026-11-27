@@ -4,6 +4,7 @@ import { websiteDb } from "@/server/db.server";
 import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { memberWorks } from "./member-admin.functions";
+import { photoKinds } from "./media.server";
 import { ContentStatus } from "@/generated/prisma/enums.js";
 import {
   publicOutput,
@@ -204,24 +205,36 @@ export const readPublicMember = createServerOnlyFn(async (id: string, locale: Lo
       })
       .then((rows) => rows.map((row) => publicOutput(locale, row))),
   ]);
-  let canonicalUrl: string | null = null;
+  let origin: string | null = null;
   try {
-    canonicalUrl = `${publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN)}/${locale}/members/${encodeURIComponent(id)}`;
+    origin = publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN);
   } catch {
     // Local previews still render without a configured public origin.
   }
+  const canonicalUrl = origin ? `${origin}/${locale}/members/${encodeURIComponent(id)}` : null;
   const displayName = pick(locale, member.displayName, member.displayNameEn);
   const otherName = locale === "zh" ? member.displayNameEn : null;
   const englishBio = locale === "en" && Boolean(member.bioHtmlEn || member.bioEn);
   const bioHtml = englishBio ? member.bioHtmlEn : member.bioHtml;
+  const bio = englishBio ? member.bioEn : member.bio;
+  const cleanBio = bioHtml ? sanitizeRichHtml(bioHtml) : null;
+  // Link previews show the portrait, else the square avatar; both are stored at fixed sizes.
+  const photo = member.portraitUpdatedAt
+    ? ({ kind: "portrait", updatedAt: member.portraitUpdatedAt } as const)
+    : member.avatarUpdatedAt
+      ? ({ kind: "avatar", updatedAt: member.avatarUpdatedAt } as const)
+      : null;
+  const photoPath = photo ? memberPhotoUrl(member.id, photo.kind, photo.updatedAt) : null;
   return {
     id: member.id,
     displayName,
     // The name in the other language, when it differs.
     altName: otherName && otherName !== displayName ? otherName : null,
     title: pickOptional(locale, member.title, member.titleEn),
-    bio: englishBio ? member.bioEn : member.bio,
-    bioHtml: bioHtml ? sanitizeRichHtml(bioHtml).html : null,
+    bio,
+    bioHtml: cleanBio?.html ?? null,
+    // Plain biography for descriptions, from the rich version when there is no plain one.
+    bioText: bio || cleanBio?.text || null,
     // Language the biography is actually written in, for `lang` and a fallback note.
     bioLocale: (englishBio ? "en" : "zh") as Locale,
     publicEmail: member.publicEmail,
@@ -234,6 +247,10 @@ export const readPublicMember = createServerOnlyFn(async (id: string, locale: Lo
     publications,
     posts,
     canonicalUrl,
+    shareImage:
+      photo && photoPath && origin
+        ? { url: `${origin}${photoPath}`, ...photoKinds[photo.kind], alt: displayName }
+        : null,
   };
 });
 

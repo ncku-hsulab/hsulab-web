@@ -6,6 +6,7 @@ import { langOf } from "@/features/content/lib/post-route";
 import { scholarlyArticles } from "@/features/publications/lib/structured-data";
 import { jsonLd } from "@/features/site/lib/structured-data";
 import { getPublicOrigin } from "@/features/site/server/public-origin.functions";
+import { shareMeta } from "@/features/site/lib/share-meta";
 
 export const Route = createFileRoute("/$lang/publications")({
   loader: async ({ params }) => {
@@ -27,9 +28,7 @@ export const Route = createFileRoute("/$lang/publications")({
       meta: [
         { title },
         { name: "description", content: t.meta.publicationsDescription },
-        { property: "og:title", content: title },
-        { property: "og:description", content: t.meta.publicationsDescription },
-        { property: "og:type", content: "website" },
+        ...shareMeta({ title, description: t.meta.publicationsDescription, type: "website" }),
       ],
       scripts: articles ? [{ type: "application/ld+json", children: jsonLd(articles) }] : [],
     };

@@ -4,6 +4,7 @@ import { langOf } from "@/features/content/lib/post-route";
 import { SeriesPage } from "@/features/content/pages/series-page";
 import { getPublicSeries } from "@/features/content/server/public-posts.functions";
 import { jsonLd } from "@/features/site/lib/structured-data";
+import { shareMeta } from "@/features/site/lib/share-meta";
 
 export const Route = createFileRoute("/$lang/blogs/series/$slug")({
   loader: async ({ params }) => {
@@ -25,9 +26,7 @@ export const Route = createFileRoute("/$lang/blogs/series/$slug")({
       meta: [
         { title },
         { name: "description", content: description },
-        { property: "og:title", content: title },
-        { property: "og:description", content: description },
-        { property: "og:type", content: "website" },
+        ...shareMeta({ title, description, type: "website" }),
         ...(canonical ? [{ property: "og:url", content: canonical }] : []),
       ],
       links: canonical ? [{ rel: "canonical", href: canonical }] : [],

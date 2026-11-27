@@ -10,16 +10,6 @@ export type SitemapEntry = {
   alternates?: { hrefLang: string; path: string }[];
 };
 
-const staticPaths = [
-  "",
-  "/research",
-  "/publications",
-  "/news",
-  "/blogs",
-  "/blogs/series",
-  "/members",
-  "/brand",
-];
 const languages = ["zh", "en"] as const;
 
 export function publicSiteOrigin(value: string | undefined): string {
@@ -29,6 +19,13 @@ export function publicSiteOrigin(value: string | undefined): string {
   if (url.protocol !== "https:" && !["localhost", "127.0.0.1"].includes(url.hostname))
     throw new Error("WEBSITE_PUBLIC_ORIGIN requires HTTPS outside localhost");
   return url.origin;
+}
+
+/** The most recent date, or none when nothing dated was given. */
+export function latestDate(dates: Iterable<Date | null | undefined>): Date | undefined {
+  let latest: Date | undefined;
+  for (const date of dates) if (date && (!latest || date > latest)) latest = date;
+  return latest;
 }
 
 function xmlText(value: string): string {
@@ -79,28 +76,62 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
     db.customPage.findMany({ ...query, where: { ...query.where, visibility: "PUBLIC" } }),
     db.member.findMany({
       where: { isListed: true },
-      select: { id: true },
+      select: { id: true, updatedAt: true },
       orderBy: { id: "asc" },
       take: 50_001,
     }),
     db.postSeries.findMany({
       where: { posts: { some: { status: ContentStatus.PUBLISHED } } },
-      select: { slug: true },
+      select: {
+        slug: true,
+        // A series page changes when one of its published posts does.
+        posts: {
+          where: { status: ContentStatus.PUBLISHED },
+          select: { updatedAt: true },
+          orderBy: { updatedAt: "desc" },
+          take: 1,
+        },
+      },
       orderBy: { slug: "asc" },
+      take: 50_001,
     }),
     db.publication.findMany({
       where: { status: ContentStatus.PUBLISHED },
-      select: { id: true },
+      select: { id: true, updatedAt: true },
       orderBy: { id: "asc" },
       take: 50_001,
     }),
   ]);
   // Interface pages exist in both languages; a post only in the languages it was written in.
-  const bilingual = (path: string) =>
+  const bilingual = (path: string, updatedAt?: Date) =>
     languages.map((lang) => ({
       path: `/${lang}${path}`,
+      ...(updatedAt ? { updatedAt } : {}),
       alternates: languageAlternates(`/${lang}${path}`),
     }));
+  const seriesEntries = series.map(({ slug, posts }) => ({
+    slug,
+    updatedAt: posts[0]?.updatedAt,
+  }));
+  const newest = {
+    news: latestDate(news.map((row) => row.updatedAt)),
+    blogs: latestDate(blogs.map((row) => row.updatedAt)),
+    series: latestDate(seriesEntries.map((row) => row.updatedAt)),
+    members: latestDate(members.map((row) => row.updatedAt)),
+    publications: latestDate(outputs.map((row) => row.updatedAt)),
+    pages: latestDate(pages.map((row) => row.updatedAt)),
+  };
+  // Section pages change when their newest item does; research and brand have no dated source.
+  const sections: [string, Date | undefined][] = [
+    ["", latestDate(Object.values(newest))],
+    ["/research", undefined],
+    ["/publications", newest.publications],
+    ["/news", newest.news],
+    ["/blogs", newest.blogs],
+    ["/blogs/series", newest.series],
+    ["/members", newest.members],
+    ["/brand", undefined],
+  ];
   const postEntries = (
     section: string,
     rows: { slug: string; locale: string; updatedAt: Date }[],
@@ -118,15 +149,21 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
     });
   };
   return [
-    ...staticPaths.flatMap((path) => bilingual(path)),
+    ...sections.flatMap(([path, updatedAt]) => bilingual(path, updatedAt)),
     ...postEntries("news", news),
     ...postEntries("blogs", blogs),
     ...pages.map(({ slug, updatedAt }) => ({
       path: `/zh/pages/${encodeURIComponent(slug)}`,
       updatedAt,
     })),
-    ...members.flatMap(({ id }) => bilingual(`/members/${encodeURIComponent(id)}`)),
-    ...series.flatMap(({ slug }) => bilingual(`/blogs/series/${encodeURIComponent(slug)}`)),
-    ...outputs.flatMap(({ id }) => bilingual(`/publications/${encodeURIComponent(id)}`)),
+    ...members.flatMap(({ id, updatedAt }) =>
+      bilingual(`/members/${encodeURIComponent(id)}`, updatedAt),
+    ),
+    ...seriesEntries.flatMap(({ slug, updatedAt }) =>
+      bilingual(`/blogs/series/${encodeURIComponent(slug)}`, updatedAt),
+    ),
+    ...outputs.flatMap(({ id, updatedAt }) =>
+      bilingual(`/publications/${encodeURIComponent(id)}`, updatedAt),
+    ),
   ];
 }

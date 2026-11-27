@@ -4,6 +4,7 @@ import { isLocale, type SiteLocale } from "@/lib/i18n/locales";
 import { messages } from "@/lib/i18n/messages";
 import { getPublicPost, getPublicPosts } from "@/features/content/server/public-posts.functions";
 import { jsonLd } from "@/features/site/lib/structured-data";
+import { shareMeta } from "@/features/site/lib/share-meta";
 
 type Kind = "blog" | "news";
 const sections = { blog: "blogs", news: "news" } as const;
@@ -44,9 +45,7 @@ export function postListHead(kind: Kind, lang: string, search: ListSearch) {
     meta: [
       { title },
       { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "website" },
+      ...shareMeta({ title, description, type: "website" }),
       ...(filtered ? [{ name: "robots", content: "noindex, follow" }] : []),
     ],
   };
@@ -84,9 +83,7 @@ export function postHead(kind: Kind, lang: string, post: LoadedPost | undefined)
     meta: [
       { title },
       { name: "description", content: description },
-      { property: "og:title", content: title },
-      { property: "og:description", content: description },
-      { property: "og:type", content: "article" },
+      ...shareMeta({ title, description, type: "article" }),
       ...(canonical ? [{ property: "og:url", content: canonical }] : []),
       ...(post ? [] : [{ name: "robots", content: "noindex" }]),
     ],

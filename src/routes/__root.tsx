@@ -14,6 +14,8 @@ import logoCss from "@/features/brand/styles/logo.css?url";
 import logoFont from "@/features/brand/assets/barlow-condensed-latin-800.woff2?url";
 import { getRootConfig } from "@/features/site/server/public-origin.functions";
 import { jsonLd } from "@/features/site/lib/structured-data";
+import { defaultShareImage, SITE_NAME, shareImageMeta } from "@/features/site/lib/share-meta";
+import { labStructuredData } from "@/features/site/lib/lab-identity";
 import { AnalyticsFilter } from "@/features/analytics/components/analytics-filter";
 import { isUntrackedPath, trackerScript } from "@/features/analytics/lib/tracker";
 import { SiteNavigation } from "@/app/components/site-navigation";
@@ -65,6 +67,9 @@ export const Route = createRootRoute({
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
         { name: "theme-color", content: "#0b0d0b" },
+        { property: "og:site_name", content: SITE_NAME },
+        // Pages with their own picture (a member portrait) replace every image tag.
+        ...(loaderData ? shareImageMeta(defaultShareImage(loaderData), "summary_large_image") : []),
         ...(canonical ? [{ property: "og:url", content: canonical }] : []),
       ],
       links: [
@@ -95,17 +100,12 @@ export const Route = createRootRoute({
       ],
       scripts:
         canonical && publicPath && /^\/(?:zh|en)$/.test(publicPath)
-          ? [
-              {
-                type: "application/ld+json",
-                children: jsonLd({
-                  "@context": "https://schema.org",
-                  "@type": "Organization",
-                  name: "HsuLab",
-                  url: canonical,
-                }),
-              },
-            ]
+          ? labStructuredData(
+              publicPath === "/en" ? "en" : "zh",
+              canonical,
+              // The square mark (public/brand, from brand:export); a banner is a poor logo.
+              `${loaderData}/brand/hsulab-mark-on-light.png`,
+            ).map((value) => ({ type: "application/ld+json", children: jsonLd(value) }))
           : [],
     };
   },

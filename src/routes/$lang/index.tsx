@@ -4,6 +4,8 @@ import { getNews } from "@/features/content/server/public-posts.functions";
 import { getPublications } from "@/features/publications/server/public-publications.functions";
 import { isLocale } from "@/lib/i18n/locales";
 import { messages } from "@/lib/i18n/messages";
+import { shareMeta } from "@/features/site/lib/share-meta";
+import { homeKeywords } from "@/features/site/lib/lab-identity";
 
 export const Route = createFileRoute("/$lang/")({
   loader: async ({ params }) => {
@@ -15,14 +17,14 @@ export const Route = createFileRoute("/$lang/")({
     return { news, publications };
   },
   head: ({ params }) => {
-    const t = messages[isLocale(params.lang) ? params.lang : "zh"].meta;
+    const locale = isLocale(params.lang) ? params.lang : "zh";
+    const t = messages[locale].meta;
     return {
       meta: [
         { title: t.homeTitle },
         { name: "description", content: t.homeDescription },
-        { property: "og:title", content: t.homeTitle },
-        { property: "og:description", content: t.homeShort },
-        { property: "og:type", content: "website" },
+        { name: "keywords", content: homeKeywords(locale) },
+        ...shareMeta({ title: t.homeTitle, description: t.homeDescription, type: "website" }),
       ],
     };
   },

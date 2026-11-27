@@ -56,6 +56,10 @@ function publicAuthor(locale: Locale, author: Row["authors"][number]) {
       : (author.externalName ?? ""),
     memberId: author.member?.isListed ? author.member.id : null,
     labMember: Boolean(author.member),
+    // As a paper prints it, for citation tags: a member's English name when recorded.
+    citationName: author.member
+      ? author.member.displayNameEn || author.member.displayName
+      : (author.externalName ?? ""),
   };
 }
 
@@ -67,6 +71,8 @@ export function publicOutput(locale: Locale, row: Row) {
     doi: row.doi,
     doiVerified: row.doiVerifiedAt !== null,
     title: pick(locale, row.title, row.titleEn),
+    // The title as published (the English one may be a translation), for citation tags.
+    originalTitle: row.title,
     type: row.type,
     year: row.year,
     venue: row.venue,

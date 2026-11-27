@@ -43,7 +43,7 @@ try {
     assert.equal(await response.text(), "Forbidden");
   }
   for (const [path, title, content] of [
-    ["/zh", "HsuLab — 深度學習與跨域研究", "10.1038/s42003-025-07926-y"],
+    ["/zh", "HsuLab｜國立成功大學 敏求智慧運算學院", "10.1038/s42003-025-07926-y"],
     ["/zh/news", "最新消息 — HsuLab", "消息尚未上架"],
     ["/zh/publications", "出版品與成果 — HsuLab", "10.1007/978-981-96-2064-7_21"],
     ["/zh/research", "研究方向 — HsuLab", "自然語言處理"],
@@ -91,11 +91,15 @@ try {
       const organizationJsonLd = [
         ...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g),
       ];
-      assert.equal(organizationJsonLd.length, 1);
-      const organization = JSON.parse(organizationJsonLd[0][1]);
+      assert.equal(organizationJsonLd.length, 2);
+      const [organization, website] = organizationJsonLd.map((match) => JSON.parse(match[1]));
       assert.equal(organization["@type"], "Organization");
       assert.equal(organization.name, "HsuLab");
       assert.equal(organization.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/zh`);
+      assert.equal(organization.parentOrganization.name, "敏求智慧運算學院");
+      assert.equal(organization.parentOrganization.parentOrganization.name, "國立成功大學");
+      assert.equal(website["@type"], "WebSite");
+      assert.match(html, /<meta name="keywords" content="[^"]*NCKU/);
     } else {
       assert.doesNotMatch(html, /"@type":"Organization"/);
     }

@@ -3,6 +3,7 @@ import { getMembers } from "@/features/members/server/public-members.functions";
 import { MembersPage } from "@/features/members/pages/members-page";
 import { messages } from "@/lib/i18n/messages";
 import { langOf } from "@/features/content/lib/post-route";
+import { shareMeta } from "@/features/site/lib/share-meta";
 
 export const Route = createFileRoute("/$lang/members/")({
   loader: ({ params }) => getMembers({ data: { locale: langOf(params.lang) } }),
@@ -13,9 +14,7 @@ export const Route = createFileRoute("/$lang/members/")({
       meta: [
         { title },
         { name: "description", content: t.meta.membersDescription },
-        { property: "og:title", content: title },
-        { property: "og:description", content: t.meta.membersDescription },
-        { property: "og:type", content: "website" },
+        ...shareMeta({ title, description: t.meta.membersDescription, type: "website" }),
       ],
     };
   },
