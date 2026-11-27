@@ -272,15 +272,31 @@ a {
   letter-spacing: -0.028em;
   white-space: nowrap;
 }
-.hero-panel h1 span {
+.hero-title__word {
+  display: inline-block;
+  transform-origin: 0 100%;
+}
+.hero-title__lab {
   color: #d1fa55;
+}
+/* The rest of each word, only while the first-visit motion plays (hero-title.ts). Clipped
+   sideways as it folds; the descenders of p stay visible below the tight line height. */
+.hero-title__tail {
+  display: inline-block;
+  margin-right: 0.14em;
+  overflow-x: clip;
+  overflow-y: visible;
+  vertical-align: bottom;
+}
+.hero-panel__name {
+  margin: 26px 0 0;
 }
 .hero-panel h1 b {
   font-weight: 800;
   color: #d1fa55;
 }
 .hero-panel__lede {
-  margin: 35px 0 25px;
+  margin: 28px 0 25px;
   font:
     700 clamp(21px, 2.3vw, 34px)/1.4 "Noto Sans TC",
     sans-serif;
@@ -828,7 +844,10 @@ a {
   }
   .hero-panel__lede {
     font-size: 21px;
-    margin: 22px 0;
+    margin: 18px 0 22px;
+  }
+  .hero-panel__name {
+    margin-top: 18px;
   }
   .hero-panel__eyebrow {
     font-size: 9px;

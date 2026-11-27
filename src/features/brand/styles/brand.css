@@ -219,6 +219,20 @@
   color: #626b60;
   line-height: 1.7;
 }
+.brand-name {
+  display: grid;
+  align-content: center;
+  min-height: 180px;
+  padding: 32px;
+  border-radius: 18px;
+  background: #0b0d0b;
+}
+.brand-name .lab-name__en {
+  font-size: clamp(24px, 3vw, 40px);
+}
+.brand-name .lab-name__local {
+  font-size: clamp(14px, 1.4vw, 18px);
+}
 .brand-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));

@@ -1,6 +1,7 @@
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { PublicLayout } from "@/features/site/components/public-layout";
 import { Logo } from "@/features/brand/components/logo";
+import { LabName } from "@/features/brand/components/lab-name";
 import { BrandIntroPreview } from "@/features/brand/components/brand-intro-preview";
 import { MARK_CELLS, MARK_LIME_CELL, type MarkTone } from "@/features/brand/lib/mark";
 import "@/features/brand/styles/brand.css";
@@ -65,6 +66,16 @@ export function BrandPage() {
             <p>{b.turnText}</p>
           </div>
           <BrandIntroPreview />
+        </div>
+      </section>
+
+      <section className="brand-section" aria-labelledby="brand-name">
+        <header>
+          <h2 id="brand-name">{b.name}</h2>
+          <p>{b.nameText}</p>
+        </header>
+        <div className="brand-name">
+          <LabName local={t.home.fullNameLocal} />
         </div>
       </section>
 

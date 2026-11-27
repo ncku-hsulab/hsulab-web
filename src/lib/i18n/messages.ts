@@ -28,6 +28,9 @@ const zh = {
     description: "HsuLab 的標誌、字標組合、SVG 與 PNG 素材，以及淺色與深色背景動畫影片。",
     intro:
       "標誌由大寫 H 的七個方格構成。左柱兩層，右柱與橫槓一層；頂面深色、正面淺灰、側面透明，萊姆色標出橫槓。",
+    name: "名稱",
+    nameText:
+      "HSU 是 Health、Sports、Uplift 三個字的字首，LAB 照原樣保留。首頁第一次載入時，大標題先拼出完整的三個字，再收回成 HSULAB；副標用萊姆色標出同樣的三個字首，讓簡稱和全名對得起來。",
     mark: "標誌",
     markText: "同一方向的面維持同色，側面透出背景。依使用背景下載淺色或深色版本。",
     turn: "進場動畫",
@@ -96,6 +99,7 @@ const zh = {
     collegeHref: "https://computing.ncku.edu.tw/index.php?Lang=zh-tw",
     universityHref: "https://web.ncku.edu.tw/?Lang=zh-tw",
     lede: "深度學習 × 跨域研究",
+    fullNameLocal: "健康、運動與自我提升實驗室",
     exploreLabel: "探索研究方向",
     shapeControls: "切換研究主題",
     shapeVision: "電腦視覺",
@@ -310,6 +314,9 @@ const en: Widen<Messages> = {
       "The HsuLab mark, lockups, SVG and PNG assets, and entrance videos for light and dark backgrounds.",
     intro:
       "Seven square cells form an H. The left column is two levels high; the right column and crossbar are one. Dark tops, sage fronts, transparent sides and a lime accent define the mark.",
+    name: "Name",
+    nameText:
+      "HSU stands for Health, Sports, and Uplift; LAB stays as it is. On a first visit the homepage title spells the three words out, then folds them back into HSULAB, and the subtitle marks the same initials in lime so the short name and the full name read together.",
     mark: "Mark",
     markText:
       "Each face direction keeps one colour, while the sides show the background. Download the light or dark version to suit its placement.",
@@ -384,6 +391,7 @@ const en: Widen<Messages> = {
     collegeHref: "https://computing.ncku.edu.tw/index.php?Lang=en",
     universityHref: "https://web.ncku.edu.tw/?Lang=en",
     lede: "Deep learning × cross-domain research",
+    fullNameLocal: "",
     exploreLabel: "Explore our research",
     shapeControls: "Switch research theme",
     shapeVision: "Vision",

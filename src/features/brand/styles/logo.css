@@ -119,3 +119,30 @@
     transform: translateY(110%);
   }
 }
+
+/* The full name behind HSU (LabName): light text for the dark surfaces it sits on, with
+   the three initials in the accent colour. */
+.lab-name {
+  display: grid;
+  gap: 6px;
+}
+.lab-name__en {
+  color: #f2f2eb;
+  font:
+    700 clamp(17px, 1.55vw, 24px)/1.15 "Barlow Condensed",
+    Impact,
+    sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.lab-name__en b {
+  font-weight: inherit;
+  color: #d1fa55;
+}
+.lab-name__local {
+  color: #bcc7b6;
+  font:
+    500 clamp(13px, 1.1vw, 16px)/1.4 "Noto Sans TC",
+    sans-serif;
+  letter-spacing: 0.08em;
+}

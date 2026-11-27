@@ -7,6 +7,7 @@ import { createResearchScene } from "./hero-scene";
 import { createMarkIntro } from "@/features/brand/lib/mark-intro";
 import { addMarkIntroMotion } from "@/features/brand/lib/intro-timeline";
 import { HOME_INTRO_END } from "./intro-lifecycle";
+import { prepareHeroTitle } from "./hero-title";
 
 gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, SplitText);
 
@@ -90,6 +91,8 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       const shapeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-shape]")];
       const shapeLabels = shapeButtons.map((button) => button.dataset.label ?? "");
       if (playIntro) gsap.set(heroCopy, { y: 22, opacity: 0 });
+      // The title is spelled out while hidden, so it appears as the three words.
+      const heroTitle = playIntro ? prepareHeroTitle(must<HTMLElement>("#hero-title")) : undefined;
       let loaderTimeline: gsap.core.Timeline | undefined;
       let stopMarkIntro: (() => void) | undefined;
       let startHero: (() => void) | undefined;
@@ -98,6 +101,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       cleanups.push(() => {
         loaderTimeline?.kill();
         stopMarkIntro?.();
+        heroTitle?.revert();
       });
       document.addEventListener(HOME_INTRO_END, finishLoader, { signal });
 
@@ -110,6 +114,8 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         stopMarkIntro?.();
         stopMarkIntro = undefined;
         gsap.set(heroCopy, { clearProps: "transform,opacity,visibility" });
+        // Skipped or cut short: the words still fold, without the wait.
+        heroTitle?.play(0.15);
         startHero?.();
       }
 
@@ -265,6 +271,7 @@ export function mountHomeExperience(root: HTMLElement): () => void {
             },
             "<",
           )
+          .add(() => heroTitle?.play(0.55), "<")
           // Paint the header SVG underneath before removing the last overlay frame.
           .to(loader, {
             opacity: 0,

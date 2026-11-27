@@ -9,6 +9,7 @@ import { BrandLink } from "@/features/brand/components/brand-link";
 import { Logo } from "@/features/brand/components/logo";
 import { MARK_ASPECT } from "@/features/brand/lib/mark";
 import { CANVAS_SPAN } from "@/features/brand/lib/mark-intro";
+import { LAB_INITIALS, LabName } from "@/features/brand/components/lab-name";
 import { HomeNews } from "./home-news";
 
 export type HomeData = {
@@ -107,10 +108,20 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
                 {t.home.affiliation} <span aria-hidden="true">/</span>{" "}
                 <a href={t.home.collegeHref}>{t.home.college}</a>
               </p>
+              {/* The text stays HSULAB.; on the first visit the motion spells the three words
+                  out from the initials and folds them back (see hero-title.ts). */}
               <h1 id="hero-title">
-                HSU<span>LAB</span>
-                <b>.</b>
+                <span className="hero-title__word">
+                  {LAB_INITIALS.map((letter) => (
+                    <span key={letter} className="hero-title__initial">
+                      {letter}
+                    </span>
+                  ))}
+                  <span className="hero-title__lab">LAB</span>
+                  <b>.</b>
+                </span>
               </h1>
+              <LabName className="hero-panel__name" local={t.home.fullNameLocal} />
               <p className="hero-panel__lede">{t.home.lede}</p>
               <a className="round-link" href="#about" aria-label={t.home.exploreLabel}>
                 <span>EXPLORE RESEARCH</span>
