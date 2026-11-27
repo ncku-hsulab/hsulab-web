@@ -13,7 +13,7 @@ import { countUnreadActivity } from "./booking-notifications.server";
 import { searchCalendar } from "./calendar-search.server";
 import { eventOccurrences, bookingPolicy } from "./calendar-time.server";
 import { requireMember } from "./member-guard.server";
-import { bookingSlotMinutes } from "./booking-policy.functions";
+import { bookingSlotMinutes } from "./booking-policy.server";
 
 const windowSchema = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime() });
 

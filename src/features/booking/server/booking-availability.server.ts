@@ -9,7 +9,7 @@ import type { Prisma } from "@/generated/prisma/client.js";
 import { bookableMemberWhere } from "./booking.server";
 import { websiteDb } from "@/server/db.server";
 import { bookableByMember, busyRanges, eventOccurrences } from "./calendar-time.server";
-import { bookingSlotMinutes } from "./booking-policy.functions";
+import { bookingSlotMinutes } from "./booking-policy.server";
 
 /** Members the viewer can invite. Trusted callers must authorize the viewer. */
 export async function listBookableRecipients(viewerId: string) {

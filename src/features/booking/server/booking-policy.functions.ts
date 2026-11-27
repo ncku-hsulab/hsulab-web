@@ -4,21 +4,9 @@ import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
 import { auditActor, requireAdmin } from "@/features/auth/server/permissions.server";
-import {
-  defaultSlotMinutes,
-  slotChoices,
-  type SlotMinutes,
-} from "@/features/booking/lib/time-selection";
+import { slotChoices } from "@/features/booking/lib/time-selection";
 import { BookingError } from "./booking.server";
-
-type Db = ReturnType<typeof websiteDb>;
-
-/** The site's booking unit; the default until an admin saves one. */
-export async function bookingSlotMinutes(db: Db = websiteDb()): Promise<SlotMinutes> {
-  const row = await db.bookingPolicy.findUnique({ where: { id: 1 } });
-  const value = row?.slotMinutes;
-  return slotChoices.find((choice) => choice === value) ?? defaultSlotMinutes;
-}
+import { bookingSlotMinutes } from "./booking-policy.server";
 
 export const getBookingPolicyFn = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
