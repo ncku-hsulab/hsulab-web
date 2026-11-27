@@ -2,6 +2,7 @@ import { Link, useLocation, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { lockZoomWhenInstalled } from "@/features/workspace/lib/app-zoom-lock";
 import { cn } from "@/lib/utils";
 import type { WebsiteLevel } from "@/features/auth/lib/website-level";
 import {
@@ -58,6 +59,7 @@ export function WorkspaceShell({
       .register("/workspace-sw.js", { scope: "/workspace" })
       .catch(() => undefined);
   }, []);
+  useEffect(() => lockZoomWhenInstalled(), []);
   const reduced = useReducedMotion();
   const tour = useWorkspaceTour({ level: user?.level ?? null, due: Boolean(user?.tourDue) });
   const pageKey = useRouterState({ select: (state) => state.matches.at(-1)?.id });

@@ -6,6 +6,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* The workspace is an app, not a document: the page never rubber-bands past its edges
+   (inner scrollers keep their own contain), and installed it never pinch-zooms. */
+html,
+body {
+  overscroll-behavior: none;
+}
+html[data-installed] {
+  touch-action: pan-x pan-y;
+}
+
 /* Design tokens: warm paper neutrals, deep moss primary, lime used only as a marker. */
 :root {
   --radius: 0.625rem;
