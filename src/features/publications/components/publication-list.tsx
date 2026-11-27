@@ -1,16 +1,21 @@
-import { ArrowUpRight, FlaskConical, Loader2, Plus, Search } from "lucide-react";
-import { useState } from "react";
+import { ArrowDownUp, FlaskConical, ListFilter, Plus, Search, X } from "lucide-react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { cardClass, FilterDock, FilterTabs } from "@/features/workspace/components/list-toolbar";
+import { FilterDock, FilterTabs } from "@/features/workspace/components/list-toolbar";
 import { PagedCardGrid } from "@/features/workspace/components/paged-card-grid";
 import { Segmented } from "@/features/workspace/components/segmented";
-import { StatusBadge } from "@/features/workspace/components/status-badge";
-import { PublicationDeletion } from "./publication-deletion";
 import { MineToggle } from "@/features/workspace/components/mine-toggle";
 import { hasLevel } from "@/features/auth/lib/website-level";
 import {
@@ -20,6 +25,13 @@ import {
   type Showcase,
   type Status,
 } from "@/features/publications/hooks/use-publication-admin";
+import {
+  publicationSortLabels,
+  publicationSorts,
+  type PublicationFilters,
+  type PublicationSort,
+} from "@/features/publications/lib/publication-list-params";
+import { PublicationRow } from "./publication-row";
 
 const categories: { value: FilterType; label: string }[] = [
   { value: "all", label: "全部" },
@@ -33,46 +45,164 @@ const statuses: { value: Status; label: string }[] = [
   { value: "DRAFT", label: "草稿" },
   { value: "PUBLISHED", label: "已發布" },
 ];
-
 const showcases: { value: Showcase; label: string }[] = [
   { value: "all", label: "全部" },
   { value: "yes", label: "已收錄" },
   { value: "no", label: "未收錄" },
 ];
+const searchLabel = "搜尋標題、作者、期刊或 DOI";
+/** Typing waits this long before asking the server. */
+const SEARCH_DELAY = 280;
+
+/** Sort order in a small menu; the button names the current order on wide screens. */
+function SortMenu({
+  value,
+  onChange,
+  compact,
+}: {
+  value: PublicationSort;
+  onChange: (sort: PublicationSort) => void;
+  compact?: boolean;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={`排序：${publicationSortLabels[value]}`}
+          className={cn(
+            "h-10 shrink-0 rounded-full text-[13px] text-muted-foreground hover:text-foreground",
+            compact ? "size-10 p-0" : "px-3.5",
+          )}
+        >
+          <ArrowDownUp aria-hidden />
+          {!compact && publicationSortLabels[value]}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          排序
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(next) => onChange(next as PublicationSort)}
+        >
+          {publicationSorts.map((sort) => (
+            <DropdownMenuRadioItem key={sort} value={sort} className="min-h-10">
+              {publicationSortLabels[sort]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Wide screens: publishing state and the public selection, less used than type and search. */
+function FilterMenu({
+  status,
+  onStatus,
+  showcase,
+  onShowcase,
+}: {
+  status: Status;
+  onStatus: (status: Status) => void;
+  /** Null for members, who do not choose the public selection. */
+  showcase: Showcase | null;
+  onShowcase: (showcase: Showcase) => void;
+}) {
+  const active = [
+    status !== "all" && statuses.find((option) => option.value === status)?.label,
+    showcase && showcase !== "all" && showcases.find((option) => option.value === showcase)?.label,
+  ].filter(Boolean);
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={active.length ? `篩選：${active.join("、")}` : "篩選"}
+          className={cn(
+            "h-10 shrink-0 rounded-full px-3.5 text-[13px]",
+            active.length
+              ? "bg-accent text-accent-foreground hover:bg-accent"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <ListFilter aria-hidden />
+          {active.length ? active.join("・") : "篩選"}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+          發布狀態
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={status} onValueChange={(next) => onStatus(next as Status)}>
+          {statuses.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value} className="min-h-10">
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        {showcase && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+              公開成果收錄
+            </DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={showcase}
+              onValueChange={(next) => onShowcase(next as Showcase)}
+            >
+              {showcases.map((option) => (
+                <DropdownMenuRadioItem key={option.value} value={option.value} className="min-h-10">
+                  {option.label}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 export function PublicationList({ admin }: { admin: PublicationAdmin }) {
-  const { listing, filters, actions, loading, moreStatus, busy, notice, switching, viewer } = admin;
+  const { listing, filters, actions, loading, moreStatus, busy, notice, viewer } = admin;
   // Members list only their own outputs; editors choose what joins the public selection.
   const editor = hasLevel(viewer?.level, "editor");
   const [searchOpen, setSearchOpen] = useState(false);
   const items = listing.state === "ready" ? listing.items : [];
+  const { applied } = filters;
   const filtered =
-    Boolean(filters.applied.query) ||
-    filters.applied.status !== "all" ||
-    filters.applied.type !== "all" ||
-    filters.applied.showcase !== "all" ||
-    filters.applied.mine;
-  const searched =
-    Boolean(filters.applied.query) ||
-    filters.applied.status !== "all" ||
-    filters.applied.showcase !== "all";
-  const load = (
-    next: Partial<{
-      query: string;
-      status: Status;
-      type: FilterType;
-      showcase: Showcase;
-      mine: boolean;
-    }>,
-  ) =>
+    Boolean(applied.query) ||
+    applied.status !== "all" ||
+    applied.type !== "all" ||
+    applied.showcase !== "all" ||
+    applied.mine;
+  const searched = Boolean(applied.query) || applied.status !== "all" || applied.showcase !== "all";
+  const load = (next: Partial<PublicationFilters>) =>
     void actions.loadFirst({
       query: filters.query,
       status: filters.status,
       type: filters.filterType,
       showcase: filters.showcase,
       mine: filters.mine,
+      sort: filters.sort,
       ...next,
     });
+
+  // Results follow the search box as the reader types (a name is often enough).
+  // Only typing schedules this; other filters load on their own change.
+  const typed = filters.query.trim();
+  const searchTyped = useEffectEvent((query: string) => load({ query }));
+  useEffect(() => {
+    if (typed === applied.query) return;
+    const timer = window.setTimeout(() => searchTyped(typed), SEARCH_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [typed, applied.query]);
+
   const setShowcase = (next: Showcase) => {
     filters.setShowcase(next);
     load({ showcase: next });
@@ -81,16 +211,24 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
     filters.setStatus(next);
     load({ status: next });
   };
+  const setSort = (next: PublicationSort) => {
+    filters.setSort(next);
+    load({ sort: next });
+  };
+  const setMine = (next: boolean) => {
+    filters.setMine(next);
+    load({ mine: next });
+  };
+  const clearSearch = () => {
+    filters.setQuery("");
+    load({ query: "" });
+  };
   const mineToggle = (
-    <MineToggle
-      checked={filters.mine}
-      disabled={loading}
-      onCheckedChange={(next) => {
-        filters.setMine(next);
-        load({ mine: next });
-      }}
-    />
+    <MineToggle checked={filters.mine} disabled={loading} onCheckedChange={setMine} />
   );
+  // Someone else's paper is not under 「我的」; offer the wider search instead of a dead end.
+  const searchEverything = editor && applied.mine && Boolean(applied.query);
+
   return (
     <Page className="max-lg:pt-0 max-lg:pb-40">
       <PageHeader
@@ -111,56 +249,79 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
       />
       <div
         data-tour="publications-filters"
-        className="sticky top-14 z-20 -mx-4 mb-4 flex flex-wrap items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:border-b lg:border-border/60 lg:px-10"
+        className="sticky top-14 z-20 -mx-4 mb-3 grid gap-2 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10"
       >
-        <FilterTabs
-          label="成果類別"
-          className="w-full"
-          value={filters.filterType}
-          options={categories}
-          onChange={(next) => {
-            filters.setFilterType(next);
-            load({ type: next });
-          }}
-          onSearch={() => setSearchOpen(true)}
-          filtered={searched}
-          trailing={editor && <span className="lg:hidden">{mineToggle}</span>}
-        />
-        {editor && <span className="max-lg:hidden">{mineToggle}</span>}
-        <form
-          className="relative min-w-0 max-lg:hidden lg:max-w-80 lg:flex-1"
-          onSubmit={(event) => {
-            event.preventDefault();
-            load({});
-          }}
-        >
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={filters.query}
-            onChange={(event) => filters.setQuery(event.target.value)}
-            placeholder="搜尋標題或 DOI"
-            aria-label="搜尋標題、摘要、進度、期刊或 DOI"
-            maxLength={100}
-            className="h-10 rounded-full bg-card pl-9"
+        {/* Wide screens: search first, since finding one paper is the common task. */}
+        <div className="flex items-center gap-2 max-lg:hidden">
+          <search className="relative min-w-0 flex-1 lg:max-w-xl">
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+                load({ query: typed });
+              }}
+            >
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={filters.query}
+                onChange={(event) => filters.setQuery(event.target.value)}
+                placeholder="標題、作者、期刊或 DOI"
+                aria-label={searchLabel}
+                maxLength={100}
+                className="h-10 w-full rounded-full bg-card pr-10 pl-10 text-sm shadow-soft outline-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring/40 [&::-webkit-search-cancel-button]:hidden"
+              />
+              {filters.query && (
+                <button
+                  type="button"
+                  aria-label="清除搜尋"
+                  onClick={clearSearch}
+                  className="absolute top-1/2 right-1.5 grid size-7 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
+              )}
+            </form>
+          </search>
+          {editor && mineToggle}
+          <FilterMenu
+            status={filters.status}
+            onStatus={setStatus}
+            showcase={editor ? filters.showcase : null}
+            onShowcase={setShowcase}
           />
-        </form>
-        <Segmented
-          label="發布狀態"
-          className="max-lg:hidden"
-          value={filters.status}
-          options={statuses}
-          onChange={setStatus}
-        />
+          <SortMenu value={filters.sort} onChange={setSort} />
+        </div>
+        {/* Phones: scope and order get their own row, so the type tabs keep the width. */}
         {editor && (
-          <Segmented
-            label="公開成果收錄"
-            className="max-lg:hidden"
-            value={filters.showcase}
-            options={showcases}
-            onChange={setShowcase}
-          />
+          <div className="flex items-center justify-between gap-2 lg:hidden">
+            {mineToggle}
+            <SortMenu value={filters.sort} onChange={setSort} />
+          </div>
         )}
+        <div className="flex min-w-0 items-center gap-3">
+          <FilterTabs
+            label="成果類別"
+            className="min-w-0 flex-1 lg:-ml-1"
+            value={filters.filterType}
+            options={categories}
+            onChange={(next) => {
+              filters.setFilterType(next);
+              load({ type: next });
+            }}
+            onSearch={() => setSearchOpen(true)}
+            filtered={searched}
+            trailing={
+              !editor && (
+                <span className="lg:hidden">
+                  <SortMenu value={filters.sort} onChange={setSort} compact />
+                </span>
+              )
+            }
+          />
+        </div>
       </div>
       {notice && (
         <Notice tone={notice.tone} className="mb-4">
@@ -171,9 +332,9 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
         {loading ? "正在更新…" : `已載入 ${items.length} 筆`}
       </output>
       {items.length === 0 && loading ? (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3">
           {[0, 1, 2, 3].map((key) => (
-            <Skeleton key={key} className="h-32 rounded-2xl" />
+            <Skeleton key={key} className="h-28 rounded-2xl" />
           ))}
         </div>
       ) : items.length === 0 ? (
@@ -181,106 +342,64 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           icon={<FlaskConical />}
           title={filtered ? "沒有符合條件的成果" : "還沒有研究成果"}
           description={
-            filtered
-              ? filters.applied.mine
-                ? "試試其他關鍵字或類別，或切到「全部」。"
-                : "試試其他關鍵字或類別。"
-              : "新增論文時可貼上 DOI，從 Crossref 帶入標題與作者。"
+            searchEverything
+              ? "目前只搜尋你列名的成果；別人的論文在「全部」裡。"
+              : filtered
+                ? editor
+                  ? "試試其他關鍵字或類別。"
+                  : "這裡只列出已把你關聯為作者的成果；公開網站上的論文若還沒關聯到你，請編輯或管理員協助。"
+                : "新增論文時可貼上 DOI，從 Crossref 帶入標題與作者。"
           }
           action={
-            !filtered && (
-              <Button onClick={() => void actions.create()}>
-                <Plus />
-                新增成果
+            searchEverything ? (
+              <Button onClick={() => setMine(false)}>
+                <Search />
+                在全部成果中搜尋
               </Button>
+            ) : (
+              !filtered && (
+                <Button onClick={() => void actions.create()}>
+                  <Plus />
+                  新增成果
+                </Button>
+              )
             )
           }
         />
       ) : (
-        <PagedCardGrid
-          label="研究與成果"
-          items={items}
-          getKey={(entry) => entry.id}
-          columns={{ base: 1, lg: 2 }}
-          gridClassName="lg:grid-cols-2"
-          estimateRowHeight={176}
-          restoreKey={`publications:${JSON.stringify(filters.applied)}`}
-          hasMore={listing.state === "ready" && Boolean(listing.nextCursor)}
-          status={moreStatus}
-          onLoadMore={() => actions.loadMore()}
-          onRetry={() => actions.loadMore({ retry: true })}
-          errorText="無法載入更多成果，請再試一次。"
-          className={cn("transition-opacity", loading && "opacity-60")}
-          renderItem={(entry) => (
-            <div className="relative h-full">
+        <>
+          <PagedCardGrid
+            label="研究與成果"
+            items={items}
+            getKey={(entry) => entry.id}
+            columns={{ base: 1 }}
+            gridClassName="grid-cols-1"
+            estimateRowHeight={150}
+            restoreKey={`publications:${JSON.stringify(applied)}`}
+            hasMore={listing.state === "ready" && Boolean(listing.nextCursor)}
+            status={moreStatus}
+            onLoadMore={() => actions.loadMore()}
+            onRetry={() => actions.loadMore({ retry: true })}
+            errorText="無法載入更多成果，請再試一次。"
+            className={cn("transition-opacity", loading && "opacity-60")}
+            renderItem={(entry, index) => (
+              <PublicationRow entry={entry} admin={admin} first={index === 0} />
+            )}
+          />
+          {searchEverything && listing.state === "ready" && !listing.nextCursor && (
+            <p className="mt-6 text-center text-[13px] text-muted-foreground">
+              只搜尋了你列名的成果。
               <button
                 type="button"
-                disabled={busy || loading}
-                onClick={() => void actions.openItem(entry.id)}
-                className={cn(cardClass, "pb-14 sm:pb-15")}
+                onClick={() => setMine(false)}
+                className="ml-1 inline-flex items-center gap-1 font-medium text-foreground underline decoration-primary/40 underline-offset-4 hover:decoration-primary"
               >
-                <span className="flex min-h-6 items-center gap-2 pr-10 text-xs text-muted-foreground">
-                  <span className="font-mono tabular-nums">{entry.year}</span>
-                  <span aria-hidden>·</span>
-                  <span>{typeLabels[entry.type]}</span>
-                  <span className="ml-auto">
-                    <StatusBadge status={entry.status} />
-                  </span>
-                </span>
-                <span className="line-clamp-3 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
-                  {entry.title}
-                </span>
-                <span className="mt-auto flex items-end gap-3">
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
-                    {[entry.venue, entry.progress, entry.doi].filter(Boolean).join(" · ") || "—"}
-                  </span>
-                  <ArrowUpRight
-                    className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
-                    aria-hidden
-                  />
-                </span>
+                <Search className="size-3.5" aria-hidden />
+                改搜尋全部成果
               </button>
-              <div className="absolute right-4 bottom-3 left-4 flex items-center gap-2.5 sm:right-5 sm:bottom-4 sm:left-5">
-                {editor ? (
-                  <>
-                    <Switch
-                      id={`showcase-${entry.id}`}
-                      checked={entry.showcased}
-                      disabled={switching.has(entry.id) || loading}
-                      onCheckedChange={(next) => void actions.changeShowcase(entry, next)}
-                    />
-                    <label
-                      htmlFor={`showcase-${entry.id}`}
-                      className="cursor-pointer text-[13px] text-muted-foreground select-none"
-                    >
-                      收錄至公開成果
-                      {entry.showcased && entry.status === "DRAFT" && (
-                        <span className="text-muted-foreground/80"> · 發布後顯示</span>
-                      )}
-                    </label>
-                    {switching.has(entry.id) && (
-                      <Loader2
-                        className="size-3.5 animate-spin text-muted-foreground"
-                        aria-hidden
-                      />
-                    )}
-                  </>
-                ) : (
-                  <span className="text-[13px] text-muted-foreground">
-                    {entry.showcased ? "已收錄至公開成果" : "未收錄，只在作者的成員頁"}
-                  </span>
-                )}
-              </div>
-              <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
-                <PublicationDeletion
-                  label={entry.title}
-                  id={entry.id}
-                  onComplete={actions.afterDeletion}
-                />
-              </div>
-            </div>
+            </p>
           )}
-        />
+        </>
       )}
       <FilterDock
         open={searchOpen}
@@ -289,9 +408,9 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
         summary={loading ? "更新中…" : `${items.length} 筆`}
         query={filters.query}
         onQueryChange={filters.setQuery}
-        onSubmit={() => load({})}
-        placeholder="標題、期刊或 DOI"
-        searchLabel="搜尋標題、摘要、進度、期刊或 DOI"
+        onSubmit={() => load({ query: typed })}
+        placeholder="標題、作者、期刊或 DOI"
+        searchLabel={searchLabel}
         filtered={searched}
         onClear={() => {
           filters.setQuery("");

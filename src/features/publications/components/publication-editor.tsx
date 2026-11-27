@@ -42,10 +42,18 @@ import { PublicationDeletion } from "./publication-deletion";
 export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
   const { item, mode, fields, isPaper, readOnly, busy, dirty, notice, actions, preview } = admin;
   const [language, setLanguage] = useState<"zh" | "en">("zh");
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // Opened from an author chip in the list: start on the author list (sheet on phones).
+  const [sheetOpen, setSheetOpen] = useState(
+    () =>
+      admin.openSection === "authors" &&
+      typeof window !== "undefined" &&
+      !window.matchMedia("(min-width: 1024px)").matches,
+  );
   const [panelOpen, setPanelOpen] = useState(true);
   // A property row asks the settings panel to open one page; the nonce repeats a request.
-  const [request, setRequest] = useState<{ view: View; nonce: number } | null>(null);
+  const [request, setRequest] = useState<{ view: View; nonce: number } | null>(() =>
+    admin.openSection === "authors" ? { view: "authors", nonce: 1 } : null,
+  );
   const desktop = useMediaQuery("(min-width: 1024px)");
   const reduced = useReducedMotion();
   useFocusMode(true);
@@ -233,9 +241,10 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                 {notice.text}
               </Notice>
             )}
-            {item?.status === "PUBLISHED" && (
+            {/* Opened to link an author, the panel already says what can change. */}
+            {item?.status === "PUBLISHED" && admin.openSection !== "authors" && (
               <Notice tone="info" className="mb-5">
-                先下架才能修改；下架後公開頁會立即停止顯示。
+                已發布：可直接把作者關聯到成員；其他修改要先下架，下架後公開頁會立即停止顯示。
               </Notice>
             )}
             {fields.sourceOpen && (

@@ -462,6 +462,9 @@
 .output-detail {
   min-width: 0;
 }
+.output-detail__edit {
+  margin-left: auto;
+}
 .output-detail__title {
   max-width: 40ch;
   margin: 0 0 14px;
@@ -576,6 +579,24 @@
   color: #171915;
   cursor: pointer;
 }
+/* The edit pencil (editors and authors) rides beside the close button, at its size. */
+.output-dialog__edit.edit-slot {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  float: right;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 8px;
+}
+.output-dialog__edit .edit-pencil {
+  width: 40px;
+  height: 40px;
+}
+.output-dialog__edit .edit-pencil svg {
+  width: 17px;
+  height: 17px;
+}
 .output-dialog__close:hover {
   background: #d6dac9;
 }
@@ -636,6 +657,9 @@
   }
   .output-dialog__close {
     margin: -12px -2vw 0 12px;
+  }
+  .output-dialog__edit.edit-slot {
+    margin-top: -12px;
   }
   .output-dialog[data-state="open"] {
     animation: output-sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);

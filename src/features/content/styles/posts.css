@@ -694,44 +694,6 @@
 .article-head__top .article-crumbs {
   margin-bottom: 0;
 }
-/* Administrators see a quiet edit shortcut; it arrives with a small pop. */
-.edit-shortcut {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px 0 11px;
-  border: 1px solid #171915;
-  border-radius: 18px;
-  background: #fbfcf5;
-  color: #171915;
-  font:
-    600 13px/1 "DM Sans",
-    "Noto Sans TC",
-    sans-serif;
-  text-decoration: none;
-  animation: edit-shortcut-in 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  transition: background 0.2s ease;
-}
-.edit-shortcut:hover {
-  background: #d1fa55;
-}
-.edit-shortcut svg {
-  width: 15px;
-  height: 15px;
-}
-@keyframes edit-shortcut-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.96);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .edit-shortcut {
-    animation: none;
-  }
-}
 .article-crumbs {
   display: flex;
   flex-wrap: wrap;

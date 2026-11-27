@@ -7,6 +7,7 @@ import type { PublicOutput } from "@/features/publications/server/public-output.
 import { doiHref } from "@/features/publications/lib/structured-data";
 import { type CitablePaper, paperApa, paperBibtex } from "@/features/publications/lib/citation";
 import { outputAnchorPath } from "@/features/publications/lib/output-links";
+import { EditPencil } from "@/features/site/components/edit-pencil";
 
 /** Only journal and conference papers get a citation; projects are not cited. */
 export function citable(output: PublicOutput): CitablePaper | null {
@@ -78,6 +79,19 @@ function FullAuthors({ authors }: { authors: PublicOutput["authors"] }) {
   );
 }
 
+/** The workspace editor for one output, for whoever may edit it. */
+function OutputEdit({ id, className }: { id: string; className: string }) {
+  return (
+    <EditPencil
+      className={className}
+      targets={[{ kind: "publication", id }]}
+      href={([allowed]) =>
+        allowed ? `/workspace/publications?edit=${encodeURIComponent(id)}` : null
+      }
+    />
+  );
+}
+
 /**
  * The full record of one output, shared by the member-page dialog, the outputs-page
  * dialog and the standalone output page. Only fields that exist are shown.
@@ -86,8 +100,11 @@ export function OutputDetail({
   output,
   title,
   showOutputsLink,
+  editInline = true,
 }: {
   output: PublicOutput;
+  /** The edit pencil in the meta line; the dialog shows it beside its close button. */
+  editInline?: boolean;
   /** The heading element; the dialog passes its accessible title. */
   title: (text: string) => ReactNode;
   /** Offer the output's place in the lab selection (not when already there). */
@@ -101,6 +118,7 @@ export function OutputDetail({
         <span className="output-type">{t.publications.types[output.type]}</span>
         <span>{output.year}</span>
         {output.showcased && <span className="output-badge">{t.publications.showcased}</span>}
+        {editInline && <OutputEdit id={output.id} className="output-detail__edit" />}
       </p>
       {title(output.title)}
       <FullAuthors authors={output.authors} />
@@ -199,9 +217,11 @@ export function useOutputDialog(outputs: readonly PublicOutput[], showOutputsLin
           <Dialog.Close className="output-dialog__close" aria-label={t.publications.close}>
             <X aria-hidden />
           </Dialog.Close>
+          {output && <OutputEdit id={output.id} className="output-dialog__edit" />}
           {output && (
             <OutputDetail
               output={output}
+              editInline={false}
               showOutputsLink={showOutputsLink}
               title={(text) => <Dialog.Title className="output-detail__title">{text}</Dialog.Title>}
             />

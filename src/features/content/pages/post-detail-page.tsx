@@ -4,7 +4,7 @@ import { PublicLayout } from "@/features/site/components/public-layout";
 import { FloatingOutline, ReadingProgress } from "@/features/content/components/outline";
 import { Kind, Post, sections, htmlLang } from "@/features/content/lib/post-view";
 import { Authors } from "@/features/content/components/post-authors";
-import { EditShortcut } from "@/features/content/components/edit-shortcut";
+import { EditPencil } from "@/features/site/components/edit-pencil";
 import { LanguageBadge } from "@/features/content/components/language-badge";
 import { ArticleRail } from "@/features/content/components/article-rail";
 
@@ -36,7 +36,12 @@ export function PostDetailPage({ kind, post }: { kind: Kind; post: Post }) {
                 </>
               )}
             </nav>
-            <EditShortcut kind={kind} id={post.id} />
+            <EditPencil
+              targets={[{ kind, id: post.id }]}
+              href={([allowed]) =>
+                allowed ? `/workspace/content?kind=${kind}&id=${encodeURIComponent(post.id)}` : null
+              }
+            />
           </div>
           <div lang={htmlLang(post.locale)}>
             <h1>{post.title}</h1>

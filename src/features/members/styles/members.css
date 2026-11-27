@@ -477,9 +477,16 @@
 /* Profile: hero, a facts strip, then labelled sections. Space and type carry the
    structure; no rules or boxes. */
 .profile-hero {
+  position: relative;
   display: flex;
   align-items: flex-end;
   gap: clamp(24px, 4.5vw, 64px);
+}
+/* Out of the flow: the pencil sits in the corner and moves nothing when it appears. */
+.profile-hero__edit {
+  position: absolute;
+  top: 17px;
+  right: 0;
 }
 .profile-hero__face {
   position: relative;

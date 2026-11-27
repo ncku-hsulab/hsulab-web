@@ -5,6 +5,7 @@ import type { SiteLocale } from "./locales";
 const zh = {
   site: {
     skip: "跳到主要內容",
+    edit: "編輯",
     homeLabel: "HsuLab，回到首頁",
     brandTop: "HsuLab，回到頁首",
     footerNav: "頁尾導覽",
@@ -290,6 +291,7 @@ type Widen<T> = { [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
 const en: Widen<Messages> = {
   site: {
     skip: "Skip to main content",
+    edit: "Edit",
     homeLabel: "HsuLab, back to home",
     brandTop: "HsuLab, back to top",
     footerNav: "Footer navigation",

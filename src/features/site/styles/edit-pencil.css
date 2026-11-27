@@ -1,0 +1,69 @@
+/*
+ * The edit pencil on public pages (signed-in editors and authors only). Its slot reserves the
+ * width in the server HTML but no height: the 34px button is centred on the line, so it
+ * appearing after hydration never moves the page.
+ */
+.edit-slot {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 34px;
+  height: 0;
+  align-self: center;
+  vertical-align: middle;
+}
+.edit-pencil {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: #e3e6d8;
+  color: #171915;
+  transform: translateY(-50%);
+  transition: background 0.2s ease;
+  animation: edit-pencil-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.edit-pencil:hover {
+  background: #d1fa55;
+}
+.edit-pencil:focus-visible {
+  outline: 2px solid #171915;
+  outline-offset: 2px;
+}
+.edit-pencil svg {
+  width: 16px;
+  height: 16px;
+}
+.edit-tip {
+  z-index: 90;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: #171915;
+  color: #f4f4ee;
+  font:
+    500 12px/1.3 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  animation: edit-tip-in 0.14s ease-out both;
+}
+@keyframes edit-pencil-in {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.85);
+  }
+}
+@keyframes edit-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .edit-pencil,
+  .edit-tip {
+    animation: none;
+  }
+}

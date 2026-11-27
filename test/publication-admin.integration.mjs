@@ -271,6 +271,86 @@ test("publication search keeps paging beyond the first batch", async () => {
   assert.equal(new Set(seen).size, rows.length);
 });
 
+test("authors' names find outputs, and every sort pages without repeats", async () => {
+  const prefix = `sort-${randomUUID()}`;
+  const linkedId = randomUUID();
+  await db.member.create({
+    data: { id: linkedId, displayName: `${prefix} 學姊`, displayNameEn: `${prefix} Senior` },
+  });
+  try {
+    const rows = Array.from({ length: 31 }, (_, index) => ({
+      id: randomUUID(),
+      title: `${prefix} ${String.fromCharCode(65 + (index % 26))}${index}`,
+      venue: "Sort test",
+      year: 2000 + (index % 7),
+      type: "JOURNAL_ARTICLE",
+      updatedAt: new Date(Date.UTC(2026, 0, 1 + (index % 4))),
+    }));
+    publicationIds.push(...rows.map((row) => row.id));
+    await db.publication.createMany({ data: rows });
+    await db.publicationAuthor.createMany({
+      data: [
+        { publicationId: rows[3].id, position: 1, externalName: `${prefix} Outside Coauthor` },
+        { publicationId: rows[5].id, position: 1, memberId: linkedId },
+      ],
+    });
+    const find = async (query) =>
+      (await listAdminPublications(actor, { query })).items.map((item) => item.id);
+    assert.deepEqual(await find(`${prefix} outside`), [rows[3].id]);
+    assert.deepEqual(await find(`${prefix} 學姊`), [rows[5].id]);
+    assert.deepEqual(await find(`${prefix} senior`), [rows[5].id]);
+    const [linked] = (await listAdminPublications(actor, { query: `${prefix} 學姊` })).items;
+    assert.deepEqual(linked.authors, [
+      { memberId: linkedId, name: `${prefix} 學姊`, hasPhoto: false },
+    ]);
+    const [external] = (await listAdminPublications(actor, { query: `${prefix} outside` })).items;
+    assert.deepEqual(external.authors, [
+      { memberId: null, name: `${prefix} Outside Coauthor`, hasPhoto: false },
+    ]);
+
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const expected = {
+      "year-desc": (a, b) => b.year - a.year || b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1),
+      "year-asc": (a, b) => a.year - b.year || b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1),
+      updated: (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1),
+    };
+    for (const sort of ["year-desc", "year-asc", "updated", "title"]) {
+      const seen = [];
+      let cursor = null;
+      do {
+        const page = await listAdminPublications(actor, { query: prefix, sort, cursor });
+        seen.push(...page.items.map((item) => item.id));
+        cursor = page.nextCursor;
+      } while (cursor);
+      assert.equal(seen.length, rows.length, sort);
+      assert.equal(new Set(seen).size, rows.length, sort);
+      if (expected[sort])
+        assert.deepEqual(
+          seen,
+          [...rows].sort(expected[sort]).map((row) => row.id),
+          sort,
+        );
+      else {
+        // Titles follow the database collation; check the order holds pairwise there.
+        const titles = seen.map((id) => byId.get(id).title);
+        const ordered = await db.$queryRawUnsafe(
+          "SELECT title FROM unnest($1::text[]) AS title ORDER BY title",
+          titles,
+        );
+        assert.deepEqual(
+          titles,
+          ordered.map((row) => row.title),
+          sort,
+        );
+      }
+    }
+    await assert.rejects(listAdminPublications(actor, { sort: "random" }), rejected("INVALID"));
+  } finally {
+    await db.publicationAuthor.deleteMany({ where: { memberId: linkedId } });
+    await db.member.delete({ where: { id: linkedId } });
+  }
+});
+
 test("research and projects validate rich content, URLs, filters, and publication versions", async () => {
   const prefix = `research-${randomUUID()}`;
   const input = {

@@ -37,6 +37,8 @@ export const historyNames: Record<string, string> = {
   "operator-import": "匯入書目",
   showcase: "收錄至公開成果",
   unshowcase: "取消收錄",
+  "link-author": "關聯作者",
+  "unlink-author": "取消作者關聯",
 };
 
 export function PublicationSettings({

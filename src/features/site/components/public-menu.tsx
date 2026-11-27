@@ -9,7 +9,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
-import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
+import { publicAuthStatus } from "@/features/auth/lib/public-auth-status";
 import { getPublicPageLinks } from "@/features/site/server/page-navigation.functions";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { LanguageSwitch } from "./language-switch";
@@ -43,7 +43,7 @@ export function PublicMenu({ current }: { current?: PublicSection }) {
     let active = true;
     const header = current === "home" ? document.getElementById("site-header") : null;
     header?.setAttribute("data-public-menu-ready", "true");
-    void getPublicAuthStatus()
+    void publicAuthStatus()
       .then((status) => {
         if (active) setSignedIn(status.signedIn);
       })

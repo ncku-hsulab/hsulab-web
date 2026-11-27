@@ -24,6 +24,12 @@ import {
   type Actor,
 } from "@/features/auth/server/permissions.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
+import {
+  defaultPublicationSort,
+  publicationAfter,
+  publicationOrderBy,
+  publicationSorts,
+} from "@/features/publications/lib/publication-list-params";
 
 const publicationType = z.enum([
   "JOURNAL_ARTICLE",
@@ -144,7 +150,17 @@ const listSchema = z.strictObject({
   showcase: z.enum(["all", "yes", "no"]).default("all"),
   // Outputs the caller authors; always applied for members.
   mine: z.boolean().default(false),
-  cursor: z.strictObject({ id: memberId, updatedAt: z.iso.datetime() }).nullable().default(null),
+  sort: z.enum(publicationSorts).default(defaultPublicationSort),
+  // The last row's sort keys; every sort pages by its own keyset (see publicationAfter).
+  cursor: z
+    .strictObject({
+      id: memberId,
+      updatedAt: z.iso.datetime(),
+      year: z.number().int().min(1800).max(2100),
+      title: z.string().max(300),
+    })
+    .nullable()
+    .default(null),
 });
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
@@ -188,41 +204,52 @@ function noStore(): void {
   setResponseHeader("Cache-Control", "private, no-store");
 }
 
+/**
+ * Text search across what a reader remembers of a paper: title, venue, DOI, summary,
+ * progress, and any author's name (external names and linked members in either language).
+ */
+function listQueryWhere(query: string): Prisma.PublicationWhereInput {
+  const contains = { contains: query, mode: "insensitive" as const };
+  return {
+    OR: [
+      { title: contains },
+      { titleEn: contains },
+      { venue: contains },
+      { doi: contains },
+      { summary: contains },
+      { progress: contains },
+      {
+        authors: {
+          some: {
+            OR: [
+              { externalName: contains },
+              { member: { displayName: contains } },
+              { member: { displayNameEn: contains } },
+            ],
+          },
+        },
+      },
+    ],
+  };
+}
+
 export const listAdminPublications = createServerOnlyFn(
   async (identity: Identity, input: unknown = {}) => {
     const actor = member(identity);
-    const { query, status, type, showcase, mine, cursor } = validated(listSchema, input);
+    const { query, status, type, showcase, mine, sort, cursor } = validated(listSchema, input);
+    const filters: Prisma.PublicationWhereInput[] = [
+      ...(mine || ownItemsOnly(actor) ? [authoredBy(actor.actorMemberId)] : []),
+      ...(query ? [listQueryWhere(query)] : []),
+      ...(cursor ? [publicationAfter(sort, cursor)] : []),
+    ];
     const items = await websiteDb().publication.findMany({
       where: {
-        ...(mine || ownItemsOnly(actor) ? authoredBy(actor.actorMemberId) : {}),
         ...(status === "all" ? {} : { status }),
         ...(type === "all" ? {} : { type }),
         ...(showcase === "all" ? {} : { showcased: showcase === "yes" }),
-        ...(query
-          ? {
-              OR: [
-                { title: { contains: query, mode: "insensitive" as const } },
-                { venue: { contains: query, mode: "insensitive" as const } },
-                { doi: { contains: query, mode: "insensitive" as const } },
-                { summary: { contains: query, mode: "insensitive" as const } },
-                { progress: { contains: query, mode: "insensitive" as const } },
-              ],
-            }
-          : {}),
-        ...(cursor
-          ? {
-              AND: [
-                {
-                  OR: [
-                    { updatedAt: { lt: new Date(cursor.updatedAt) } },
-                    { updatedAt: new Date(cursor.updatedAt), id: { lt: cursor.id } },
-                  ],
-                },
-              ],
-            }
-          : {}),
+        ...(filters.length ? { AND: filters } : {}),
       },
-      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
+      orderBy: publicationOrderBy(sort),
       take: 26,
       select: {
         id: true,
@@ -236,17 +263,33 @@ export const listAdminPublications = createServerOnlyFn(
         showcased: true,
         version: true,
         updatedAt: true,
+        authors: {
+          orderBy: { position: "asc" },
+          select: {
+            externalName: true,
+            member: { select: { id: true, displayName: true, avatarUpdatedAt: true } },
+          },
+        },
       },
     });
-    const page = items.slice(0, 25).map((item) => ({
+    const page = items.slice(0, 25).map(({ authors, ...item }) => ({
       ...item,
       updatedAt: item.updatedAt.toISOString(),
+      // The full byline in order; linked members carry their id so the list can mark them.
+      authors: authors.map((author) => ({
+        memberId: author.member?.id ?? null,
+        name: author.member?.displayName ?? author.externalName ?? "",
+        hasPhoto: Boolean(author.member?.avatarUpdatedAt),
+      })),
     }));
     const last = page.at(-1);
     return {
       items: page,
       viewer: { level: actor.level, memberId: actor.actorMemberId },
-      nextCursor: items.length > 25 && last ? { id: last.id, updatedAt: last.updatedAt } : null,
+      nextCursor:
+        items.length > 25 && last
+          ? { id: last.id, updatedAt: last.updatedAt, year: last.year, title: last.title }
+          : null,
     };
   },
 );

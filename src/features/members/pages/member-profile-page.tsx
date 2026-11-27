@@ -5,6 +5,7 @@ import { CopyButton } from "@/components/copy-button";
 import { bodyParagraphs } from "@/features/content/server/public-detail.functions";
 import type { getPublicMember } from "@/features/members/server/public-members.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
+import { EditPencil } from "@/features/site/components/edit-pencil";
 import { Photo } from "@/features/members/components/photo";
 import { useOutputDialog } from "@/features/publications/components/output-detail";
 import { outputPagePath } from "@/features/publications/lib/output-links";
@@ -69,6 +70,21 @@ export function MemberProfilePage({ member }: { member: Member }) {
         {t.members.back}
       </a>
       <header className="profile-hero">
+        {/* Their own page opens 我的公開頁; administrators edit anyone's in 成員. */}
+        <EditPencil
+          className="profile-hero__edit"
+          targets={[
+            { kind: "profile", id: member.id },
+            { kind: "member", id: member.id },
+          ]}
+          href={([own, admin]) =>
+            own
+              ? "/workspace/profile"
+              : admin
+                ? `/workspace/members?id=${encodeURIComponent(member.id)}`
+                : null
+          }
+        />
         <div className="profile-hero__face" style={reveal()}>
           {/* A soft halo: the person's own photo, heavily blurred behind the portrait. */}
           {(member.portraitUrl ?? member.avatarUrl) && (

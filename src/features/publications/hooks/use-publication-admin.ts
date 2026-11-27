@@ -10,15 +10,20 @@ import {
   getPublicationMembers,
   previewPublicationBody,
 } from "@/features/publications/server/publication-admin.functions";
+import { changePublicationAuthorLink } from "@/features/publications/server/publication-author-link.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { useNextPage } from "@/hooks/use-next-page";
+import type {
+  PublicationFilters,
+  PublicationSort,
+} from "@/features/publications/lib/publication-list-params";
 
 export type Item = Extract<
   Awaited<ReturnType<typeof getAdminPublication>>,
   { state: "ready" }
 >["item"];
 export type Author = { memberId: string | null; externalName: string | null };
-export type Status = "all" | "DRAFT" | "PUBLISHED";
+export type Status = PublicationFilters["status"];
 export const typeLabels = {
   JOURNAL_ARTICLE: "期刊論文",
   CONFERENCE_PAPER: "會議論文",
@@ -28,7 +33,7 @@ export const typeLabels = {
 } as const;
 export type PublicationType = keyof typeof typeLabels;
 export type FilterType = PublicationType | "all";
-export type Showcase = "all" | "yes" | "no";
+export type Showcase = PublicationFilters["showcase"];
 type DoiPaper = Extract<Awaited<ReturnType<typeof getDoiMetadata>>, { state: "ready" }>["paper"];
 
 export const messages: Record<string, string> = {
@@ -42,6 +47,13 @@ export const messages: Record<string, string> = {
   RATE_LIMIT: "DOI 查詢太頻繁或來源暫時限流，請稍後再試。",
   UNSUPPORTED: "來源資料不完整或不屬於目前支援的期刊／會議論文，請手動輸入。",
   UNAVAILABLE: "目前無法完成操作，請稍後再試。",
+};
+
+/** Author-link refusals say what to do next; other codes use the shared messages. */
+const linkMessages: Record<string, string> = {
+  FORBIDDEN: "只有編輯者能關聯其他成員或取消關聯；你可以把自己的名字關聯到你。",
+  INVALID: "這位成員已在作者名單中，或作者資料已變更；請重新開啟後再試。",
+  CONFLICT: "這筆成果剛被修改。請重新開啟後再操作。",
 };
 
 function draftFrom(item: Item) {
@@ -84,23 +96,25 @@ type Listing = Awaited<ReturnType<typeof getAdminPublications>>;
 type People = Awaited<ReturnType<typeof getPublicationMembers>>;
 
 /** Publication editor state: list filters, draft fields, authors, DOI lookup and publishing. */
-export function usePublicationAdmin(initial: Listing, people: People) {
+export function usePublicationAdmin(
+  initial: Listing,
+  people: People,
+  initialFilters: PublicationFilters,
+) {
   const confirm = useConfirm();
   const [listing, setListing] = useState(initial);
   const [item, setItem] = useState<Item | null>(null);
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
-  const [query, setQuery] = useState("");
-  const [status, setStatus] = useState<Status>("all");
-  const [filterType, setFilterType] = useState<FilterType>("all");
+  const [query, setQuery] = useState(initialFilters.query);
+  const [status, setStatus] = useState<Status>(initialFilters.status);
+  const [filterType, setFilterType] = useState<FilterType>(initialFilters.type);
   // Lists open on the viewer's own outputs; 「全部」 shows everyone's (members only ever see theirs).
-  const [mine, setMine] = useState(true);
-  const [applied, setApplied] = useState({
-    query: "",
-    status: "all" as Status,
-    type: "all" as FilterType,
-    showcase: "all" as Showcase,
-    mine: true,
-  });
+  const [mine, setMine] = useState(initialFilters.mine);
+  const [sort, setSort] = useState<PublicationSort>(initialFilters.sort);
+  /** What the shown list was loaded with; the route mirrors it into the URL. */
+  const [applied, setApplied] = useState<PublicationFilters>(initialFilters);
+  /** The editor section to open with the item (an author chip asks for the author list). */
+  const [openSection, setOpenSection] = useState<"authors" | null>(null);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: "error" | "info" } | null>(null);
@@ -121,7 +135,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   const [fullTextUrl, setFullTextUrl] = useState("");
   const [codeUrl, setCodeUrl] = useState("");
   const [pages, setPages] = useState("");
-  const [showcase, setShowcase] = useState<Showcase>("all");
+  const [showcase, setShowcase] = useState<Showcase>(initialFilters.showcase);
   /** Outputs whose showcase switch is waiting for the server. */
   const [switching, setSwitching] = useState<ReadonlySet<string>>(new Set());
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -193,13 +207,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     );
   }
 
-  async function loadFirst(next: {
-    query: string;
-    status: Status;
-    type: FilterType;
-    showcase: Showcase;
-    mine: boolean;
-  }) {
+  async function loadFirst(next: PublicationFilters) {
     const request = ++requestNumber.current;
     more.reset();
     setLoading(true);
@@ -480,6 +488,34 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     }
   }
 
+  /**
+   * Links one byline entry to a member, or unlinks it, without touching anything else; the
+   * one change a published output accepts. `position` is the entry's 1-based place.
+   */
+  async function linkAuthor(position: number, memberId: string | null) {
+    if (!item || dirty) return fail("請先儲存或放棄目前的變更。");
+    setBusy(true);
+    setNotice(null);
+    let committed = false;
+    try {
+      const result = await changePublicationAuthorLink({
+        data: memberId
+          ? { action: "link", id: item.id, version: item.version, position, memberId }
+          : { action: "unlink", id: item.id, version: item.version, position },
+      });
+      if (!result.ok) return fail(linkMessages[result.error] ?? messages[result.error]);
+      committed = true;
+      await refresh();
+      if (await select(item.id)) succeed(memberId ? "已關聯成員。" : "已取消關聯。");
+    } catch {
+      fail(
+        committed ? "已更新，但清單更新失敗；請重新整理。" : "無法確認結果；請先重新整理再重試。",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function preview() {
     if (previewVisible) return setShowPreview(false);
     setBusy(true);
@@ -527,8 +563,10 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     }
   }
 
-  async function openItem(id: string) {
-    if (await confirmLeave()) await select(id);
+  async function openItem(id: string, section: "authors" | null = null) {
+    if (!(await confirmLeave())) return;
+    setOpenSection(section);
+    await select(id);
   }
 
   function changeType(next: PublicationType) {
@@ -554,7 +592,10 @@ export function usePublicationAdmin(initial: Listing, people: People) {
     notice,
     switching,
     viewer,
+    openSection,
     filters: {
+      sort,
+      setSort,
       mine,
       setMine,
       query,
@@ -611,6 +652,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
       save,
       changeStatus,
       changeShowcase,
+      linkAuthor,
       preview,
       lookupDoi,
       verifyDoi,

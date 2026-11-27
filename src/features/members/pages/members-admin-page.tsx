@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { getAdminMembers } from "@/features/members/server/member-admin.functions";
 import type { getMemberDirectory } from "@/features/members/server/member-directory.functions";
 import { ErrorState, Page } from "@/features/workspace/components/page-layout";
@@ -13,13 +14,22 @@ export function MembersAdminPage({
   directory,
   selfId,
   tab,
+  openId,
 }: {
   listing: Awaited<ReturnType<typeof getAdminMembers>>;
   directory: Awaited<ReturnType<typeof getMemberDirectory>> | null;
   selfId: string | null;
   tab: MemberTab;
+  /** Opens this member's editor once. */
+  openId?: string;
 }) {
   const admin = useMemberAdmin(listing, selfId);
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!openId || opened.current) return;
+    opened.current = true;
+    void admin.actions.openMember(openId);
+  }, [openId, admin.actions]);
   if (admin.listing.state === "FORBIDDEN")
     return (
       <Page width="narrow">

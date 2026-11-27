@@ -7,9 +7,14 @@ import { MembersAdminPage } from "@/features/members/pages/members-admin-page";
 
 export const Route = createFileRoute("/workspace/members")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/members", "admin"),
-  // Two pages: account management (default) and the public directory.
-  validateSearch: (search: Record<string, unknown>): { tab?: "public" } =>
-    search.tab === "public" ? { tab: "public" } : {},
+  // Two pages: account management (default) and the public directory. `id` opens that
+  // member's editor straight away (the pencil on a public member page links here).
+  validateSearch: (search: Record<string, unknown>): { tab?: "public"; id?: string } => ({
+    ...(search.tab === "public" ? { tab: "public" as const } : {}),
+    ...(typeof search.id === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(search.id)
+      ? { id: search.id }
+      : {}),
+  }),
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "成員與帳號 — HsuLab 網站管理" }] }),
   loaderDeps: ({ search }) => ({ tab: search.tab }),
@@ -35,7 +40,7 @@ const layout = getRouteApi("/workspace");
 function MembersRoute() {
   const { identity } = layout.useLoaderData();
   const selfId = identity?.state === "authenticated" ? (identity.member?.id ?? null) : null;
-  const { tab } = Route.useSearch();
+  const { tab, id } = Route.useSearch();
   const data = Route.useLoaderData();
   return (
     <MembersAdminPage
@@ -43,6 +48,7 @@ function MembersRoute() {
       directory={data.directory}
       selfId={selfId}
       tab={tab === "public" ? "public" : "accounts"}
+      openId={id}
     />
   );
 }
