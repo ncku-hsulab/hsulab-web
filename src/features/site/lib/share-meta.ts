@@ -20,11 +20,15 @@ export function absoluteSiteUrl(origin: string, path: string | null | undefined)
   return url.origin === origin ? url.href : null;
 }
 
-export function defaultShareImage(origin: string): ShareImage {
+/** The site-wide image: the built-in one, or the upload that replaces it (site settings). */
+export function defaultShareImage(
+  origin: string,
+  image: { path: string; width: number; height: number } = DEFAULT_SHARE_IMAGE,
+): ShareImage {
   return {
-    url: `${origin}${DEFAULT_SHARE_IMAGE.path}`,
-    width: DEFAULT_SHARE_IMAGE.width,
-    height: DEFAULT_SHARE_IMAGE.height,
+    url: `${origin}${image.path}`,
+    width: image.width,
+    height: image.height,
     alt: DEFAULT_SHARE_ALT,
   };
 }

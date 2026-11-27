@@ -19,6 +19,14 @@ export const actionLabels: Record<string, string> = {
   "avatar-remove": "移除大頭照",
   "portrait-set": "更新形象照",
   "portrait-remove": "移除形象照",
+  "seo-home": "更新首頁標題與描述",
+  "seo-keywords": "更新關鍵字",
+  "seo-affiliation": "更新所屬單位",
+  "reset-home": "首頁標題與描述恢復預設",
+  "reset-keywords": "關鍵字恢復預設",
+  "reset-affiliation": "所屬單位恢復預設",
+  "share-image-set": "更新分享圖片",
+  "share-image-reset": "分享圖片恢復預設",
 };
 
 export const kindLabels: Record<string, string> = {
@@ -29,4 +37,5 @@ export const kindLabels: Record<string, string> = {
   publication: "成果",
   category: "分類",
   series: "系列",
+  "site-seo": "搜尋與分享",
 };

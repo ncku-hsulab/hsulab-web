@@ -1,37 +1,30 @@
 import type { SiteLocale } from "@/lib/i18n/locales";
 import { SITE_NAME } from "./share-meta";
-
-/**
- * The lab's names and affiliation as people search for them. Search engines read these from
- * the homepage title, description and structured data; the keywords tag is for engines that
- * still use it (Google ignores it).
- */
-// The lab's full name appears in metadata in English only, by the lab's decision.
-const LAB_FULL_NAME = "Health, Sports, and Uplift Lab";
-const names = {
-  school: { zh: "敏求智慧運算學院", en: "Miin Wu School of Computing" },
-  university: { zh: "國立成功大學", en: "National Cheng Kung University" },
-};
-const UNIVERSITY_URL = "https://www.ncku.edu.tw/";
-const SCHOOL_URL = "https://computing.ncku.edu.tw/";
+import { LAB_FULL_NAME, type Affiliation, type Organization } from "./site-seo";
 
 const other = (locale: SiteLocale): SiteLocale => (locale === "en" ? "zh" : "en");
 
-/** Search terms in the page language; NCKU and the lab's English names in both. */
-export function homeKeywords(locale: SiteLocale) {
-  return [
-    SITE_NAME,
-    "HSU Lab",
-    LAB_FULL_NAME,
-    "NCKU",
-    names.university[locale],
-    names.school[locale],
-  ].join(locale === "en" ? ", " : "、");
-}
+/** Other names: the given short forms and the name in the other language, without repeats. */
+const alternateNames = (organization: Organization, locale: SiteLocale) => [
+  ...new Set(
+    [...organization.alternates, organization.name[other(locale)]].filter(
+      (name) => name && name !== organization.name[locale],
+    ),
+  ),
+];
 
-/** Organization and WebSite JSON-LD for the homepage, primary names in the page language. */
-export function labStructuredData(locale: SiteLocale, homeUrl: string, logoUrl: string) {
+/**
+ * Organization and WebSite JSON-LD for the homepage, primary names in the page language. The
+ * affiliation comes from the site settings (defaults in site-seo.ts).
+ */
+export function labStructuredData(
+  locale: SiteLocale,
+  homeUrl: string,
+  logoUrl: string,
+  affiliation: Affiliation,
+) {
   const alternateName = ["HSU Lab", LAB_FULL_NAME];
+  const { college, university } = affiliation;
   return [
     {
       "@context": "https://schema.org",
@@ -42,14 +35,14 @@ export function labStructuredData(locale: SiteLocale, homeUrl: string, logoUrl: 
       logo: logoUrl,
       parentOrganization: {
         "@type": "EducationalOrganization",
-        name: names.school[locale],
-        alternateName: names.school[other(locale)],
-        url: SCHOOL_URL,
+        name: college.name[locale],
+        alternateName: alternateNames(college, locale),
+        url: college.url,
         parentOrganization: {
           "@type": "CollegeOrUniversity",
-          name: names.university[locale],
-          alternateName: ["NCKU", names.university[other(locale)]],
-          url: UNIVERSITY_URL,
+          name: university.name[locale],
+          alternateName: alternateNames(university, locale),
+          url: university.url,
         },
       },
     },

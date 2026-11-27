@@ -160,28 +160,3 @@ test("sitemap lastmod takes the newest date and skips missing ones", () => {
   assert.equal(latestDate([a, undefined, b, null]), b);
   assert.equal(latestDate([]), undefined);
 });
-
-test("homepage metadata names the affiliation; the full name only in English", async () => {
-  const { labStructuredData, homeKeywords } =
-    await import("../src/features/site/lib/lab-identity.ts");
-  const [organization, website] = labStructuredData("en", `${origin}/en`, `${origin}/logo.png`);
-  assert.equal(organization.name, "HsuLab");
-  assert.deepEqual(organization.alternateName, ["HSU Lab", "Health, Sports, and Uplift Lab"]);
-  assert.equal(organization.parentOrganization.name, "Miin Wu School of Computing");
-  const university = organization.parentOrganization.parentOrganization;
-  assert.equal(university["@type"], "CollegeOrUniversity");
-  assert.equal(university.name, "National Cheng Kung University");
-  assert.deepEqual(university.alternateName, ["NCKU", "國立成功大學"]);
-  assert.equal(website["@type"], "WebSite");
-  const [zh] = labStructuredData("zh", `${origin}/zh`, `${origin}/logo.png`);
-  assert.equal(zh.parentOrganization.name, "敏求智慧運算學院");
-  assert.equal(zh.parentOrganization.parentOrganization.name, "國立成功大學");
-  assert.equal(
-    homeKeywords("zh"),
-    "HsuLab、HSU Lab、Health, Sports, and Uplift Lab、NCKU、國立成功大學、敏求智慧運算學院",
-  );
-  assert.ok(homeKeywords("en").includes("Miin Wu School of Computing"));
-  // The Chinese full name stays out of search and share metadata.
-  const metadata = JSON.stringify([organization, website, zh, homeKeywords("zh")]);
-  assert.ok(!metadata.includes("健康、運動與自我提升實驗室"));
-});

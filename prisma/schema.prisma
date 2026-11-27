@@ -90,11 +90,11 @@ enum DeliveryChannel {
 }
 
 model Member {
-  id                          String                  @id @default(cuid())
+  id                          String                   @id @default(cuid())
   displayName                 String
   title                       String?
-  bio                         String?                 @db.Text
-  bioHtml                     String?                 @db.Text
+  bio                         String?                  @db.Text
+  bioHtml                     String?                  @db.Text
   publicEmail                 String?
   secondaryEmail              String?
   websiteUrl                  String?
@@ -103,40 +103,40 @@ model Member {
   // Optional English versions; the Chinese value is shown when empty.
   displayNameEn               String?
   titleEn                     String?
-  bioEn                       String?                 @db.Text
-  bioHtmlEn                   String?                 @db.Text
+  bioEn                       String?                  @db.Text
+  bioHtmlEn                   String?                  @db.Text
   researchInterestsEn         String?
   officeEn                    String?
   // Set when a photo is stored in S3 (members/<id>/avatar.webp, portrait.webp); also the ETag.
   avatarUpdatedAt             DateTime?
   portraitUpdatedAt           DateTime?
-  isListed                    Boolean                 @default(false)
+  isListed                    Boolean                  @default(false)
   // Public directory layout (admin only); separate from `version` so rearranging never
   // conflicts with a profile edit. Featured people lead the page; the rest sit in groups.
-  featured                    Boolean                 @default(false)
-  featuredPosition            Int                     @default(0)
+  featured                    Boolean                  @default(false)
+  featuredPosition            Int                      @default(0)
   groupId                     String?
-  group                       MemberGroup?            @relation(fields: [groupId], references: [id], onDelete: SetNull)
-  groupPosition               Int                     @default(0)
-  version                     Int                     @default(1)
+  group                       MemberGroup?             @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  groupPosition               Int                      @default(0)
+  version                     Int                      @default(1)
   // Set only after verifying the central OIDC issuer and subject; never link by email.
   centralIssuer               String?
   centralSubject              String?
   // Private OIDC contact snapshot; never use the editable public contact fields for delivery.
-  notificationEmail           String?                 @db.VarChar(254)
-  notificationEmailObservedAt DateTime?               @db.Timestamptz(3)
+  notificationEmail           String?                  @db.VarChar(254)
+  notificationEmailObservedAt DateTime?                @db.Timestamptz(3)
   // Website level seen at the last verified sign-in (admin, editor, member). ONLY chooses who
   // receives administrator notifications; never authorization. Older than 30 days: unknown.
-  notifyLevel                 String?                 @db.VarChar(10)
-  notifyLevelObservedAt       DateTime?               @db.Timestamptz(3)
+  notifyLevel                 String?                  @db.VarChar(10)
+  notifyLevelObservedAt       DateTime?                @db.Timestamptz(3)
   authorships                 PublicationAuthor[]
   postAuthorships             PostAuthor[]
   availabilityRules           AvailabilityRule[]
   availabilityExceptions      AvailabilityException[]
   bookingSettings             BookingSettings?
-  requestedBookings           Booking[]               @relation("BookingRequester")
-  participations              BookingParticipant[]    @relation("BookingParticipantMember")
-  invitationsSent             BookingParticipant[]    @relation("BookingParticipantInviter")
+  requestedBookings           Booking[]                @relation("BookingRequester")
+  participations              BookingParticipant[]     @relation("BookingParticipantMember")
+  invitationsSent             BookingParticipant[]     @relation("BookingParticipantInviter")
   events                      MemberEvent[]
   notifications               Notification[]
   notificationPreferences     NotificationPreference[]
@@ -144,8 +144,8 @@ model Member {
   pushSubscriptions           PushSubscription[]
   calendarFeed                CalendarFeed?
   tourProgress                MemberTourProgress?
-  createdAt                   DateTime                @default(now())
-  updatedAt                   DateTime                @updatedAt
+  createdAt                   DateTime                 @default(now())
+  updatedAt                   DateTime                 @updatedAt
 
   @@unique([centralIssuer, centralSubject])
   @@index([notifyLevel, notifyLevelObservedAt])
@@ -313,21 +313,21 @@ model PostPublication {
 }
 
 model CustomPage {
-  id               String            @id @default(cuid())
-  slug             String            @unique
-  title            String
-  visibility       PageVisibility    @default(PUBLIC)
-  navigationLabel  String?
-  menuPlacement    MenuPlacement     @default(NONE)
-  menuPosition     Int               @default(0)
-  body             String            @db.Text
-  bodyFormat       ContentBodyFormat @default(PLAIN)
-  status           ContentStatus     @default(DRAFT)
-  version          Int               @default(1)
-  publishedAt      DateTime?
-  slugHistory      PageSlugHistory[]
-  createdAt        DateTime          @default(now())
-  updatedAt        DateTime          @updatedAt
+  id              String            @id @default(cuid())
+  slug            String            @unique
+  title           String
+  visibility      PageVisibility    @default(PUBLIC)
+  navigationLabel String?
+  menuPlacement   MenuPlacement     @default(NONE)
+  menuPosition    Int               @default(0)
+  body            String            @db.Text
+  bodyFormat      ContentBodyFormat @default(PLAIN)
+  status          ContentStatus     @default(DRAFT)
+  version         Int               @default(1)
+  publishedAt     DateTime?
+  slugHistory     PageSlugHistory[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 }
 
 model PageSlugHistory {
@@ -367,32 +367,32 @@ model ContentAudit {
 }
 
 model Booking {
-  id            String               @id @default(cuid())
-  requestKey    String               @unique
+  id           String               @id @default(cuid())
+  requestKey   String               @unique
   // The organizer. Invitees are BookingParticipant rows, each answering on their own.
-  requesterId   String
-  requester     Member               @relation("BookingRequester", fields: [requesterId], references: [id], onDelete: Restrict)
-  category      BookingCategory      @default(MEETING)
-  purpose       String               @db.VarChar(200)
-  location      String?              @db.VarChar(300)
-  url           String?              @db.VarChar(2000)
-  notes         String?              @db.VarChar(4000)
-  startsAt      DateTime             @db.Timestamptz(3)
-  endsAt        DateTime             @db.Timestamptz(3)
-  timeZone      String
+  requesterId  String
+  requester    Member               @relation("BookingRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  category     BookingCategory      @default(MEETING)
+  purpose      String               @db.VarChar(200)
+  location     String?              @db.VarChar(300)
+  url          String?              @db.VarChar(2000)
+  notes        String?              @db.VarChar(4000)
+  startsAt     DateTime             @db.Timestamptz(3)
+  endsAt       DateTime             @db.Timestamptz(3)
+  timeZone     String
   // The first answer is due by then; later invitees carry their own deadline.
-  expiresAt     DateTime             @db.Timestamptz(3)
+  expiresAt    DateTime             @db.Timestamptz(3)
   // PENDING until the first invitee accepts; CONFIRMED while anyone has accepted.
-  status        BookingStatus        @default(PENDING)
-  icsUid        String               @unique @default(uuid())
+  status       BookingStatus        @default(PENDING)
+  icsUid       String               @unique @default(uuid())
   // Bumped on every change that external calendars should see (ICS SEQUENCE).
-  sequence      Int                  @default(0)
-  confirmedAt   DateTime?            @db.Timestamptz(3)
-  canceledAt    DateTime?            @db.Timestamptz(3)
-  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
-  participants  BookingParticipant[]
-  events        MemberEvent[]
+  sequence     Int                  @default(0)
+  confirmedAt  DateTime?            @db.Timestamptz(3)
+  canceledAt   DateTime?            @db.Timestamptz(3)
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @db.Timestamptz(3)
+  participants BookingParticipant[]
+  events       MemberEvent[]
 
   @@index([requesterId, status, startsAt])
   @@index([status, expiresAt, id])
@@ -417,36 +417,36 @@ model BookingParticipant {
 }
 
 model MemberEvent {
-  id            String               @id @default(cuid())
+  id            String      @id @default(cuid())
   memberId      String
-  member        Member               @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  member        Member      @relation(fields: [memberId], references: [id], onDelete: Restrict)
   bookingId     String?
-  booking       Booking?             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  title         String?              @db.VarChar(200)
-  location      String?              @db.VarChar(300)
-  url           String?              @db.VarChar(2000)
-  notes         String?              @db.VarChar(4000)
+  booking       Booking?    @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  title         String?     @db.VarChar(200)
+  location      String?     @db.VarChar(300)
+  url           String?     @db.VarChar(2000)
+  notes         String?     @db.VarChar(4000)
   // All-day events span whole local days in timeZone: [startsAt, endsAt) at local midnight.
-  allDay        Boolean              @default(false)
-  showAs        EventShowAs          @default(BUSY)
+  allDay        Boolean     @default(false)
+  showAs        EventShowAs @default(BUSY)
   // Others see a public event's title and location; a private one only as busy time.
-  isPublic      Boolean              @default(true)
-  startsAt      DateTime             @db.Timestamptz(3)
-  endsAt        DateTime             @db.Timestamptz(3)
+  isPublic      Boolean     @default(true)
+  startsAt      DateTime    @db.Timestamptz(3)
+  endsAt        DateTime    @db.Timestamptz(3)
   timeZone      String
   // RRULE subset (FREQ, INTERVAL, UNTIL or COUNT); null for a single event.
-  recurrence    String?              @db.VarChar(200)
+  recurrence    String?     @db.VarChar(200)
   // Last instant any occurrence can end, for range queries; null repeats forever.
-  recurrenceEnd DateTime?            @db.Timestamptz(3)
+  recurrenceEnd DateTime?   @db.Timestamptz(3)
   // Start times of occurrences deleted from a series.
-  exdates       DateTime[]           @default([]) @db.Timestamptz(3)
+  exdates       DateTime[]  @default([]) @db.Timestamptz(3)
   // Minutes before the start; at most two, like Apple Calendar.
-  alerts        Int[]                @default([])
-  icsUid        String               @unique @default(uuid())
-  sequence      Int                  @default(0)
-  status        EventStatus          @default(CONFIRMED)
-  createdAt     DateTime             @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime             @updatedAt @db.Timestamptz(3)
+  alerts        Int[]       @default([])
+  icsUid        String      @unique @default(uuid())
+  sequence      Int         @default(0)
+  status        EventStatus @default(CONFIRMED)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime    @updatedAt @db.Timestamptz(3)
 
   @@unique([bookingId, memberId])
   @@index([memberId, status, startsAt])
@@ -587,8 +587,8 @@ model CalendarFeed {
 
 // Whether others may book a member, and the time zone of their working hours.
 model BookingSettings {
-  memberId  String   @id
-  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  memberId              String   @id
+  member                Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
   accepting             Boolean  @default(true)
   timeZone              String   @default("Asia/Taipei")
   // Calendar preferences (個人設定 › 行事曆偏好).
@@ -607,6 +607,32 @@ model BookingPolicy {
   // The calendar's time unit: drags, taps and suggested times snap to it.
   slotMinutes Int      @default(30)
   updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}
+
+// Homepage search and share metadata an administrator may override. One row; every field is
+// optional and null means the built-in default (messages.ts, lab-identity.ts, /og/default.png).
+model SiteSeoSettings {
+  id                   Int       @id @default(1)
+  homeTitleZh          String?
+  homeTitleEn          String?
+  homeDescriptionZh    String?
+  homeDescriptionEn    String?
+  /// Arrays of strings.
+  keywordsZh           Json?
+  keywordsEn           Json?
+  universityNameZh     String?
+  universityNameEn     String?
+  /// Array of strings, e.g. ["NCKU"].
+  universityAlternates Json?
+  universityUrl        String?
+  collegeNameZh        String?
+  collegeNameEn        String?
+  collegeAlternates    Json?
+  collegeUrl           String?
+  /// Set while an uploaded share image replaces the default; it versions the image URL.
+  shareImageUpdatedAt  DateTime? @db.Timestamptz(3)
+  version              Int       @default(1)
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
 }
 
 // Weekly working hours in the member's booking time zone; several ranges per day allowed.

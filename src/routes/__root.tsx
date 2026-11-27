@@ -16,6 +16,7 @@ import { getRootConfig } from "@/features/site/server/public-origin.functions";
 import { jsonLd } from "@/features/site/lib/structured-data";
 import { defaultShareImage, SITE_NAME, shareImageMeta } from "@/features/site/lib/share-meta";
 import { labStructuredData } from "@/features/site/lib/lab-identity";
+import { resolveSiteSeo } from "@/features/site/lib/site-seo";
 import { AnalyticsFilter } from "@/features/analytics/components/analytics-filter";
 import { isUntrackedPath, trackerScript } from "@/features/analytics/lib/tracker";
 import { SiteNavigation } from "@/app/components/site-navigation";
@@ -69,7 +70,12 @@ export const Route = createRootRoute({
         { name: "theme-color", content: "#0b0d0b" },
         { property: "og:site_name", content: SITE_NAME },
         // Pages with their own picture (a member portrait) replace every image tag.
-        ...(loaderData ? shareImageMeta(defaultShareImage(loaderData), "summary_large_image") : []),
+        ...(loaderData
+          ? shareImageMeta(
+              defaultShareImage(loaderData, config.seo.shareImage),
+              "summary_large_image",
+            )
+          : []),
         ...(canonical ? [{ property: "og:url", content: canonical }] : []),
       ],
       links: [
@@ -105,6 +111,7 @@ export const Route = createRootRoute({
               canonical,
               // The square mark (public/brand, from brand:export); a banner is a poor logo.
               `${loaderData}/brand/hsulab-mark-on-light.png`,
+              (config?.seo ?? resolveSiteSeo(null)).affiliation,
             ).map((value) => ({ type: "application/ld+json", children: jsonLd(value) }))
           : [],
     };

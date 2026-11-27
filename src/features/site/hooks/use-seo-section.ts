@@ -1,0 +1,50 @@
+import { useState } from "react";
+import { toast } from "sonner";
+import { useConfirm } from "@/features/workspace/components/confirm";
+import { resetSiteSeoFn, saveSiteSeoFn } from "@/features/site/server/site-seo.functions";
+import { seoGroupInput, type SeoGroup, type SeoGroupInput } from "@/features/site/lib/site-seo";
+import { errorMessages } from "@/features/site/components/seo-form-parts";
+
+type Result = { ok: true } | { ok: false; error: string };
+
+/**
+ * Save and reset for one settings section: validates with the same schema as the server,
+ * reports success with a toast and keeps errors on the page, then reloads the settings.
+ */
+export function useSeoSection(reload: () => Promise<void>) {
+  const confirm = useConfirm();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async (action: () => Promise<Result>, success: string) => {
+    setBusy(true);
+    setError(null);
+    const result = await action().catch((): Result => ({ ok: false, error: "UNAVAILABLE" }));
+    if (result.ok) {
+      toast.success(success);
+      await reload();
+    } else setError(errorMessages[result.error] ?? errorMessages.UNAVAILABLE!);
+    setBusy(false);
+  };
+
+  const save = (input: SeoGroupInput, success = "已儲存，公開網站約一分鐘內更新") => {
+    const parsed = seoGroupInput.safeParse(input);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? errorMessages.INVALID!);
+      return;
+    }
+    void run(() => saveSiteSeoFn({ data: input }) as Promise<Result>, success);
+  };
+
+  const reset = async (group: SeoGroup, what: string) => {
+    const yes = await confirm(`${what}會改回網站內建的內容，目前的設定不會保留。`, {
+      title: `${what}恢復預設？`,
+      confirmLabel: "恢復預設",
+      destructive: true,
+    });
+    if (yes)
+      await run(() => resetSiteSeoFn({ data: { group } }) as Promise<Result>, `${what}已恢復預設`);
+  };
+
+  return { busy, error, setError, run, save, reset };
+}

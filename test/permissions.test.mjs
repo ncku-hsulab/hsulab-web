@@ -143,5 +143,6 @@ test("workspace navigation follows the level", () => {
     "members",
     "activity",
     "analytics",
+    "seo",
   ]);
 });

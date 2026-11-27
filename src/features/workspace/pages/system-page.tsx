@@ -21,7 +21,7 @@ export function SystemPage({ summary }: { summary: WorkspaceSummary["summary"] }
     <Page width="narrow">
       <PageHeader
         title="系統"
-        description={summary.canManage ? "成員、操作紀錄與網站分析。" : "網站分析。"}
+        description={summary.canManage ? "成員、操作紀錄、網站分析與搜尋分享設定。" : "網站分析。"}
       />
       <DrillList
         label="系統管理"
@@ -36,6 +36,7 @@ export function SystemPage({ summary }: { summary: WorkspaceSummary["summary"] }
                     : "尚無操作紀錄",
                 },
                 analytics,
+                { item: navItem("seo"), summary: "首頁標題、描述、關鍵字與分享圖片" },
               ]
             : [analytics]
         }

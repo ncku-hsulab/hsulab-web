@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Megaphone,
   Newspaper,
+  Search,
   Settings2,
   SquarePen,
   UserCog,
@@ -29,7 +30,8 @@ export type NavKey =
   | "system"
   | "members"
   | "activity"
-  | "analytics";
+  | "analytics"
+  | "seo";
 
 export type NavItem = {
   key: NavKey;
@@ -154,6 +156,14 @@ export const subPages: NavItem[] = [
     href: "/workspace/analytics",
     minLevel: "editor",
   },
+  {
+    key: "seo",
+    label: "搜尋與分享",
+    short: "搜尋",
+    icon: Search,
+    href: "/workspace/seo",
+    minLevel: "admin",
+  },
 ];
 
 export const parentOf: Partial<Record<NavKey, NavKey>> = {
@@ -164,6 +174,7 @@ export const parentOf: Partial<Record<NavKey, NavKey>> = {
   members: "system",
   activity: "system",
   analytics: "system",
+  seo: "system",
 };
 
 const allItems = [...navGroups.flatMap((group) => group.items), ...subPages];
@@ -202,6 +213,7 @@ export function activeNavKey(pathname: string, search: string): NavKey {
     "members",
     "activity",
     "analytics",
+    "seo",
   ];
   return keys.find((key) => key === segment) ?? "home";
 }

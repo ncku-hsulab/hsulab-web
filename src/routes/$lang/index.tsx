@@ -3,9 +3,9 @@ import { HomePage } from "@/features/home/pages/home-page";
 import { getNews } from "@/features/content/server/public-posts.functions";
 import { getPublications } from "@/features/publications/server/public-publications.functions";
 import { isLocale } from "@/lib/i18n/locales";
-import { messages } from "@/lib/i18n/messages";
 import { shareMeta } from "@/features/site/lib/share-meta";
-import { homeKeywords } from "@/features/site/lib/lab-identity";
+import { keywordSeparator, resolveSiteSeo } from "@/features/site/lib/site-seo";
+import type { getRootConfig } from "@/features/site/server/public-origin.functions";
 
 export const Route = createFileRoute("/$lang/")({
   loader: async ({ params }) => {
@@ -16,15 +16,17 @@ export const Route = createFileRoute("/$lang/")({
     ]);
     return { news, publications };
   },
-  head: ({ params }) => {
+  head: ({ params, matches }) => {
     const locale = isLocale(params.lang) ? params.lang : "zh";
-    const t = messages[locale].meta;
+    // The root loader carries the site settings; the built-in text if it is not there.
+    const root = matches[0]?.loaderData as Awaited<ReturnType<typeof getRootConfig>> | undefined;
+    const home = (root?.seo ?? resolveSiteSeo(null)).home[locale];
     return {
       meta: [
-        { title: t.homeTitle },
-        { name: "description", content: t.homeDescription },
-        { name: "keywords", content: homeKeywords(locale) },
-        ...shareMeta({ title: t.homeTitle, description: t.homeDescription, type: "website" }),
+        { title: home.title },
+        { name: "description", content: home.description },
+        { name: "keywords", content: home.keywords.join(keywordSeparator(locale)) },
+        ...shareMeta({ title: home.title, description: home.description, type: "website" }),
       ],
     };
   },

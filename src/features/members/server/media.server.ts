@@ -95,33 +95,41 @@ export async function processPhoto(input: Buffer, kind: PhotoKind, crop: Crop): 
 }
 
 export async function putPhoto(memberId: string, kind: PhotoKind, body: Buffer) {
-  const target = storage();
-  if (!target) throw new PhotoError("UNAVAILABLE");
-  await target.client.send(
-    new PutObjectCommand({
-      Bucket: target.bucket,
-      Key: photoKey(memberId, kind),
-      Body: body,
-      ContentType: "image/webp",
-    }),
-  );
+  await putObject(photoKey(memberId, kind), body, "image/webp");
 }
 
 export async function deletePhoto(memberId: string, kind: PhotoKind) {
-  const target = storage();
-  if (!target) throw new PhotoError("UNAVAILABLE");
-  await target.client.send(
-    new DeleteObjectCommand({ Bucket: target.bucket, Key: photoKey(memberId, kind) }),
-  );
+  await deleteObject(photoKey(memberId, kind));
 }
 
 /** The stored WebP bytes, or null when the object is missing. */
 export async function readPhoto(memberId: string, kind: PhotoKind): Promise<Uint8Array | null> {
+  return readObject(photoKey(memberId, kind));
+}
+
+/* The same private bucket also holds site-wide images (the share preview image). */
+
+export async function putObject(key: string, body: Buffer, contentType: string) {
+  const target = storage();
+  if (!target) throw new PhotoError("UNAVAILABLE");
+  await target.client.send(
+    new PutObjectCommand({ Bucket: target.bucket, Key: key, Body: body, ContentType: contentType }),
+  );
+}
+
+export async function deleteObject(key: string) {
+  const target = storage();
+  if (!target) throw new PhotoError("UNAVAILABLE");
+  await target.client.send(new DeleteObjectCommand({ Bucket: target.bucket, Key: key }));
+}
+
+/** The stored bytes, or null when the object is missing or storage is not configured. */
+export async function readObject(key: string): Promise<Uint8Array | null> {
   const target = storage();
   if (!target) return null;
   try {
     const result = await target.client.send(
-      new GetObjectCommand({ Bucket: target.bucket, Key: photoKey(memberId, kind) }),
+      new GetObjectCommand({ Bucket: target.bucket, Key: key }),
     );
     return result.Body ? await result.Body.transformToByteArray() : null;
   } catch (error) {
