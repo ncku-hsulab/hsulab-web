@@ -27,4 +27,6 @@ export const kindLabels: Record<string, string> = {
   news: "最新消息",
   page: "頁面",
   publication: "成果",
+  category: "分類",
+  series: "系列",
 };

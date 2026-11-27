@@ -318,7 +318,7 @@ test("a PostPublication writer after preview cannot lose its unreviewed referenc
   assert.ok(await db.publication.findUnique({ where: { id: row.id } }));
 });
 
-test("category and series deletion keeps authorization and refuses in-use labels", async (t) => {
+test("category and series deletion keeps authorization and detaches the reviewed posts", async (t) => {
   for (const kind of ["category", "series"])
     await t.test(kind, async () => {
       const row = await applyTaxonomyChange(
@@ -340,16 +340,51 @@ test("category and series deletion keeps authorization and refuses in-use labels
             },
       );
       ids[kind === "category" ? "categories" : "series"].push(row);
-      const input = { action: `delete-${kind}`, id: row };
+      const field = kind === "category" ? "categoryId" : "seriesId";
+      const model = kind === "category" ? db.postCategory : db.postSeries;
+      const input = { action: `delete-${kind}`, id: row, expectedPosts: 2 };
       await assert.rejects(
         applyTaxonomyChange({ ...actor, roles: ["member"] }, input),
         rejected("FORBIDDEN"),
       );
-      const field = kind === "category" ? "categoryId" : "seriesId";
-      const article = await post({ [field]: row });
-      await assert.rejects(applyTaxonomyChange(actor, input), rejected("IN_USE"));
-      assert.equal((await db.post.findUniqueOrThrow({ where: { id: article.id } }))[field], row);
-      await db.post.update({ where: { id: article.id }, data: { [field]: null } });
+      const first = await post({
+        [field]: row,
+        ...(kind === "series" ? { seriesPosition: 1 } : {}),
+      });
+      // A count other than the one reviewed is a conflict and changes nothing.
+      await assert.rejects(applyTaxonomyChange(actor, input), rejected("CONFLICT"));
+      assert.equal((await db.post.findUniqueOrThrow({ where: { id: first.id } }))[field], row);
+      const second = await post({ [field]: row });
+      const before = await db.contentAudit.count({ where: { contentId: row } });
+      assert.equal(await applyTaxonomyChange(actor, input), row);
+      assert.equal(await model.findUnique({ where: { id: row } }), null);
+      for (const { id } of [first, second]) {
+        const detached = await db.post.findUniqueOrThrow({ where: { id } });
+        assert.equal(detached[field], null);
+        if (kind === "series") assert.equal(detached.seriesPosition, null);
+      }
+      const audit = await db.contentAudit.findMany({ where: { contentId: row } });
+      assert.equal(audit.length, before + 1);
+      assert.deepEqual(
+        { kind: audit.at(-1).kind, action: audit.at(-1).action },
+        { kind, action: "delete" },
+      );
+      await assert.rejects(applyTaxonomyChange(actor, input), rejected("CONFLICT"));
+    });
+});
+
+test("two deletions of the same unused label: one succeeds, the other is a conflict", async (t) => {
+  for (const kind of ["category", "series"])
+    await t.test(kind, async () => {
+      const model = kind === "category" ? db.postCategory : db.postSeries;
+      const row = await model.create({
+        data: {
+          slug: `deletion-${randomUUID()}`,
+          ...(kind === "category" ? { nameZh: "Local fixture" } : { titleZh: "Local fixture" }),
+        },
+      });
+      ids[kind === "category" ? "categories" : "series"].push(row.id);
+      const input = { action: `delete-${kind}`, id: row.id, expectedPosts: 0 };
       const outcomes = await Promise.allSettled(
         [1, 2].map(() => applyTaxonomyChange(actor, input)),
       );
@@ -376,7 +411,8 @@ test("category and series FK insertion cannot race deletion into silently cleari
         kind === "category" ? "PostCategory" : "PostSeries",
         sql,
         [postId, `deletion-${randomUUID()}`, row.id],
-        () => applyTaxonomyChange(actor, { action: `delete-${kind}`, id: row.id }),
+        () =>
+          applyTaxonomyChange(actor, { action: `delete-${kind}`, id: row.id, expectedPosts: 0 }),
       );
       assert.equal((await db.post.findUniqueOrThrow({ where: { id: postId } }))[field], row.id);
       assert.ok(await model.findUnique({ where: { id: row.id } }));

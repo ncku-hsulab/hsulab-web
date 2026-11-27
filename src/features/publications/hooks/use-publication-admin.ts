@@ -405,7 +405,7 @@ export function usePublicationAdmin(initial: Listing, people: People) {
           : "公開成果頁會移除它，之後可以再發布。",
         action === "publish"
           ? { title: "發布這筆成果？", confirmLabel: "發布" }
-          : { title: "下架這筆成果？", confirmLabel: "下架", destructive: true },
+          : { title: "下架這筆成果？", confirmLabel: "下架" },
       ))
     )
       return;

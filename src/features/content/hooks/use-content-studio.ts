@@ -553,7 +553,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
           : "公開網址會暫時讀不到，之後可以再發布。",
         action === "publish"
           ? { title: "發布這篇內容？", confirmLabel: "發布" }
-          : { title: "下架這篇內容？", confirmLabel: "下架", destructive: true },
+          : { title: "下架這篇內容？", confirmLabel: "下架" },
       ))
     )
       return;

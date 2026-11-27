@@ -164,7 +164,7 @@ export function DeletionWizard({
         : view === "confirm"
           ? action === "hide"
             ? plan?.alternative?.summary
-            : "按住按鈕約 1 秒刪除，放開就取消。鍵盤可按住空白鍵或 Enter。"
+            : "按住按鈕約\u00a01\u00a0秒刪除，放開就取消。鍵盤可按住空白鍵或\u00a0Enter。"
           : friction === "hold"
             ? "下面這些會一起處理，刪除後無法復原。"
             : "刪除後無法復原。";
@@ -409,7 +409,7 @@ function Summary({ plan, early }: { plan: DeletionPlan; early: boolean }) {
         {plan.removed.length > 1
           ? `${plan.removed.join("、")}會一起刪除`
           : `「${plan.title}」會刪除`}
-        {changed > 0 ? `，另有 ${changed} 項跟著變更。` : "。"}
+        {changed > 0 ? `，另有\u00a0${changed}\u00a0項跟著變更。` : "。"}
       </p>
       {early && (
         <output className="block text-sm text-destructive">放開了，沒有刪除。要按住到填滿。</output>

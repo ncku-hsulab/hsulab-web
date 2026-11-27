@@ -4,10 +4,14 @@ import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
-import { requireEditor, requireMember } from "@/features/auth/server/permissions.server";
+import {
+  auditActor,
+  requireEditor,
+  requireMember,
+} from "@/features/auth/server/permissions.server";
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
-type Code = "FORBIDDEN" | "INVALID" | "DUPLICATE_SLUG" | "IN_USE" | "CONFLICT" | "UNAVAILABLE";
+type Code = "FORBIDDEN" | "INVALID" | "DUPLICATE_SLUG" | "CONFLICT" | "UNAVAILABLE";
 
 export class TaxonomyError extends Error {
   constructor(public readonly code: Code) {
@@ -46,13 +50,15 @@ const seriesFields = {
   descriptionZh: optionalText(400),
   descriptionEn: optionalText(600),
 };
+const expectedPosts = z.number().int().min(0).max(100_000);
 const changeSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create-category"), ...categoryFields }),
   z.strictObject({ action: z.literal("update-category"), id: idSchema, ...categoryFields }),
-  z.strictObject({ action: z.literal("delete-category"), id: idSchema }),
+  // expectedPosts is the count the editor reviewed; a different count is a conflict.
+  z.strictObject({ action: z.literal("delete-category"), id: idSchema, expectedPosts }),
   z.strictObject({ action: z.literal("create-series"), ...seriesFields }),
   z.strictObject({ action: z.literal("update-series"), id: idSchema, ...seriesFields }),
-  z.strictObject({ action: z.literal("delete-series"), id: idSchema }),
+  z.strictObject({ action: z.literal("delete-series"), id: idSchema, expectedPosts }),
 ]);
 
 const refuse = (code: "UNAVAILABLE" | "FORBIDDEN") => new TaxonomyError(code);
@@ -114,7 +120,7 @@ export const readPostOptions = createServerOnlyFn(async (identity: Identity) => 
 
 export const applyTaxonomyChange = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    requireEditor(identity, refuse);
+    const actor = requireEditor(identity, refuse);
     const parsed = changeSchema.safeParse(input);
     if (!parsed.success) throw new TaxonomyError("INVALID");
     const change = parsed.data;
@@ -140,22 +146,34 @@ export const applyTaxonomyChange = createServerOnlyFn(
       }
       case "delete-category":
       case "delete-series": {
+        // Deleting is never refused for use: the reviewed posts become uncategorized or leave
+        // the series in the same transaction. Serializable turns a racing new reference into
+        // a conflict instead of silently detaching a post nobody reviewed.
+        const category = change.action === "delete-category";
         try {
           return await db.$transaction(
             async (tx) => {
-              // Serializable also rejects a new FK reference racing the SetNull delete action.
+              const using = category ? { categoryId: change.id } : { seriesId: change.id };
+              if ((await tx.post.count({ where: using })) !== change.expectedPosts)
+                throw new TaxonomyError("CONFLICT");
+              await tx.post.updateMany({
+                where: using,
+                data: category ? { categoryId: null } : { seriesId: null, seriesPosition: null },
+              });
               const where = { id: change.id, posts: { none: {} } };
-              const result =
-                change.action === "delete-category"
-                  ? await tx.postCategory.deleteMany({ where })
-                  : await tx.postSeries.deleteMany({ where });
-              if (result.count !== 1) {
-                const exists =
-                  change.action === "delete-category"
-                    ? await tx.postCategory.count({ where: { id: change.id } })
-                    : await tx.postSeries.count({ where: { id: change.id } });
-                throw new TaxonomyError(exists ? "IN_USE" : "CONFLICT");
-              }
+              const result = category
+                ? await tx.postCategory.deleteMany({ where })
+                : await tx.postSeries.deleteMany({ where });
+              if (result.count !== 1) throw new TaxonomyError("CONFLICT");
+              await tx.contentAudit.create({
+                data: {
+                  ...auditActor(actor),
+                  kind: category ? "category" : "series",
+                  contentId: change.id,
+                  action: "delete",
+                  version: 0,
+                },
+              });
               return change.id;
             },
             { isolationLevel: "Serializable" },

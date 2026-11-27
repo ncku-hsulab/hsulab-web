@@ -1,5 +1,5 @@
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,15 +13,17 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { changePostTaxonomy } from "@/features/content/server/post-taxonomy.functions";
-import { useConfirm } from "@/features/workspace/components/confirm";
+import {
+  changePostTaxonomy,
+  getPostOptions,
+} from "@/features/content/server/post-taxonomy.functions";
+import { DeletionWizard } from "@/features/workspace/components/deletion-wizard";
 import type { PostOptions } from "./post-settings";
 
 const errors: Record<string, string> = {
   FORBIDDEN: "登入或管理權限已失效，請重新登入。",
   INVALID: "欄位格式不符：代稱只能用小寫英文、數字與連字號。",
   DUPLICATE_SLUG: "已有相同代稱，請換一個。",
-  IN_USE: "仍有文章使用這個項目；請先把文章改到其他分類或系列。",
   CONFLICT: "資料已變更或同時被使用，請重新讀取分類與系列後再試。",
   UNAVAILABLE: "暫時無法完成操作，請稍後再試。",
 };
@@ -105,13 +107,13 @@ function RowShell({
   subtitle,
   count,
   onEdit,
-  onDelete,
+  deletion,
 }: {
   title: string;
   subtitle: string;
   count: number;
   onEdit: () => void;
-  onDelete: () => void;
+  deletion: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5">
@@ -130,18 +132,7 @@ function RowShell({
       >
         <Pencil />
       </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label={`刪除 ${title}`}
-        disabled={count > 0}
-        title={count > 0 ? "仍有文章使用" : undefined}
-        onClick={onDelete}
-      >
-        <Trash2 />
-      </Button>
+      {deletion}
     </div>
   );
 }
@@ -153,7 +144,6 @@ function CategoryRow({
   category: Category;
   onChanged: () => Promise<void>;
 }) {
-  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   if (editing)
     return (
@@ -172,23 +162,19 @@ function CategoryRow({
       subtitle={`/${category.slug}`}
       count={category.posts}
       onEdit={() => setEditing(true)}
-      onDelete={async () => {
-        if (
-          (await confirm("目前沒有文章使用它，刪除後無法復原。", {
-            title: `刪除分類「${category.nameZh}」？`,
-            confirmLabel: "刪除分類",
-            destructive: true,
-          })) &&
-          (await run({ action: "delete-category", id: category.id }, "分類已刪除。"))
-        )
-          await onChanged();
-      }}
+      deletion={
+        <TaxonomyDeletion
+          kind="category"
+          id={category.id}
+          name={category.nameZh}
+          onChanged={onChanged}
+        />
+      }
     />
   );
 }
 
 function SeriesRow({ series, onChanged }: { series: Series; onChanged: () => Promise<void> }) {
-  const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
   if (editing)
     return (
@@ -207,17 +193,14 @@ function SeriesRow({ series, onChanged }: { series: Series; onChanged: () => Pro
       subtitle={`/${series.slug}`}
       count={series.posts}
       onEdit={() => setEditing(true)}
-      onDelete={async () => {
-        if (
-          (await confirm("目前沒有文章使用它，刪除後無法復原。", {
-            title: `刪除系列「${series.titleZh}」？`,
-            confirmLabel: "刪除系列",
-            destructive: true,
-          })) &&
-          (await run({ action: "delete-series", id: series.id }, "系列已刪除。"))
-        )
-          await onChanged();
-      }}
+      deletion={
+        <TaxonomyDeletion
+          kind="series"
+          id={series.id}
+          name={series.titleZh}
+          onChanged={onChanged}
+        />
+      }
     />
   );
 }
@@ -480,5 +463,77 @@ function SeriesForm({
         />
       </div>
     </FormShell>
+  );
+}
+
+/**
+ * Deleting a category or series is never blocked: the posts using it become uncategorized or
+ * leave the series. Unused labels get one confirmation; used ones show the count and a hold.
+ */
+function TaxonomyDeletion({
+  kind,
+  id,
+  name,
+  onChanged,
+}: {
+  kind: "category" | "series";
+  id: string;
+  name: string;
+  onChanged: () => Promise<void>;
+}) {
+  const noun = kind === "category" ? "分類" : "系列";
+  return (
+    <DeletionWizard
+      load={async () => {
+        const options = await getPostOptions();
+        if (options.state !== "ready") return { ok: false };
+        const list: { id: string; posts: number }[] =
+          kind === "category" ? options.categories : options.series;
+        const current = list.find((entry) => entry.id === id);
+        if (!current) return { ok: false };
+        const posts = current.posts;
+        return {
+          ok: true,
+          plan: {
+            title: name,
+            // The reviewed post count travels as the version; the server refuses another count.
+            version: posts,
+            level: posts > 0 ? "hold" : "confirm",
+            removed: [`${noun}「${name}」`],
+            changed: posts
+              ? [
+                  kind === "category"
+                    ? `${posts} 篇文章改為未分類`
+                    : `${posts} 篇文章離開這個系列，系列順序一併清除`,
+                ]
+              : [],
+            kept: ["文章本身與它們的其他設定"],
+          },
+        };
+      }}
+      execute={async (_, plan) => {
+        const result = await changePostTaxonomy({
+          data: { action: `delete-${kind}`, id, expectedPosts: plan.version },
+        });
+        if (result.ok) {
+          toast.success(`已刪除${noun}「${name}」。`);
+          return { ok: true };
+        }
+        if (result.error === "CONFLICT") return { ok: false };
+        throw new Error(result.error);
+      }}
+      onComplete={onChanged}
+      trigger={
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8"
+          aria-label={`刪除${noun} ${name}`}
+        >
+          <Trash2 />
+        </Button>
+      }
+    />
   );
 }
