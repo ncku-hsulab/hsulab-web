@@ -204,7 +204,7 @@ export function MemberProfilePage({ member }: { member: Member }) {
                     <div className="profile-works__item">
                       <a
                         className="profile-works__title"
-                        href={path(outputPagePath(publication.id))}
+                        href={path(outputPagePath(publication.slug))}
                         aria-haspopup="dialog"
                         onClick={outputs.open(publication.id)}
                       >

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { newId } from "@/server/ids.server";
 import type { NotificationChannel, Prisma } from "@/generated/prisma/client.js";
 import {
   channelEnabled,
@@ -77,7 +77,7 @@ export async function notify<Data>(
   if (!planned.length) return 0;
   const created = await tx.notification.createManyAndReturn({
     data: planned.map((plan) => ({
-      id: randomUUID(),
+      id: newId(),
       recipientId: plan.recipientId,
       topic: topic.key,
       category: topic.category,

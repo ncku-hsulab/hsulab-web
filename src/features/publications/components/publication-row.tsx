@@ -185,7 +185,7 @@ export function PublicationRow({
         )}
         {entry.status === "PUBLISHED" && (
           <a
-            href={`/zh${outputPagePath(entry.id)}`}
+            href={`/zh${outputPagePath(entry.slug)}`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex min-h-8 items-center gap-1 rounded-full px-1 underline-offset-4 hover:text-foreground hover:underline max-sm:ml-auto"

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { newId } from "@/server/ids.server";
 import {
   BookingStatus,
   EventStatus,
@@ -213,7 +214,7 @@ export async function requestBooking(input: RequestBookingInput): Promise<Bookin
         throw new BookingError("RATE_LIMIT");
       await assertParticipantsAvailable(tx, { ...input, participantIds });
 
-      const id = randomUUID();
+      const id = newId();
       const booking = await tx.booking.create({
         data: {
           id,

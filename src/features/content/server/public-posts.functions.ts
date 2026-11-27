@@ -49,7 +49,9 @@ const authorSelect = {
   orderBy: { position: "asc" as const },
   select: {
     externalName: true,
-    member: { select: { id: true, displayName: true, isListed: true, avatarUpdatedAt: true } },
+    member: {
+      select: { id: true, slug: true, displayName: true, isListed: true, avatarUpdatedAt: true },
+    },
   },
 };
 function authorList(
@@ -57,6 +59,7 @@ function authorList(
     externalName: string | null;
     member: {
       id: string;
+      slug: string;
       displayName: string;
       isListed: boolean;
       avatarUpdatedAt: Date | null;
@@ -67,6 +70,7 @@ function authorList(
     name: author.member?.displayName ?? author.externalName ?? "",
     // Only listed members have a public page and a public photo.
     memberId: author.member?.isListed ? author.member.id : null,
+    memberSlug: author.member?.isListed ? author.member.slug : null,
     avatarUrl:
       author.member?.isListed && author.member.avatarUpdatedAt
         ? `/media/members/${encodeURIComponent(author.member.id)}/avatar`
@@ -237,6 +241,7 @@ export const readPublicPost = createServerOnlyFn(
             publication: {
               select: {
                 id: true,
+                slug: true,
                 title: true,
                 titleEn: true,
                 year: true,

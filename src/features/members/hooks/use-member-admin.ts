@@ -24,8 +24,9 @@ export type Visibility = "all" | "listed" | "hidden";
 
 export const memberMessages: Record<string, string> = {
   FORBIDDEN: "登入或管理權限已失效。請先保存未儲存資料，再重新登入。",
-  INVALID: "請檢查姓名、聯絡資訊、網址與簡介長度。",
+  INVALID: "請檢查姓名、聯絡資訊、網址、簡介長度與公開網址（小寫英數字與連字號，最多 60 字）。",
   CONFLICT: "這位成員剛被其他人修改過，請重新整理後再試。",
+  DUPLICATE_SLUG: "這個公開網址已被其他成員使用（或曾經使用），請換一個。",
   UNAVAILABLE: "目前無法完成操作，請稍後再試。",
   ALREADY_LINKED: "這個帳號已綁定在另一份成員檔案。請重新搜尋，從結果中選擇接手。",
 };
@@ -51,6 +52,7 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
   const [error, setError] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [title, setTitle] = useState("");
+  const [slug, setSlug] = useState("");
   const [draft, setDraft] = useState(() => profileDraft());
   const [sourceOpen, setSourceOpen] = useState(false);
   const [accountQuery, setAccountQuery] = useState("");
@@ -77,6 +79,7 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
         )
       : item !== null &&
         (displayName !== item.displayName ||
+          slug !== item.slug ||
           title !== (item.title ?? "") ||
           sourceOpen ||
           JSON.stringify(draft) !== JSON.stringify(profileDraft(item)) ||
@@ -194,6 +197,7 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
       setItem(result.item);
       setDisplayName(result.item.displayName);
       setTitle(result.item.title ?? "");
+      setSlug(result.item.slug);
       setDraft(profileDraft(result.item));
       setSourceOpen(false);
       setAccounts(null);
@@ -250,7 +254,13 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
       };
       const result = item
         ? await changeMember({
-            data: { action: "update", id: item.id, version: item.version, ...fields },
+            data: {
+              action: "update",
+              id: item.id,
+              version: item.version,
+              ...fields,
+              ...(slug !== item.slug ? { slug } : {}),
+            },
           })
         : await changeMember({ data: { action: "create", ...fields } });
       if (!result.ok) return setError(memberMessages[result.error]);
@@ -368,6 +378,8 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
       setDisplayName,
       title,
       setTitle,
+      slug,
+      setSlug,
       draft,
       setDraft,
       isListed,

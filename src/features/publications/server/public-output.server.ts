@@ -2,6 +2,7 @@ import type { Prisma } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { ContentStatus } from "@/generated/prisma/enums.js";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
+import { resolvePublicSlug } from "@/server/public-slugs.server";
 
 export type Locale = "zh" | "en";
 const pick = (locale: Locale, zh: string, en: string | null | undefined) =>
@@ -15,6 +16,7 @@ const pickOptional = (locale: Locale, zh: string | null, en: string | null) =>
  */
 export const publicOutputSelect = {
   id: true,
+  slug: true,
   doi: true,
   doiVerifiedAt: true,
   title: true,
@@ -37,7 +39,9 @@ export const publicOutputSelect = {
     orderBy: { position: "asc" as const },
     select: {
       externalName: true,
-      member: { select: { id: true, displayName: true, displayNameEn: true, isListed: true } },
+      member: {
+        select: { id: true, slug: true, displayName: true, displayNameEn: true, isListed: true },
+      },
     },
   },
   posts: {
@@ -55,6 +59,8 @@ function publicAuthor(locale: Locale, author: Row["authors"][number]) {
       ? pick(locale, author.member.displayName, author.member.displayNameEn)
       : (author.externalName ?? ""),
     memberId: author.member?.isListed ? author.member.id : null,
+    // The public profile address; only listed members have one.
+    memberSlug: author.member?.isListed ? author.member.slug : null,
     labMember: Boolean(author.member),
     // As a paper prints it, for citation tags: a member's English name when recorded.
     citationName: author.member
@@ -68,6 +74,7 @@ export function publicOutput(locale: Locale, row: Row) {
   const body = pickOptional(locale, row.body, row.bodyEn);
   return {
     id: row.id,
+    slug: row.slug,
     doi: row.doi,
     doiVerified: row.doiVerifiedAt !== null,
     title: pick(locale, row.title, row.titleEn),
@@ -115,11 +122,17 @@ export async function listShowcasedOutputs(locale: Locale) {
   return rows.map((row) => publicOutput(locale, row));
 }
 
-/** Any published output, showcased or not; drafts stay unreadable. */
-export async function findPublicOutput(id: string, locale: Locale) {
-  const row = await websiteDb().publication.findFirst({
-    where: { id, status: ContentStatus.PUBLISHED },
+/**
+ * Any published output, showcased or not, by public address (slug; an earlier slug or the
+ * id set `redirect`); drafts stay unreadable.
+ */
+export async function findPublicOutput(address: string, locale: Locale) {
+  const db = websiteDb();
+  const found = await resolvePublicSlug(db, "publication", address);
+  if (!found) return null;
+  const row = await db.publication.findFirst({
+    where: { id: found.id, status: ContentStatus.PUBLISHED },
     select: publicOutputSelect,
   });
-  return row ? publicOutput(locale, row) : null;
+  return row ? { ...publicOutput(locale, row), redirect: found.redirect } : null;
 }

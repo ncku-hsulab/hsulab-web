@@ -4,6 +4,7 @@ import { websiteDb } from "@/server/db.server";
 import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { memberWorks } from "./member-admin.functions";
+import { resolvePublicSlug } from "@/server/public-slugs.server";
 import { photoKinds } from "./media.server";
 import { ContentStatus } from "@/generated/prisma/enums.js";
 import {
@@ -11,9 +12,10 @@ import {
   publicOutputSelect,
 } from "@/features/publications/server/public-output.server";
 
+/** A member's public address: the slug, or an earlier one or the id (redirected). */
 const memberIdSchema = z
   .string()
-  .min(8)
+  .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
 
@@ -53,6 +55,7 @@ export const readMemberDirectoryPage = createServerOnlyFn(async (locale: Locale)
       orderBy: [{ groupPosition: "asc" }, { displayName: "asc" }],
       select: {
         id: true,
+        slug: true,
         displayName: true,
         displayNameEn: true,
         title: true,
@@ -109,6 +112,7 @@ export const readMemberDirectoryPage = createServerOnlyFn(async (locale: Locale)
     const works = worksOf.get(row.id);
     return {
       id: row.id,
+      slug: row.slug,
       avatarUrl: memberPhotoUrl(row.id, "avatar", row.avatarUpdatedAt),
       portraitUrl: memberPhotoUrl(row.id, "portrait", row.portraitUpdatedAt),
       displayName,
@@ -165,94 +169,104 @@ export const getMembers = createServerFn({ method: "GET" })
     }
   });
 
-export const readPublicMember = createServerOnlyFn(async (id: string, locale: Locale = "zh") => {
-  memberIdSchema.parse(id);
-  const db = websiteDb();
-  const member = await db.member.findFirst({
-    where: { id, isListed: true },
-    select: {
-      id: true,
-      displayName: true,
-      displayNameEn: true,
-      title: true,
-      titleEn: true,
-      bio: true,
-      bioEn: true,
-      bioHtml: true,
-      bioHtmlEn: true,
-      publicEmail: true,
-      secondaryEmail: true,
-      websiteUrl: true,
-      researchInterests: true,
-      researchInterestsEn: true,
-      office: true,
-      officeEn: true,
-      avatarUpdatedAt: true,
-      portraitUpdatedAt: true,
-    },
-  });
-  if (!member) return null;
-  // Every published output this member is credited on, showcased or not: the profile is
-  // the complete record, the outputs page the lab's selection.
-  const [{ posts }, publications] = await Promise.all([
-    memberWorks(id, locale),
-    websiteDb()
-      .publication.findMany({
-        where: { status: ContentStatus.PUBLISHED, authors: { some: { memberId: id } } },
-        orderBy: [{ year: "desc" }, { title: "asc" }],
-        take: 500,
-        select: publicOutputSelect,
-      })
-      .then((rows) => rows.map((row) => publicOutput(locale, row))),
-  ]);
-  let origin: string | null = null;
-  try {
-    origin = publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN);
-  } catch {
-    // Local previews still render without a configured public origin.
-  }
-  const canonicalUrl = origin ? `${origin}/${locale}/members/${encodeURIComponent(id)}` : null;
-  const displayName = pick(locale, member.displayName, member.displayNameEn);
-  const otherName = locale === "zh" ? member.displayNameEn : null;
-  const englishBio = locale === "en" && Boolean(member.bioHtmlEn || member.bioEn);
-  const bioHtml = englishBio ? member.bioHtmlEn : member.bioHtml;
-  const bio = englishBio ? member.bioEn : member.bio;
-  const cleanBio = bioHtml ? sanitizeRichHtml(bioHtml) : null;
-  // Link previews show the portrait, else the square avatar; both are stored at fixed sizes.
-  const photo = member.portraitUpdatedAt
-    ? ({ kind: "portrait", updatedAt: member.portraitUpdatedAt } as const)
-    : member.avatarUpdatedAt
-      ? ({ kind: "avatar", updatedAt: member.avatarUpdatedAt } as const)
-      : null;
-  const photoPath = photo ? memberPhotoUrl(member.id, photo.kind, photo.updatedAt) : null;
-  return {
-    id: member.id,
-    displayName,
-    // The name in the other language, when it differs.
-    altName: otherName && otherName !== displayName ? otherName : null,
-    title: pickOptional(locale, member.title, member.titleEn),
-    bio,
-    bioHtml: cleanBio?.html ?? null,
-    // Plain biography for descriptions, from the rich version when there is no plain one.
-    bioText: bio || cleanBio?.text || null,
-    // Language the biography is actually written in, for `lang` and a fallback note.
-    bioLocale: (englishBio ? "en" : "zh") as Locale,
-    publicEmail: member.publicEmail,
-    secondaryEmail: member.secondaryEmail,
-    websiteUrl: member.websiteUrl,
-    researchInterests: pickOptional(locale, member.researchInterests, member.researchInterestsEn),
-    office: pickOptional(locale, member.office, member.officeEn),
-    avatarUrl: memberPhotoUrl(member.id, "avatar", member.avatarUpdatedAt),
-    portraitUrl: memberPhotoUrl(member.id, "portrait", member.portraitUpdatedAt),
-    publications,
-    posts,
-    canonicalUrl,
-    shareImage:
-      photo && photoPath && origin
-        ? { url: `${origin}${photoPath}`, ...photoKinds[photo.kind], alt: displayName }
-        : null,
-  };
-});
+/** A listed member by public address: slug, an earlier slug or the id (those two redirect). */
+export const readPublicMember = createServerOnlyFn(
+  async (address: string, locale: Locale = "zh") => {
+    memberIdSchema.parse(address);
+    const db = websiteDb();
+    const found = await resolvePublicSlug(db, "member", address);
+    if (!found) return null;
+    const id = found.id;
+    const member = await db.member.findFirst({
+      where: { id, isListed: true },
+      select: {
+        id: true,
+        slug: true,
+        displayName: true,
+        displayNameEn: true,
+        title: true,
+        titleEn: true,
+        bio: true,
+        bioEn: true,
+        bioHtml: true,
+        bioHtmlEn: true,
+        publicEmail: true,
+        secondaryEmail: true,
+        websiteUrl: true,
+        researchInterests: true,
+        researchInterestsEn: true,
+        office: true,
+        officeEn: true,
+        avatarUpdatedAt: true,
+        portraitUpdatedAt: true,
+      },
+    });
+    if (!member) return null;
+    // Every published output this member is credited on, showcased or not: the profile is
+    // the complete record, the outputs page the lab's selection.
+    const [{ posts }, publications] = await Promise.all([
+      memberWorks(id, locale),
+      websiteDb()
+        .publication.findMany({
+          where: { status: ContentStatus.PUBLISHED, authors: { some: { memberId: id } } },
+          orderBy: [{ year: "desc" }, { title: "asc" }],
+          take: 500,
+          select: publicOutputSelect,
+        })
+        .then((rows) => rows.map((row) => publicOutput(locale, row))),
+    ]);
+    let origin: string | null = null;
+    try {
+      origin = publicSiteOrigin(process.env.WEBSITE_PUBLIC_ORIGIN);
+    } catch {
+      // Local previews still render without a configured public origin.
+    }
+    const canonicalUrl = origin ? `${origin}/${locale}/members/${member.slug}` : null;
+    const displayName = pick(locale, member.displayName, member.displayNameEn);
+    const otherName = locale === "zh" ? member.displayNameEn : null;
+    const englishBio = locale === "en" && Boolean(member.bioHtmlEn || member.bioEn);
+    const bioHtml = englishBio ? member.bioHtmlEn : member.bioHtml;
+    const bio = englishBio ? member.bioEn : member.bio;
+    const cleanBio = bioHtml ? sanitizeRichHtml(bioHtml) : null;
+    // Link previews show the portrait, else the square avatar; both are stored at fixed sizes.
+    const photo = member.portraitUpdatedAt
+      ? ({ kind: "portrait", updatedAt: member.portraitUpdatedAt } as const)
+      : member.avatarUpdatedAt
+        ? ({ kind: "avatar", updatedAt: member.avatarUpdatedAt } as const)
+        : null;
+    const photoPath = photo ? memberPhotoUrl(member.id, photo.kind, photo.updatedAt) : null;
+    return {
+      id: member.id,
+      slug: member.slug,
+      /** The address used was an earlier slug or the id: the route redirects to `slug`. */
+      redirect: found.redirect,
+      displayName,
+      // The name in the other language, when it differs.
+      altName: otherName && otherName !== displayName ? otherName : null,
+      title: pickOptional(locale, member.title, member.titleEn),
+      bio,
+      bioHtml: cleanBio?.html ?? null,
+      // Plain biography for descriptions, from the rich version when there is no plain one.
+      bioText: bio || cleanBio?.text || null,
+      // Language the biography is actually written in, for `lang` and a fallback note.
+      bioLocale: (englishBio ? "en" : "zh") as Locale,
+      publicEmail: member.publicEmail,
+      secondaryEmail: member.secondaryEmail,
+      websiteUrl: member.websiteUrl,
+      researchInterests: pickOptional(locale, member.researchInterests, member.researchInterestsEn),
+      office: pickOptional(locale, member.office, member.officeEn),
+      avatarUrl: memberPhotoUrl(member.id, "avatar", member.avatarUpdatedAt),
+      portraitUrl: memberPhotoUrl(member.id, "portrait", member.portraitUpdatedAt),
+      publications,
+      posts,
+      canonicalUrl,
+      shareImage:
+        photo && photoPath && origin
+          ? { url: `${origin}${photoPath}`, ...photoKinds[photo.kind], alt: displayName }
+          : null,
+    };
+  },
+);
 
 export const getPublicMember = createServerFn({ method: "GET" })
   .validator(z.object({ id: memberIdSchema, locale: z.enum(["zh", "en"]).catch("zh") }))

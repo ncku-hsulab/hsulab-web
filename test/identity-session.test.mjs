@@ -55,7 +55,9 @@ const stubs = {
     },
     async $transaction(run){
       const tx = {
-        member:{async create(input){
+        // Slug lookups: every address is free.
+        memberSlugHistory:{async findUnique(){ return null; }},
+        member:{async findUnique(){ return null; }, async create(input){
           state.provisions.push(input);
           state.member = {id:'provisioned-member',displayName:input.data.displayName,title:null};
           return state.member;

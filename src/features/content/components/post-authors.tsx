@@ -1,5 +1,6 @@
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { Monogram } from "@/features/members/components/monogram";
+import { memberPagePath } from "@/features/members/lib/member-links";
 import { Post } from "@/features/content/lib/post-view";
 
 /** Overlapping initials and the names, linked when the member has a public page. */
@@ -29,8 +30,8 @@ export function Authors({
         {authors.map((author, index) => (
           <span key={`${author.name}-${index}`}>
             {index > 0 && ", "}
-            {author.memberId && !compact ? (
-              <a href={path(`/members/${encodeURIComponent(author.memberId)}`)}>{author.name}</a>
+            {author.memberSlug && !compact ? (
+              <a href={path(memberPagePath(author.memberSlug))}>{author.name}</a>
             ) : (
               author.name
             )}

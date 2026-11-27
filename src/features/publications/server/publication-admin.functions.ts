@@ -10,6 +10,9 @@ import {
   notifyCollaborators,
 } from "@/features/content/server/collaboration-notify.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
+import { newId } from "@/server/ids.server";
+import { changeSlug, freeSlug, SlugError } from "@/server/public-slugs.server";
+import { publicationSlugBase } from "@/lib/public-slug";
 import type { Prisma } from "@/generated/prisma/client.js";
 import { currentIdentity } from "@/features/auth/server/identity.server";
 import {
@@ -126,7 +129,13 @@ const target = {
 const changeSchema = z
   .discriminatedUnion("action", [
     z.strictObject({ action: z.literal("create"), ...fields }),
-    z.strictObject({ action: z.literal("update"), ...target, ...fields }),
+    z.strictObject({
+      action: z.literal("update"),
+      ...target,
+      ...fields,
+      // The public address; editors only, checked by changeSlug.
+      slug: z.string().trim().toLowerCase().max(80).optional(),
+    }),
     z.strictObject({ action: z.literal("publish"), ...target }),
     z.strictObject({ action: z.literal("unpublish"), ...target }),
     // Whether a published output joins the lab's selection; independent of publishing.
@@ -169,6 +178,7 @@ type Code =
   | "INVALID"
   | "CONFLICT"
   | "DUPLICATE_DOI"
+  | "DUPLICATE_SLUG"
   | "NOT_FOUND"
   | "AUTHOR_REQUIRED"
   | "RATE_LIMIT"
@@ -194,6 +204,7 @@ function validated<T>(schema: z.ZodType<T>, input: unknown): T {
 function failure(error: unknown): Code {
   if (error instanceof PublicationError) return error.code;
   if (error instanceof CrossrefError) return error.code;
+  if (error instanceof SlugError) return error.code === "DUPLICATE_SLUG" ? error.code : "INVALID";
   if (error && typeof error === "object" && "code" in error && error.code === "P2002")
     return "DUPLICATE_DOI";
   console.error("Website publication admin operation failed");
@@ -253,6 +264,7 @@ export const listAdminPublications = createServerOnlyFn(
       take: 26,
       select: {
         id: true,
+        slug: true,
         title: true,
         venue: true,
         year: true,
@@ -328,6 +340,7 @@ export const readAdminPublication = createServerOnlyFn(
     }));
     return {
       id: item.id,
+      slug: item.slug,
       title: item.title,
       venue: item.venue,
       year: item.year,
@@ -588,8 +601,16 @@ export const applyPublicationChange = createServerOnlyFn(
               externalName: author.externalName,
             }));
             if (change.action === "create") {
+              const id = newId();
+              const slug = await freeSlug(
+                tx,
+                "publication",
+                publicationSlugBase({ ...change, titleEn: details.titleEn }, id),
+              );
               const row = await tx.publication.create({
                 data: {
+                  id,
+                  slug,
                   ...details,
                   title: change.title,
                   venue: change.venue,
@@ -619,6 +640,14 @@ export const applyPublicationChange = createServerOnlyFn(
                 version: 1,
               });
               return { id: row.id, version: 1 };
+            }
+            const current = await tx.publication.findUnique({
+              where: { id: change.id },
+              select: { slug: true },
+            });
+            if (change.slug !== undefined && current && change.slug !== current.slug) {
+              if (ownItemsOnly(owner)) throw new PublicationError("FORBIDDEN");
+              await changeSlug(tx, "publication", change.id, current.slug, change.slug);
             }
             const result = await tx.publication.updateMany({
               where: { id: change.id, version: change.version, status: "DRAFT" },

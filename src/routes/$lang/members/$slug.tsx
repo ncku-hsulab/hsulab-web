@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { memberShareDescription } from "@/features/members/lib/share-description";
 import { MemberProfilePage } from "@/features/members/pages/member-profile-page";
 import { getPublicMember } from "@/features/members/server/public-members.functions";
@@ -9,11 +9,20 @@ import { langOf } from "@/features/content/lib/post-route";
 import { jsonLd } from "@/features/site/lib/structured-data";
 import { shareMeta } from "@/features/site/lib/share-meta";
 
-export const Route = createFileRoute("/$lang/members/$id")({
+export const Route = createFileRoute("/$lang/members/$slug")({
   loader: async ({ params }) => {
-    const result = await getPublicMember({ data: { id: params.id, locale: langOf(params.lang) } });
+    const result = await getPublicMember({
+      data: { id: params.slug, locale: langOf(params.lang) },
+    });
     if (result.state === "not-found") throw notFound();
     if (result.state === "unavailable") throw new Error("Public member unavailable");
+    // An earlier address or the id: one permanent redirect to the current one.
+    if (result.member.redirect || result.member.slug !== params.slug)
+      throw redirect({
+        to: "/$lang/members/$slug",
+        params: { lang: langOf(params.lang), slug: result.member.slug },
+        statusCode: 301,
+      });
     return result.member;
   },
   head: ({ loaderData, params }) => {

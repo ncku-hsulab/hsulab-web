@@ -19,7 +19,8 @@ export function ArticleRail({ kind, post }: { kind: Kind; post: Post }) {
   const url = () =>
     `${post.origin ?? window.location.origin}/${post.locale}${sections[kind]}/${encodeURIComponent(post.slug)}`;
   const citable = () => ({ ...post, url: url() });
-  const outputLink = (output: { id: string; showcased: boolean }) => path(outputHref(output));
+  const outputLink = (output: { id: string; slug: string; showcased: boolean }) =>
+    path(outputHref(output));
 
   return (
     <aside className="article-rail" aria-label={t.posts.tools}>

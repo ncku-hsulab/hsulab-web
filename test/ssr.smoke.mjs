@@ -230,6 +230,9 @@ try {
   const paperId = randomUUID();
   const paperAuthorId = randomUUID();
   const memberId = randomUUID();
+  // Public addresses are slugs; the id still answers with a permanent redirect.
+  const paperSlug = `2025-no-doi-test-${paperId.slice(0, 8)}`;
+  const memberSlug = `visibility-test-${memberId.slice(0, 8)}`;
   const pageId = randomUUID();
   const slug = `html-escape-${id}`;
   const blogSlug = `jsonld-${blogId}`;
@@ -344,9 +347,9 @@ try {
     assert.equal(draftBlogResponse.status, 404);
     assert.doesNotMatch(await draftBlogResponse.text(), /"@type":"BlogPosting"/);
     await db.query(
-      `INSERT INTO "Publication" ("id", "title", "venue", "year", "type", "status", "showcased", "publishedAt", "updatedAt")
-       VALUES ($1, $2, 'Test Conference', 2025, 'CONFERENCE_PAPER', 'PUBLISHED', true, NOW(), NOW())`,
-      [paperId, `No DOI test ${paperId}`],
+      `INSERT INTO "Publication" ("id", "slug", "title", "venue", "year", "type", "status", "showcased", "publishedAt", "updatedAt")
+       VALUES ($1, $3, $2, 'Test Conference', 2025, 'CONFERENCE_PAPER', 'PUBLISHED', true, NOW(), NOW())`,
+      [paperId, `No DOI test ${paperId}`, paperSlug],
     );
     await db.query(
       `INSERT INTO "PublicationAuthor" ("id", "publicationId", "position", "externalName")
@@ -360,19 +363,26 @@ try {
     assert.ok(noDoiArticle, "published conference paper without DOI must be visible");
     assert.doesNotMatch(noDoiArticle[1], /href="https:\/\/doi\.org\//);
     // Its own page is server-rendered; leaving the selection keeps that page readable.
-    const ownPage = await fetch(origin + `/en/publications/${paperId}`);
+    const ownPage = await fetch(origin + `/en/publications/${paperSlug}`);
     assert.equal(ownPage.status, 200);
+    const byId = await fetch(origin + `/en/publications/${paperId}`, { redirect: "manual" });
+    assert.equal(byId.status, 301);
+    assert.equal(
+      new URL(byId.headers.get("location"), origin).pathname,
+      `/en/publications/${paperSlug}`,
+    );
+    await byId.body?.cancel();
     assert.match(await ownPage.text(), new RegExp(`<h1[^>]*>No DOI test ${paperId}</h1>`));
     await db.query(`UPDATE "Publication" SET "showcased" = false WHERE "id" = $1`, [paperId]);
     assert.ok(!(await (await fetch(origin + "/zh/publications")).text()).includes(paperId));
-    assert.equal((await fetch(origin + `/zh/publications/${paperId}`)).status, 200);
+    assert.equal((await fetch(origin + `/zh/publications/${paperSlug}`)).status, 200);
     await db.query(`UPDATE "Publication" SET "showcased" = true WHERE "id" = $1`, [paperId]);
     const paperData = (html) =>
       [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
         .flatMap((match) => JSON.parse(match[1])["@graph"] ?? [])
         .filter((item) => item["@type"] === "ScholarlyArticle");
     const article = paperData(withoutDoi).find((item) =>
-      item.url.endsWith(`/publications/${paperId}`),
+      item.url.endsWith(`/publications/${paperSlug}`),
     );
     assert.ok(article, "ScholarlyArticle must be in the first HTML response");
     assert.equal(article.headline, `No DOI test ${paperId}`);
@@ -390,24 +400,24 @@ try {
     );
     const unsafeHtml = await (await fetch(origin + "/zh/publications")).text();
     const unsafeArticle = paperData(unsafeHtml).find((item) =>
-      item.url.endsWith(`/publications/${paperId}`),
+      item.url.endsWith(`/publications/${paperSlug}`),
     );
     assert.equal(unsafeArticle.headline, unsafeTitle);
     assert.ok(!("sameAs" in unsafeArticle));
     assert.ok(!unsafeHtml.includes(unsafeTitle), "metadata cannot close the JSON-LD script");
     const englishHtml = await (await fetch(origin + "/en/publications")).text();
     const englishArticle = paperData(englishHtml).find((item) =>
-      item.url.endsWith(`/publications/${paperId}`),
+      item.url.endsWith(`/publications/${paperSlug}`),
     );
     assert.equal(englishArticle.headline, "English publication metadata");
     assert.equal(
       englishArticle.url,
-      `${process.env.WEBSITE_PUBLIC_ORIGIN}/en/publications/${paperId}`,
+      `${process.env.WEBSITE_PUBLIC_ORIGIN}/en/publications/${paperSlug}`,
     );
     await db.query(`UPDATE "Publication" SET "type" = 'PROJECT' WHERE "id" = $1`, [paperId]);
     assert.ok(
       !paperData(await (await fetch(origin + "/zh/publications")).text()).some((item) =>
-        item.url.endsWith(`/publications/${paperId}`),
+        item.url.endsWith(`/publications/${paperSlug}`),
       ),
       "project updates must not be called scholarly articles",
     );
@@ -422,25 +432,33 @@ try {
     const memberName = `Visibility test ${memberId}`;
     const memberBio = 'Researcher </script><img src=x onerror="alert(1)">';
     await db.query(
-      `INSERT INTO "Member" ("id", "displayName", "bio", "isListed", "updatedAt") VALUES ($1, $2, $3, false, NOW())`,
-      [memberId, memberName, memberBio],
+      `INSERT INTO "Member" ("id", "slug", "displayName", "bio", "isListed", "updatedAt") VALUES ($1, $4, $2, $3, false, NOW())`,
+      [memberId, memberName, memberBio, memberSlug],
     );
     assert.ok(!(await (await fetch(origin + "/zh/members")).text()).includes(memberName));
+    assert.equal((await fetch(origin + `/zh/members/${memberSlug}`)).status, 404);
     assert.equal((await fetch(origin + `/zh/members/${memberId}`)).status, 404);
     assert.ok(
-      !(await (await fetch(origin + "/sitemap.xml")).text()).includes(`/zh/members/${memberId}`),
+      !(await (await fetch(origin + "/sitemap.xml")).text()).includes(`/zh/members/${memberSlug}`),
     );
     await db.query(`UPDATE "Member" SET "isListed" = true WHERE "id" = $1`, [memberId]);
     const membersHtml = await (await fetch(origin + "/zh/members")).text();
     assert.ok(membersHtml.includes(memberName));
-    assert.ok(membersHtml.includes(`href="/zh/members/${memberId}"`));
-    const memberResponse = await fetch(origin + `/zh/members/${memberId}`);
+    assert.ok(membersHtml.includes(`href="/zh/members/${memberSlug}"`));
+    const memberById = await fetch(origin + `/zh/members/${memberId}`, { redirect: "manual" });
+    assert.equal(memberById.status, 301);
+    assert.equal(
+      new URL(memberById.headers.get("location"), origin).pathname,
+      `/zh/members/${memberSlug}`,
+    );
+    await memberById.body?.cancel();
+    const memberResponse = await fetch(origin + `/zh/members/${memberSlug}`);
     const memberHtml = await memberResponse.text();
     assert.equal(memberResponse.status, 200);
     assert.ok(memberHtml.includes(`<title>${memberName} — HsuLab</title>`));
     assert.ok(
       memberHtml.includes(
-        `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/members/${memberId}"`,
+        `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/members/${memberSlug}"`,
       ),
     );
     const memberJsonLd = [
@@ -455,12 +473,12 @@ try {
     assert.equal(memberData["@type"], "Person");
     assert.equal(memberData.name, memberName);
     assert.equal(memberData.description, memberBio);
-    assert.equal(memberData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/members/${memberId}`);
+    assert.equal(memberData.url, `${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/members/${memberSlug}`);
     assert.ok(
-      (await (await fetch(origin + "/sitemap.xml")).text()).includes(`/zh/members/${memberId}`),
+      (await (await fetch(origin + "/sitemap.xml")).text()).includes(`/zh/members/${memberSlug}`),
     );
     await db.query(`UPDATE "Member" SET "isListed" = false WHERE "id" = $1`, [memberId]);
-    const hiddenMemberResponse = await fetch(origin + `/zh/members/${memberId}`);
+    const hiddenMemberResponse = await fetch(origin + `/zh/members/${memberSlug}`);
     assert.equal(hiddenMemberResponse.status, 404);
     assert.doesNotMatch(await hiddenMemberResponse.text(), /"@type":"Person"/);
   } finally {

@@ -1,4 +1,12 @@
-import { BookMarked, CalendarDays, FlaskConical, Globe2, History, UsersRound } from "lucide-react";
+import {
+  BookMarked,
+  CalendarDays,
+  FlaskConical,
+  Globe2,
+  History,
+  Link2,
+  UsersRound,
+} from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,11 +22,14 @@ import {
   type PublicationType,
 } from "@/features/publications/hooks/use-publication-admin";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
+import { SlugField } from "@/features/workspace/components/slug-field";
+import { hasLevel } from "@/features/auth/lib/website-level";
+import { publicationSlugBase } from "@/lib/public-slug";
 import { Field } from "./field";
 import { PaperSource } from "./paper-source";
 import { Authors } from "./authors-editor";
 
-export type View = "type" | "year" | "progress" | "source" | "authors" | "history";
+export type View = "type" | "year" | "progress" | "source" | "authors" | "address" | "history";
 
 export const viewTitles: Record<View, string> = {
   type: "成果類型",
@@ -26,6 +37,7 @@ export const viewTitles: Record<View, string> = {
   progress: "連結與進度",
   source: "出處與 DOI",
   authors: "作者與參與者",
+  address: "公開網址",
   history: "操作紀錄",
 };
 
@@ -115,6 +127,16 @@ export function PublicationSettings({
           onOpen={() => stack.open("authors")}
         />
       </SettingsGroup>
+      {item && hasLevel(admin.viewer?.level, "editor") && (
+        <SettingsGroup title="網址">
+          <SettingsRow
+            icon={Link2}
+            label="公開網址"
+            value={fields.slug}
+            onOpen={() => stack.open("address")}
+          />
+        </SettingsGroup>
+      )}
       {item && (
         <SettingsGroup title="紀錄">
           <SettingsRow
@@ -217,6 +239,25 @@ export function PublicationSettings({
         return <PaperSource admin={admin} />;
       case "authors":
         return <Authors admin={admin} />;
+      case "address":
+        return item ? (
+          <SlugField
+            label="公開網址"
+            prefix="/zh/publications/"
+            value={fields.slug}
+            onChange={fields.setSlug}
+            suggestion={publicationSlugBase(
+              {
+                year: Number(fields.year) || item.year,
+                title: fields.title,
+                titleEn: fields.english.titleEn,
+              },
+              item.id,
+            )}
+            suggestionLabel="依標題"
+            disabled={readOnly}
+          />
+        ) : null;
       case "history":
         return (
           <ol className="grid gap-3 border-l border-border pl-4">

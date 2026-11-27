@@ -179,3 +179,11 @@ test("structured data uses the page language's names and escapes saved text", ()
   const metadata = JSON.stringify([organization, zh, resolveSiteSeo(null).home]);
   assert.ok(!metadata.includes("健康、運動與自我提升實驗室"));
 });
+
+test("the built-in descriptions fit the recommended lengths", () => {
+  const seo = resolveSiteSeo(null);
+  assert.ok(Array.from(seo.home.zh.description).length <= 80);
+  assert.ok(Array.from(seo.home.en.description).length <= 160);
+  assert.ok(seo.home.zh.description.includes("國立成功大學（NCKU）敏求智慧運算學院"));
+  assert.ok(seo.home.zh.description.includes("Health, Sports, and Uplift Lab"));
+});

@@ -76,12 +76,12 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
     requestKey: randomUUID(),
   };
   const booking = await requestBooking(input);
-  assert.match(booking.id, /^[a-f0-9-]{36}$/);
+  assert.match(booking.id, /^c[a-z0-9]{24}$/);
   const original = await db.notification.findFirstOrThrow({
     where: { subjectType: "booking", subjectId: booking.id },
   });
   assert.equal(original.readAt, null);
-  assert.match(original.id, /^[a-f0-9-]{36}$/);
+  assert.match(original.id, /^c[a-z0-9]{24}$/);
   assert.equal(original.topic, "booking.requested");
   assert.equal(original.url, `/workspace/calendar?booking=${booking.id}`);
   assert.deepEqual(

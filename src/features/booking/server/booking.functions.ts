@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bookingCategories } from "@/features/booking/lib/booking-categories";
 import { websiteDb } from "@/server/db.server";
+import { ID_PATTERN } from "@/lib/ids";
 import {
   acceptBooking,
   BookingError,
@@ -17,7 +18,7 @@ import { createEvent, deleteEvent, updateEvent } from "./events.server";
 import { act } from "./member-guard.server";
 
 const memberId = z.string().min(8).max(128);
-const bookingId = z.object({ bookingId: z.uuid() });
+const bookingId = z.object({ bookingId: z.string().regex(ID_PATTERN) });
 const optionalText = (max: number) => z.string().trim().max(max).nullable().optional();
 
 const requestSchema = z.object({

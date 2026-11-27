@@ -1,6 +1,9 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
+import { newId } from "@/server/ids.server";
+import { changeSlug, freeSlug } from "@/server/public-slugs.server";
+import { memberSlugBase } from "@/lib/public-slug";
 import { currentIdentity } from "@/features/auth/server/identity.server";
 import { identityLevel } from "@/features/auth/server/permissions.server";
 import { hasLevel } from "@/features/auth/lib/website-level";
@@ -62,6 +65,7 @@ const contactFields = {
 
 const profileSelect = {
   id: true,
+  slug: true,
   displayName: true,
   title: true,
   bio: true,
@@ -169,6 +173,8 @@ const changeSchema = z.discriminatedUnion("action", [
     id: idSchema,
     version: z.number().int().min(1),
     ...fields,
+    /** The public address; checked by changeSlug (shape, reserved, unique). */
+    slug: z.string().trim().toLowerCase().max(80).optional(),
   }),
 ]);
 const ownChangeSchema = z.strictObject({
@@ -275,6 +281,7 @@ export const readAdminMember = createServerOnlyFn(async (identity: Identity, inp
     select: {
       ...profileSelect,
       id: true,
+      slug: true,
       displayName: true,
       title: true,
       bio: true,
@@ -293,6 +300,7 @@ export const readAdminMember = createServerOnlyFn(async (identity: Identity, inp
   });
   return {
     id: member.id,
+    slug: member.slug,
     displayName: member.displayName,
     title: member.title,
     bio: member.bio,
@@ -327,17 +335,29 @@ export const applyMemberChange = createServerOnlyFn(async (identity: Identity, i
         isListed: change.isListed,
       };
       if (change.action === "create") {
-        const row = await tx.member.create({ data, select: { id: true } });
+        const id = newId();
+        const slug = await freeSlug(
+          tx,
+          "member",
+          memberSlugBase(data.displayNameEn || data.displayName, id),
+        );
+        const row = await tx.member.create({ data: { ...data, id, slug }, select: { id: true } });
         await tx.contentAudit.create({
           data: { ...actor, kind: "member", contentId: row.id, action: "create", version: 1 },
         });
         return { id: row.id, version: 1 };
       }
+      const current = await tx.member.findUnique({
+        where: { id: change.id },
+        select: { slug: true },
+      });
       const result = await tx.member.updateMany({
         where: { id: change.id, version: change.version },
         data: { ...data, version: { increment: 1 } },
       });
-      if (result.count !== 1) throw new MemberError("CONFLICT");
+      if (result.count !== 1 || !current) throw new MemberError("CONFLICT");
+      if (change.slug !== undefined)
+        await changeSlug(tx, "member", change.id, current.slug, change.slug);
       await tx.contentAudit.create({
         data: {
           ...actor,

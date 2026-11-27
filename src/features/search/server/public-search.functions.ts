@@ -78,7 +78,7 @@ export const searchPublicContent = createServerOnlyFn(async (input: unknown) => 
             orderBy: [{ year: "desc" }, { title: "asc" }, { id: "asc" }],
             take,
             skip,
-            select: { id: true, title: true, venue: true, year: true, showcased: true },
+            select: { id: true, slug: true, title: true, venue: true, year: true, showcased: true },
           })
         : Promise.resolve([]),
       type === "all" || type === "page"

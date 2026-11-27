@@ -7,6 +7,7 @@ import type { PublicOutput } from "@/features/publications/server/public-output.
 import { doiHref } from "@/features/publications/lib/structured-data";
 import { type CitablePaper, paperApa, paperBibtex } from "@/features/publications/lib/citation";
 import { outputAnchorPath } from "@/features/publications/lib/output-links";
+import { memberPagePath } from "@/features/members/lib/member-links";
 import { EditPencil } from "@/features/site/components/edit-pencil";
 
 /** Only journal and conference papers get a citation; projects are not cited. */
@@ -63,8 +64,8 @@ function FullAuthors({ authors }: { authors: PublicOutput["authors"] }) {
     <p className="output-authors">
       <span className="sr-only">{t.publications.authorsLabel}: </span>
       {authors.map((author, index) => {
-        const name = author.memberId ? (
-          <a href={path(`/members/${encodeURIComponent(author.memberId)}`)}>{author.name}</a>
+        const name = author.memberSlug ? (
+          <a href={path(memberPagePath(author.memberSlug))}>{author.name}</a>
         ) : (
           author.name
         );

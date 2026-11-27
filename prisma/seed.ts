@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { ContentStatus, PrismaClient, PublicationType } from "../src/generated/prisma/client.js";
+import { publicationSlugBase } from "../src/lib/public-slug";
 
 config({ path: ".env.local" });
 
@@ -85,6 +86,7 @@ try {
       where: { doi: paper.doi },
       update: {},
       create: {
+        slug: publicationSlugBase(paper, paper.doi),
         doi: paper.doi,
         doiVerifiedAt: new Date(),
         title: paper.title,

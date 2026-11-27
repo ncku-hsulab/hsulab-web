@@ -86,7 +86,7 @@ const zh = {
     // Affiliation in the title; the full name only in descriptions, and only in English.
     homeTitle: "HsuLab｜國立成功大學 敏求智慧運算學院",
     homeDescription:
-      "HsuLab（Health, Sports, and Uplift Lab）隸屬國立成功大學（NCKU）敏求智慧運算學院，探索深度學習、電腦視覺、自然語言處理，以及健康與運動領域的跨域研究。",
+      "HsuLab（Health, Sports, and Uplift Lab）國立成功大學（NCKU）敏求智慧運算學院：深度學習、電腦視覺、自然語言處理與健康運動",
     researchDescription: "HsuLab 研究電腦視覺、自然語言處理，並與健康及運動領域合作。",
     publicationsDescription: "瀏覽 HsuLab 已發布的出版品與成果。",
     newsDescription: "HsuLab 已發布的實驗室消息。",

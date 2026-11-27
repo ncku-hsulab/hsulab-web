@@ -5,6 +5,7 @@ import type { getPublications } from "@/features/publications/server/public-publ
 import { PublicLayout } from "@/features/site/components/public-layout";
 import { OutputLinks, useOutputDialog } from "@/features/publications/components/output-detail";
 import { outputPagePath } from "@/features/publications/lib/output-links";
+import { memberPagePath } from "@/features/members/lib/member-links";
 
 type Listing = Awaited<ReturnType<typeof getPublications>>;
 type Output = Listing["items"][number];
@@ -50,8 +51,8 @@ export function AuthorNames({ authors }: { authors: Author[] }) {
       <p ref={list} className="output-authors">
         <span className="sr-only">{t.publications.authorsLabel}: </span>
         {shown.map((author, index) => {
-          const name = author.memberId ? (
-            <a href={path(`/members/${encodeURIComponent(author.memberId)}`)}>{author.name}</a>
+          const name = author.memberSlug ? (
+            <a href={path(memberPagePath(author.memberSlug))}>{author.name}</a>
           ) : (
             author.name
           );
@@ -109,7 +110,7 @@ function OutputItem({
       </p>
       <h3 className="output-item__title">
         <a
-          href={path(outputPagePath(output.id))}
+          href={path(outputPagePath(output.slug))}
           aria-haspopup="dialog"
           onClick={onOpen(output.id)}
         >

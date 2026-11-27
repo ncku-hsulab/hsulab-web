@@ -1,3 +1,4 @@
+import { memberPagePath } from "@/features/members/lib/member-links";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import type { getMembers } from "@/features/members/server/public-members.functions";
@@ -22,7 +23,7 @@ const hostOf = (url: string) => {
  */
 function Lead({ person, index }: { person: Featured; index: number }) {
   const { t, path } = useI18n();
-  const href = path(`/members/${encodeURIComponent(person.id)}`);
+  const href = path(memberPagePath(person.slug));
   const contact = [
     person.publicEmail && (
       <a key="email" href={`mailto:${person.publicEmail}`}>
@@ -90,7 +91,7 @@ function RosterRow({ member }: { member: Card }) {
       : format(t.members.outputs, { n: member.outputCount });
   return (
     <li>
-      <a className="roster__row" href={path(`/members/${encodeURIComponent(member.id)}`)}>
+      <a className="roster__row" href={path(memberPagePath(member.slug))}>
         <Photo src={member.portraitUrl ?? member.avatarUrl} className="roster__photo" />
         <span className="roster__who">
           <span className="roster__name">{member.displayName}</span>

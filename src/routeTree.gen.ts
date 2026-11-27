@@ -45,11 +45,11 @@ import { Route as LangBlogsIndexRouteImport } from './routes/$lang/blogs/index'
 import { Route as LangBlogsSlugRouteImport } from './routes/$lang/blogs/$slug'
 import { Route as LangBrandExploreRouteImport } from './routes/$lang/brand_.explore'
 import { Route as LangMembersIndexRouteImport } from './routes/$lang/members/index'
-import { Route as LangMembersIdRouteImport } from './routes/$lang/members/$id'
+import { Route as LangMembersSlugRouteImport } from './routes/$lang/members/$slug'
 import { Route as LangNewsIndexRouteImport } from './routes/$lang/news/index'
 import { Route as LangNewsSlugRouteImport } from './routes/$lang/news/$slug'
 import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages/$slug'
-import { Route as LangPublicationsIdRouteImport } from './routes/$lang/publications_.$id'
+import { Route as LangPublicationsSlugRouteImport } from './routes/$lang/publications_.$slug'
 import { Route as ApiNotificationsActRouteImport } from './routes/api/notifications/act'
 import { Route as MediaSiteShareImageRouteImport } from './routes/media/site/share-image'
 import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs/series/index'
@@ -236,9 +236,9 @@ const LangMembersIndexRoute = LangMembersIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LangMembersRouteRoute,
 } as any)
-const LangMembersIdRoute = LangMembersIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
+const LangMembersSlugRoute = LangMembersSlugRouteImport.update({
+  id: '/$slug',
+  path: '/$slug',
   getParentRoute: () => LangMembersRouteRoute,
 } as any)
 const LangNewsIndexRoute = LangNewsIndexRouteImport.update({
@@ -256,9 +256,9 @@ const LangPagesSlugRoute = LangPagesSlugRouteImport.update({
   path: '/pages/$slug',
   getParentRoute: () => LangRouteRoute,
 } as any)
-const LangPublicationsIdRoute = LangPublicationsIdRouteImport.update({
-  id: '/publications_/$id',
-  path: '/publications/$id',
+const LangPublicationsSlugRoute = LangPublicationsSlugRouteImport.update({
+  id: '/publications_/$slug',
+  path: '/publications/$slug',
   getParentRoute: () => LangRouteRoute,
 } as any)
 const ApiNotificationsActRoute = ApiNotificationsActRouteImport.update({
@@ -322,10 +322,10 @@ export interface FileRoutesByFullPath {
   '/workspace/': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
   '/$lang/brand/explore': typeof LangBrandExploreRoute
-  '/$lang/members/$id': typeof LangMembersIdRoute
+  '/$lang/members/$slug': typeof LangMembersSlugRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
-  '/$lang/publications/$id': typeof LangPublicationsIdRoute
+  '/$lang/publications/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
@@ -365,10 +365,10 @@ export interface FileRoutesByTo {
   '/workspace': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
   '/$lang/brand/explore': typeof LangBrandExploreRoute
-  '/$lang/members/$id': typeof LangMembersIdRoute
+  '/$lang/members/$slug': typeof LangMembersSlugRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
-  '/$lang/publications/$id': typeof LangPublicationsIdRoute
+  '/$lang/publications/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/$lang/blogs': typeof LangBlogsIndexRoute
@@ -414,10 +414,10 @@ export interface FileRoutesById {
   '/workspace/': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
   '/$lang/brand_/explore': typeof LangBrandExploreRoute
-  '/$lang/members/$id': typeof LangMembersIdRoute
+  '/$lang/members/$slug': typeof LangMembersSlugRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
-  '/$lang/publications_/$id': typeof LangPublicationsIdRoute
+  '/$lang/publications_/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
@@ -464,10 +464,10 @@ export interface FileRouteTypes {
     | '/workspace/'
     | '/$lang/blogs/$slug'
     | '/$lang/brand/explore'
-    | '/$lang/members/$id'
+    | '/$lang/members/$slug'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
-    | '/$lang/publications/$id'
+    | '/$lang/publications/$slug'
     | '/api/notifications/act'
     | '/media/site/share-image'
     | '/$lang/blogs/'
@@ -507,10 +507,10 @@ export interface FileRouteTypes {
     | '/workspace'
     | '/$lang/blogs/$slug'
     | '/$lang/brand/explore'
-    | '/$lang/members/$id'
+    | '/$lang/members/$slug'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
-    | '/$lang/publications/$id'
+    | '/$lang/publications/$slug'
     | '/api/notifications/act'
     | '/media/site/share-image'
     | '/$lang/blogs'
@@ -555,10 +555,10 @@ export interface FileRouteTypes {
     | '/workspace/'
     | '/$lang/blogs/$slug'
     | '/$lang/brand_/explore'
-    | '/$lang/members/$id'
+    | '/$lang/members/$slug'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
-    | '/$lang/publications_/$id'
+    | '/$lang/publications_/$slug'
     | '/api/notifications/act'
     | '/media/site/share-image'
     | '/$lang/blogs/'
@@ -840,11 +840,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangMembersIndexRouteImport
       parentRoute: typeof LangMembersRouteRoute
     }
-    '/$lang/members/$id': {
-      id: '/$lang/members/$id'
-      path: '/$id'
-      fullPath: '/$lang/members/$id'
-      preLoaderRoute: typeof LangMembersIdRouteImport
+    '/$lang/members/$slug': {
+      id: '/$lang/members/$slug'
+      path: '/$slug'
+      fullPath: '/$lang/members/$slug'
+      preLoaderRoute: typeof LangMembersSlugRouteImport
       parentRoute: typeof LangMembersRouteRoute
     }
     '/$lang/news/': {
@@ -868,11 +868,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangPagesSlugRouteImport
       parentRoute: typeof LangRouteRoute
     }
-    '/$lang/publications_/$id': {
-      id: '/$lang/publications_/$id'
-      path: '/publications/$id'
-      fullPath: '/$lang/publications/$id'
-      preLoaderRoute: typeof LangPublicationsIdRouteImport
+    '/$lang/publications_/$slug': {
+      id: '/$lang/publications_/$slug'
+      path: '/publications/$slug'
+      fullPath: '/$lang/publications/$slug'
+      preLoaderRoute: typeof LangPublicationsSlugRouteImport
       parentRoute: typeof LangRouteRoute
     }
     '/api/notifications/act': {
@@ -932,12 +932,12 @@ const LangBlogsRouteRouteWithChildren = LangBlogsRouteRoute._addFileChildren(
 )
 
 interface LangMembersRouteRouteChildren {
-  LangMembersIdRoute: typeof LangMembersIdRoute
+  LangMembersSlugRoute: typeof LangMembersSlugRoute
   LangMembersIndexRoute: typeof LangMembersIndexRoute
 }
 
 const LangMembersRouteRouteChildren: LangMembersRouteRouteChildren = {
-  LangMembersIdRoute: LangMembersIdRoute,
+  LangMembersSlugRoute: LangMembersSlugRoute,
   LangMembersIndexRoute: LangMembersIndexRoute,
 }
 
@@ -970,7 +970,7 @@ interface LangRouteRouteChildren {
   LangIndexRoute: typeof LangIndexRoute
   LangBrandExploreRoute: typeof LangBrandExploreRoute
   LangPagesSlugRoute: typeof LangPagesSlugRoute
-  LangPublicationsIdRoute: typeof LangPublicationsIdRoute
+  LangPublicationsSlugRoute: typeof LangPublicationsSlugRoute
 }
 
 const LangRouteRouteChildren: LangRouteRouteChildren = {
@@ -985,7 +985,7 @@ const LangRouteRouteChildren: LangRouteRouteChildren = {
   LangIndexRoute: LangIndexRoute,
   LangBrandExploreRoute: LangBrandExploreRoute,
   LangPagesSlugRoute: LangPagesSlugRoute,
-  LangPublicationsIdRoute: LangPublicationsIdRoute,
+  LangPublicationsSlugRoute: LangPublicationsSlugRoute,
 }
 
 const LangRouteRouteWithChildren = LangRouteRoute._addFileChildren(

@@ -16,6 +16,8 @@ import { useId, useState } from "react";
 import { Portal } from "radix-ui";
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { PhotoEditor } from "./photo-editor";
+import { SlugField } from "@/features/workspace/components/slug-field";
+import { memberSlugBase, slugWords } from "@/lib/public-slug";
 import { Notice } from "@/features/workspace/components/page-layout";
 import { LanguageSwitch, type EditLanguage } from "@/features/workspace/components/language-switch";
 import {
@@ -149,9 +151,30 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
       label: "公開顯示",
       icon: fields.isListed ? Eye : EyeOff,
       meta: fields.isListed ? "公開中" : "不公開",
-      description: "是否出現在公開網站。",
+      description: "是否出現在公開網站，以及公開頁的網址。",
       content: (
-        <VisibilityChoice listed={fields.isListed} onChange={fields.setIsListed} disabled={busy} />
+        <div className="grid gap-6">
+          <VisibilityChoice
+            listed={fields.isListed}
+            onChange={fields.setIsListed}
+            disabled={busy}
+          />
+          {item && (
+            <SlugField
+              label="公開網址"
+              prefix={`/${lang}/members/`}
+              value={fields.slug}
+              onChange={fields.setSlug}
+              suggestion={
+                slugWords(fields.draft.displayNameEn || fields.displayName).length
+                  ? memberSlugBase(fields.draft.displayNameEn || fields.displayName, item.id)
+                  : undefined
+              }
+              suggestionLabel="依英文姓名"
+              disabled={busy}
+            />
+          )}
+        </div>
       ),
     },
     {

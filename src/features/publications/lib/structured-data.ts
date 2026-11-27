@@ -4,7 +4,7 @@ import type { SiteLocale } from "@/lib/i18n/locales";
 type Output = Awaited<ReturnType<typeof getPublications>>["items"][number];
 type Paper = Pick<
   Output,
-  "id" | "type" | "title" | "year" | "summary" | "authors" | "doi" | "doiVerified"
+  "id" | "slug" | "type" | "title" | "year" | "summary" | "authors" | "doi" | "doiVerified"
 >;
 
 export function doiHref(doi: string | null): string | null {
@@ -23,7 +23,7 @@ export function scholarlyArticles(items: readonly Paper[], origin: string, local
     "@context": "https://schema.org",
     "@graph": papers.map((paper) => {
       // Each output's own page is its stable address, whether or not the lab showcases it.
-      const url = `${origin}/${locale}/publications/${encodeURIComponent(paper.id)}`;
+      const url = `${origin}/${locale}/publications/${encodeURIComponent(paper.slug)}`;
       const doi = paper.doiVerified ? doiHref(paper.doi) : null;
       return {
         "@type": "ScholarlyArticle",
@@ -38,8 +38,8 @@ export function scholarlyArticles(items: readonly Paper[], origin: string, local
               author: paper.authors.map((author) => ({
                 "@type": "Person",
                 name: author.name,
-                ...(author.memberId
-                  ? { url: `${origin}/${locale}/members/${encodeURIComponent(author.memberId)}` }
+                ...(author.memberSlug
+                  ? { url: `${origin}/${locale}/members/${encodeURIComponent(author.memberSlug)}` }
                   : {}),
               })),
             }

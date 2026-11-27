@@ -42,6 +42,7 @@ export const messages: Record<string, string> = {
     "請檢查必填欄位、正文長度、DOI 與作者資料；網址須為完整 HTTP(S) 網址，進度只接受純文字。",
   CONFLICT: "這筆資料已變更。請重新開啟後再操作。",
   DUPLICATE_DOI: "這個 DOI 已存在。",
+  DUPLICATE_SLUG: "這個公開網址已被其他成果使用（或曾經使用），請換一個。",
   AUTHOR_REQUIRED: "名單需要保留你自己，否則儲存後就無法再編輯這筆成果。",
   NOT_FOUND: "Crossref 查不到這個 DOI；請檢查字串，或保留手動輸入。",
   RATE_LIMIT: "DOI 查詢太頻繁或來源暫時限流，請稍後再試。",
@@ -70,6 +71,7 @@ function draftFrom(item: Item) {
     fullTextUrl: item.fullTextUrl ?? "",
     codeUrl: item.codeUrl ?? "",
     pages: item.pages ?? "",
+    slug: item.slug,
     authors: item.authors.map(({ memberId, externalName }) => ({ memberId, externalName })),
     english: englishFrom(item),
   };
@@ -135,6 +137,7 @@ export function usePublicationAdmin(
   const [fullTextUrl, setFullTextUrl] = useState("");
   const [codeUrl, setCodeUrl] = useState("");
   const [pages, setPages] = useState("");
+  const [slug, setSlug] = useState("");
   const [showcase, setShowcase] = useState<Showcase>(initialFilters.showcase);
   /** Outputs whose showcase switch is waiting for the server. */
   const [switching, setSwitching] = useState<ReadonlySet<string>>(new Set());
@@ -168,6 +171,7 @@ export function usePublicationAdmin(
     fullTextUrl,
     codeUrl,
     pages,
+    slug,
     authors,
     english,
   };
@@ -284,6 +288,7 @@ export function usePublicationAdmin(
       setFullTextUrl(draft.fullTextUrl);
       setCodeUrl(draft.codeUrl);
       setPages(draft.pages);
+      setSlug(draft.slug);
       setSourceOpen(false);
       setDoiPaper(null);
       setAuthors(draft.authors);
@@ -388,7 +393,13 @@ export function usePublicationAdmin(
       };
       const result = item
         ? await changePublication({
-            data: { action: "update", id: item.id, version: item.version, ...fields },
+            data: {
+              action: "update",
+              id: item.id,
+              version: item.version,
+              ...fields,
+              ...(slug !== item.slug ? { slug } : {}),
+            },
           })
         : await changePublication({ data: { action: "create", ...fields } });
       if (!result.ok) return fail(messages[result.error]);
@@ -633,6 +644,8 @@ export function usePublicationAdmin(
       setCodeUrl,
       pages,
       setPages,
+      slug,
+      setSlug,
       sourceOpen,
       setSourceOpen,
       doi,

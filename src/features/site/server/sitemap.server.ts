@@ -76,8 +76,8 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
     db.customPage.findMany({ ...query, where: { ...query.where, visibility: "PUBLIC" } }),
     db.member.findMany({
       where: { isListed: true },
-      select: { id: true, updatedAt: true },
-      orderBy: { id: "asc" },
+      select: { slug: true, updatedAt: true },
+      orderBy: { slug: "asc" },
       take: 50_001,
     }),
     db.postSeries.findMany({
@@ -97,8 +97,8 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
     }),
     db.publication.findMany({
       where: { status: ContentStatus.PUBLISHED },
-      select: { id: true, updatedAt: true },
-      orderBy: { id: "asc" },
+      select: { slug: true, updatedAt: true },
+      orderBy: { slug: "asc" },
       take: 50_001,
     }),
   ]);
@@ -156,14 +156,14 @@ export async function publishedSitemapEntries(): Promise<SitemapEntry[]> {
       path: `/zh/pages/${encodeURIComponent(slug)}`,
       updatedAt,
     })),
-    ...members.flatMap(({ id, updatedAt }) =>
-      bilingual(`/members/${encodeURIComponent(id)}`, updatedAt),
+    ...members.flatMap(({ slug, updatedAt }) =>
+      bilingual(`/members/${encodeURIComponent(slug)}`, updatedAt),
     ),
     ...seriesEntries.flatMap(({ slug, updatedAt }) =>
       bilingual(`/blogs/series/${encodeURIComponent(slug)}`, updatedAt),
     ),
-    ...outputs.flatMap(({ id, updatedAt }) =>
-      bilingual(`/publications/${encodeURIComponent(id)}`, updatedAt),
+    ...outputs.flatMap(({ slug, updatedAt }) =>
+      bilingual(`/publications/${encodeURIComponent(slug)}`, updatedAt),
     ),
   ];
 }

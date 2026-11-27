@@ -1,3 +1,4 @@
+import { memberPagePath } from "@/features/members/lib/member-links";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
@@ -73,7 +74,7 @@ function IdentityCard({ item, lang }: { item: Item; lang: EditLanguage }) {
         />
         {item.isListed && (
           <a
-            href={`/${lang}/members/${item.id}`}
+            href={`/${lang}${memberPagePath(item.slug)}`}
             target="_blank"
             rel="noreferrer"
             className="absolute top-3 right-3 inline-flex h-8 items-center gap-1 rounded-full bg-white/15 px-3 text-[12.5px] text-white backdrop-blur hover:bg-white/25"

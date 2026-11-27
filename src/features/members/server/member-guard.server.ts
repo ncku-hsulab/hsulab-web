@@ -2,6 +2,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { currentIdentity } from "@/features/auth/server/identity.server";
 import { auditActor, requireAdmin } from "@/features/auth/server/permissions.server";
+import { SlugError } from "@/server/public-slugs.server";
 
 /** Shared checks for the member admin and directory server functions (server only). */
 
@@ -12,7 +13,7 @@ export const idSchema = z
   .regex(/^[A-Za-z0-9_-]+$/);
 
 export type Identity = Awaited<ReturnType<typeof currentIdentity>>;
-export type Code = "FORBIDDEN" | "INVALID" | "CONFLICT" | "UNAVAILABLE";
+export type Code = "FORBIDDEN" | "INVALID" | "CONFLICT" | "DUPLICATE_SLUG" | "UNAVAILABLE";
 
 export class MemberError extends Error {
   constructor(public readonly code: Code) {
@@ -44,6 +45,7 @@ export function validated<T>(schema: z.ZodType<T>, input: unknown): T {
 
 export function failure(error: unknown): Code {
   if (error instanceof MemberError) return error.code;
+  if (error instanceof SlugError) return error.code === "DUPLICATE_SLUG" ? error.code : "INVALID";
   // The error's kind and Prisma code only: never a query, values or member data.
   const code =
     error && typeof error === "object" && "code" in error && typeof error.code === "string"

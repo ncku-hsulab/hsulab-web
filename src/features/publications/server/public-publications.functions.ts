@@ -21,9 +21,10 @@ export const getPublications = createServerFn({ method: "GET" })
 export const getPublication = createServerFn({ method: "GET" })
   .validator(
     z.object({
+      // The slug, or an earlier slug or the id (the route redirects those).
       id: z
         .string()
-        .min(8)
+        .min(1)
         .max(128)
         .regex(/^[A-Za-z0-9_-]+$/),
       locale: localeSchema,

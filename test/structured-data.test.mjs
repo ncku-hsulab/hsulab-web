@@ -12,7 +12,8 @@ test("JSON-LD keeps user text as data without closing its script element", () =>
 
 test("publication metadata uses public author links, verified DOI and article types only", () => {
   const paper = {
-    id: "paper/1",
+    id: "cpaper",
+    slug: "2025-paper/1",
     type: "JOURNAL_ARTICLE",
     title: "</script>研究",
     year: 2025,
@@ -20,8 +21,8 @@ test("publication metadata uses public author links, verified DOI and article ty
     doi: "10.1234/test",
     doiVerified: false,
     authors: [
-      { name: "Listed author", memberId: "member/1" },
-      { name: "Hidden author", memberId: null },
+      { name: "Listed author", memberId: "cmember", memberSlug: "member/1" },
+      { name: "Hidden author", memberId: null, memberSlug: null },
     ],
   };
   const graph = scholarlyArticles(
@@ -32,7 +33,7 @@ test("publication metadata uses public author links, verified DOI and article ty
   assert.equal(graph["@graph"].length, 1);
   const article = graph["@graph"][0];
   assert.equal(article["@type"], "ScholarlyArticle");
-  assert.equal(article.url, "https://hsulab.net/en/publications/paper%2F1");
+  assert.equal(article.url, "https://hsulab.net/en/publications/2025-paper%2F1");
   assert.equal(article.datePublished, "2025");
   assert.equal(article.author[0].url, "https://hsulab.net/en/members/member%2F1");
   assert.ok(!("url" in article.author[1]));

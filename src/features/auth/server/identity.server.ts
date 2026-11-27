@@ -10,6 +10,9 @@ import {
 } from "@/features/notifications/server/admin-recipients.server";
 import { websiteLevel } from "@/features/auth/lib/website-level";
 import { memberBoundTopic } from "@/features/members/server/membership-topics";
+import { newId } from "@/server/ids.server";
+import { freeSlug } from "@/server/public-slugs.server";
+import { memberSlugBase } from "@/lib/public-slug";
 
 type LoginTransaction = {
   verifier?: string;
@@ -405,8 +408,11 @@ export async function currentIdentity() {
       const { displayName, email } = checked;
       try {
         member = await db.$transaction(async (tx) => {
+          const id = newId();
           const created = await tx.member.create({
             data: {
+              id,
+              slug: await freeSlug(tx, "member", memberSlugBase(displayName, id)),
               centralIssuer: issuer,
               centralSubject: subject,
               displayName,

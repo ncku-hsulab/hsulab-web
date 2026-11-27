@@ -1,4 +1,4 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getPublication } from "@/features/publications/server/public-publications.functions";
 import { OutputPage } from "@/features/publications/pages/output-page";
 import { scholarlyArticles } from "@/features/publications/lib/structured-data";
@@ -9,11 +9,20 @@ import { jsonLd } from "@/features/site/lib/structured-data";
 import { messages } from "@/lib/i18n/messages";
 import { shareMeta } from "@/features/site/lib/share-meta";
 
-export const Route = createFileRoute("/$lang/publications_/$id")({
+export const Route = createFileRoute("/$lang/publications_/$slug")({
   loader: async ({ params }) => {
-    const result = await getPublication({ data: { id: params.id, locale: langOf(params.lang) } });
+    const result = await getPublication({
+      data: { id: params.slug, locale: langOf(params.lang) },
+    });
     if (result.state === "not-found") throw notFound();
     if (result.state === "unavailable") throw new Error("Public output unavailable");
+    // An earlier address or the id: one permanent redirect to the current one.
+    if (result.output.redirect || result.output.slug !== params.slug)
+      throw redirect({
+        to: "/$lang/publications/$slug",
+        params: { lang: langOf(params.lang), slug: result.output.slug },
+        statusCode: 301,
+      });
     return result;
   },
   head: ({ params, loaderData }) => {
@@ -26,7 +35,7 @@ export const Route = createFileRoute("/$lang/publications_/$id")({
       };
     const title = `${output.title} — HsuLab`;
     const description = publicationDescription(output);
-    const canonical = canonicalOf(loaderData.origin, locale, output.id);
+    const canonical = canonicalOf(loaderData.origin, locale, output.slug);
     const article = loaderData?.origin
       ? scholarlyArticles([output], loaderData.origin, locale)
       : null;
@@ -45,8 +54,8 @@ export const Route = createFileRoute("/$lang/publications_/$id")({
   component: PublicationRoute,
 });
 
-function canonicalOf(origin: string | null, locale: string, id: string) {
-  return origin ? `${origin}/${locale}/publications/${encodeURIComponent(id)}` : null;
+function canonicalOf(origin: string | null, locale: string, slug: string) {
+  return origin ? `${origin}/${locale}/publications/${slug}` : null;
 }
 
 function PublicationRoute() {
@@ -56,7 +65,7 @@ function PublicationRoute() {
     <>
       <ScholarMetaTags
         output={output}
-        canonicalUrl={canonicalOf(origin, langOf(lang), output.id)}
+        canonicalUrl={canonicalOf(origin, langOf(lang), output.slug)}
       />
       <OutputPage output={output} />
     </>
