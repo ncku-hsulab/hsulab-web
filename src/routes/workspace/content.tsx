@@ -15,13 +15,17 @@ export const Route = createFileRoute("/workspace/content")({
     ),
   // Blog is the default; leaving it out of the URL avoids a normalising redirect.
   // `id` opens that item straight away (edit shortcuts on public pages link here).
-  validateSearch: (search: Record<string, unknown>): { kind?: ContentKind; id?: string } => ({
+  // `create` opens a new draft straight away (the 新增 links on 我的公開頁).
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { kind?: ContentKind; id?: string; create?: true } => ({
     ...(search.kind === "news" || search.kind === "page" || search.kind === "blog"
       ? { kind: search.kind }
       : {}),
     ...(typeof search.id === "string" && /^[A-Za-z0-9_-]{8,128}$/.test(search.id)
       ? { id: search.id }
       : {}),
+    ...(search.create === true || search.create === "true" ? { create: true as const } : {}),
   }),
   loaderDeps: ({ search }) => ({ kind: search.kind ?? "blog" }),
   headers: () => ({ "Cache-Control": "private, no-store" }),
@@ -46,5 +50,13 @@ function ContentRoute() {
   const search = Route.useSearch();
   // Search updates optimistically; pair the editor with the committed loader's kind and data.
   const { kind, result } = Route.useLoaderData();
-  return <ContentStudioPage key={kind} kind={kind} openId={search.id} result={result} />;
+  return (
+    <ContentStudioPage
+      key={kind}
+      kind={kind}
+      openId={search.id}
+      create={search.create === true && !search.id}
+      result={result}
+    />
+  );
 }

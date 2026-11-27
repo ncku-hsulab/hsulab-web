@@ -28,7 +28,11 @@ export function InfoTip({
           <Info className="size-4" aria-hidden />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 text-[13px] leading-relaxed">
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        className="max-h-[min(70dvh,32rem)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain text-[13px] leading-relaxed"
+      >
         {children}
       </PopoverContent>
     </Popover>

@@ -122,3 +122,7 @@ export function change(current: number, previous: number): number | null {
   if (!previous) return null;
   return (current - previous) / previous;
 }
+
+/** The analytics page's tabs: Umami traffic, Search Console search. */
+export const analyticsTabs = ["traffic", "search"] as const;
+export type AnalyticsTab = (typeof analyticsTabs)[number];

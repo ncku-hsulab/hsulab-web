@@ -1,25 +1,23 @@
 import type { ReactNode } from "react";
 import { change } from "@/features/analytics/lib/report";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 /** Small building blocks shared by the traffic and search sections. */
 
-export function SectionHeading({
-  id,
-  title,
-  source,
-}: {
-  id: string;
-  title: string;
-  source: string;
-}) {
+/** The source and its caveats, quietly under a tab's content. */
+export function SourceNote({ source, children }: { source: string; children?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-      <h2 id={id} className="text-lg font-semibold tracking-tight">
-        {title}
-      </h2>
-      <p className="text-xs text-muted-foreground">資料來源：{source}</p>
-    </div>
+    <p className="mt-10 max-w-2xl text-xs leading-relaxed text-pretty text-muted-foreground">
+      資料來源：{source}。{children}
+    </p>
   );
 }
 
@@ -30,14 +28,15 @@ export type Metric = {
   compare?: { current: number; previous: number; lowerIsBetter?: boolean };
 };
 
+/** Supporting numbers inside a tab; the page's key numbers sit above the tabs. */
 export function MetricRow({ metrics }: { metrics: Metric[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-3 lg:grid-cols-5">
+    <dl className="flex flex-wrap gap-x-10 gap-y-4">
       {metrics.map((metric) => (
         <div key={metric.label} className="min-w-0">
-          <dt className="text-[13px] text-muted-foreground">{metric.label}</dt>
-          <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
-            <span className="text-2xl font-semibold tabular-nums">{metric.value}</span>
+          <dt className="text-[12.5px] text-muted-foreground">{metric.label}</dt>
+          <dd className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+            <span className="text-lg font-semibold tabular-nums">{metric.value}</span>
             {metric.compare && <Delta {...metric.compare} />}
           </dd>
         </div>
@@ -46,7 +45,7 @@ export function MetricRow({ metrics }: { metrics: Metric[] }) {
   );
 }
 
-function Delta({
+export function Delta({
   current,
   previous,
   lowerIsBetter,
@@ -78,7 +77,8 @@ export function RankedList({
   empty = "這段期間沒有資料",
 }: {
   title: string;
-  rows: { label: ReactNode; value: number; key: string }[];
+  /** `title` is the full text of a label that may be cut short. */
+  rows: { label: ReactNode; value: number; key: string; title?: string }[];
   empty?: string;
 }) {
   const max = Math.max(1, ...rows.map((row) => row.value));
@@ -90,8 +90,10 @@ export function RankedList({
           {rows.map((row, index) => (
             <li key={row.key} className="grid gap-1.5">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate">{row.label}</span>
-                <span className="font-medium tabular-nums">
+                <span className="min-w-0 truncate" title={row.title}>
+                  {row.label}
+                </span>
+                <span className="shrink-0 font-medium tabular-nums">
                   {row.value.toLocaleString("zh-TW")}
                 </span>
               </div>
@@ -115,12 +117,53 @@ export function RankedList({
 }
 
 /** Shown in place of a section whose provider is not set up or not answering. */
-export function SectionNotice({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * A tab that has nothing to show yet: one line saying why. Setup steps are long and only
+ * needed once, so they open in a dialog behind 「設定說明」 instead of filling the page.
+ */
+export function SectionNotice({
+  title,
+  summary,
+  setup,
+}: {
+  title: string;
+  summary?: ReactNode;
+  /** Step-by-step setup, shown on demand. */
+  setup?: ReactNode;
+}) {
   return (
-    <div className="rounded-2xl bg-card/60 px-5 py-6 text-sm">
-      <p className="font-medium">{title}</p>
-      <div className="mt-2 grid gap-2 text-pretty text-muted-foreground">{children}</div>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-2xl bg-muted/45 px-5 py-4 text-sm">
+      <div className="min-w-0">
+        <p className="font-medium">{title}</p>
+        {summary && <p className="mt-0.5 text-pretty text-muted-foreground">{summary}</p>}
+      </div>
+      {setup && (
+        <Dialog>
+          <DialogTrigger asChild>
+            <Button variant="outline" size="sm" className="rounded-full">
+              設定說明
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{title}</DialogTitle>
+            </DialogHeader>
+            <div className="grid gap-3 text-sm leading-relaxed text-pretty text-muted-foreground">
+              {setup}
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
+  );
+}
+
+/** Inline code in setup steps; long names and values wrap instead of widening the page. */
+export function Code({ children }: { children: string }) {
+  return (
+    <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px] [overflow-wrap:anywhere] text-foreground">
+      {children}
+    </code>
   );
 }
 

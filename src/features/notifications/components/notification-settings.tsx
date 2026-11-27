@@ -119,7 +119,16 @@ export function NotificationSettingsPanel({
         ))}
       </Group>
 
-      <Group title="勿擾時段">
+      <Group
+        title="勿擾時段"
+        footer={
+          <>
+            {quiet && `時區：${quiet.timeZone}。`}
+            只延後推播：勿擾時段內的推播會在時段結束後送出，不會遺失。Email
+            照常寄出，站內動態也照常更新。
+          </>
+        }
+      >
         <Row label="開啟勿擾" htmlFor={`${id}-quiet`}>
           <Switch
             id={`${id}-quiet`}
@@ -165,15 +174,8 @@ export function NotificationSettingsPanel({
                 className={cn(inputClass, "w-28")}
               />
             </Row>
-            <p className="px-3.5 py-2.5 text-[12px] text-muted-foreground">
-              時區：{quiet.timeZone}
-            </p>
           </>
         )}
-        <p className="px-3.5 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
-          只延後推播：勿擾時段內的推播會在時段結束後送出，不會遺失。Email
-          照常寄出，站內動態也照常更新。
-        </p>
       </Group>
 
       <Devices settings={settings} thisDevice={thisDevice} reload={reload} />

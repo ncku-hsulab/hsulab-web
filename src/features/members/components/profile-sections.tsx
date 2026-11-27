@@ -1,5 +1,8 @@
-import { Building2, Globe, Mail, MailPlus, type LucideIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Building2, Globe, Mail, MailPlus, Plus, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { hasLevel } from "@/features/auth/lib/website-level";
+import { useWorkspaceLevel } from "@/features/workspace/hooks/use-workspace-level";
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { PhotoEditor } from "./photo-editor";
 import { MemberWorks, profileDraft, type ProfileDraft } from "./profile-parts";
@@ -297,14 +300,53 @@ export function BioSection({ item, onSaved, lang, onLang }: SectionProps) {
 
 /** Read-only: works follow authorship set on each publication or post. */
 export function WorksSection({ item }: SectionProps) {
+  const level = useWorkspaceLevel();
+  // Only what this level may create: members write outputs and blog posts, editors also news.
+  const creates = [
+    {
+      label: "研究成果",
+      to: "/workspace/publications" as const,
+      search: { create: true as const },
+    },
+    {
+      label: "部落格文章",
+      to: "/workspace/content" as const,
+      search: { kind: "blog" as const, create: true as const },
+    },
+    ...(level && hasLevel(level, "editor")
+      ? [
+          {
+            label: "最新消息",
+            to: "/workspace/content" as const,
+            search: { kind: "news" as const, create: true as const },
+          },
+        ]
+      : []),
+  ];
   return (
     <SectionPage
       title="公開成果"
-      note="依作者關聯自動彙整。要增減項目，請在該篇成果或文章的作者欄加入或移除自己。"
+      note="依作者關聯自動彙整：你是作者的成果與文章，發布後就會出現在公開頁。要增減既有項目，請在該篇的作者欄加入或移除自己。"
     >
       <div className="rounded-3xl bg-muted/45 p-4 sm:p-6">
         <MemberWorks item={item} />
       </div>
+      {level && (
+        <nav aria-label="新增內容" className="flex flex-wrap items-center gap-1.5 px-1">
+          <span className="mr-1 text-[13px] text-muted-foreground">新增</span>
+          {creates.map((entry) => (
+            <Link
+              key={entry.label}
+              to={entry.to}
+              search={entry.search}
+              className="inline-flex h-8 items-center gap-1 rounded-full px-3 text-[13px] text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:h-10"
+            >
+              <Plus className="size-3.5 text-muted-foreground" aria-hidden />
+              {entry.label}
+            </Link>
+          ))}
+        </nav>
+      )}
     </SectionPage>
   );
 }

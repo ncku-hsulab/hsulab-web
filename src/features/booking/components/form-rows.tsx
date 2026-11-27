@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "./info-tip";
 
@@ -6,12 +6,15 @@ import { InfoTip } from "./info-tip";
 export function Group({
   title,
   hint,
+  footer,
   children,
   className,
 }: {
   title?: string;
   /** Shown behind an ⓘ beside the title, not as text under the group. */
   hint?: ReactNode;
+  /** Secondary help in small text under the group, outside its surface. */
+  footer?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
@@ -34,6 +37,11 @@ export function Group({
       <div className="divide-y divide-border/60 overflow-hidden rounded-2xl bg-muted/45">
         {children}
       </div>
+      {footer && (
+        <div className="px-3.5 text-[12px] leading-relaxed text-pretty text-muted-foreground">
+          {footer}
+        </div>
+      )}
     </section>
   );
 }
@@ -64,6 +72,57 @@ export function Row({
       )}
       <div className="ml-auto flex min-w-0 items-center justify-end gap-2">{children}</div>
     </div>
+  );
+}
+
+/** A titled part of a settings page: a heading, its current state or summary, then groups. */
+export function SettingsBlock({
+  title,
+  summary,
+  summaryOn,
+  tour,
+  info,
+  children,
+}: {
+  title: string;
+  /** Background and caveats, behind an ⓘ beside the title rather than on the page. */
+  info?: ReactNode;
+  /** One line under the title: the current state (live) or what the part is for. */
+  summary?: ReactNode;
+  /** The summary reports something switched on (shown in the success colour). */
+  summaryOn?: boolean;
+  /** A `data-tour` anchor for the guided tour. */
+  tour?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section data-tour={tour} aria-labelledby={id} className="grid gap-4">
+      <div className="px-1">
+        <div className="flex items-center gap-0.5">
+          <h2 id={id} className="text-[15px] font-semibold">
+            {title}
+          </h2>
+          {info && (
+            <InfoTip label={`${title}說明`} className="-my-1">
+              {info}
+            </InfoTip>
+          )}
+        </div>
+        {summary !== undefined && (
+          <p
+            aria-live="polite"
+            className={cn(
+              "mt-0.5 min-h-5 text-[13px] text-pretty",
+              summaryOn ? "text-success" : "text-muted-foreground",
+            )}
+          >
+            {summary}
+          </p>
+        )}
+      </div>
+      {children}
+    </section>
   );
 }
 

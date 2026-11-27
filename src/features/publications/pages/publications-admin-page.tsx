@@ -1,3 +1,5 @@
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import {
   getAdminPublications,
   getPublicationMembers,
@@ -13,11 +15,24 @@ import { ViewTransition } from "@/features/workspace/components/view-transition"
 export function PublicationsAdminPage({
   listing,
   people,
+  create = false,
 }: {
   listing: Awaited<ReturnType<typeof getAdminPublications>>;
   people: Awaited<ReturnType<typeof getPublicationMembers>>;
+  /** Open a new output at once; the flag then leaves the URL so a reload shows the list. */
+  create?: boolean;
 }) {
   const admin = usePublicationAdmin(listing, people);
+  const navigate = useNavigate({ from: "/workspace/publications" });
+  const created = useRef(false);
+  const ready = admin.listing.state === "ready";
+  const startCreate = admin.actions.create;
+  useEffect(() => {
+    if (!create || !ready || created.current) return;
+    created.current = true;
+    void startCreate();
+    void navigate({ search: {}, replace: true, resetScroll: false });
+  }, [create, ready, startCreate, navigate]);
   if (admin.listing.state === "FORBIDDEN")
     return (
       <Page width="narrow">

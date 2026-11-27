@@ -21,7 +21,7 @@ export function TrendChart({
   );
   const dense = points.length > 45;
   return (
-    <figure className="mt-4" aria-label={label}>
+    <figure className="mt-6" aria-label={label}>
       <div
         className={cn("flex h-36 items-end", dense ? "gap-px" : "gap-[3px] sm:gap-1")}
         aria-hidden
@@ -41,15 +41,28 @@ export function TrendChart({
                   animationDelay: `${Math.min(index, 60) * 10}ms`,
                 }}
               />
-              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1.5 -translate-x-1/2 rounded-md bg-foreground px-2 py-1 text-[11px] whitespace-nowrap text-background opacity-0 shadow-float transition-opacity group-hover:opacity-100">
-                {short(point.day)} · {point.value.toLocaleString("zh-TW")} {unit}
-                {point.detail ? ` · ${point.detail}` : ""}
+              {/* Bars near the ends anchor their tip inward, so it never widens the page. */}
+              <span
+                className={cn(
+                  "pointer-events-none absolute bottom-full z-10 mb-1.5 rounded-md",
+                  index < points.length / 4
+                    ? "left-0"
+                    : index >= (points.length * 3) / 4
+                      ? "right-0"
+                      : "left-1/2 -translate-x-1/2",
+                  "hidden group-hover:block",
+                )}
+              >
+                <span className="block rounded-md bg-foreground px-2 py-1 text-[11px] whitespace-nowrap text-background shadow-float">
+                  {short(point.day)} · {point.value.toLocaleString("zh-TW")} {unit}
+                  {point.detail ? ` · ${point.detail}` : ""}
+                </span>
               </span>
             </div>
           );
         })}
       </div>
-      <figcaption className="mt-2 flex justify-between gap-3 text-[11px] text-muted-foreground tabular-nums">
+      <figcaption className="mt-2 flex justify-between gap-x-3 text-[11px] text-muted-foreground tabular-nums">
         <span>{points[0] && short(points[0].day)}</span>
         {peak.value > 0 && (
           <span>

@@ -23,7 +23,7 @@ import {
 } from "@/features/booking/server/availability.functions";
 import { messages, type ActionResult } from "@/features/booking/hooks/use-calendar";
 import { Segmented } from "@/features/workspace/components/segmented";
-import { Group, Row, inputClass } from "./form-rows";
+import { Group, Row, SettingsBlock, inputClass } from "./form-rows";
 import { HoursPainter } from "./hours-painter";
 
 type Availability = Awaited<ReturnType<typeof getAvailabilitySettingsFn>>;
@@ -113,86 +113,88 @@ export function CalendarPreferences() {
   };
 
   return (
-    <div className="grid gap-7">
-      <Group title="一般">
-        <Row label="時區" htmlFor={`${id}-zone`} info="行事曆、提醒與工作時間都以這個時區顯示。">
-          <select
-            id={`${id}-zone`}
-            value={policy.timeZone}
-            onChange={(event) => void savePolicy({ timeZone: event.target.value })}
-            className={cn(inputClass, "max-w-48")}
-          >
-            {zonesFor(policy.timeZone).map((zone) => (
-              <option key={zone} value={zone}>
-                {zone}
-              </option>
-            ))}
-          </select>
-        </Row>
-        <Row label="一週起始日">
-          <Segmented
-            label="一週起始日"
-            value={String(preferences.weekStart)}
-            options={[
-              { value: "1", label: "週一" },
-              { value: "0", label: "週日" },
-            ]}
-            onChange={(value) => void savePreferences({ weekStart: value === "0" ? 0 : 1 })}
-          />
-        </Row>
-        <Row label="預設會議長度" htmlFor={`${id}-length`}>
-          <select
-            id={`${id}-length`}
-            value={preferences.defaultMeetingMinutes}
-            onChange={(event) =>
-              void savePreferences({ defaultMeetingMinutes: Number(event.target.value) })
-            }
-            className={inputClass}
-          >
-            {[...new Set([...lengths, preferences.defaultMeetingMinutes])]
-              .sort((a, b) => a - b)
-              .map((minutes) => (
-                <option key={minutes} value={minutes}>
-                  {lengthLabel(minutes)}
+    <div className="grid gap-9">
+      <SettingsBlock title="顯示與預設" summary="行事曆的時區，以及新行程預先選好的值。">
+        <Group>
+          <Row label="時區" htmlFor={`${id}-zone`} info="行事曆、提醒與工作時間都以這個時區顯示。">
+            <select
+              id={`${id}-zone`}
+              value={policy.timeZone}
+              onChange={(event) => void savePolicy({ timeZone: event.target.value })}
+              className={cn(inputClass, "max-w-48")}
+            >
+              {zonesFor(policy.timeZone).map((zone) => (
+                <option key={zone} value={zone}>
+                  {zone}
                 </option>
               ))}
-          </select>
-        </Row>
-        <Row
-          label="預設提醒"
-          htmlFor={`${id}-alert`}
-          info="新增非全天行程時預先選好的提醒；每個行程仍可各自調整。"
-        >
-          <select
-            id={`${id}-alert`}
-            value={preferences.defaultAlertMinutes ?? "none"}
-            onChange={(event) =>
-              void savePreferences({
-                defaultAlertMinutes:
-                  event.target.value === "none" ? null : Number(event.target.value),
-              })
-            }
-            className={inputClass}
+            </select>
+          </Row>
+          <Row label="一週起始日">
+            <Segmented
+              label="一週起始日"
+              value={String(preferences.weekStart)}
+              options={[
+                { value: "1", label: "週一" },
+                { value: "0", label: "週日" },
+              ]}
+              onChange={(value) => void savePreferences({ weekStart: value === "0" ? 0 : 1 })}
+            />
+          </Row>
+          <Row label="預設會議長度" htmlFor={`${id}-length`}>
+            <select
+              id={`${id}-length`}
+              value={preferences.defaultMeetingMinutes}
+              onChange={(event) =>
+                void savePreferences({ defaultMeetingMinutes: Number(event.target.value) })
+              }
+              className={inputClass}
+            >
+              {[...new Set([...lengths, preferences.defaultMeetingMinutes])]
+                .sort((a, b) => a - b)
+                .map((minutes) => (
+                  <option key={minutes} value={minutes}>
+                    {lengthLabel(minutes)}
+                  </option>
+                ))}
+            </select>
+          </Row>
+          <Row
+            label="預設提醒"
+            htmlFor={`${id}-alert`}
+            info="新增非全天行程時預先選好的提醒；每個行程仍可各自調整。"
           >
-            <option value="none">無</option>
-            {timedAlerts.map((minutes) => (
-              <option key={minutes} value={minutes}>
-                {alertLabel(minutes, false)}
-              </option>
-            ))}
-          </select>
-        </Row>
-      </Group>
+            <select
+              id={`${id}-alert`}
+              value={preferences.defaultAlertMinutes ?? "none"}
+              onChange={(event) =>
+                void savePreferences({
+                  defaultAlertMinutes:
+                    event.target.value === "none" ? null : Number(event.target.value),
+                })
+              }
+              className={inputClass}
+            >
+              <option value="none">無</option>
+              {timedAlerts.map((minutes) => (
+                <option key={minutes} value={minutes}>
+                  {alertLabel(minutes, false)}
+                </option>
+              ))}
+            </select>
+          </Row>
+        </Group>
+      </SettingsBlock>
 
-      <section data-tour="settings-hours" aria-labelledby={`${id}-hours`} className="grid gap-3">
-        <div className="px-1">
-          <h2 id={`${id}-hours`} className="text-[15px] font-semibold">
-            可被預約的時段
-          </h2>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">
-            別人找你約時間時，工作時間以外和休假會反灰提醒（對方仍可約，由你決定接不接受）。
-          </p>
-        </div>
+      <SettingsBlock
+        title="可被預約的時段"
+        tour="settings-hours"
+        summary={
+          policy.accepting
+            ? "別人找你約時間時，工作時間以外和休假會反灰提醒；對方仍可約，由你決定接不接受。"
+            : "目前不開放別人約你；已成立的會議不受影響。"
+        }
+      >
         <Group>
           <Row
             label="開放別人約我"
@@ -208,7 +210,7 @@ export function CalendarPreferences() {
         </Group>
         <WorkingHours rules={availability.rules} onSaved={load} />
         <TimeOff timeOff={availability.timeOff} onChanged={load} />
-      </section>
+      </SettingsBlock>
     </div>
   );
 }

@@ -3,27 +3,44 @@ import { Page, PageHeader } from "@/features/workspace/components/page-layout";
 import { Segmented } from "@/features/workspace/components/segmented";
 import {
   rangeOptions,
+  type AnalyticsTab,
   type RangeDays,
   type SearchReport,
   type TrafficReport,
 } from "@/features/analytics/lib/report";
 import type { ReportResult } from "@/features/analytics/server/analytics.functions";
+import { KeyNumbers } from "@/features/analytics/components/key-numbers";
 import { SearchSection } from "@/features/analytics/components/search-section";
 import { TrafficSection } from "@/features/analytics/components/traffic-section";
 
 const ranges = rangeOptions.map((days) => ({ value: String(days), label: `${days} 天` }));
+const tabs: { value: AnalyticsTab; label: string }[] = [
+  { value: "traffic", label: "流量" },
+  { value: "search", label: "搜尋" },
+];
 
-/** Traffic (Umami) and search performance (Search Console) for one selectable range. */
+/**
+ * 網站分析: the range's key numbers first, then one tab per source — Umami traffic and
+ * Search Console search — each with its own detail views. The range applies to both.
+ */
 export function AnalyticsPage({
   days,
+  tab,
   traffic,
   search,
 }: {
   days: RangeDays;
+  tab: AnalyticsTab;
   traffic: ReportResult<TrafficReport>;
   search: ReportResult<SearchReport>;
 }) {
-  const navigate = useNavigate();
+  const navigate = useNavigate({ from: "/workspace/analytics" });
+  const go = (next: { days?: RangeDays; tab?: AnalyticsTab }) =>
+    void navigate({
+      search: (current) => ({ ...current, ...next }),
+      replace: true,
+      resetScroll: false,
+    });
   return (
     <Page>
       <PageHeader
@@ -34,20 +51,19 @@ export function AnalyticsPage({
             label="期間"
             value={String(days)}
             options={ranges}
-            onChange={(value) =>
-              void navigate({
-                to: "/workspace/analytics",
-                search: { days: Number(value) as RangeDays },
-                replace: true,
-              })
-            }
+            onChange={(value) => go({ days: Number(value) as RangeDays })}
           />
         }
       />
-      <div className="grid gap-14 max-lg:mt-4">
-        <TrafficSection result={traffic} />
-        <SearchSection result={search} />
-      </div>
+      <KeyNumbers days={days} traffic={traffic} search={search} />
+      <Segmented
+        label="資料來源"
+        className="mt-10 mb-7 lg:mt-12"
+        value={tab}
+        options={tabs}
+        onChange={(value) => go({ tab: value })}
+      />
+      {tab === "traffic" ? <TrafficSection result={traffic} /> : <SearchSection result={search} />}
     </Page>
   );
 }

@@ -1,6 +1,5 @@
-import { Link } from "@tanstack/react-router";
 import { Bell, CalendarClock, Link2, type LucideIcon } from "lucide-react";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { getCalendarFeedFn } from "@/features/booking/server/notification.functions";
 import { getNotificationSettingsFn } from "@/features/notifications/server/notifications.functions";
@@ -9,28 +8,44 @@ import {
   notificationStatus,
   type Status,
 } from "@/features/notifications/lib/sync-status";
-import type { SettingsSection } from "@/features/settings/pages/settings-page";
+import {
+  settingsSections,
+  SettingsSectionView,
+  type SettingsSection,
+} from "@/features/settings/components/settings-sections";
 import type { PanelPage } from "./panel";
 import { syncDelayNote } from "./sync-timing";
 
-export type SettingsStep = "settings";
+export type SettingsStep = "settings" | `settings-${SettingsSection}`;
+
+/** Old and current `?settings=` values → the 個人設定 section the sheet opens on. */
+const deepLinks: Record<string, SettingsSection> = {
+  hours: "calendar",
+  calendar: "calendar",
+  feed: "permissions",
+  permissions: "permissions",
+  notify: "notifications",
+  notifications: "notifications",
+};
+export const settingsDeepLink = (value: string | null): SettingsStep | null =>
+  value && Object.hasOwn(deepLinks, value) ? `settings-${deepLinks[value]!}` : null;
 type Notifications = Awaited<ReturnType<typeof getNotificationSettingsFn>>;
 type Feed = Awaited<ReturnType<typeof getCalendarFeedFn>>;
 
-/** A way into 個人設定, where these settings now live (one place, not two copies). */
+/** Opens one 個人設定 section inside the sheet; the calendar stays where it is. */
 function SettingsLink({
   icon: Icon,
   label,
-  section,
+  onOpen,
 }: {
   icon: LucideIcon;
   label: string;
-  section: SettingsSection;
+  onOpen: () => void;
 }) {
   return (
-    <Link
-      to="/workspace/settings"
-      search={{ section }}
+    <button
+      type="button"
+      onClick={onOpen}
       className="group flex min-h-13 w-full items-center gap-3 px-3.5 py-2 text-left text-[14px] transition-colors hover:bg-muted/70"
     >
       <span className="grid size-8 place-items-center rounded-lg bg-background text-foreground">
@@ -43,8 +58,18 @@ function SettingsLink({
       >
         ›
       </span>
-    </Link>
+    </button>
   );
+}
+
+/** A 個人設定 section as a sheet page; leaving it refreshes what the sheet and calendar show. */
+function SectionPage({ section, onLeave }: { section: SettingsSection; onLeave: () => void }) {
+  const leave = useRef(onLeave);
+  useEffect(() => {
+    leave.current = onLeave;
+  }, [onLeave]);
+  useEffect(() => () => leave.current(), []);
+  return <SettingsSectionView section={section} />;
 }
 
 /** A settings topic with its current state in one line, then its rows. */
@@ -83,10 +108,10 @@ function Section({
 }
 
 /**
- * The calendar's settings sheet: what subscription and notifications are doing now, with
- * the way into 個人設定 for each (訂閱同步, 通知, 可被預約的時段).
+ * The calendar's settings sheet: what subscription and notifications are doing now, and for
+ * each the same 個人設定 section, opened as a page inside the sheet (saved to the same place).
  */
-export function useCalendarSettings(_options: {
+export function useCalendarSettings(options: {
   push: (step: SettingsStep) => void;
   onChanged: () => void;
 }) {
@@ -104,7 +129,28 @@ export function useCalendarSettings(_options: {
       .catch(() => setUnread((current) => ({ ...current, feed: true })));
   }, []);
 
+  const { push, onChanged } = options;
+  const open = (section: SettingsSection) => () => push(`settings-${section}`);
+  const sectionPage = (section: SettingsSection): PanelPage => ({
+    key: `settings-${section}`,
+    title: settingsSections[section].label,
+    info: settingsSections[section].description,
+    content: (
+      <div className="pt-1 pb-2">
+        <SectionPage
+          section={section}
+          onLeave={() => {
+            load();
+            if (section === "calendar") onChanged();
+          }}
+        />
+      </div>
+    ),
+  });
   const pages: Record<SettingsStep, PanelPage> = {
+    "settings-notifications": sectionPage("notifications"),
+    "settings-permissions": sectionPage("permissions"),
+    "settings-calendar": sectionPage("calendar"),
     settings: {
       key: "settings",
       title: "行事曆設定",
@@ -120,7 +166,7 @@ export function useCalendarSettings(_options: {
             <SettingsLink
               icon={Link2}
               label="加入 iPhone、Mac 或 Google 日曆"
-              section="permissions"
+              onOpen={open("permissions")}
             />
           </Section>
           <Section
@@ -128,7 +174,11 @@ export function useCalendarSettings(_options: {
             title="通知"
             status={unread.notifications ? failedStatus : notificationStatus(notifications)}
           >
-            <SettingsLink icon={Bell} label="Email、推播、勿擾與裝置" section="notifications" />
+            <SettingsLink
+              icon={Bell}
+              label="Email、推播、勿擾與裝置"
+              onOpen={open("notifications")}
+            />
           </Section>
           <Section
             tour="calendar-settings-hours"
@@ -138,7 +188,7 @@ export function useCalendarSettings(_options: {
             <SettingsLink
               icon={CalendarClock}
               label="可被預約的時段與行事曆偏好"
-              section="calendar"
+              onOpen={open("calendar")}
             />
           </Section>
         </div>

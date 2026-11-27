@@ -9,6 +9,9 @@ import { PublicationsAdminPage } from "@/features/publications/pages/publication
 
 export const Route = createFileRoute("/workspace/publications")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/publications", "member"),
+  // `create` opens a new output straight away (the 新增 links on 我的公開頁).
+  validateSearch: (search: Record<string, unknown>): { create?: true } =>
+    search.create === true || search.create === "true" ? { create: true } : {},
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "研究與成果 — HsuLab 網站管理" }] }),
   loader: async () => {
@@ -31,5 +34,5 @@ export const Route = createFileRoute("/workspace/publications")({
 });
 
 function PublicationsRoute() {
-  return <PublicationsAdminPage {...Route.useLoaderData()} />;
+  return <PublicationsAdminPage {...Route.useLoaderData()} create={Route.useSearch().create} />;
 }

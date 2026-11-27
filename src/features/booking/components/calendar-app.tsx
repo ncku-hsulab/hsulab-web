@@ -11,7 +11,6 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useNavigate } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -34,7 +33,7 @@ import { Segmented } from "@/features/workspace/components/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BookingCenter } from "./booking-center";
 import { lengthLabel, useBookingComposer, type ComposerStep } from "./booking-composer";
-import { useCalendarSettings, type SettingsStep } from "./calendar-settings";
+import { settingsDeepLink, useCalendarSettings, type SettingsStep } from "./calendar-settings";
 import { EventDetails, type Detail } from "./event-details";
 import { findSubject } from "@/features/booking/lib/calendar-subject";
 import { useSubjectOpener } from "@/features/booking/hooks/use-subject-opener";
@@ -104,11 +103,12 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     onFailed: () => setAttempt((current) => current + 1),
   });
   const chosenIds = composer.chosen.map((person) => person.id).join(",");
-  const navigate = useNavigate();
   const settings = useCalendarSettings({
     push: (step) => push(step),
     onChanged: () => void state.refresh(),
   });
+
+  const loadSettings = settings.load;
 
   // Links from email and push: ?booking=… or ?event=…&at=…
   const [deepLink, setDeepLink] = useState(() => {
@@ -118,8 +118,8 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       booking: params.get("booking"),
       event: params.get("event"),
       at: params.get("at"),
-      // ?settings=hours: booking hours now live in 個人設定 › 行事曆偏好.
-      settings: params.get("settings") === "hours",
+      // ?settings=hours (and the other sections): the settings sheet, open on that section.
+      settings: settingsDeepLink(params.get("settings")),
     };
   });
   useEffect(() => {
@@ -127,7 +127,9 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     if (deepLink.settings) {
       // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once
       setDeepLink(null);
-      void navigate({ to: "/workspace/settings", search: { section: "calendar" }, replace: true });
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      loadSettings();
+      setStack(["settings", deepLink.settings]);
       return;
     }
     if (deepLink.at && dayKey(new Date(deepLink.at)) !== date && !state.loading) {
@@ -147,7 +149,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       setDetail(found);
       setStack(["detail"]);
     }
-  }, [deepLink, calendar, date, state, navigate]);
+  }, [deepLink, calendar, date, state, loadSettings]);
 
   const opener = useSubjectOpener(calendar, (next, stacked) => {
     setDetail(next);
