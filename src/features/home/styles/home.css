@@ -282,13 +282,16 @@ a {
 .hero-title__lab {
   color: #d1fa55;
 }
-/* The rest of each word, only while the first-visit motion plays (hero-title.ts). Clipped
-   sideways as it folds; the descenders of p stay visible below the tight line height. */
+/* The rest of each word, only while the title motion plays (hero-title.ts). */
 .hero-title__tail {
   display: inline-block;
   margin-right: 0.14em;
-  overflow-x: clip;
-  overflow-y: visible;
+  /* The tight line height leaves the descenders of p outside the box, where any clipping
+     would cut them as the width animates. Padding grows the clip area above and below and
+     the equal negative margins keep the line exactly where it was. */
+  padding-block: 0.4em;
+  margin-block: -0.4em;
+  overflow: hidden;
   vertical-align: bottom;
 }
 .hero-panel__name {
