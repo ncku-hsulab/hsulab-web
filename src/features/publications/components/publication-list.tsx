@@ -85,6 +85,16 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
     filters.setStatus(next);
     load({ status: next });
   };
+  const mineToggle = (
+    <MineToggle
+      checked={filters.mine}
+      disabled={loading}
+      onCheckedChange={(next) => {
+        filters.setMine(next);
+        load({ mine: next });
+      }}
+    />
+  );
   return (
     <Page className="max-lg:pt-0 max-lg:pb-40">
       <PageHeader
@@ -109,7 +119,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
       >
         <FilterTabs
           label="成果類別"
-          className="w-full lg:w-auto lg:flex-1"
+          className="w-full"
           value={filters.filterType}
           options={categories}
           onChange={(next) => {
@@ -118,21 +128,10 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           }}
           onSearch={() => setSearchOpen(true)}
           filtered={searched}
-          trailing={
-            editor && (
-              <MineToggle
-                checked={filters.mine}
-                disabled={loading}
-                onCheckedChange={(next) => {
-                  filters.setMine(next);
-                  load({ mine: next });
-                }}
-              />
-            )
-          }
+          trailing={editor && <span className="lg:hidden">{mineToggle}</span>}
         />
         <form
-          className="relative min-w-0 max-lg:hidden lg:w-64"
+          className="relative min-w-0 max-lg:hidden lg:max-w-80 lg:flex-1"
           onSubmit={(event) => {
             event.preventDefault();
             load({});
@@ -165,6 +164,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
             onChange={setShowcase}
           />
         )}
+        {editor && <span className="ml-auto max-lg:hidden">{mineToggle}</span>}
       </div>
       {notice && (
         <Notice tone={notice.tone} className="mb-4">
