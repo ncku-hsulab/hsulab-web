@@ -43,10 +43,13 @@ export function EventDeletion({
   label,
   run,
   onDeleted,
+  className,
 }: {
   event: CalendarEvent;
   scope: "occurrence" | "all";
   label: string;
+  /** Styles the trigger, e.g. as a row in a destructive action group. */
+  className?: string;
   run: (action: () => Promise<ActionResult>, success: string) => Promise<boolean>;
   onDeleted: () => void;
 }) {
@@ -67,10 +70,16 @@ export function EventDeletion({
       })}
       onComplete={onDeleted}
       trigger={
-        <Button variant="ghost" className="text-destructive">
-          <Trash2 aria-hidden />
-          {label}
-        </Button>
+        className ? (
+          <button type="button" className={className}>
+            {label}
+          </button>
+        ) : (
+          <Button variant="ghost" className="text-destructive">
+            <Trash2 aria-hidden />
+            {label}
+          </Button>
+        )
       }
     />
   );

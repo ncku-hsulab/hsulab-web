@@ -146,6 +146,31 @@ export function rangeLabel(startsAt: string, endsAt: string, allDay: boolean) {
     : `${date(start)} ${timeLabel(start)} – ${date(end)} ${timeLabel(end)}`;
 }
 
+/**
+ * The two lines a details sheet leads with, like a phone calendar: the day(s) on the first,
+ * the time and its length on the second.
+ */
+export function whenLines(startsAt: string, endsAt: string, allDay: boolean) {
+  const start = new Date(startsAt);
+  const end = new Date(endsAt);
+  const date = (value: Date) =>
+    new Intl.DateTimeFormat("zh-TW", { month: "long", day: "numeric", weekday: "long" }).format(
+      value,
+    );
+  const last = allDay ? new Date(end.getTime() - 1) : end;
+  const sameDay = dayKey(start) === dayKey(last);
+  const day = sameDay ? date(start) : `${date(start)} – ${date(last)}`;
+  if (allDay) return { day, time: "全天" };
+  const minutes = Math.round((end.getTime() - start.getTime()) / 60_000);
+  const length =
+    minutes < 60
+      ? `${minutes} 分鐘`
+      : minutes % 60 === 0
+        ? `${minutes / 60} 小時`
+        : `${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`;
+  return { day, time: `${timeLabel(start)} – ${timeLabel(end)} · ${length}` };
+}
+
 export function recurrenceLabel(rule: string | null): string {
   if (!rule) return "永不";
   const fields = Object.fromEntries(rule.split(";").map((part) => part.split("=")));
