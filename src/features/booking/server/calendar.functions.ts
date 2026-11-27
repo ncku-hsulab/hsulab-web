@@ -13,6 +13,7 @@ import { countUnreadActivity } from "./booking-notifications.server";
 import { searchCalendar } from "./calendar-search.server";
 import { eventOccurrences, bookingPolicy } from "./calendar-time.server";
 import { requireMember } from "./member-guard.server";
+import { bookingSlotMinutes } from "./booking-policy.functions";
 
 const windowSchema = z.object({ startsAt: z.iso.datetime(), endsAt: z.iso.datetime() });
 
@@ -61,7 +62,7 @@ export const getCalendar = createServerFn({ method: "GET" })
     const window = boundedWindow(data, 43);
     const db = websiteDb();
     const now = new Date();
-    const [found, invitations, organizing, policy, unreadCount] = await Promise.all([
+    const [found, invitations, organizing, policy, unreadCount, slotMinutes] = await Promise.all([
       eventOccurrences(db, { memberId }, window),
       db.bookingParticipant.findMany({
         where: {
@@ -96,6 +97,7 @@ export const getCalendar = createServerFn({ method: "GET" })
       }),
       bookingPolicy(db, memberId),
       countUnreadActivity(memberId, now),
+      bookingSlotMinutes(db),
     ]);
     const bookingIds = [...new Set(found.map((item) => item.event.bookingId).filter(Boolean))];
     const bookings = bookingIds.length
@@ -109,6 +111,7 @@ export const getCalendar = createServerFn({ method: "GET" })
       : [];
     return {
       timeZone: policy.timeZone,
+      slotMinutes,
       unreadCount,
       events: found.map(({ event, startsAt, endsAt }) => {
         const booking = bookings.find((item) => item.id === event.bookingId);

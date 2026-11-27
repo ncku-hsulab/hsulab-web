@@ -11,7 +11,12 @@ import {
 
 import type { BookingCategory } from "@/features/booking/lib/booking-categories";
 import { useGridSelection } from "@/features/booking/hooks/use-grid-selection";
-import { dragRange, slot, tapLength, type Range } from "@/features/booking/lib/time-selection";
+import {
+  defaultSlotMinutes,
+  dragRange,
+  tapLength,
+  type Range,
+} from "@/features/booking/lib/time-selection";
 import { categoryFill, categoryStripes } from "./category-tag";
 import { SelectionHint, markSelectionLearned } from "./selection-hint";
 
@@ -52,6 +57,7 @@ export function TimeGrid({
   selectionLabel = "新行程",
   onOpenSelection,
   hint = false,
+  slotMinutes = defaultSlotMinutes,
 }: {
   days: string[];
   items: GridItem[];
@@ -71,7 +77,10 @@ export function TimeGrid({
   onOpenSelection?: () => void;
   /** Show the one-time "drag to select" hint. */
   hint?: boolean;
+  /** The site's booking unit (系統設定); selections snap to it. */
+  slotMinutes?: number;
 }) {
+  const slot = slotMinutes * 60_000;
   const reduced = useReducedMotion();
   const scroller = useRef<HTMLDivElement>(null);
   const kept: Range | null = selected
@@ -82,6 +91,7 @@ export function TimeGrid({
     scroller,
     selected: kept,
     tapToSelect: selected !== undefined,
+    slot,
     onSelect: (range) => {
       markSelectionLearned();
       setLearned(true);
@@ -252,6 +262,7 @@ export function TimeGrid({
                 ? dragRange(
                     dragging.drag,
                     start + span,
+                    slot,
                     // A mouse shows the slot it pressed; a finger that held gets the hour.
                     dragging.pointer === "mouse" ? slot : tapLength,
                   )

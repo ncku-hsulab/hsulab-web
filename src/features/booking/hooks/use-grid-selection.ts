@@ -5,7 +5,6 @@ import {
   finishDrag,
   moveDrag,
   resizeDrag,
-  slot,
   startDrag,
   tapLength,
   type Drag,
@@ -55,8 +54,11 @@ export function useGridSelection({
   tapToSelect,
   onSelect,
   onOpenSelection,
+  slot,
 }: {
   scroller: RefObject<HTMLDivElement | null>;
+  /** The booking unit, in ms: drags and taps snap to it. */
+  slot: number;
   selected: Range | null;
   tapToSelect: boolean;
   onSelect: (range: Range) => void;
@@ -111,7 +113,7 @@ export function useGridSelection({
       const inside = contains(selected, at);
       if (event.pointerType === "mouse") {
         capture(element, event.pointerId);
-        setDrag({ day, drag: startDrag(at), pointer: "mouse", inside, y: event.clientY });
+        setDrag({ day, drag: startDrag(at, slot), pointer: "mouse", inside, y: event.clientY });
         return;
       }
       const pointerId = event.pointerId;
@@ -125,7 +127,7 @@ export function useGridSelection({
           setPressing(null);
           navigator.vibrate?.(8);
           capture(element, pointerId);
-          setDrag({ day, drag: startDrag(at), pointer: "touch", inside: false, y });
+          setDrag({ day, drag: startDrag(at, slot), pointer: "touch", inside: false, y });
         }, holdDelay),
       };
     },
@@ -140,6 +142,7 @@ export function useGridSelection({
       const next = moveDrag(
         current.drag,
         timeAt(event, event.currentTarget, day),
+        slot,
         Math.abs(event.clientY - current.y) > dragSlop,
       );
       if (next !== current.drag) setDrag({ ...current, drag: next });
@@ -152,7 +155,7 @@ export function useGridSelection({
         if (contains(selected, at)) onOpenSelection();
         else if (tapToSelect) {
           const { end } = bounds(day);
-          const startsAt = startDrag(at).anchor;
+          const startsAt = startDrag(at, slot).anchor;
           onSelect({ startsAt, endsAt: Math.min(startsAt + tapLength, end) });
         }
         return;
@@ -162,6 +165,7 @@ export function useGridSelection({
       setDrag(null);
       const result = finishDrag(current.drag, {
         dayEnd: bounds(current.day).end,
+        slot,
         selected,
         pressedInside: current.inside,
         defaultLength: current.pointer === "mouse" ? slot : tapLength,
@@ -186,7 +190,7 @@ export function useGridSelection({
       capture(element, event.pointerId);
       setDrag({
         day,
-        drag: resizeDrag(selected, edge),
+        drag: resizeDrag(selected, edge, slot),
         pointer: event.pointerType === "mouse" ? "mouse" : "touch",
         inside: false,
         y: event.clientY,

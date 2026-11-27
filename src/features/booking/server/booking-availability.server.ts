@@ -9,6 +9,7 @@ import type { Prisma } from "@/generated/prisma/client.js";
 import { bookableMemberWhere } from "./booking.server";
 import { websiteDb } from "@/server/db.server";
 import { bookableByMember, busyRanges, eventOccurrences } from "./calendar-time.server";
+import { bookingSlotMinutes } from "./booking-policy.functions";
 
 /** Members the viewer can invite. Trusted callers must authorize the viewer. */
 export async function listBookableRecipients(viewerId: string) {
@@ -120,7 +121,13 @@ export async function suggestTimes(viewerId: string, memberIds: string[], minute
     defaultRules: defaultWorkingHours,
     ignorePause: [viewerId],
   });
-  return suggestSlots([...working.values()], { from, minutes, count: 3 }).map((range) => ({
+  const stepMinutes = await bookingSlotMinutes(db);
+  return suggestSlots([...working.values()], {
+    from,
+    minutes: Math.max(minutes, stepMinutes),
+    count: 3,
+    stepMinutes,
+  }).map((range) => ({
     startsAt: range.startsAt.toISOString(),
     endsAt: range.endsAt.toISOString(),
   }));

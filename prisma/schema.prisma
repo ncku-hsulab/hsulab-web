@@ -547,6 +547,14 @@ model BookingSettings {
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 }
 
+// Site-wide booking rules set by website admins (系統設定); one row, id 1.
+model BookingPolicy {
+  id          Int      @id @default(1)
+  // The calendar's time unit: drags, taps and suggested times snap to it.
+  slotMinutes Int      @default(30)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+}
+
 // Weekly working hours in the member's booking time zone; several ranges per day allowed.
 model AvailabilityRule {
   id          String @id @default(cuid())

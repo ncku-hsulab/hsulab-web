@@ -794,6 +794,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
                             selectionLabel={arranging ? "新會議" : "新行程"}
                             onOpenSelection={proceed}
                             hint={!arranging}
+                            slotMinutes={calendar?.slotMinutes}
                             onOpen={openItem}
                             onCreate={(selected) => {
                               if (arranging) return setDraft(selected);

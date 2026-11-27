@@ -1,9 +1,13 @@
 /**
  * Selecting a time range on the day/week grid, as pure steps so the gestures can be tested.
- * Times are epoch milliseconds snapped to 15-minute slots; a drag stores the slot it started
- * on (anchor) and the slot under the pointer (current), either way round.
+ * Times are epoch milliseconds snapped to slots of the site's booking unit (`slot`, in ms);
+ * a drag stores the slot it started on (anchor) and the slot under the pointer (current),
+ * either way round.
  */
-export const slot = 15 * 60_000;
+/** The booking unit admins choose from; 30 minutes unless changed in 系統設定. */
+export const slotChoices = [15, 30, 60] as const;
+export type SlotMinutes = (typeof slotChoices)[number];
+export const defaultSlotMinutes: SlotMinutes = 30;
 /** A long press released without dragging selects an hour, as on the iPhone. */
 export const tapLength = 60 * 60_000;
 
@@ -15,11 +19,11 @@ export type Drag = {
   tap: boolean;
 };
 
-export const snapDown = (at: number) => Math.floor(at / slot) * slot;
+export const snapDown = (at: number, slot: number) => Math.floor(at / slot) * slot;
 
 /** A fresh drag from the pressed slot. */
-export function startDrag(at: number): Drag {
-  const pressed = snapDown(at);
+export function startDrag(at: number, slot: number): Drag {
+  const pressed = snapDown(at, slot);
   return { anchor: pressed, current: pressed, tap: true };
 }
 
@@ -27,9 +31,9 @@ export function startDrag(at: number): Drag {
  * Drag from a selection's edge handle: the opposite edge stays put and the pressed edge
  * follows the pointer (and may cross over).
  */
-export function resizeDrag(selected: Range, edge: "start" | "end"): Drag {
-  const first = snapDown(selected.startsAt);
-  const last = Math.max(first, snapDown(selected.endsAt - 1));
+export function resizeDrag(selected: Range, edge: "start" | "end", slot: number): Drag {
+  const first = snapDown(selected.startsAt, slot);
+  const last = Math.max(first, snapDown(selected.endsAt - 1, slot));
   return edge === "end"
     ? { anchor: first, current: last, tap: false }
     : { anchor: last, current: first, tap: false };
@@ -37,10 +41,10 @@ export function resizeDrag(selected: Range, edge: "start" | "end"): Drag {
 
 /**
  * Once the pointer leaves the pressed slot, or has visibly moved (`dragged`), the drag is no
- * longer a tap, even if it returns: a deliberate short drag selects 15 minutes.
+ * longer a tap, even if it returns: a deliberate short drag selects one slot.
  */
-export function moveDrag(drag: Drag, at: number, dragged = false): Drag {
-  const current = snapDown(at);
+export function moveDrag(drag: Drag, at: number, slot: number, dragged = false): Drag {
+  const current = snapDown(at, slot);
   const tap = drag.tap && !dragged && current === drag.anchor;
   if (current === drag.current && tap === drag.tap) return drag;
   return { ...drag, current, tap };
@@ -50,7 +54,12 @@ export function moveDrag(drag: Drag, at: number, dragged = false): Drag {
  * The range a drag covers, clamped to the day. A tap gets `defaultLength` (an hour when
  * released; a mouse shows just its slot while still pressed).
  */
-export function dragRange(drag: Drag, dayEnd: number, defaultLength = tapLength): Range {
+export function dragRange(
+  drag: Drag,
+  dayEnd: number,
+  slot: number,
+  defaultLength = tapLength,
+): Range {
   const startsAt = Math.min(drag.anchor, drag.current);
   const endsAt = drag.tap
     ? drag.anchor + Math.max(defaultLength, slot)
@@ -69,6 +78,7 @@ export function finishDrag(
   drag: Drag,
   options: {
     dayEnd: number;
+    slot: number;
     selected: Range | null;
     pressedInside: boolean;
     /** What a tap selects: an hour after a held touch; a mouse click keeps its slot. */
@@ -76,5 +86,8 @@ export function finishDrag(
   },
 ): { kind: "open" } | { kind: "select"; range: Range } {
   if (drag.tap && options.pressedInside && options.selected) return { kind: "open" };
-  return { kind: "select", range: dragRange(drag, options.dayEnd, options.defaultLength) };
+  return {
+    kind: "select",
+    range: dragRange(drag, options.dayEnd, options.slot, options.defaultLength),
+  };
 }

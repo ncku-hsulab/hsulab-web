@@ -5,6 +5,7 @@ import { navItem } from "@/features/workspace/lib/nav";
 import { hasLevel } from "@/features/auth/lib/website-level";
 import { actionLabels } from "@/features/workspace/lib/audit-labels";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
+import { BookingPolicySettings } from "@/features/booking/components/booking-policy-settings";
 
 /** Members, the activity log and site analytics, one level down each; editors see analytics. */
 export function SystemPage({ summary }: { summary: WorkspaceSummary["summary"] }) {
@@ -39,6 +40,11 @@ export function SystemPage({ summary }: { summary: WorkspaceSummary["summary"] }
             : [analytics]
         }
       />
+      {summary.level === "admin" && (
+        <div className="mt-8">
+          <BookingPolicySettings />
+        </div>
+      )}
     </Page>
   );
 }

@@ -102,7 +102,12 @@ test("suggestions are the soonest shared times, one per free stretch, on quarter
       range("14:00", "16:00"),
     ],
   ];
-  const options = { from: range("08:00", "09:00").startsAt, minutes: 30, count: 3 };
+  const options = {
+    from: range("08:00", "09:00").startsAt,
+    minutes: 30,
+    count: 3,
+    stepMinutes: 15,
+  };
   assert.deepEqual(suggestSlots(everyone, options), [
     range("10:15", "10:45"),
     range("14:00", "14:30"),

@@ -136,13 +136,18 @@ export const defaultWorkingHours: WeeklyRule[] = [1, 2, 3, 4, 5].map((weekday) =
 
 /**
  * The soonest times everyone is free, at most one per free stretch so the choices differ
- * (not 09:00, 09:15, 09:30). Starts fall on quarter hours.
+ * (not 09:00, 09:30, 10:00). Starts fall on the booking unit (`stepMinutes`).
  */
 export function suggestSlots(
   groups: readonly (readonly TimeRange[])[],
-  { from, minutes, count }: { from: Date; minutes: number; count: number },
+  {
+    from,
+    minutes,
+    count,
+    stepMinutes = 30,
+  }: { from: Date; minutes: number; count: number; stepMinutes?: number },
 ): TimeRange[] {
-  const step = 15 * 60_000;
+  const step = stepMinutes * 60_000;
   const length = minutes * 60_000;
   return mergeRanges(intersectRanges(groups))
     .flatMap((range) => {

@@ -369,6 +369,7 @@ test("calendar selections preserve fifteen-minute drags and one-hour held taps",
   const host = await mount(
     t,
     h(TimeGrid, {
+      slotMinutes: 15,
       days: ["2026-10-10"],
       items: [],
       now: new Date("2026-10-09T00:00:00Z"),
