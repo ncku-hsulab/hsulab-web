@@ -382,9 +382,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
             onRetry={() => actions.loadMore({ retry: true })}
             errorText="無法載入更多成果，請再試一次。"
             className={cn("transition-opacity", loading && "opacity-60")}
-            renderItem={(entry, index) => (
-              <PublicationRow entry={entry} admin={admin} first={index === 0} />
-            )}
+            renderItem={(entry) => <PublicationRow entry={entry} admin={admin} />}
           />
           {searchEverything && listing.state === "ready" && !listing.nextCursor && (
             <p className="mt-6 text-center text-[13px] text-muted-foreground">

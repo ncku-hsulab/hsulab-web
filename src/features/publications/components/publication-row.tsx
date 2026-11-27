@@ -1,5 +1,5 @@
 import { ArrowUpRight, Link2, Loader2 } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Switch } from "@/components/ui/switch";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
@@ -41,34 +41,43 @@ const matches = (name: string, query: string) =>
 
 /**
  * The whole byline in order, as the public pages print it: lab members linked to a website
- * profile carry their avatar and an underline; external names stay plain.
+ * profile carry their avatar and an underline; external names stay plain. Each name is its own
+ * flex item centred on one line, and its comma stays with it, so wrapping never strands a comma
+ * under the next avatar.
  */
 function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string }) {
   if (!authors.length) return <p className="text-[13px] text-muted-foreground/80">尚未加入作者</p>;
   return (
-    <p className="text-[13px] leading-relaxed text-muted-foreground sm:text-sm">
+    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted-foreground sm:text-sm">
       <span className="sr-only">作者：</span>
-      {authors.map((author, index) => (
-        <Fragment key={`${author.memberId ?? author.name}-${index}`}>
-          {index > 0 && ", "}
-          {author.memberId ? (
-            <span className="whitespace-nowrap">
-              <MemberAvatar
-                memberId={author.memberId}
-                name={author.name}
-                hasPhoto={author.hasPhoto}
-                className="mr-1 inline-grid size-4 translate-y-[3px] align-baseline text-[9px]"
-              />
+      {authors.map((author, index) => {
+        const comma = index < authors.length - 1 && <span aria-hidden>,</span>;
+        return author.memberId ? (
+          <span
+            key={`${author.memberId}-${index}`}
+            className="inline-flex max-w-full min-w-0 items-center gap-1"
+          >
+            <MemberAvatar
+              memberId={author.memberId}
+              name={author.name}
+              hasPhoto={author.hasPhoto}
+              className="size-4 text-[9px]"
+            />
+            <span className="min-w-0 truncate">
               <span className="font-medium text-foreground underline decoration-primary/35 underline-offset-[3px]">
                 <Highlight text={author.name} query={query} />
               </span>
               <span className="sr-only">（已關聯成員）</span>
+              {comma}
             </span>
-          ) : (
+          </span>
+        ) : (
+          <span key={`${author.name}-${index}`} className="min-w-0 break-words">
             <Highlight text={author.name} query={query} />
-          )}
-        </Fragment>
-      ))}
+            {comma}
+          </span>
+        );
+      })}
     </p>
   );
 }
@@ -80,11 +89,9 @@ function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string
 export function PublicationRow({
   entry,
   admin,
-  first,
 }: {
   entry: ListedPublication;
   admin: PublicationAdmin;
-  first: boolean;
 }) {
   const { actions, busy, loading, switching, viewer, filters } = admin;
   const editor = hasLevel(viewer?.level, "editor");
@@ -94,14 +101,9 @@ export function PublicationRow({
   const sought = unlinked.find((author) => matches(author.name, query));
   const disabled = busy || loading;
   return (
-    <article
-      className={cn(
-        "group relative px-4 py-4 transition-colors hover:bg-card max-sm:-mx-4 sm:rounded-2xl sm:px-5",
-        // A short rule between entries, as on the public outputs page; no frames.
-        !first &&
-          "before:absolute before:top-0 before:left-4 before:h-px before:w-10 before:bg-border sm:before:left-5",
-      )}
-    >
+    // Each output is its own card, always on the card surface; spacing separates them, and
+    // hover only lifts the shadow a little. No borders or rules.
+    <article className="group relative rounded-2xl bg-card px-4 py-4 shadow-soft transition-shadow duration-200 hover:shadow-[0_6px_18px_-8px_rgb(25_28_24/0.16),0_1px_2px_rgb(25_28_24/0.05)] max-sm:-mx-1.5 sm:px-5">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="mb-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
@@ -111,7 +113,7 @@ export function PublicationRow({
             {entry.venue && (
               <>
                 <span aria-hidden>·</span>
-                <span className="min-w-0 truncate">
+                <span className="min-w-0 truncate" title={entry.venue}>
                   <Highlight text={entry.venue} query={query} />
                 </span>
               </>
