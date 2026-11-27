@@ -91,13 +91,14 @@ export function usePublicationAdmin(initial: Listing, people: People) {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState<Status>("all");
   const [filterType, setFilterType] = useState<FilterType>("all");
-  const [mine, setMine] = useState(false);
+  // Lists open on the viewer's own outputs; 「全部」 shows everyone's (members only ever see theirs).
+  const [mine, setMine] = useState(true);
   const [applied, setApplied] = useState({
     query: "",
     status: "all" as Status,
     type: "all" as FilterType,
     showcase: "all" as Showcase,
-    mine: false,
+    mine: true,
   });
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);

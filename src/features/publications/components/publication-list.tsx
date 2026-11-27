@@ -130,6 +130,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           filtered={searched}
           trailing={editor && <span className="lg:hidden">{mineToggle}</span>}
         />
+        {editor && <span className="max-lg:hidden">{mineToggle}</span>}
         <form
           className="relative min-w-0 max-lg:hidden lg:max-w-80 lg:flex-1"
           onSubmit={(event) => {
@@ -164,7 +165,6 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
             onChange={setShowcase}
           />
         )}
-        {editor && <span className="ml-auto max-lg:hidden">{mineToggle}</span>}
       </div>
       {notice && (
         <Notice tone={notice.tone} className="mb-4">
@@ -187,7 +187,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           description={
             filtered
               ? filters.applied.mine
-                ? "試試其他關鍵字或類別，或關閉「只看我的」。"
+                ? "試試其他關鍵字或類別，或切到「全部」。"
                 : "試試其他關鍵字或類別。"
               : "新增論文時可貼上 DOI，從 Crossref 帶入標題與作者。"
           }

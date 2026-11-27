@@ -1,8 +1,11 @@
-import { useId } from "react";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { Segmented } from "@/features/workspace/components/segmented";
 
-/** 「只看我的」: narrows a content list to items the viewer authors. Sits inline with filters. */
+const scopes = [
+  { value: "mine", label: "我的" },
+  { value: "all", label: "全部" },
+] as const;
+
+/** Narrows a content list to items the viewer authors (「我的」, the default) or shows everyone's. */
 export function MineToggle({
   checked,
   onCheckedChange,
@@ -14,19 +17,18 @@ export function MineToggle({
   disabled?: boolean;
   className?: string;
 }) {
-  const id = useId();
   return (
-    <span
-      className={cn(
-        "flex h-9 shrink-0 items-center gap-2 px-1 text-sm whitespace-nowrap pointer-coarse:h-10",
-        checked ? "text-foreground" : "text-muted-foreground",
-        className,
-      )}
-    >
-      <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} disabled={disabled} />
-      <label htmlFor={id} className="cursor-pointer select-none">
-        只看我的
-      </label>
-    </span>
+    <Segmented
+      label="顯示範圍"
+      className={className}
+      value={checked ? "mine" : "all"}
+      options={scopes}
+      onChange={(next) => {
+        if (!disabled) onCheckedChange(next === "mine");
+      }}
+    />
   );
 }
+
+/** Lists open on the viewer's own items; pages have no authors, so they always show all. */
+export const defaultMine = (kind: string) => kind === "blog" || kind === "news";

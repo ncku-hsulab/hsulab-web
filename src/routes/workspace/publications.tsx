@@ -13,7 +13,9 @@ export const Route = createFileRoute("/workspace/publications")({
   head: () => ({ meta: [{ title: "研究與成果 — HsuLab 網站管理" }] }),
   loader: async () => {
     const [listing, people] = await Promise.all([
-      getAdminPublications({ data: { query: "", status: "all", type: "all", cursor: null } }),
+      getAdminPublications({
+        data: { query: "", status: "all", type: "all", cursor: null, mine: true },
+      }),
       getPublicationMembers(),
     ]);
     const signedIn = listing.state === "ready" || (await getPublicAuthStatus()).signedIn;

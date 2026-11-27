@@ -1,3 +1,4 @@
+import { defaultMine } from "@/features/workspace/components/mine-toggle";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { getAdminContent } from "@/features/content/server/content-admin.functions";
 import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
@@ -27,7 +28,7 @@ export const Route = createFileRoute("/workspace/content")({
   head: () => ({ meta: [{ title: "內容出版 — HsuLab 網站管理" }] }),
   loader: async ({ deps: { kind } }) => {
     const result = await getAdminContent({
-      data: { kind, status: "all", query: "", cursor: null },
+      data: { kind, status: "all", query: "", cursor: null, mine: defaultMine(kind) },
     });
     const signedIn = result.state === "ready" || (await getPublicAuthStatus()).signedIn;
     if (result.state === "FORBIDDEN" && !signedIn)

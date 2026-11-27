@@ -1,3 +1,4 @@
+import { defaultMine } from "@/features/workspace/components/mine-toggle";
 import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -144,13 +145,13 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
-  const [mine, setMine] = useState(false);
-  const [applied, setApplied] = useState<ListFilters>({
+  const [mine, setMine] = useState(() => defaultMine(kind));
+  const [applied, setApplied] = useState<ListFilters>(() => ({
     kind,
     status: "all",
     query: "",
-    mine: false,
-  });
+    mine: defaultMine(kind),
+  }));
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState("");
   const listRequest = useRef(0);

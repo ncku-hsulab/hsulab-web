@@ -192,7 +192,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               description={
                 filtered
                   ? filters.applied.mine
-                    ? "試試其他關鍵字，或關閉「只看我的」。"
+                    ? "試試其他關鍵字，或切到「全部」。"
                     : "試試其他關鍵字，或切換到「全部」。"
                   : "建立第一篇草稿，完成後再發布到公開網站。"
               }
