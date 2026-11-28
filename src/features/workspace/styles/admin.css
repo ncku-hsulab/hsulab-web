@@ -59,6 +59,23 @@ html[data-installed] {
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* A dark explanation surface (ⓘ). Nested rows and muted text re-map to light-on-dark. */
+.surface-inverse {
+  --foreground: #f6f5f0;
+  --card-foreground: #f6f5f0;
+  --popover-foreground: #f6f5f0;
+  --muted: rgb(246 245 240 / 0.09);
+  --muted-foreground: rgb(246 245 240 / 0.68);
+  --card: rgb(246 245 240 / 0.07);
+  --background: rgb(246 245 240 / 0.07);
+  --border: rgb(246 245 240 / 0.12);
+  --success: #8fd6a6;
+  --warning: #f0c36a;
+  --link: #a9e3bf;
+  background: #1f231e;
+  color: var(--foreground);
+}
+
 @theme inline {
   --font-sans: "DM Sans", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", monospace;

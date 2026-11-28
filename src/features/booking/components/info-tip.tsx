@@ -69,7 +69,7 @@ export function InfoTip({
       <PopoverContent
         align="start"
         collisionPadding={12}
-        className="max-h-[min(var(--radix-popover-content-available-height),26rem)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain text-[13px] leading-relaxed"
+        className="max-h-[min(var(--radix-popover-content-available-height),26rem)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain surface-inverse rounded-xl shadow-[0_10px_30px_-10px_rgb(25_28_24/0.45)] bg-[#1f231e] px-3.5 py-3 text-[13px] leading-relaxed ring-0"
       >
         {children}
       </PopoverContent>
