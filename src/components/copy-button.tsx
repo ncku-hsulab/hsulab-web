@@ -2,9 +2,18 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/use-i18n";
 
-/** Clipboard API first; the hidden-textarea copy covers browsers without it (plain HTTP). */
+/**
+ * Clipboard API first; the hidden-textarea copy covers browsers without it (plain HTTP) or
+ * where it is refused (embedded views without the clipboard permission).
+ */
 async function writeClipboard(text: string) {
-  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
+  if (navigator.clipboard?.writeText) {
+    try {
+      return await navigator.clipboard.writeText(text);
+    } catch {
+      /* Fall through to the textarea copy. */
+    }
+  }
   const area = document.createElement("textarea");
   area.value = text;
   area.setAttribute("readonly", "");
