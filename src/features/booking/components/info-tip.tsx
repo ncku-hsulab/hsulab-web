@@ -1,7 +1,7 @@
-import { Info } from "lucide-react";
+import { Info, X } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const narrowQuery = "(max-width: 639px)";
@@ -50,11 +50,27 @@ export function InfoTip({
     return (
       <Sheet>
         <SheetTrigger asChild>{trigger}</SheetTrigger>
+        {/* The same dark explanation surface as the desktop popover, as a soft bottom sheet. */}
         <SheetContent
           side="bottom"
-          className="max-h-[85dvh] gap-0 rounded-t-3xl border-0 px-5 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+          showCloseButton={false}
+          className="surface-inverse max-h-[85dvh] gap-0 rounded-t-[28px] border-0 px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-16px_rgb(25_28_24/0.45)]"
         >
-          <SheetTitle className="pr-8 text-[15px]">{label}</SheetTitle>
+          <span
+            aria-hidden
+            className="mx-auto mb-3 h-1 w-9 shrink-0 rounded-full bg-foreground/25"
+          />
+          <div className="flex items-start gap-3">
+            <SheetTitle className="min-w-0 flex-1 pt-1 text-[15px] text-foreground">
+              {label}
+            </SheetTitle>
+            <SheetClose
+              aria-label="關閉"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/40"
+            >
+              <X className="size-4" aria-hidden />
+            </SheetClose>
+          </div>
           <div className="mt-3 overflow-y-auto overscroll-contain text-[14px] leading-relaxed">
             {children}
           </div>
@@ -69,7 +85,7 @@ export function InfoTip({
       <PopoverContent
         align="start"
         collisionPadding={12}
-        className="max-h-[min(var(--radix-popover-content-available-height),26rem)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain surface-inverse rounded-xl shadow-[0_10px_30px_-10px_rgb(25_28_24/0.45)] bg-[#1f231e] px-3.5 py-3 text-[13px] leading-relaxed ring-0"
+        className="max-h-[min(var(--radix-popover-content-available-height),34rem)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain surface-inverse rounded-xl shadow-[0_12px_32px_-12px_rgb(25_28_24/0.4)] bg-[#1f231e] px-3.5 py-3 text-[13px] leading-relaxed ring-0"
       >
         {children}
       </PopoverContent>
