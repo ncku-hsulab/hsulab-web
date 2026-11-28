@@ -1,12 +1,15 @@
-import { ArrowUpRight, Copy } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUpRight, Bot, Check, Copy, FileText, SquareTerminal } from "lucide-react";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { portalUrl } from "@/features/auth/lib/portal-link";
-import { Page, PageHeader } from "@/features/workspace/components/page-layout";
+import { Page } from "@/features/workspace/components/page-layout";
 import { Segmented } from "@/features/workspace/components/segmented";
 import { cn } from "@/lib/utils";
-import { TerminalHero } from "@/features/cli/components/terminal-hero";
 import { AgentPromptBlock } from "@/features/cli/components/agent-prompt-block";
+import { StepTerminal, TerminalSnippet } from "@/features/cli/components/step-terminal";
+import { useActiveStep } from "@/features/cli/hooks/use-active-step";
+import { agentPrompt } from "@/features/cli/lib/agent-prompt";
+import { cliVersion, install, sessionFor, type Platform } from "@/features/cli/lib/session";
 
 const repo = "https://github.com/ncku-hsulab/hsulab-cli";
 const contentGuide = `${repo}/blob/main/docs/CONTENT.md`;
@@ -14,20 +17,8 @@ const commandReference = `${repo}/blob/main/docs/commands/hsulab.md`;
 /** The CLI's own default Portal, for builds without a configured one. */
 const portal = portalUrl ?? "https://portal.hsulab.net";
 
-const install = {
-  unix: {
-    label: "macOS／Linux",
-    command:
-      "curl -fsSL https://raw.githubusercontent.com/ncku-hsulab/hsulab-cli/main/install.sh | sh",
-    where: "~/.local/bin",
-  },
-  windows: {
-    label: "Windows",
-    command: "irm https://raw.githubusercontent.com/ncku-hsulab/hsulab-cli/main/install.ps1 | iex",
-    where: "%LOCALAPPDATA%\\Programs\\hsulab",
-  },
-} as const;
-type Platform = keyof typeof install;
+/** The two columns shared by the steps, the agent section and the reference. */
+const columns = "2xl:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] 2xl:gap-x-24";
 
 const postFile = `---
 kind: blog           # blog、news 或 page
@@ -57,7 +48,9 @@ authors:
 ---
 這段內文會成為成果頁的說明。`;
 
-const contentSteps: { command: string; note: ReactNode }[] = [
+type Row = { command: string; note: ReactNode };
+
+const contentSteps: Row[] = [
   {
     command: "hsulab site validate post.md --remote",
     note: "先在本機檢查格式，再請網站確認內容不會被改動。",
@@ -81,7 +74,7 @@ const contentSteps: { command: string; note: ReactNode }[] = [
   },
 ];
 
-const publicationSteps: { command: string; note: ReactNode }[] = [
+const publicationSteps: Row[] = [
   {
     command: "hsulab site publication list",
     note: (
@@ -101,25 +94,73 @@ const publicationSteps: { command: string; note: ReactNode }[] = [
   },
 ];
 
-/** One command on the dark code surface, copied in one tap. */
-function Command({ command, className }: { command: string; className?: string }) {
+type Topic = "content" | "publication" | "rules";
+const topics: { value: Topic; label: string }[] = [
+  { value: "content", label: "文章與頁面" },
+  { value: "publication", label: "研究成果" },
+  { value: "rules", label: "規則" },
+];
+
+const stepLabels = ["01 安裝", "02 登入", "03 開始", "04 交給 AI agent"];
+
+const noSubscribe = () => () => {};
+
+function scrollToId(id: string) {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById(id)?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+}
+
+/** A pill button whose label flips to 已複製 for a moment after copying. */
+function CopyPill({
+  text,
+  label,
+  preview,
+  tone = "primary",
+}: {
+  text: string;
+  label: string;
+  preview?: string;
+  tone?: "primary" | "quiet";
+}) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2400);
+    return () => clearTimeout(timer);
+  }, [copied]);
   return (
-    <div
+    <CopyButton
+      text={() => text}
+      label={label}
+      preview={preview}
+      onCopied={() => setCopied(true)}
       className={cn(
-        "surface-inverse flex min-w-0 items-start gap-2 rounded-xl py-1.5 pr-1.5 pl-3.5",
-        className,
+        "inline-flex h-11 items-center gap-2 rounded-full px-6 text-[14px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
+        tone === "primary"
+          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+          : "bg-muted text-foreground hover:bg-muted/70",
       )}
     >
-      <code className="min-w-0 flex-1 py-1.5 font-mono text-[12.5px] leading-6 text-foreground [overflow-wrap:anywhere] sm:text-[13px]">
-        <span aria-hidden className="text-muted-foreground select-none">
-          ${" "}
+      {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+      <span aria-live="polite">{copied ? "已複製" : label}</span>
+    </CopyButton>
+  );
+}
+
+/** One command on a quiet fill, copied in one tap; long ones wrap instead of scrolling. */
+function Command({ command }: { command: string }) {
+  return (
+    <div className="flex min-w-0 items-start gap-2 rounded-xl bg-muted py-1 pr-1 pl-4">
+      <code className="min-w-0 flex-1 py-2 font-mono text-[13px] leading-6 break-all whitespace-pre-wrap">
+        <span aria-hidden className="mr-[1ch] text-muted-foreground select-none">
+          $
         </span>
         {command}
       </code>
       <CopyButton
         text={() => command}
         label={`複製指令：${command}`}
-        className="grid size-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/40 focus-visible:outline-none"
+        className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <Copy className="size-4" aria-hidden />
       </CopyButton>
@@ -127,11 +168,11 @@ function Command({ command, className }: { command: string; className?: string }
   );
 }
 
-/** A whole example file; it scrolls inside itself so the page never does. */
+/** A whole example file on the dark surface; it wraps so the page never scrolls sideways. */
 function FileExample({ name, content }: { name: string; content: string }) {
   return (
-    <figure className="surface-inverse m-0 min-w-0 overflow-hidden rounded-xl">
-      <figcaption className="flex h-11 items-center justify-between gap-2 pr-1.5 pl-3.5">
+    <figure className="surface-inverse m-0 min-w-0 overflow-hidden rounded-[20px] max-sm:-mx-4 max-sm:rounded-none">
+      <figcaption className="flex h-11 items-center justify-between gap-2 pr-2 pl-4 sm:pl-5">
         <span className="font-mono text-[12.5px] text-muted-foreground">{name}</span>
         <CopyButton
           text={() => content}
@@ -143,61 +184,41 @@ function FileExample({ name, content }: { name: string; content: string }) {
           複製
         </CopyButton>
       </figcaption>
-      <pre className="overflow-x-auto overscroll-x-contain px-3.5 pb-3.5 font-mono text-[12.5px] leading-6 text-foreground">
+      <pre className="m-0 px-4 pb-5 font-mono sm:px-5 text-[12.5px] leading-6 break-words whitespace-pre-wrap text-foreground">
         <code>{content}</code>
       </pre>
     </figure>
   );
 }
 
-function Steps({ steps }: { steps: { command: string; note: ReactNode }[] }) {
+/** Uniform rows split by hairlines: a line of text, then its command. */
+function Rows({ rows }: { rows: Row[] }) {
   return (
-    <ol className="grid gap-4">
-      {steps.map((step) => (
-        <li key={step.command} className="grid min-w-0 gap-1.5">
-          <p className="px-1 text-[13.5px] text-pretty text-muted-foreground">{step.note}</p>
-          <Command command={step.command} />
+    <ol className="divide-y divide-border">
+      {rows.map((row) => (
+        <li key={row.command} className="grid min-w-0 gap-2.5 py-5 first:pt-0 last:pb-0">
+          <p className="text-[14px] leading-relaxed text-pretty text-muted-foreground">
+            {row.note}
+          </p>
+          <Command command={row.command} />
         </li>
       ))}
     </ol>
   );
 }
 
-/** A part of the reference: calmer than the three steps above it. */
-function Section({ id, title, children }: { id?: string; title: string; children: ReactNode }) {
+function TextRows({ items }: { items: ReactNode[] }) {
   return (
-    <section
-      id={id}
-      className="grid min-w-0 scroll-mt-20 gap-4 py-7"
-      aria-labelledby={`cli-${title}`}
-    >
-      <h3 id={`cli-${title}`} className="text-[15px] font-semibold">
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-/** One of the three numbered steps: rule, numeral, title, one line, then the command. */
-function Step({ number, title, children }: { number: string; title: string; children: ReactNode }) {
-  return (
-    <li className="grid min-w-0 content-start gap-3 border-t border-border pt-4">
-      <span
-        aria-hidden
-        className="font-mono text-[34px] leading-none font-light text-muted-foreground/70 tabular-nums"
-      >
-        {number}
-      </span>
-      <h3 className="text-[16px] font-semibold">{title}</h3>
-      {children}
-    </li>
-  );
-}
-
-function Lede({ children }: { children: ReactNode }) {
-  return (
-    <p className="text-[13.5px] leading-relaxed text-pretty text-muted-foreground">{children}</p>
+    <ul className="divide-y divide-border">
+      {items.map((item, index) => (
+        <li
+          key={index}
+          className="py-4 text-[14px] leading-relaxed text-pretty first:pt-0 last:pb-0"
+        >
+          {item}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -216,141 +237,366 @@ function ExternalLink({ href, children }: { href: string; children: ReactNode })
   );
 }
 
+function JumpLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <a
+      href={`#${to}`}
+      onClick={(event) => {
+        event.preventDefault();
+        scrollToId(to);
+      }}
+      className="font-medium text-primary underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary"
+    >
+      {children}
+    </a>
+  );
+}
+
 function Code({ children }: { children: ReactNode }) {
   return (
-    <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.9em] whitespace-nowrap">
+    <code className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[0.9em] [overflow-wrap:anywhere]">
       {children}
     </code>
   );
 }
 
+function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id} className="text-[26px] leading-tight font-semibold tracking-tight lg:text-[32px]">
+      {children}
+    </h2>
+  );
+}
+
+/** One step: numeral and marker, title, a line or two, its command, then one extra line. */
+function Step({
+  index,
+  active,
+  title,
+  lede,
+  lead,
+  command,
+  extra,
+  register,
+  children,
+}: {
+  index: number;
+  active: number;
+  title: string;
+  lede: ReactNode;
+  /** Shown before the command, e.g. the platform switch. */
+  lead?: ReactNode;
+  command: string;
+  extra?: ReactNode;
+  register: (node: HTMLElement | null) => void;
+  children: ReactNode;
+}) {
+  const on = active === index;
+  return (
+    <li
+      ref={register}
+      aria-labelledby={`cli-step-${index}`}
+      className={cn(
+        "min-w-0 transition-opacity duration-500 2xl:flex 2xl:min-h-[68vh] 2xl:items-center",
+        active >= 0 && !on && "2xl:opacity-35 2xl:focus-within:opacity-100 2xl:hover:opacity-100",
+      )}
+    >
+      <div className="w-full 2xl:max-w-[30rem]">
+        <div className="flex items-center gap-3 font-mono text-[13px] text-muted-foreground tabular-nums">
+          <span>{String(index + 1).padStart(2, "0")}</span>
+          <span
+            aria-hidden
+            className={cn(
+              "h-0.5 w-8 rounded-full bg-border transition-all duration-500",
+              on && "2xl:w-14 2xl:bg-marker",
+            )}
+          />
+        </div>
+        <h3
+          id={`cli-step-${index}`}
+          className="mt-4 text-[24px] leading-tight font-semibold tracking-tight lg:text-[28px]"
+        >
+          {title}
+        </h3>
+        <p className="mt-3 max-w-xl text-[15px] leading-relaxed text-pretty text-muted-foreground">
+          {lede}
+        </p>
+        {lead && <div className="mt-5">{lead}</div>}
+        <div className="mt-6 2xl:hidden">{children}</div>
+        <div className="mt-6 hidden 2xl:block">
+          <Command command={command} />
+        </div>
+        <div className="mt-4 max-w-xl text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
+          {extra}
+        </div>
+      </div>
+    </li>
+  );
+}
+
 /** How website editors install the hsulab CLI, sign in and write content from files. */
 export function CliPage({ name }: { name?: string }) {
-  const [platform, setPlatform] = useState<Platform>("unix");
+  const [chosenPlatform, setPlatform] = useState<Platform | null>(null);
+  // The visitor's system once hydrated; the server renders macOS／Linux.
+  const detected = useSyncExternalStore(
+    noSubscribe,
+    () => (/Windows/.test(navigator.userAgent) ? "windows" : "unix"),
+    () => "unix" as const,
+  );
+  const platform = chosenPlatform ?? detected;
+  const [topic, setTopic] = useState<Topic>("content");
+  const { active, register } = useActiveStep(4);
+  const session = useMemo(() => sessionFor(name || "你的帳號", platform), [name, platform]);
+
   const chosen = install[platform];
+
   return (
-    <Page className="max-w-5xl">
-      <PageHeader
-        title="命令列工具"
-        description="用 hsulab 在終端機撰寫、檢查與發布網站內容，也能交給 AI agent 代勞；權限與網站管理相同。"
-      />
+    <Page className="max-w-6xl overflow-x-clip">
+      <header className="pt-4 pb-20 lg:pt-12 lg:pb-28">
+        <button
+          type="button"
+          onClick={() => scrollToId("cli-agent")}
+          className="inline-flex h-9 max-w-full items-center gap-2.5 rounded-full border border-border bg-background pr-4 pl-1.5 text-[13px] font-medium transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <span aria-hidden className="flex -space-x-1.5">
+            {[Bot, SquareTerminal, FileText].map((Icon, index) => (
+              <span
+                key={index}
+                className="grid size-6 place-items-center rounded-full bg-primary text-primary-foreground ring-2 ring-background"
+              >
+                <Icon className="size-3" />
+              </span>
+            ))}
+          </span>
+          <span className="truncate">讓你的 AI agent 加入 HsuLab</span>
+          <ArrowDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+        <h1 className="mt-8 text-[38px] leading-[1.08] font-semibold tracking-[-0.02em] text-balance sm:text-[48px] lg:text-[60px]">
+          hsulab-cli
+        </h1>
+        <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-pretty text-muted-foreground lg:text-[17px]">
+          在終端機寫文章、管理成果，也能交給 AI agent。
+        </p>
+        <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <CopyPill text={chosen.command} label="複製安裝指令" />
+          <p className="font-mono text-[12.5px] text-muted-foreground">
+            hsulab {cliVersion} · {chosen.label}
+          </p>
+        </div>
+      </header>
 
-      <TerminalHero name={name || "你的帳號"} />
-
-      <section aria-labelledby="cli-start" className="mt-12">
+      <section aria-labelledby="cli-start">
         <h2 id="cli-start" className="sr-only">
           開始使用
         </h2>
-        <ol className="grid gap-10 xl:grid-cols-[1.35fr_1fr_1fr] xl:gap-8">
-          <Step number="01" title="安裝">
-            <Lede>一行指令安裝，會先核對校驗碼與簽章；之後用 hsulab update 更新。</Lede>
-            <Segmented
-              label="作業系統"
-              value={platform}
-              onChange={setPlatform}
-              options={(Object.keys(install) as Platform[]).map((value) => ({
-                value,
-                label: install[value].label,
-              }))}
-            />
-            <Command command={chosen.command} />
-          </Step>
-          <Step number="02" title="登入">
-            <Lede>在瀏覽器到單一入口核准這台電腦。</Lede>
-            <Command command="hsulab auth login" />
-            <Lede>
-              沒有瀏覽器的機器加上 <Code>--device</Code>，再到
-              <ExternalLink href={`${portal}/device`}>單一入口</ExternalLink>輸入代碼。
-            </Lede>
-          </Step>
-          <Step number="03" title="開始">
-            <Lede>把 Markdown 檔建立成網站草稿。</Lede>
-            <Command command="hsulab site content create --file post.md" />
-            <Lede>
-              <a
-                href="#cli-content"
-                className="font-medium text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-primary"
-              >
-                內容檔怎麼寫
-              </a>
-              ，以及更新、發布的流程見下方參考。
-            </Lede>
-          </Step>
-        </ol>
+        <div className={cn("grid", columns)}>
+          <ol className="grid gap-20 2xl:gap-0">
+            <Step
+              index={0}
+              active={active}
+              register={register(0)}
+              title="安裝"
+              lede={
+                <>
+                  一行安裝，之後用 <Code>hsulab update</Code> 更新。
+                </>
+              }
+              command={chosen.command}
+              lead={
+                <Segmented
+                  label="作業系統"
+                  value={platform}
+                  onChange={setPlatform}
+                  options={(Object.keys(install) as Platform[]).map((value) => ({
+                    value,
+                    label: install[value].label,
+                  }))}
+                />
+              }
+            >
+              <TerminalSnippet lines={session[0]!} copy={chosen.command} />
+            </Step>
+            <Step
+              index={1}
+              active={active}
+              register={register(1)}
+              title="登入"
+              lede="在瀏覽器核准這台電腦。"
+              command="hsulab auth login"
+              extra={
+                <>
+                  沒有瀏覽器時加上 <Code>--device</Code>，到
+                  <ExternalLink href={`${portal}/device`}>單一入口</ExternalLink>輸入代碼。
+                </>
+              }
+            >
+              <TerminalSnippet lines={session[1]!} copy="hsulab auth login" />
+            </Step>
+            <Step
+              index={2}
+              active={active}
+              register={register(2)}
+              title="開始"
+              lede="用 Markdown 建立草稿。"
+              command="hsulab site content create --file post.md"
+              extra={
+                <>
+                  <JumpLink to="cli-reference">內容檔格式</JumpLink>見下方。
+                </>
+              }
+            >
+              <TerminalSnippet
+                lines={session[2]!}
+                copy="hsulab site content create --file post.md"
+              />
+            </Step>
+            <Step
+              index={3}
+              active={active}
+              register={register(3)}
+              title="交給 AI agent"
+              lede="貼上提示詞，寫下任務。"
+              command="hsulab agent guide"
+              extra={<JumpLink to="cli-agent">看提示詞</JumpLink>}
+            >
+              <TerminalSnippet lines={session[3]!} copy="hsulab agent guide" />
+            </Step>
+          </ol>
+          <div className="hidden pt-[max(0px,calc(34vh-14.5rem))] 2xl:block">
+            <div className="sticky top-[max(6rem,calc(50vh-14.5rem))]">
+              <StepTerminal
+                steps={session}
+                active={active}
+                labels={stepLabels}
+                summary="終端機示範：安裝、登入、建立草稿，最後由 agent 讀取使用指南。"
+              />
+            </div>
+          </div>
+        </div>
       </section>
 
-      <section aria-labelledby="cli-agent" className="mt-16 grid gap-4 lg:mt-20">
-        <div>
-          <h2 id="cli-agent" className="text-xl font-semibold tracking-tight">
-            交給 AI agent
-          </h2>
-          <p className="mt-1.5 max-w-2xl text-[14px] leading-relaxed text-pretty text-muted-foreground">
-            把這段提示詞貼給 Claude Code 等 agent，再寫下你的任務。它會自行安裝
-            hsulab、讀內附的使用指南，並請你自己登入，不會經手密碼或驗證碼。
+      <section
+        id="cli-agent"
+        aria-labelledby="cli-agent-title"
+        className={cn("grid scroll-mt-24 gap-12 pt-28 2xl:items-center lg:pt-36", columns)}
+      >
+        <div className="max-w-xl">
+          <SectionHeading id="cli-agent-title">交給 AI agent</SectionHeading>
+          <p className="mt-3 text-[15px] leading-relaxed text-pretty text-muted-foreground">
+            貼給 agent，在最後寫下任務。發布或刪除前，它會先問你。
+          </p>
+          <div className="mt-8">
+            <CopyPill
+              text={agentPrompt}
+              label="複製提示詞"
+              preview="貼到 agent 後，在 My task: 後面寫下你的任務。"
+            />
+          </div>
+          <div className="mt-8 flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-[13px] text-muted-foreground">適用於</span>
+            {["Claude Code", "Codex", "Cursor"].map((agent) => (
+              <span
+                key={agent}
+                className="inline-flex h-7 items-center rounded-full bg-muted px-3 text-[12.5px] font-medium"
+              >
+                {agent}
+              </span>
+            ))}
+          </div>
+          <p className="mt-4 text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
+            或執行 <Code>hsulab agent skill install</Code>，之後不用再貼（Codex 加上{" "}
+            <Code>--target codex</Code>）。
           </p>
         </div>
         <AgentPromptBlock />
-        <p className="text-[13.5px] text-pretty text-muted-foreground">
-          Claude Code 使用者可執行 <Code>hsulab agent skill install</Code>，之後不用再貼提示詞。
-        </p>
       </section>
 
-      <section aria-labelledby="cli-reference" className="mt-16 lg:mt-20">
-        <h2
-          id="cli-reference"
-          className="border-b border-border pb-3 text-xl font-semibold tracking-tight"
-        >
-          參考
-        </h2>
-        <div className="max-w-3xl divide-y divide-border">
-          <Section id="cli-content" title="撰寫文章與頁面">
-            <p className="px-1 text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
-              一篇內容是一個檔案：開頭的 YAML 寫標題、網址與作者等設定，下面是 Markdown 內文。成員
-              ID 可用 <Code>hsulab site taxonomy options</Code> 查詢，實驗室以外的作者寫{" "}
-              <Code>externalName</Code>。
-            </p>
-            <FileExample name="post.md" content={postFile} />
-            <Steps steps={contentSteps} />
-          </Section>
-
-          <Section title="研究成果">
-            <p className="px-1 text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
-              格式相同，欄位換成成果的類型、出處與年份；<Code>type</Code> 可填{" "}
-              <Code>JOURNAL_ARTICLE</Code>、<Code>CONFERENCE_PAPER</Code>、<Code>RESEARCH</Code>、
-              <Code>RESEARCH_UPDATE</Code> 或 <Code>PROJECT</Code>。
-            </p>
-            <FileExample name="paper.md" content={paperFile} />
-            <Steps steps={publicationSteps} />
-          </Section>
-
-          <Section title="規則">
-            <ul className="grid list-disc gap-2 pl-5 text-[14px] leading-relaxed text-pretty marker:text-muted-foreground">
-              <li>
-                權限與網站管理相同：成員只能寫自己的部落格文章，並須列在作者中；編輯與管理員可管理所有內容。
-              </li>
-              <li>目前還不能上傳圖片；內文只能使用網站編輯器支援的格式。</li>
-              <li>
-                網站需要刪改才能接受的內容會整筆拒絕，並列出問題，不會默默刪掉；送出前可先跑{" "}
-                <Code>validate --remote</Code>。
-              </li>
-              <li>
-                新內容預設是草稿；加上 <Code>--publish</Code> 或另外執行 <Code>publish</Code>{" "}
-                才會公開。
-              </li>
-              <li>
-                安裝位置是 <Code>{install.unix.where}</Code>（Windows：
-                <Code>{install.windows.where}</Code>）；SSH 連線時 <Code>auth login</Code>{" "}
-                會自動改用代碼登入。登入過的電腦可在單一入口的
-                <ExternalLink href={`${portal}/cli`}>命令列工具</ExternalLink>頁面查看與撤銷。
-              </li>
-            </ul>
-          </Section>
+      <section
+        id="cli-reference"
+        aria-labelledby="cli-reference-title"
+        className="scroll-mt-24 pt-28 lg:pt-36"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <SectionHeading id="cli-reference-title">參考</SectionHeading>
+          <Segmented label="參考主題" value={topic} onChange={setTopic} options={topics} />
+        </div>
+        <div className={cn("mt-10 grid gap-10", columns)}>
+          {topic === "content" && (
+            <>
+              <div className="min-w-0">
+                <p className="mb-6 text-[15px] leading-relaxed text-pretty text-muted-foreground">
+                  一篇內容是一個檔案：開頭的 YAML 寫標題、網址與作者，下面是 Markdown 內文。成員 ID
+                  用 <Code>hsulab site taxonomy options</Code> 查詢，實驗室以外的作者寫{" "}
+                  <Code>externalName</Code>。
+                </p>
+                <Rows rows={contentSteps} />
+              </div>
+              <div className="min-w-0 2xl:sticky 2xl:top-24 2xl:self-start">
+                <FileExample name="post.md" content={postFile} />
+              </div>
+            </>
+          )}
+          {topic === "publication" && (
+            <>
+              <div className="min-w-0">
+                <p className="mb-6 text-[15px] leading-relaxed text-pretty text-muted-foreground">
+                  格式相同，欄位換成成果的類型、出處與年份；<Code>type</Code> 可填{" "}
+                  <Code>JOURNAL_ARTICLE</Code>、<Code>CONFERENCE_PAPER</Code>、<Code>RESEARCH</Code>
+                  、<Code>RESEARCH_UPDATE</Code> 或 <Code>PROJECT</Code>。
+                </p>
+                <Rows rows={publicationSteps} />
+              </div>
+              <div className="min-w-0 2xl:sticky 2xl:top-24 2xl:self-start">
+                <FileExample name="paper.md" content={paperFile} />
+              </div>
+            </>
+          )}
+          {topic === "rules" && (
+            <>
+              <div className="min-w-0">
+                <h3 className="mb-5 text-[13px] font-medium text-muted-foreground">內容與權限</h3>
+                <TextRows
+                  items={[
+                    "成員只能寫自己的部落格文章；編輯與管理員可管理所有內容。",
+                    "目前還不能放圖片。",
+                    <>
+                      網站需要刪改才能接受的內容會整筆拒絕並列出問題，不會默默刪掉；送出前可先跑{" "}
+                      <Code>validate --remote</Code>。
+                    </>,
+                    <>
+                      新內容預設是草稿；加上 <Code>--publish</Code> 或另外執行 <Code>publish</Code>{" "}
+                      才會公開。
+                    </>,
+                  ]}
+                />
+              </div>
+              <div className="min-w-0">
+                <h3 className="mb-5 text-[13px] font-medium text-muted-foreground">這台電腦</h3>
+                <TextRows
+                  items={[
+                    <>
+                      安裝位置是 <Code>{install.unix.where}</Code>，Windows 是{" "}
+                      <Code>{install.windows.where}</Code>。
+                    </>,
+                    <>
+                      SSH 連線時 <Code>auth login</Code> 會自動改用代碼登入。
+                    </>,
+                    <>
+                      登入過的電腦可在單一入口的
+                      <ExternalLink href={`${portal}/cli`}>hsulab-cli</ExternalLink>
+                      頁面查看與撤銷。
+                    </>,
+                  ]}
+                />
+              </div>
+            </>
+          )}
         </div>
       </section>
 
-      <footer className="mt-10 border-t border-border pt-5 text-[13.5px] text-muted-foreground">
-        說明文件：<ExternalLink href={contentGuide}>內容檔格式</ExternalLink>、
-        <ExternalLink href={commandReference}>指令參考</ExternalLink>、
+      <footer className="mt-28 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-6 text-[13.5px] text-muted-foreground lg:mt-36">
+        <ExternalLink href={contentGuide}>內容檔格式</ExternalLink>
+        <ExternalLink href={commandReference}>指令參考</ExternalLink>
         <ExternalLink href={repo}>GitHub</ExternalLink>
       </footer>
     </Page>

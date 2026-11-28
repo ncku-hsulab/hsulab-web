@@ -7,7 +7,7 @@ const layout = getRouteApi("/workspace");
 export const Route = createFileRoute("/workspace/cli")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/cli", "member"),
   headers: () => ({ "Cache-Control": "private, no-store" }),
-  head: () => ({ meta: [{ title: "命令列工具 — HsuLab 網站管理" }] }),
+  head: () => ({ meta: [{ title: "hsulab-cli — HsuLab 網站管理" }] }),
   component: Cli,
 });
 

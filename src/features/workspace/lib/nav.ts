@@ -118,11 +118,11 @@ export const navGroups: NavGroup[] = [
     items: [
       {
         key: "cli",
-        label: "命令列工具",
+        label: "hsulab-cli",
         short: "命令列",
         icon: SquareTerminal,
         href: "/workspace/cli",
-        description: "用 hsulab 在終端機撰寫與發布內容",
+        description: "在終端機寫內容",
       },
     ],
   },
