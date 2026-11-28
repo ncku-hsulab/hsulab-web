@@ -8,10 +8,12 @@ const state = { identity: null, headers: {}, loads: 0 };
 globalThis[key] = state;
 const stateSource = 'const state = globalThis[Symbol.for("analytics-access-test")];';
 const stubs = {
-  "@tanstack/react-start": `export function createServerFn() { let schema; return { validator(value) { schema = value; return this; }, handler(fn) { return (args) => fn({data: schema.parse(args?.data)}); } }; }`,
+  "@tanstack/react-start": `export function createServerFn() { let schema; return { validator(value) { schema = value; return this; }, handler(fn) { return (args) => fn({data: schema ? schema.parse(args?.data) : args?.data}); } }; }`,
   "@tanstack/react-start/server": `${stateSource} export function setResponseHeader(name,value) { state.headers[name]=value; }`,
   "@/features/auth/server/identity.server": `${stateSource} export async function currentIdentity() { return state.identity; }`,
   "./umami.server": `${stateSource} export function umamiSettings(env) { return env.UMAMI_API_URL ? {url: env.UMAMI_API_URL, websiteId: "w"} : {missing: ["UMAMI_API_URL"]}; } export async function trafficReport(settings, days) { state.loads++; if (settings.url === "down") throw Error("Umami /stats failed (502)"); return {days}; }`,
+  "./umami-insights.server": `${stateSource} export async function pagesReport(settings, days, label) { state.loads++; const labels = await label(["/zh"]); return {days, pages: [...labels.values()]}; } export async function pathsReport() {} export async function audienceReport() {} export async function eventsReport() {} export async function vitalsReport() {} export async function pageDetailReport(settings, days, path) { state.loads++; return {days, path}; } export async function realtimeReport() { state.loads++; return {visitors: 1}; }`,
+  "./page-labels.server": `export async function labelPaths(paths) { return new Map([...paths].map((path) => [path, {path, label: "首頁", lang: "zh"}])); }`,
   "./search-console.server": `export function searchConsoleSettings() { return {missing: ["GSC_SERVICE_ACCOUNT_JSON", "GSC_SITE_URL"]}; } export async function searchReport() { throw Error("unused"); }`,
 };
 const hooks = registerHooks({
@@ -29,7 +31,7 @@ const hooks = registerHooks({
     return next(url, context);
   },
 });
-const { getTrafficReport, getSearchReport } =
+const { getTrafficReport, getSearchReport, getTrafficInsight, getPageDetail, getRealtime } =
   await import("../src/features/analytics/server/analytics.functions.ts");
 const admin = { state: "authenticated", member: { id: "m" }, roles: ["admin"] };
 after(() => {
@@ -94,4 +96,36 @@ test("ranges are validated, results cached and outages reported without details"
     state: "unconfigured",
     missing: ["GSC_SERVICE_ACCOUNT_JSON", "GSC_SITE_URL"],
   });
+});
+
+test("detailed views, page reports and realtime share the editor check and validation", async () => {
+  process.env.UMAMI_API_URL = "http://umami";
+  state.identity = { state: "authenticated", member: { id: "m" }, roles: ["member"] };
+  state.loads = 0;
+  assert.deepEqual(await getTrafficInsight({ data: { days: 7, view: "pages" } }), {
+    state: "forbidden",
+  });
+  assert.deepEqual(await getPageDetail({ data: { days: 7, path: "/zh" } }), {
+    state: "forbidden",
+  });
+  assert.deepEqual(await getRealtime(), { state: "forbidden" });
+  assert.equal(state.loads, 0);
+
+  state.identity = admin;
+  assert.deepEqual(await getTrafficInsight({ data: { days: 7, view: "pages" } }), {
+    state: "ready",
+    report: {
+      view: "pages",
+      report: { days: 7, pages: [{ path: "/zh", label: "首頁", lang: "zh" }] },
+    },
+  });
+  assert.throws(() => getTrafficInsight({ data: { days: 7, view: "secrets" } }));
+  assert.deepEqual(await getPageDetail({ data: { days: 30, path: "/zh/news/a/" } }), {
+    state: "ready",
+    report: { days: 30, path: "/zh/news/a" },
+  });
+  for (const path of ["https://evil.test/x", "//evil.test", "/zh?q=1", "zh", "/a b"])
+    assert.throws(() => getPageDetail({ data: { days: 30, path } }), path);
+  assert.deepEqual(await getRealtime(), { state: "ready", report: { visitors: 1 } });
+  delete process.env.UMAMI_API_URL;
 });

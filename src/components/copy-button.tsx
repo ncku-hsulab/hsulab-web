@@ -28,6 +28,7 @@ export function CopyButton({
   preview,
   className,
   children,
+  onCopied,
 }: {
   text: () => string;
   label: string;
@@ -36,12 +37,15 @@ export function CopyButton({
   className?: string;
   /** Icon-only content; `label` then becomes the accessible name. */
   children?: ReactNode;
+  /** Runs after a successful copy (e.g. to count shares). */
+  onCopied?: () => void;
 }) {
   const { t } = useI18n();
   const copy = async () => {
     const value = text();
     try {
       await writeClipboard(value);
+      onCopied?.();
       const line = preview ?? value.split("\n")[0]!.trim();
       toast.success(t.site.copied, {
         description: line.length > 72 ? `${line.slice(0, 72)}…` : line,

@@ -1,6 +1,7 @@
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { outputHref } from "@/features/publications/lib/output-links";
 import { CopyButton } from "@/components/copy-button";
+import { track } from "@/features/analytics/lib/events";
 import { SideSection } from "@/features/content/components/side-section";
 import { postApa, postBibtex } from "@/features/content/lib/citation";
 import { type Kind, type Post, sections } from "@/features/content/lib/post-view";
@@ -72,11 +73,20 @@ export function ArticleRail({ kind, post }: { kind: Kind; post: Post }) {
       )}
       <SideSection title={t.posts.tools}>
         <div className="article-tools">
-          <CopyButton text={url} label={t.posts.copyLink} />
-          <CopyButton text={() => postApa(citable())} label={t.posts.copyApa} />
+          <CopyButton
+            text={url}
+            label={t.posts.copyLink}
+            onCopied={() => track("share", { method: "link" })}
+          />
+          <CopyButton
+            text={() => postApa(citable())}
+            label={t.posts.copyApa}
+            onCopied={() => track("share", { method: "apa" })}
+          />
           <CopyButton
             text={() => postBibtex(citable())}
             label={t.posts.copyBibtex}
+            onCopied={() => track("share", { method: "bibtex" })}
             preview={`BibTeX · ${post.title}`}
           />
           <a href="#top">{t.site.backToTop}</a>

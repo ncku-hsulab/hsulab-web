@@ -41,18 +41,18 @@ export function umamiSettings(
 
 const timeout = 8_000;
 // Counts may arrive as numeric strings (PostgreSQL bigint); coerce, then require a real count.
-const count = z.coerce.number().pipe(z.number().nonnegative());
-const totals = z.object({
+export const count = z.coerce.number().pipe(z.number().nonnegative());
+export const totals = z.object({
   pageviews: count,
   visitors: count,
   visits: count,
   bounces: count,
   totaltime: count,
 });
-const statsSchema = totals.extend({ comparison: totals });
-const series = z.array(z.object({ x: z.string(), y: count }));
-const pageviewsSchema = z.object({ pageviews: series, sessions: series });
-const metricsSchema = z.array(z.object({ x: z.string().nullable(), y: count }));
+export const statsSchema = totals.extend({ comparison: totals });
+export const series = z.array(z.object({ x: z.string(), y: count }));
+export const pageviewsSchema = z.object({ pageviews: series, sessions: series });
+export const metricsSchema = z.array(z.object({ x: z.string().nullable(), y: count }));
 const loginSchema = z.object({ token: z.string().min(1) });
 
 let session: { key: string; token: Promise<string> } | null = null;
@@ -79,13 +79,17 @@ function token(settings: UmamiSettings, renew = false): Promise<string> {
   return entry.token;
 }
 
-async function get(
+/** One read of the website's API; `path` is under `/api/websites/<id>` unless it is absolute. */
+export async function get(
   settings: UmamiSettings,
   path: string,
   params: Record<string, string | number>,
 ): Promise<unknown> {
+  const site = encodeURIComponent(settings.websiteId);
   const url = new URL(
-    `${settings.url}/api/websites/${encodeURIComponent(settings.websiteId)}${path}`,
+    path.startsWith("/api/")
+      ? `${settings.url}${path.replace("{websiteId}", site)}`
+      : `${settings.url}/api/websites/${site}${path}`,
   );
   for (const [name, value] of Object.entries(params)) url.searchParams.set(name, String(value));
   for (const renew of [false, true]) {
@@ -104,7 +108,7 @@ async function get(
   throw new Error(`Umami ${path} unauthorized`);
 }
 
-const ranked = (rows: z.infer<typeof metricsSchema>): Ranked[] =>
+export const ranked = (rows: z.infer<typeof metricsSchema>): Ranked[] =>
   rows.map((row) => ({ label: row.x ?? "", value: row.y }));
 
 export async function trafficReport(
@@ -114,18 +118,11 @@ export async function trafficReport(
 ): Promise<TrafficReport> {
   const window = reportWindow(days, now);
   const range = { startAt: window.startAt, endAt: window.endAt };
-  const metric = async (type: string) =>
-    ranked(metricsSchema.parse(await get(settings, "/metrics", { ...range, type, limit: 10 })));
-  const [stats, pageviews, pages, referrers, countries, devices, browsers] = await Promise.all([
+  const [stats, pageviews] = await Promise.all([
     get(settings, "/stats", range).then((value) => statsSchema.parse(value)),
     get(settings, "/pageviews", { ...range, unit: "day", timezone: "Asia/Taipei" }).then((value) =>
       pageviewsSchema.parse(value),
     ),
-    metric("path"),
-    metric("referrer"),
-    metric("country"),
-    metric("device"),
-    metric("browser"),
   ]);
   return {
     days,
@@ -139,10 +136,5 @@ export async function trafficReport(
       ],
       ["pageviews", "visitors"],
     ),
-    pages,
-    referrers,
-    countries,
-    devices,
-    browsers,
   };
 }

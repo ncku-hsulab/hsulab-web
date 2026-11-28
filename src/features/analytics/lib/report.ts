@@ -1,4 +1,5 @@
 /** Report ranges, shapes and pure transforms shared by the analytics server and page. */
+import type { PageRef } from "./page-ref";
 
 export const rangeOptions = [7, 30, 90] as const;
 export type RangeDays = (typeof rangeOptions)[number];
@@ -67,11 +68,6 @@ export type TrafficReport = {
   stats: TrafficStats;
   previous: TrafficStats;
   daily: { day: string; pageviews: number; visitors: number }[];
-  pages: Ranked[];
-  referrers: Ranked[];
-  countries: Ranked[];
-  devices: Ranked[];
-  browsers: Ranked[];
 };
 
 /** Umami's totals → rates and averages; a visit-less period reads as zero, not NaN. */
@@ -94,6 +90,8 @@ export function trafficStats(raw: {
 
 export type SearchRow = {
   key: string;
+  /** For the pages list: what the page is (the key is its full URL). */
+  page?: PageRef;
   clicks: number;
   impressions: number;
   /** 0–1 */

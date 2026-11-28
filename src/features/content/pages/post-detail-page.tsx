@@ -1,6 +1,7 @@
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { bodyParagraphs } from "@/features/content/server/public-detail.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
+import { ReadDepth } from "@/features/analytics/components/read-depth";
 import { FloatingOutline, ReadingProgress } from "@/features/content/components/outline";
 import { Kind, Post, sections, htmlLang } from "@/features/content/lib/post-view";
 import { Authors } from "@/features/content/components/post-authors";
@@ -104,13 +105,17 @@ export function PostDetailPage({ kind, post }: { kind: Kind; post: Post }) {
 
         <div className="article-layout">
           <div className="article-main" lang={htmlLang(post.locale)}>
-            <div className="public-detail__body article-body">
-              {post.bodyFormat === "RICH_HTML" ? (
-                <div dangerouslySetInnerHTML={{ __html: post.body }} />
-              ) : (
-                bodyParagraphs(post.body).map((paragraph, index) => <p key={index}>{paragraph}</p>)
-              )}
-            </div>
+            <ReadDepth type="post">
+              <div className="public-detail__body article-body">
+                {post.bodyFormat === "RICH_HTML" ? (
+                  <div dangerouslySetInnerHTML={{ __html: post.body }} />
+                ) : (
+                  bodyParagraphs(post.body).map((paragraph, index) => (
+                    <p key={index}>{paragraph}</p>
+                  ))
+                )}
+              </div>
+            </ReadDepth>
             {post.tags.length > 0 && (
               <ul className="post-tags post-tags--detail" aria-label={t.posts.tags}>
                 {post.tags.map((tag) => (

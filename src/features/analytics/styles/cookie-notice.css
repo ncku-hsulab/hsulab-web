@@ -1,0 +1,94 @@
+/* The analytics cookie notice: a quiet dark card at the bottom left, two equal buttons. */
+.cookie-notice {
+  position: fixed;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 150;
+  display: grid;
+  gap: 14px;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 32px));
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: #171915;
+  color: #f4f5ec;
+  box-shadow: 0 12px 32px #0b0d0b33;
+  font:
+    500 14px/1.5 "DM Sans",
+    "Noto Sans TC",
+    sans-serif;
+  outline: none;
+}
+.cookie-notice:focus-visible {
+  box-shadow:
+    0 0 0 3px #d1fa55,
+    0 12px 32px #0b0d0b33;
+}
+.cookie-notice p {
+  margin: 0;
+  text-wrap: pretty;
+}
+.cookie-notice__text {
+  display: grid;
+  gap: 6px;
+}
+.cookie-notice__detail {
+  color: #c9d1bf;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.55;
+}
+.cookie-notice__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+/* Equal weight: the same shape, size and colour for both answers. */
+.cookie-notice__actions button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #2a3326;
+  color: #f4f5ec;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.cookie-notice__actions button:hover {
+  background: #36412f;
+}
+.cookie-notice__actions button:focus-visible {
+  outline: 2px solid #d1fa55;
+  outline-offset: 2px;
+}
+.cookie-notice__actions button[data-current]::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: #d1fa55;
+  vertical-align: 0.15em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cookie-notice {
+    animation: cookie-notice-in 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+@keyframes cookie-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (max-width: 560px) {
+  .cookie-notice {
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: auto;
+  }
+}

@@ -1,0 +1,91 @@
+import { useEffect, useState } from "react";
+import type { RealtimeReport } from "@/features/analytics/lib/insights";
+import { getRealtime } from "@/features/analytics/server/analytics.functions";
+import { countryName, flag } from "@/features/analytics/lib/dimension-labels";
+import { InfoTip } from "@/features/booking/components/info-tip";
+import { PageLabel } from "./page-label";
+
+const interval = 30_000;
+
+/** Polls Umami's realtime numbers every 30 seconds while the tab is visible. */
+function useRealtime(initial: RealtimeReport | null = null) {
+  const [report, setReport] = useState<RealtimeReport | null>(initial);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const load = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const result = await getRealtime();
+        if (!stopped && result.state === "ready") setReport(result.report);
+      } catch {
+        // Keep the last numbers; the next round tries again.
+      }
+    };
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(async () => {
+        await load();
+        if (!stopped) schedule();
+      }, interval);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+        schedule();
+      } else if (timer) clearTimeout(timer);
+    };
+    void load();
+    schedule();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+  return report;
+}
+
+/** 「目前在線」: visitors in the last few minutes; what they read sits behind ⓘ. */
+export function RealtimeVisitors({ initial }: { initial?: RealtimeReport | null }) {
+  const report = useRealtime(initial ?? null);
+  const visitors = report?.visitors;
+  return (
+    <div className="min-w-0">
+      <dt className="flex h-5 items-center gap-0.5 text-[12.5px] text-muted-foreground">
+        <span
+          aria-hidden
+          className={`mr-1 size-1.5 rounded-full ${visitors ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/40"}`}
+        />
+        目前在線
+        <InfoTip label="目前在線" className="size-6">
+          <p>最近 5 分鐘內有活動的訪客，每 30 秒更新（分頁在背景時暫停）。</p>
+          {report && report.pages.length > 0 && (
+            <>
+              <p className="mt-3 mb-1.5 text-xs text-muted-foreground">最近 30 分鐘瀏覽的頁面</p>
+              <ul className="grid gap-1.5">
+                {report.pages.map((row) => (
+                  <li key={row.page.path} className="flex items-center justify-between gap-3">
+                    <PageLabel page={row.page} className="text-[13px]" />
+                    <span className="shrink-0 tabular-nums">{row.value}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {report && report.countries.length > 0 && (
+            <p className="mt-3 text-xs text-muted-foreground" suppressHydrationWarning>
+              {report.countries
+                .map((row) => `${flag(row.label)} ${countryName(row.label)} ${row.value}`)
+                .join("　")}
+            </p>
+          )}
+        </InfoTip>
+      </dt>
+      <dd className="mt-0.5 text-lg font-semibold tabular-nums" aria-live="polite">
+        {visitors === undefined ? "—" : `${visitors.toLocaleString("zh-TW")} 人`}
+      </dd>
+    </div>
+  );
+}

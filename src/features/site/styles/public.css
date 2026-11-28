@@ -324,6 +324,20 @@
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+/* 「Cookie 設定」 (features/analytics) reads as a link beside the copyright. */
+.cookie-settings-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.cookie-settings-link:hover,
+.cookie-settings-link:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .footer-bar__legal {
   display: flex;
   flex-wrap: wrap;

@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import type { getPublicSearch } from "@/features/search/server/public-search.functions";
 import { PublicLayout } from "@/features/site/components/public-layout";
+import { searchBucket, track } from "@/features/analytics/lib/events";
 
 type Result = Awaited<ReturnType<typeof getPublicSearch>>;
 type Kind = "news" | "blog" | "publication" | "page";
@@ -48,6 +49,13 @@ export function SearchPage({
     return query ? `${base}?${query}` : base;
   };
   const shown = type === "all" ? kinds : [type];
+  const found = result.state === "unavailable" ? null : result.items.length;
+  // One event per search (not per results page): its scope and how many results, never
+  // the words searched.
+  useEffect(() => {
+    if (q && found !== null && page === 1)
+      track("search", { scope: type, results: searchBucket(found) });
+  }, [q, type, page, found]);
   const shortcuts = [
     ["/research", t.nav.research],
     ["/publications", t.nav.publications],

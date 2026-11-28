@@ -61,10 +61,33 @@ export function trackerScript(config: TrackerConfig) {
     defer: true,
     "data-website-id": config.websiteId,
     "data-domains": config.domain,
-    "data-do-not-track": "true",
+    // 2026-11-28: browsers that send "Do Not Track" are counted too (no data-do-not-track).
+    // Core Web Vitals (LCP, INP, CLS, FCP, TTFB) are measured by the tracker itself with
+    // PerformanceObserver and sent once per page view as Umami performance records.
+    "data-performance": "true",
     // Search terms and fragments stay out of analytics; filter changes are not new views.
     "data-exclude-search": "true",
     "data-exclude-hash": "true",
     "data-before-send": beforeSendName,
   };
+}
+
+export type TrackerPayload = { url?: unknown; referrer?: unknown; id?: unknown } | null | undefined;
+
+/** Applies the visitor's cookie choice to one tracker payload. */
+export function filterPayload(
+  type: string,
+  payload: TrackerPayload,
+  visitorId: string | null,
+): TrackerPayload {
+  if (!payload || (typeof payload.url === "string" && isUntrackedPath(payload.url))) return null;
+  let next = { ...payload };
+  // A view reached from a private page keeps no trace of where it came from.
+  if (typeof next.referrer === "string" && next.referrer.startsWith("/"))
+    if (isUntrackedPath(next.referrer)) next = { ...next, referrer: "" };
+  // The id goes out only while consent stands; without it Umami counts cookielessly.
+  if (visitorId) return { ...next, id: visitorId };
+  if (type === "identify") return null;
+  delete next.id;
+  return next;
 }

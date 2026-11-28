@@ -1,9 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
-import { getSearchReport, getTrafficReport } from "@/features/analytics/server/analytics.functions";
+import {
+  getPageDetail,
+  getSearchReport,
+  getTrafficInsight,
+  getTrafficReport,
+} from "@/features/analytics/server/analytics.functions";
 import { AnalyticsPage } from "@/features/analytics/pages/analytics-page";
 import { analyticsTabs, type AnalyticsTab } from "@/features/analytics/lib/report";
+import { trafficViews, type TrafficView } from "@/features/analytics/lib/insights";
 
 const search = z.object({
   days: z
@@ -11,37 +17,70 @@ const search = z.object({
     .catch(30)
     .default(30),
   tab: z.enum(analyticsTabs).optional().catch(undefined),
+  view: z.enum(trafficViews).optional().catch(undefined),
+  // One page's detail; a path on this site, never a full URL.
+  page: z
+    .string()
+    .max(300)
+    .regex(/^\/(?!\/)[^?#\s]*$/)
+    .optional()
+    .catch(undefined),
 });
 
+type Search = { days: 7 | 30 | 90; tab?: AnalyticsTab; view?: TrafficView; page?: string };
+
 export const Route = createFileRoute("/workspace/analytics")({
-  validateSearch: (input: Record<string, unknown>): { days: 7 | 30 | 90; tab?: AnalyticsTab } => {
+  validateSearch: (input: Record<string, unknown>): Search => {
     const parsed = search.parse({
       days: input.days === undefined ? undefined : Number(input.days),
       tab: input.tab,
+      view: input.view,
+      page: input.page,
     });
-    // Traffic is the default tab; leaving it out of the URL keeps the plain link canonical.
-    return parsed.tab && parsed.tab !== "traffic"
-      ? { days: parsed.days, tab: parsed.tab }
-      : { days: parsed.days };
+    // Defaults (traffic, its pages view) stay out of the URL so the plain link is canonical.
+    return {
+      days: parsed.days,
+      ...(parsed.tab && parsed.tab !== "traffic" ? { tab: parsed.tab } : {}),
+      ...(parsed.view && parsed.view !== "pages" ? { view: parsed.view } : {}),
+      ...(parsed.page ? { page: parsed.page } : {}),
+    };
   },
   beforeLoad: () => requireWorkspaceAccess("/workspace/analytics", "editor"),
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "網站分析 — HsuLab 網站管理" }] }),
-  // Only the range refetches; switching tabs reuses what is loaded.
-  loaderDeps: ({ search: { days } }) => ({ days }),
-  loader: async ({ deps: { days } }) => {
+  // The range, the traffic view and an opened page refetch; switching tabs reuses them.
+  loaderDeps: ({ search: { days, view, page } }) => ({ days, view: view ?? "pages", page }),
+  loader: async ({ deps: { days, view, page } }) => {
     // Both reports feed the key numbers at the top, so both load with the range.
-    const [traffic, searchResult] = await Promise.all([
+    const [traffic, searchResult, detail] = await Promise.all([
       getTrafficReport({ data: { days } }),
       getSearchReport({ data: { days } }),
+      page
+        ? getPageDetail({ data: { days, path: page } }).then((result) => ({
+            kind: "page" as const,
+            result,
+          }))
+        : getTrafficInsight({ data: { days, view } }).then((result) => ({
+            kind: "view" as const,
+            result,
+          })),
     ]);
-    return { days, traffic, search: searchResult };
+    return { days, traffic, search: searchResult, detail };
   },
   component: Analytics,
 });
 
 function Analytics() {
-  const { days, traffic, search: searchResult } = Route.useLoaderData();
-  const tab = Route.useSearch().tab ?? "traffic";
-  return <AnalyticsPage days={days} tab={tab} traffic={traffic} search={searchResult} />;
+  const { days, traffic, search: searchResult, detail } = Route.useLoaderData();
+  const params = Route.useSearch();
+  return (
+    <AnalyticsPage
+      days={days}
+      tab={params.tab ?? "traffic"}
+      view={params.view ?? "pages"}
+      traffic={traffic}
+      search={searchResult}
+      detail={detail}
+    />
+  );
 }

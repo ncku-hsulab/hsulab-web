@@ -1,14 +1,17 @@
 # 網站分析：Umami 與 Google Search Console
 
-2026-11-26 核定：流量用自架開源 Umami（不使用 cookie，不需同意橫幅），SEO 讀 Google Search Console API，兩者顯示在管理區「系統 → 網站分析」（`/workspace/analytics`）。Umami 的 Kubernetes 部署在 `ncku-hsulab/hsulab-infra` 的 `clusters/lab/apps/umami/`，部署步驟見該目錄的 README。
+2026-11-26 核定：流量用自架開源 Umami，SEO 讀 Google Search Console API，兩者顯示在管理區「系統 → 網站分析」（`/workspace/analytics`）。2026-11-28 核定：開啟「不要追蹤」的瀏覽器也計入；訪客同意後才使用第一方 cookie 辨識回訪（低調的同意提示），未同意時維持不使用 cookie 的計數；另收集外部連結、下載、重要動作、閱讀深度與 Web Vitals。部署中的 Umami 為 3.5.0。Umami 的 Kubernetes 部署在 `ncku-hsulab/hsulab-infra` 的 `clusters/lab/apps/umami/`，部署步驟見該目錄的 README。
 
 ## 行為
 
 - 公開頁的 `<head>` 只有在設定 `UMAMI_SCRIPT_URL` 與 `UMAMI_WEBSITE_ID` 時才載入追蹤程式（`defer`，同源路徑 `/_hl/s.js`）。Umami 停機時只是腳本載入失敗，頁面不受影響。
-- 追蹤程式帶 `data-domains`（`WEBSITE_PUBLIC_ORIGIN` 的主機名）、`data-do-not-track`、`data-exclude-search`、`data-exclude-hash`。搜尋字詞與網址片段不送出；只改查詢字串的 `replaceState` 不算新瀏覽。
+- 追蹤程式帶 `data-domains`（`WEBSITE_PUBLIC_ORIGIN` 的主機名）、`data-performance`、`data-exclude-search`、`data-exclude-hash`。不帶 `data-do-not-track`：「不要追蹤」的瀏覽器照常計入。搜尋字詞與網址片段不送出；只改查詢字串的 `replaceState` 不算新瀏覽。
 - TanStack 的客戶端導覽經 `history.pushState` 由 Umami 自動計數，每次換頁一次。追蹤標籤由 React 在 SSR 輸出、每個文件決定一次，客戶端導覽不會再插入第二份追蹤程式。瀏覽器「上一頁」（popstate）依 Umami 原生行為不另計。
 - 不計入：`/workspace`（含草稿與預覽）、`/login`、`/access`、`/auth`、`/calendar-feed`。以這些路徑開啟的文件不載入追蹤程式；從公開頁以客戶端導覽進入時，由 `data-before-send` 掛鉤（`AnalyticsFilter`）丟棄，並清除指向這些路徑的來源。
-- 管理頁的資料由伺服器以 Umami API 與 Search Console API 讀取，只有網站管理員可呼叫；憑證只在伺服器環境。結果在程序記憶體快取 5 分鐘（Search Console 15 分鐘），失敗 30 秒內不重試。
+- **Cookie 與同意**：第一次造訪公開頁時左下角出現小提示「我們使用 cookie 了解網站的使用情況」，「拒絕」「同意」兩個按鈕外觀相同；首頁開場動畫結束後才出現，不搶焦點。選擇存在 `localStorage` 的 `hl_analytics_consent`（13 個月後再問）。同意後才設定第一方 cookie `hl_vid`（隨機 UUID，`Path=/; Max-Age=13 個月; SameSite=Lax; Secure`），並以 `data-before-send` 掛鉤把它作為 Umami 的 distinct id 附在每筆資料上，每份文件呼叫一次 `umami.identify`，讓回訪與跨日的路徑能連起來。未同意或拒絕時不設 cookie、送出前移除 id，Umami 照舊以不保存 IP 的雜湊計數。頁尾「Cookie 設定」可隨時改；改成拒絕會刪除 `hl_vid`。伺服器不讀 `hl_vid`。
+- **事件**（`features/analytics/lib/events.ts`，`track()` 在追蹤程式未載入時不做事）：一個委派的點擊監聽（capture、passive，不改變導覽）記錄外部連結 `outbound`（主機、主機＋路徑，不含查詢字串）、檔案 `download`、`contact`（只記 email／電話，不記地址）、`booking`、開啟成果／成員／文章 `open`（成果卡片開在對話框，只有這個事件看得到）；另有 `language`、`search`（只記結果多寡，不記字詞）、`share`（複製連結／APA／BibTeX）、`read`（文章與成果頁正文 25／50／75／100%，IntersectionObserver，每次瀏覽每個位置一次）。每筆帶 `page`（目前路徑）。
+- **Web Vitals**：由 Umami 3.5 追蹤程式內建的 `data-performance` 以 PerformanceObserver 量測 LCP、INP、CLS、FCP、TTFB，每次瀏覽（離開或 10 秒後）送一次 performance 紀錄，不需新套件。報表用 Umami 的 p75 與 Google 門檻（LCP 2.5／4 秒、INP 200／500 毫秒、CLS 0.1／0.25）。
+- 管理頁的資料由伺服器以 Umami API 與 Search Console API 讀取，只有網站管理員可呼叫；憑證只在伺服器環境。結果在程序記憶體快取 5 分鐘（Search Console 15 分鐘、即時人數 20 秒），失敗 30 秒內不重試；每次呼叫 8 秒逾時。流量分頁分「頁面、路徑、訪客、互動、速度」與單頁報表，各自只在開啟時讀取；頁面清單以目前的 slug 一次查出成員名稱、論文與文章標題（每種一個查詢），找不到的顯示原路徑。用到的 Umami 3.5 API：`/stats`、`/pageviews`、`/metrics`（path、entry、exit、country、city、language、device、browser、os、screen、referrer、channel、utm*、event）、`/metrics/expanded`、`/journeys`、`/event-data/values`、`/performance/stats`、`/performance/metrics`、`/active`、`/api/realtime/:id`。Umami 3.5.0 的 `/metrics/expanded` 對單頁回傳的跳出與停留時間為 0，所以各頁的跳出率與停留改以 `/stats?path=` 讀「包含這頁的造訪」（前 30 頁，每次 5 個請求）。
 - 舊的 `PageViewDaily` 區塊計數器已移除（遷移 `202611261000_drop_page_views`）。它只比對無語言前綴的網址第一段，而所有公開頁都在 `/zh`、`/en` 之下，所以幾乎從不計數。
 
 ## 環境變數（`web-runtime` Secret）

@@ -3,6 +3,7 @@ import { Dialog } from "radix-ui";
 import { X } from "lucide-react";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { CopyButton } from "@/components/copy-button";
+import { track } from "@/features/analytics/lib/events";
 import type { PublicOutput } from "@/features/publications/server/public-output.server";
 import { doiHref } from "@/features/publications/lib/structured-data";
 import { type CitablePaper, paperApa, paperBibtex } from "@/features/publications/lib/citation";
@@ -44,10 +45,15 @@ export function OutputLinks({ output }: { output: PublicOutput }) {
       ))}
       {paper && (
         <>
-          <CopyButton text={() => paperApa(paper)} label={t.publications.copyApa} />
+          <CopyButton
+            text={() => paperApa(paper)}
+            label={t.publications.copyApa}
+            onCopied={() => track("share", { method: "apa" })}
+          />
           <CopyButton
             text={() => paperBibtex(paper)}
             label={t.publications.copyBibtex}
+            onCopied={() => track("share", { method: "bibtex" })}
             preview={`BibTeX · ${paper.title}`}
           />
         </>

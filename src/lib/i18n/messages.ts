@@ -24,6 +24,16 @@ const zh = {
     brandAssets: "品牌素材",
     holdHint: "長按標誌可開啟品牌素材",
   },
+  cookies: {
+    label: "Cookie 設定",
+    text: "我們使用 cookie 了解網站的使用情況。",
+    detail:
+      "同意後，瀏覽器會保存一組隨機識別碼 13 個月，讓我們辨識回訪；拒絕則只做不使用 cookie 的匿名計數。之後可在頁尾「Cookie 設定」更改。",
+    accept: "同意",
+    decline: "拒絕",
+    current: "目前：{choice}",
+    settings: "Cookie 設定",
+  },
   brand: {
     title: "品牌素材",
     description: "HsuLab 的標誌、字標組合、SVG 與 PNG 素材，以及淺色與深色背景動畫影片。",
@@ -309,6 +319,16 @@ const en: Widen<Messages> = {
     languageName: { zh: "Chinese", en: "English" },
     brandAssets: "Brand assets",
     holdHint: "Press and hold the logo for the brand assets",
+  },
+  cookies: {
+    label: "Cookie settings",
+    text: "We use cookies to understand how the site is used.",
+    detail:
+      "If you accept, your browser keeps a random ID for 13 months so we can recognise return visits. If you decline, visits are only counted anonymously, without cookies. You can change this later under “Cookie settings” in the footer.",
+    accept: "Accept",
+    decline: "Decline",
+    current: "Current: {choice}",
+    settings: "Cookie settings",
   },
   brand: {
     title: "Brand assets",

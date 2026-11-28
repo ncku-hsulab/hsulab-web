@@ -18,6 +18,8 @@ import { defaultShareImage, SITE_NAME, shareImageMeta } from "@/features/site/li
 import { labStructuredData } from "@/features/site/lib/lab-identity";
 import { resolveSiteSeo } from "@/features/site/lib/site-seo";
 import { AnalyticsFilter } from "@/features/analytics/components/analytics-filter";
+import { CookieNotice } from "@/features/analytics/components/cookie-notice";
+import { LinkTracking } from "@/features/analytics/components/link-tracking";
 import { isUntrackedPath, trackerScript } from "@/features/analytics/lib/tracker";
 import { SiteNavigation } from "@/app/components/site-navigation";
 import { markDataUri } from "@/features/brand/lib/mark";
@@ -141,6 +143,8 @@ function Root() {
         <Outlet />
         <SiteNavigation />
         <AnalyticsFilter />
+        {tracker && trackDocument && <LinkTracking />}
+        {tracker && trackDocument && !isUntrackedPath(pathname) && <CookieNotice />}
         <Scripts />
       </body>
     </html>

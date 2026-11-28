@@ -3,6 +3,7 @@ import { localePath, type SiteLocale } from "@/lib/i18n/locales";
 import { messages } from "@/lib/i18n/messages";
 import { Logo } from "@/features/brand/components/logo";
 import { copyright } from "@/features/site/lib/copyright";
+import { CookieSettingsButton } from "@/features/analytics/components/cookie-settings-button";
 
 /**
  * One public footer for the homepage and every public content page: the brand, the site's
@@ -47,6 +48,10 @@ export function FooterBar({ locale }: { locale: SiteLocale }) {
       </div>
       <div className="footer-bar__legal">
         <small>{copyright(t.home.affiliation)}</small>
+        <CookieSettingsButton
+          label={t.cookies.settings}
+          className="cookie-settings-link footer-bar__minor"
+        />
         <a className="footer-bar__top" href="#top">
           <span>{t.site.backToTop.replace(" ↑", "")}</span>
           <ArrowUp aria-hidden />

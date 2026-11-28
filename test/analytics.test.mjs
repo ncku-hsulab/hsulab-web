@@ -45,7 +45,9 @@ test("tracker turns on only with a valid id and a same-origin or HTTPS script", 
 
   const script = trackerScript({ src: "/_hl/s.js", websiteId, domain: "hsulab.net" });
   assert.equal(script.defer, true);
-  assert.equal(script["data-do-not-track"], "true");
+  // Do Not Track browsers are counted (2026-11-28); vitals come from the tracker itself.
+  assert.equal(script["data-do-not-track"], undefined);
+  assert.equal(script["data-performance"], "true");
   assert.equal(script["data-domains"], "hsulab.net");
   assert.equal(script["data-exclude-search"], "true");
 });
@@ -173,10 +175,6 @@ test("Umami report signs in once, renews an expired token and fills the series",
         pageviews: [{ x: "2026-11-26 00:00:00", y: 12 }],
         sessions: [{ x: "2026-11-26 00:00:00", y: 4 }],
       });
-    if (path === "/metrics")
-      return Response.json(
-        url.searchParams.get("type") === "referrer" ? [{ x: null, y: 3 }] : [{ x: "/zh", y: 9 }],
-      );
     return new Response("", { status: 404 });
   });
   const report = await trafficReport(settings, 7, Date.parse("2026-11-26T04:00:00Z"));
@@ -188,18 +186,14 @@ test("Umami report signs in once, renews an expired token and fills the series",
   assert.equal(report.previous.pageviews, 6);
   assert.equal(report.daily.length, 7);
   assert.deepEqual(report.daily.at(-1), { day: "2026-11-26", pageviews: 12, visitors: 4 });
-  assert.deepEqual(report.referrers, [{ label: "", value: 3 }]);
-  assert.deepEqual(report.pages, [{ label: "/zh", value: 9 }]);
   const series = seen.find((url) => url.pathname.endsWith("/pageviews"));
   assert.equal(series.searchParams.get("timezone"), "Asia/Taipei");
   assert.equal(series.searchParams.get("unit"), "day");
-  assert.deepEqual(
-    seen
-      .filter((url) => url.pathname.endsWith("/metrics"))
-      .map((url) => url.searchParams.get("type"))
-      .sort(),
-    ["browser", "country", "device", "path", "referrer"],
-  );
+  // Dimension lists moved to the detailed views; the overview reads two endpoints.
+  assert.deepEqual(seen.map((url) => url.pathname.split("/").at(-1)).sort(), [
+    "pageviews",
+    "stats",
+  ]);
 });
 
 test("Umami failures surface as errors instead of partial numbers", async () => {

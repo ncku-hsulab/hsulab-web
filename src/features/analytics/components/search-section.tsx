@@ -12,6 +12,7 @@ import {
   SourceNote,
 } from "./report-parts";
 import { TrendChart } from "./trend-chart";
+import { PageLabel } from "./page-label";
 
 /** The 搜尋 tab: Google Search Console performance for the range, plus sitemap status. */
 export function SearchSection({ result }: { result: ReportResult<SearchReport> }) {
@@ -197,8 +198,12 @@ function SearchTable({
           <tbody className="tabular-nums">
             {rows.map((row) => (
               <tr key={row.key}>
-                <td className="truncate py-2 pr-3" title={page ? pagePath(row.key) : row.key}>
-                  {page ? pagePath(row.key) : row.key}
+                <td className="py-2 pr-3" title={page ? pagePath(row.key) : row.key}>
+                  {row.page ? (
+                    <PageLabel page={row.page} layout="stack" />
+                  ) : (
+                    <span className="block truncate">{page ? pagePath(row.key) : row.key}</span>
+                  )}
                 </td>
                 <td className="py-2 text-right">{formatCount(row.clicks)}</td>
                 <td className="py-2 text-right">{formatCount(row.impressions)}</td>
