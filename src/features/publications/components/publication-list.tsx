@@ -249,7 +249,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
       />
       <div
         data-tour="publications-filters"
-        className="sticky top-14 z-20 -mx-4 mb-3 grid gap-2 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10"
+        className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 mb-3 grid gap-2 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10"
       >
         {/* Wide screens: search first, since finding one paper is the common task. */}
         <div className="flex items-center gap-2 max-lg:hidden">

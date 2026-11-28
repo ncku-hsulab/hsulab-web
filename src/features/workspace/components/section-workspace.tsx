@@ -95,13 +95,17 @@ export function SectionWorkspace({
     <div
       className={cn(
         "flex flex-col lg:h-dvh lg:overflow-hidden",
-        onBack ? "min-h-dvh" : "min-h-[calc(100dvh-8rem-env(safe-area-inset-bottom))]",
+        onBack
+          ? "min-h-dvh"
+          : "min-h-[calc(100dvh-8rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))]",
       )}
     >
       <header
         className={cn(
           "sticky z-30 flex min-h-14 shrink-0 items-center gap-2 border-b border-border/70 bg-background/90 px-2 py-2 backdrop-blur-md sm:px-4 lg:static lg:min-h-16 lg:px-6",
-          onBack ? "top-0" : "top-14 lg:top-0",
+          onBack
+            ? "top-0 pt-[calc(0.5rem+env(safe-area-inset-top))] lg:pt-2"
+            : "top-[calc(3.5rem+env(safe-area-inset-top))] lg:top-0",
         )}
       >
         <AnimatePresence initial={false} mode="popLayout">

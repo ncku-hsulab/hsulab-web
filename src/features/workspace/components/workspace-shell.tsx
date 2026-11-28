@@ -195,7 +195,7 @@ export function WorkspaceShell({
         {/* Mobile top bar */}
         <header
           className={cn(
-            "workspace-top-bar sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-background/90 px-4 backdrop-blur-md lg:hidden",
+            "workspace-top-bar sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-3 border-b border-border bg-background/90 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md lg:hidden",
             focused && "hidden",
           )}
         >
