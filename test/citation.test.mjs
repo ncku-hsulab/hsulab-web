@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { apaAuthors, apaName, tex } from "../src/lib/citation.ts";
 import { postApa, postBibtex } from "../src/features/content/lib/citation.ts";
-import { paperApa, paperBibtex } from "../src/features/publications/lib/citation.ts";
+import { paperApa, paperBibtex, paperSource } from "../src/features/publications/lib/citation.ts";
 
 test("APA names invert plain Latin names and keep others as written", () => {
   assert.equal(apaName("Chao-Hsiung Hsu"), "Hsu, C.-H.");
@@ -75,4 +75,57 @@ test("papers without a DOI cite their pages and official full text", () => {
   assert.ok(bibtex.includes("url = {https://ceur-ws.org/Vol-4283/paper327.pdf}"));
   // With a DOI the DOI is the link, not the PDF.
   assert.ok(!paperBibtex({ ...paper, doi: "10.1234/x" }).includes("url ="));
+});
+
+test("volume, issue and pages follow APA, BibTeX and the source line", () => {
+  const article = {
+    id: "jfma",
+    type: "JOURNAL_ARTICLE",
+    title: "AI as a clinical capability enhancer",
+    year: 2026,
+    venue: "Journal of the Formosan Medical Association",
+    authors: [{ name: "Ann Lee" }],
+    doi: null,
+    volume: "65",
+    issue: "5",
+    pages: "897-899",
+  };
+  assert.equal(
+    paperApa(article),
+    "Lee, A. (2026). AI as a clinical capability enhancer. Journal of the Formosan Medical Association, 65(5), 897–899.",
+  );
+  const bibtex = paperBibtex(article);
+  assert.ok(bibtex.includes("volume = {65}"));
+  assert.ok(bibtex.includes("number = {5}"));
+  assert.ok(bibtex.includes("pages = {897--899}"));
+  assert.equal(
+    paperSource(article),
+    "Journal of the Formosan Medical Association, Vol. 65, No. 5, pp. 897–899",
+  );
+
+  const numbered = {
+    ...article,
+    venue: "Database",
+    issue: null,
+    volume: "2013",
+    pages: "Article bat076",
+  };
+  assert.ok(paperApa(numbered).endsWith("Database, 2013, Article bat076."));
+  assert.ok(paperBibtex(numbered).includes("pages = {bat076}"));
+  assert.ok(!paperBibtex(numbered).includes("number ="));
+  assert.equal(paperSource(numbered), "Database, Vol. 2013, Article bat076");
+
+  const issueOnly = { ...article, volume: null, issue: "207", pages: "64–77" };
+  assert.ok(paperApa(issueOnly).endsWith("Association, (207), 64–77."));
+  assert.equal(paperSource({ ...article, volume: null, issue: null, pages: null }), article.venue);
+
+  const proceedings = {
+    ...article,
+    type: "CONFERENCE_PAPER",
+    venue: "LNCS",
+    issue: "3",
+    volume: "2",
+  };
+  assert.ok(paperApa(proceedings).endsWith("In LNCS (Vol. 2, pp. 897–899)."));
+  assert.ok(paperBibtex(proceedings).includes("number = {3}"));
 });

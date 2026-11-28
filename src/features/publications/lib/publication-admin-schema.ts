@@ -52,6 +52,15 @@ export const doiSchema = z
   .max(255)
   .regex(/^10\.\d{4,9}\/\S+$/i)
   .transform((value) => value.toLowerCase());
+/** Volume, issue or page range as printed: "65", "5", "4434–4454", "e77868". */
+const bibliographic = z
+  .string()
+  .trim()
+  .max(40)
+  // En and em dashes are escaped so the pattern reads the same in every build (OpenAPI drift check).
+  .regex(/^[0-9A-Za-z\s.,:\u2013\u2014-]*$/)
+  .nullable()
+  .default(null);
 export const publicationFields = {
   title: z.string().trim().min(1).max(300),
   venue: z.string().trim().max(300),
@@ -73,14 +82,9 @@ export const publicationFields = {
   projectUrl: projectUrl.nullable().default(null),
   fullTextUrl: projectUrl.nullable().default(null),
   codeUrl: projectUrl.nullable().default(null),
-  pages: z
-    .string()
-    .trim()
-    .max(40)
-    // En and em dashes are escaped so the pattern reads the same in every build (OpenAPI drift check).
-    .regex(/^[0-9A-Za-z\s.,:\u2013\u2014-]*$/)
-    .nullable()
-    .default(null),
+  volume: bibliographic,
+  issue: bibliographic,
+  pages: bibliographic,
   // Optional English versions; the original is shown when empty.
   titleEn: z.string().trim().max(300).nullable().default(null),
   summaryEn: z.string().trim().max(2000).nullable().default(null),

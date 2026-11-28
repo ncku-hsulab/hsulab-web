@@ -4794,6 +4794,18 @@
               "null"
             ]
           },
+          "volume": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issue": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "pages": {
             "type": [
               "string",
@@ -4916,6 +4928,8 @@
           "projectUrl",
           "fullTextUrl",
           "codeUrl",
+          "volume",
+          "issue",
           "pages",
           "showcased",
           "titleEn",
@@ -5157,6 +5171,32 @@
                 "type": "string",
                 "maxLength": 2048,
                 "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^[0-9A-Za-z\\s.,:\\u2013\\u2014-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issue": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^[0-9A-Za-z\\s.,:\\u2013\\u2014-]*$"
               },
               {
                 "type": "null"
@@ -5664,6 +5704,32 @@
                 "type": "string",
                 "maxLength": 2048,
                 "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "volume": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^[0-9A-Za-z\\s.,:\\u2013\\u2014-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issue": {
+            "default": null,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40,
+                "pattern": "^[0-9A-Za-z\\s.,:\\u2013\\u2014-]*$"
               },
               {
                 "type": "null"

@@ -70,6 +70,8 @@ function draftFrom(item: Item) {
     projectUrl: item.projectUrl ?? "",
     fullTextUrl: item.fullTextUrl ?? "",
     codeUrl: item.codeUrl ?? "",
+    volume: item.volume ?? "",
+    issue: item.issue ?? "",
     pages: item.pages ?? "",
     slug: item.slug,
     authors: item.authors.map(({ memberId, externalName }) => ({ memberId, externalName })),
@@ -136,6 +138,8 @@ export function usePublicationAdmin(
   const [projectUrl, setProjectUrl] = useState("");
   const [fullTextUrl, setFullTextUrl] = useState("");
   const [codeUrl, setCodeUrl] = useState("");
+  const [volume, setVolume] = useState("");
+  const [issue, setIssue] = useState("");
   const [pages, setPages] = useState("");
   const [slug, setSlug] = useState("");
   const [showcase, setShowcase] = useState<Showcase>(initialFilters.showcase);
@@ -170,6 +174,8 @@ export function usePublicationAdmin(
     projectUrl,
     fullTextUrl,
     codeUrl,
+    volume,
+    issue,
     pages,
     slug,
     authors,
@@ -189,6 +195,8 @@ export function usePublicationAdmin(
           projectUrl ||
           fullTextUrl ||
           codeUrl ||
+          volume ||
+          issue ||
           pages ||
           Object.values(english).some(Boolean) ||
           authors.some(
@@ -287,6 +295,8 @@ export function usePublicationAdmin(
       setProjectUrl(draft.projectUrl);
       setFullTextUrl(draft.fullTextUrl);
       setCodeUrl(draft.codeUrl);
+      setVolume(draft.volume);
+      setIssue(draft.issue);
       setPages(draft.pages);
       setSlug(draft.slug);
       setSourceOpen(false);
@@ -318,6 +328,8 @@ export function usePublicationAdmin(
     setProjectUrl("");
     setFullTextUrl("");
     setCodeUrl("");
+    setVolume("");
+    setIssue("");
     setPages("");
     setSourceOpen(false);
     setDoi("");
@@ -385,6 +397,8 @@ export function usePublicationAdmin(
         projectUrl: projectUrl.trim() || null,
         fullTextUrl: fullTextUrl.trim() || null,
         codeUrl: codeUrl.trim() || null,
+        volume: volume.trim() || null,
+        issue: issue.trim() || null,
         pages: pages.trim() || null,
         titleEn: english.titleEn.trim() || null,
         summaryEn: english.summaryEn.trim() || null,
@@ -548,7 +562,7 @@ export function usePublicationAdmin(
     if (!doiPaper) return;
     if (
       dirty &&
-      !(await confirm("目前還沒儲存的標題、期刊、年份與作者會被取代。", {
+      !(await confirm("目前還沒儲存的標題、期刊、年份、卷期頁碼與作者會被取代。", {
         title: "用 Crossref 資料覆蓋？",
         confirmLabel: "填入資料",
       }))
@@ -560,6 +574,10 @@ export function usePublicationAdmin(
     if (doiPaper.type) setType(doiPaper.type);
     setDoi(doiPaper.doi);
     setAuthors(doiPaper.authors.map((name) => ({ memberId: null, externalName: name })));
+    // Crossref often omits these; keep what was typed rather than clearing it.
+    if (doiPaper.volume) setVolume(doiPaper.volume);
+    if (doiPaper.issue) setIssue(doiPaper.issue);
+    if (doiPaper.pages) setPages(doiPaper.pages);
     setDoiPaper(null);
     setNotice({ text: "已填入建議；請重新關聯實驗室成員並儲存草稿。", tone: "info" });
   }
@@ -642,6 +660,10 @@ export function usePublicationAdmin(
       setFullTextUrl,
       codeUrl,
       setCodeUrl,
+      volume,
+      setVolume,
+      issue,
+      setIssue,
       pages,
       setPages,
       slug,

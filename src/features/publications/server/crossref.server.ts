@@ -17,6 +17,10 @@ const workSchema = z.object({
   issued: z.object({ "date-parts": z.array(z.array(z.number())) }).optional(),
   "published-print": z.object({ "date-parts": z.array(z.array(z.number())) }).optional(),
   published: z.object({ "date-parts": z.array(z.array(z.number())) }).optional(),
+  volume: z.string().optional(),
+  issue: z.string().optional(),
+  page: z.string().optional(),
+  "article-number": z.string().optional(),
 });
 
 export type CrossrefPaper = {
@@ -26,7 +30,23 @@ export type CrossrefPaper = {
   year: number;
   type: "JOURNAL_ARTICLE" | "CONFERENCE_PAPER" | null;
   authors: string[];
+  volume: string | null;
+  issue: string | null;
+  /** Page range, or the article number when the work has no pages. */
+  pages: string | null;
 };
+
+/**
+ * Volume, issue and pages as the editor accepts them (see publication-admin fields); a value
+ * that does not fit is left for the editor to type rather than failing the whole lookup.
+ */
+function bibliographic(value: string | undefined) {
+  const text = value
+    ?.replace(/\s+/g, " ")
+    .trim()
+    .replace(/\s*[-–—]+\s*/g, "–");
+  return text && text.length <= 40 && /^[0-9A-Za-z\s.,:–—-]+$/.test(text) ? text : null;
+}
 
 export class CrossrefError extends Error {
   constructor(public readonly code: "NOT_FOUND" | "RATE_LIMIT" | "UNSUPPORTED" | "UNAVAILABLE") {
@@ -114,7 +134,19 @@ function publicationFromWork(work: z.infer<typeof workSchema>): CrossrefPaper | 
   ) {
     return null;
   }
-  return { doi, title, venue, year, type, authors };
+  return {
+    doi,
+    title,
+    venue,
+    year,
+    type,
+    authors,
+    volume: bibliographic(work.volume),
+    issue: bibliographic(work.issue),
+    pages:
+      bibliographic(work.page) ??
+      bibliographic(work["article-number"] && `Article ${work["article-number"]}`),
+  };
 }
 
 export async function crossrefPaper(doi: string): Promise<CrossrefPaper> {
@@ -135,7 +167,7 @@ export async function searchCrossrefPapers(title: string): Promise<CrossrefPaper
   url.searchParams.set("rows", "8");
   url.searchParams.set(
     "select",
-    "DOI,type,title,container-title,author,published-print,issued,published",
+    "DOI,type,title,container-title,author,published-print,issued,published,volume,issue,page,article-number",
   );
 
   const parsed = z

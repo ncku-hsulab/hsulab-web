@@ -42,22 +42,46 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
             disabled={locked}
           />
         </Field>
-        <Field
-          label="頁碼（選填）"
-          htmlFor="publication-pages"
-          hint="例如 4434–4454；會帶進 APA 與 BibTeX。"
-        >
-          <Input
-            id="publication-pages"
-            value={fields.pages}
-            onChange={(event) => fields.setPages(event.target.value)}
-            maxLength={40}
-            inputMode="numeric"
-            placeholder="4434–4454"
-            disabled={locked}
-            className="font-mono text-sm"
-          />
-        </Field>
+        <div className="grid gap-1.5">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1fr_1fr_2fr]">
+            <Field label="卷" htmlFor="publication-volume">
+              <Input
+                id="publication-volume"
+                value={fields.volume}
+                onChange={(event) => fields.setVolume(event.target.value)}
+                maxLength={40}
+                placeholder="65"
+                disabled={locked}
+                className="font-mono text-sm"
+              />
+            </Field>
+            <Field label="期" htmlFor="publication-issue">
+              <Input
+                id="publication-issue"
+                value={fields.issue}
+                onChange={(event) => fields.setIssue(event.target.value)}
+                maxLength={40}
+                placeholder="5"
+                disabled={locked}
+                className="font-mono text-sm"
+              />
+            </Field>
+            <Field label="頁碼" htmlFor="publication-pages" className="col-span-2 sm:col-span-1">
+              <Input
+                id="publication-pages"
+                value={fields.pages}
+                onChange={(event) => fields.setPages(event.target.value)}
+                maxLength={40}
+                placeholder="897–899"
+                disabled={locked}
+                className="font-mono text-sm"
+              />
+            </Field>
+          </div>
+          <p className="text-xs text-pretty text-muted-foreground">
+            皆為選填，依原文填寫；會帶進公開頁出處、APA 與 BibTeX。
+          </p>
+        </div>
         <Field
           label="DOI（選填）"
           htmlFor="publication-doi"
@@ -161,7 +185,15 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
           <p className="text-xs text-muted-foreground">Crossref 來源資料 · 請與原文核對</p>
           <h3 className="mt-1.5 font-medium text-pretty">{paper.title}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            {paper.year} · {paper.venue}
+            {[
+              paper.year,
+              paper.venue,
+              paper.volume && `卷 ${paper.volume}`,
+              paper.issue && `期 ${paper.issue}`,
+              paper.pages && `頁 ${paper.pages}`,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
           <p className="mt-1 text-sm">{paper.authors.join(", ")}</p>
           {paper.type === null && (

@@ -100,6 +100,8 @@ const paper = {
   originalTitle: "Original Title",
   year: 2026,
   venue: "CLEF 2026 Working Notes",
+  volume: null,
+  issue: null,
   pages: "4434–4454",
   summary: null,
   doi: "10.1234/abc",
@@ -132,6 +134,8 @@ test("Scholar tags list every author in order and only what is stored", () => {
   assert.deepEqual(value(tags, "citation_pdf_url"), ["https://ceur-ws.org/Vol-1/paper.pdf"]);
   assert.deepEqual(value(tags, "citation_abstract_html_url"), [`${origin}/en/publications/p1`]);
   assert.equal(value(tags, "citation_language").length, 0);
+  assert.equal(value(tags, "citation_volume").length, 0);
+  assert.equal(value(tags, "citation_issue").length, 0);
 
   const journal = scholarMeta(
     {
@@ -152,6 +156,23 @@ test("Scholar tags list every author in order and only what is stored", () => {
   ])
     assert.equal(value(journal, key).length, 0, key);
   assert.deepEqual(scholarMeta({ ...paper, type: "PROJECT" }, null), []);
+});
+
+test("Scholar tags carry volume, issue and an article number as the first page", () => {
+  const tags = scholarMeta(
+    { ...paper, type: "JOURNAL_ARTICLE", volume: "65", issue: "5", pages: "897–899" },
+    null,
+  );
+  assert.deepEqual(value(tags, "citation_volume"), ["65"]);
+  assert.deepEqual(value(tags, "citation_issue"), ["5"]);
+  assert.deepEqual(value(tags, "citation_firstpage"), ["897"]);
+  const numbered = scholarMeta(
+    { ...paper, type: "JOURNAL_ARTICLE", volume: " 2013 ", pages: "Article bat076" },
+    null,
+  );
+  assert.deepEqual(value(numbered, "citation_volume"), ["2013"]);
+  assert.deepEqual(value(numbered, "citation_firstpage"), ["bat076"]);
+  assert.equal(value(numbered, "citation_lastpage").length, 0);
 });
 
 test("sitemap lastmod takes the newest date and skips missing ones", () => {

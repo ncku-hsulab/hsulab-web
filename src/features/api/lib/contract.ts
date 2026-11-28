@@ -182,6 +182,8 @@ export const publicationItemResponse = z.object({
   projectUrl: z.string().nullable(),
   fullTextUrl: z.string().nullable(),
   codeUrl: z.string().nullable(),
+  volume: z.string().nullable(),
+  issue: z.string().nullable(),
   pages: z.string().nullable(),
   showcased: z.boolean(),
   titleEn: z.string().nullable(),
