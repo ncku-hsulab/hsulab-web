@@ -1,6 +1,6 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { z } from "zod";
+import { taxonomyChangeSchema } from "@/features/content/lib/post-taxonomy-schema";
 import { websiteDb } from "@/server/db.server";
 import { isWriteConflict } from "@/server/write-conflict.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
@@ -19,57 +19,18 @@ export class TaxonomyError extends Error {
   }
 }
 
-const idSchema = z
-  .string()
-  .min(8)
-  .max(128)
-  .regex(/^[A-Za-z0-9_-]+$/);
-const slugSchema = z
-  .string()
-  .min(1)
-  .max(60)
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .transform((value) => value || null);
-
-const categoryFields = {
-  slug: slugSchema,
-  nameZh: z.string().trim().min(1).max(40),
-  nameEn: optionalText(60),
-  position: z.number().int().min(0).max(999).default(0),
-};
-const seriesFields = {
-  slug: slugSchema,
-  titleZh: z.string().trim().min(1).max(80),
-  titleEn: optionalText(120),
-  descriptionZh: optionalText(400),
-  descriptionEn: optionalText(600),
-};
-const expectedPosts = z.number().int().min(0).max(100_000);
-const changeSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("create-category"), ...categoryFields }),
-  z.strictObject({ action: z.literal("update-category"), id: idSchema, ...categoryFields }),
-  // expectedPosts is the count the editor reviewed; a different count is a conflict.
-  z.strictObject({ action: z.literal("delete-category"), id: idSchema, expectedPosts }),
-  z.strictObject({ action: z.literal("create-series"), ...seriesFields }),
-  z.strictObject({ action: z.literal("update-series"), id: idSchema, ...seriesFields }),
-  z.strictObject({ action: z.literal("delete-series"), id: idSchema, expectedPosts }),
-]);
+const changeSchema = taxonomyChangeSchema;
 
 const refuse = (code: "UNAVAILABLE" | "FORBIDDEN") => new TaxonomyError(code);
 
-function failure(error: unknown): Code {
+/** The workspace error code for any failure of a taxonomy operation (logs unexpected ones). */
+export const taxonomyFailure = createServerOnlyFn((error: unknown): Code => {
   if (error instanceof TaxonomyError) return error.code;
   if (error && typeof error === "object" && "code" in error && error.code === "P2002")
     return "DUPLICATE_SLUG";
   console.error("Website post taxonomy operation failed");
   return "UNAVAILABLE";
-}
+});
 
 /** Everything the post editor offers as choices: categories, series, members, publications. */
 // Members pick existing categories and series for their own posts; editors manage them.
@@ -192,7 +153,7 @@ export const getPostOptions = createServerFn({ method: "GET" }).handler(async ()
   try {
     return { state: "ready" as const, ...(await readPostOptions(await currentIdentity())) };
   } catch (error) {
-    return { state: failure(error) };
+    return { state: taxonomyFailure(error) };
   }
 });
 
@@ -203,6 +164,6 @@ export const changePostTaxonomy = createServerFn({ method: "POST" })
     try {
       return { ok: true as const, id: await applyTaxonomyChange(await currentIdentity(), data) };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: taxonomyFailure(error) };
     }
   });

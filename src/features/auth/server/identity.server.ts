@@ -348,61 +348,107 @@ export async function currentIdentity() {
     }
     userInfoOutage.failures = 0;
     userInfoOutage.retryAt = 0;
-    try {
-      await syncNotificationEmail(
-        issuer,
-        subject,
-        {
-          email: info.email,
-          email_verified:
-            info.email_verified === true && websiteRoles(info.hsulab_roles).length > 0,
-        },
-        observedAt,
-      );
-    } catch {
-      return { state: "unavailable" as const };
-    }
-    const roles = websiteRoles(info.hsulab_roles);
-    try {
-      // Recipient choice for administrator notifications only; never authorization.
-      await syncNotifyLevel(
-        issuer,
-        subject,
-        info.email_verified === true ? websiteLevel(roles) : null,
-        observedAt,
-      );
-    } catch {
-      return { state: "unavailable" as const };
-    }
-    if (info.email_verified !== true || roles.length === 0) {
-      // Portal answered for this account: it has no website role (or no verified address).
-      // Sessionless channels (ICS, push actions, delivery) stop until a verified sign-in.
-      await markIdentityRevoked(issuer, subject, observedAt).catch(() => undefined);
+    const account = await recordVerifiedAccount(issuer, subject, info, observedAt);
+    if (account === "unavailable") return { state: "unavailable" as const };
+    if (!account) {
       verifiedUsers.delete(accessToken);
       await session.clear();
       return null;
     }
-    try {
-      await clearIdentityRevoked(issuer, subject);
-    } catch {
-      return { state: "unavailable" as const };
-    }
     // An administrator's verified session lets the site re-check bound accounts with Portal.
-    if (roles.includes("admin")) scheduleCentralAccountSync(config.issuer, accessToken);
-    checked = {
-      subject,
-      roles,
-      until: Date.now() + VERIFIED_CACHE_MS,
-      displayName:
-        z.string().trim().min(1).max(200).safeParse(info.name).data ??
-        z.string().trim().min(1).max(200).safeParse(info.preferred_username).data ??
-        subject,
-      email: z.email().max(254).safeParse(info.email).data ?? null,
-    };
+    if (account.roles.includes("admin")) scheduleCentralAccountSync(config.issuer, accessToken);
+    checked = { ...account, until: Date.now() + VERIFIED_CACHE_MS };
     if (verifiedUsers.size >= 1000) verifiedUsers.clear();
     verifiedUsers.set(accessToken, checked);
   }
   if (checked.subject !== subject) return null;
+  return memberIdentity(issuer, subject, checked);
+}
+
+/** What Portal verified about an account, from UserInfo or from token introspection. */
+export type VerifiedClaims = {
+  email?: unknown;
+  email_verified?: unknown;
+  hsulab_roles?: unknown;
+  name?: unknown;
+  preferred_username?: unknown;
+};
+export type VerifiedAccount = {
+  subject: string;
+  roles: ("member" | "editor" | "admin")[];
+  displayName: string;
+  email: string | null;
+};
+
+/**
+ * Records a fresh Portal answer for `(issuer, subject)`: the notification address and level
+ * snapshots, and whether sessionless channels may reach the account. Returns the account when
+ * it holds a website role and a verified address, null when Portal answered that it has no
+ * website access (the account is marked revoked), or "unavailable" when recording failed.
+ * Only call with claims from the configured issuer after the subject was validated.
+ */
+export async function recordVerifiedAccount(
+  issuer: string,
+  subject: string,
+  info: VerifiedClaims,
+  observedAt: Date,
+): Promise<VerifiedAccount | null | "unavailable"> {
+  try {
+    await syncNotificationEmail(
+      issuer,
+      subject,
+      {
+        email: info.email,
+        email_verified: info.email_verified === true && websiteRoles(info.hsulab_roles).length > 0,
+      },
+      observedAt,
+    );
+  } catch {
+    return "unavailable";
+  }
+  const roles = websiteRoles(info.hsulab_roles);
+  try {
+    // Recipient choice for administrator notifications only; never authorization.
+    await syncNotifyLevel(
+      issuer,
+      subject,
+      info.email_verified === true ? websiteLevel(roles) : null,
+      observedAt,
+    );
+  } catch {
+    return "unavailable";
+  }
+  if (info.email_verified !== true || roles.length === 0) {
+    // Portal answered for this account: it has no website role (or no verified address).
+    // Sessionless channels (ICS, push actions, delivery) stop until a verified sign-in.
+    await markIdentityRevoked(issuer, subject, observedAt).catch(() => undefined);
+    return null;
+  }
+  try {
+    await clearIdentityRevoked(issuer, subject);
+  } catch {
+    return "unavailable";
+  }
+  return {
+    subject,
+    roles,
+    displayName:
+      z.string().trim().min(1).max(200).safeParse(info.name).data ??
+      z.string().trim().min(1).max(200).safeParse(info.preferred_username).data ??
+      subject,
+    email: z.email().max(254).safeParse(info.email).data ?? null,
+  };
+}
+
+/**
+ * The signed-in identity for a verified account: its bound member profile, provisioned
+ * (unlisted) on first use. Never claims an existing profile by email.
+ */
+export async function memberIdentity(
+  issuer: string,
+  subject: string,
+  checked: { roles: string[]; displayName: string; email: string | null },
+) {
   try {
     // Only verified website roles reach here. Never claim an existing profile by email.
     const db = websiteDb();
@@ -461,6 +507,20 @@ export async function currentIdentity() {
   } catch {
     return { state: "unavailable" as const };
   }
+}
+
+/**
+ * RFC 7662 introspection of a bearer token at Portal, authenticated as this site's confidential
+ * client. The caller validates `active`, audience, issuer and expiry.
+ */
+export async function introspectAccessToken(token: string) {
+  const config = settings();
+  return oidc.tokenIntrospection(await provider(config), token);
+}
+
+/** The configured issuer origin (no trailing slash), as `iss` claims carry it. */
+export function identityIssuer(): string {
+  return settings().issuer.origin;
 }
 
 // Public navigation reads only this site's short-lived cookie. It must never

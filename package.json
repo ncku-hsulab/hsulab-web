@@ -10,6 +10,8 @@
     "brand:export": "bun deploy/generate-brand-assets.ts",
     "brand:app-icons": "bun deploy/generate-app-icons.ts",
     "brand:og": "bun deploy/generate-og-image.ts",
+    "openapi:generate": "bun deploy/generate-openapi.ts",
+    "openapi:check": "bun deploy/generate-openapi.ts --check",
     "preview": "bun --bun vite preview --host 127.0.0.1",
     "start": "bun deploy/server.mjs",
     "test": "node --import tsx --test test/*.test.mjs",
@@ -21,8 +23,8 @@
     "postinstall": "bun --bun prisma generate",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --react-plugin --jsx-a11y-plugin src",
-    "format:check": "oxfmt --check src test deploy/generate-brand-assets.ts deploy/generate-app-icons.ts deploy/generate-og-image.ts prisma/seed.ts prisma7.config.ts package.json tsconfig.json vite.config.ts README.md '!src/routeTree.gen.ts' '!src/generated/**'",
-    "check": "bun audit && bun run format:check && bun run lint && bun run typecheck && bun run test"
+    "format:check": "oxfmt --check src test deploy/generate-brand-assets.ts deploy/generate-app-icons.ts deploy/generate-og-image.ts deploy/generate-openapi.ts prisma/seed.ts prisma7.config.ts package.json tsconfig.json vite.config.ts README.md '!src/routeTree.gen.ts' '!src/generated/**'",
+    "check": "bun audit && bun run format:check && bun run lint && bun run typecheck && bun run openapi:check && bun run test"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1141.0",

@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { spendActionToken } from "./action-tokens.server";
 import { topicOf } from "./catalog.server";
+import { readLimitedText } from "@/server/request-body.server";
+
+export { readLimitedText };
 
 /**
  * POST /api/notifications/act: a push notification's action button (e.g. 接受). The
@@ -74,27 +77,6 @@ const reply = (body: unknown, status: number) =>
 const statusOf = { INVALID: 400, RATE_LIMIT: 429, GONE: 410, FORBIDDEN: 403, FAILED: 409 } as const;
 /** Largest request body this endpoint reads; a token and an action name fit easily. */
 export const maxActBodyBytes = 1000;
-
-/** The body as text, or null once it passes `limit` bytes (never buffered beyond that). */
-export async function readLimitedText(request: Request, limit: number): Promise<string | null> {
-  const declared = Number(request.headers.get("content-length") ?? 0);
-  if (!Number.isFinite(declared) || declared > limit) return null;
-  if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    size += value.byteLength;
-    if (size > limit) {
-      await reader.cancel().catch(() => undefined);
-      return null;
-    }
-    chunks.push(value);
-  }
-  return Buffer.concat(chunks).toString("utf8");
-}
 
 /**
  * The HTTP side of POST /api/notifications/act. `clientAddress` is the address the server

@@ -1,110 +1,141 @@
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { isAllowedContentHref } from "@/features/rich-text/lib/content-links";
+import {
+  richHtmlAttributes,
+  richHtmlForbiddenTags,
+  richHtmlInputTypes,
+  richHtmlTagNames,
+  richTextLimits,
+  safeStyleColor,
+  textAlignValues,
+} from "@/features/rich-text/lib/rich-html-policy";
 
 const document = new JSDOM("").window.document;
 const purifier = createDOMPurify(document.defaultView!);
 
-const tags = [
-  "p",
-  "br",
-  "h2",
-  "h1",
-  "h3",
-  "h4",
-  "strong",
-  "em",
-  "u",
-  "s",
-  "blockquote",
-  "ul",
-  "ol",
-  "li",
-  "pre",
-  "code",
-  "hr",
-  "a",
-  "div",
-  "span",
-  "table",
-  "thead",
-  "tbody",
-  "tr",
-  "th",
-  "td",
-  "del",
-  "input",
-  "details",
-  "summary",
-];
+/** What sanitising took out; reported only to API callers, which must send clean content. */
+export type RichHtmlRemoval = {
+  kind: "element" | "attribute" | "style" | "link";
+  name: string;
+  /** Approximate location, e.g. `p[2]/a[1]` (1-based among same-named siblings). */
+  path?: string;
+};
 
-export function sanitizeRichHtml(input: string): { html: string; text: string } {
-  if (input.length > 80_000) throw new Error("Rich content too large");
+/** Upper bound on reported removals; the content is rejected either way. */
+const maxReportedRemovals = 200;
+
+function pathOf(node: Node | null | undefined, root?: Node): string | undefined {
+  const segments: string[] = [];
+  let current = node;
+  while (current && current !== root && current.nodeType === 1 && current.nodeName !== "BODY") {
+    const name = current.nodeName.toLowerCase();
+    let index = 1;
+    for (let sibling = current.previousSibling; sibling; sibling = sibling.previousSibling)
+      if (sibling.nodeName === current.nodeName) index++;
+    segments.unshift(`${name}[${index}]`);
+    current = current.parentNode;
+  }
+  return segments.length ? segments.join("/") : undefined;
+}
+
+function sanitize(input: string, report?: RichHtmlRemoval[]): { html: string; text: string } {
+  if (input.length > richTextLimits.bodyChars) throw new Error("Rich content too large");
+  const note = (removal: RichHtmlRemoval) => {
+    if (report && report.length < maxReportedRemovals)
+      report.push(
+        removal.path === undefined ? { kind: removal.kind, name: removal.name } : removal,
+      );
+  };
   const cleaned = purifier.sanitize(input, {
-    ALLOWED_TAGS: tags,
-    ALLOWED_ATTR: [
-      "href",
-      "style",
-      "type",
-      "checked",
-      "disabled",
-      "colspan",
-      "rowspan",
-      "data-id",
-      "data-level",
-      "data-language",
-      "data-checked",
-      "data-text-alignment",
-      "data-background-color",
-      "data-text-color",
-      "data-type",
-      "data-html-block",
-      "data-editable",
-      "data-start",
-      "data-index",
-    ],
+    ALLOWED_TAGS: [...richHtmlTagNames],
+    ALLOWED_ATTR: richHtmlAttributes,
     ALLOW_DATA_ATTR: false,
-    FORBID_TAGS: [
-      "script",
-      "style",
-      "iframe",
-      "object",
-      "embed",
-      "form",
-      "svg",
-      "math",
-      "template",
-    ],
+    FORBID_TAGS: [...richHtmlForbiddenTags],
   });
+  if (report)
+    for (const removed of purifier.removed) {
+      if ("element" in removed) {
+        // DOMPurify always lists the <body> wrapper it parsed the fragment into.
+        if (removed.element.nodeName === "BODY") continue;
+        note({ kind: "element", name: removed.element.nodeName.toLowerCase() });
+      } else if (removed.attribute) {
+        note({
+          kind: "attribute",
+          name: removed.attribute.name,
+          path: pathOf(removed.from),
+        });
+      }
+    }
   const container = document.createElement("div");
   container.innerHTML = cleaned;
   for (const element of container.querySelectorAll<HTMLElement>("[style]")) {
+    const declared = (element.getAttribute("style") ?? "")
+      .split(";")
+      .map((declaration) => declaration.split(":")[0]?.trim().toLowerCase())
+      .filter(Boolean);
     const color = element.style.color;
     const background = element.style.backgroundColor;
     const align = element.style.textAlign;
     element.removeAttribute("style");
     // Keep text formatting only; no layout, URLs, positioning or custom properties.
-    const safeColor = /^(?:#[\da-f]{3,8}|[a-z]+|rgba?\([\d.,%\s]+\))$/i;
-    if (safeColor.test(color)) element.style.color = color;
-    if (safeColor.test(background)) element.style.backgroundColor = background;
-    if (["left", "center", "right", "justify"].includes(align)) element.style.textAlign = align;
+    const kept = new Set<string>();
+    if (safeStyleColor.test(color)) {
+      element.style.color = color;
+      kept.add("color");
+    }
+    if (safeStyleColor.test(background)) {
+      element.style.backgroundColor = background;
+      kept.add("background-color");
+    }
+    if ((textAlignValues as readonly string[]).includes(align)) {
+      element.style.textAlign = align;
+      kept.add("text-align");
+    }
+    for (const name of declared)
+      if (!kept.has(name)) note({ kind: "style", name, path: pathOf(element, container) });
   }
   for (const input of container.querySelectorAll("input")) {
-    if (input.type !== "checkbox") input.remove();
-    else input.disabled = true;
+    if (!(richHtmlInputTypes as readonly string[]).includes(input.type)) {
+      note({ kind: "element", name: "input", path: pathOf(input, container) });
+      input.remove();
+    } else input.disabled = true;
   }
   // Never retain arbitrary classes from pasted HTML.
   for (const element of container.querySelectorAll("[class]")) element.removeAttribute("class");
   for (const link of container.querySelectorAll("a[href]")) {
-    if (!isAllowedContentHref(link.getAttribute("href") ?? "")) link.removeAttribute("href");
+    const href = link.getAttribute("href") ?? "";
+    if (!isAllowedContentHref(href)) {
+      note({ kind: "link", name: href.slice(0, 200), path: pathOf(link, container) });
+      link.removeAttribute("href");
+    }
   }
   const textContainer = container.cloneNode(true) as HTMLElement;
   for (const block of textContainer.querySelectorAll("p,h1,h2,h3,h4,li,blockquote,pre,td,th")) {
     block.after(document.createTextNode(" "));
   }
   const text = (textContainer.textContent ?? "").replace(/\s+/g, " ").trim();
-  if (!text || Array.from(text).length > 20_000) throw new Error("Invalid rich content length");
+  if (!text || Array.from(text).length > richTextLimits.plainChars)
+    throw new Error("Invalid rich content length");
   return { html: container.innerHTML, text };
+}
+
+/** Stored rich HTML: everything outside the policy is removed silently (the web editor's path). */
+export function sanitizeRichHtml(input: string): { html: string; text: string } {
+  return sanitize(input);
+}
+
+/**
+ * Sanitises like `sanitizeRichHtml` and also lists what was removed. The versioned API
+ * rejects content with any removal, so a client never stores something it did not send.
+ */
+export function inspectRichHtml(input: string): {
+  html: string;
+  text: string;
+  removed: RichHtmlRemoval[];
+} {
+  const removed: RichHtmlRemoval[] = [];
+  return { ...sanitize(input, removed), removed };
 }
 
 export type OutlineEntry = { id: string; text: string; level: 2 | 3 };

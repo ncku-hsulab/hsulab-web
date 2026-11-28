@@ -18,6 +18,7 @@
     "src",
     "deploy/bootstrap-member.ts",
     "deploy/generate-brand-assets.ts",
+    "deploy/generate-openapi.ts",
     "prisma/seed.ts",
     "prisma7.config.ts",
     "vite.config.ts"

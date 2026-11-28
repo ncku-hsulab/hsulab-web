@@ -101,6 +101,7 @@ The complete configuration contract is in `.env.example`.
 - `DATABASE_URL` and `POSTGRES_*`: the website's independent database.
 - `WEBSITE_PUBLIC_ORIGIN`: canonical URLs and callback origin.
 - `WEBSITE_OIDC_ISSUER`, client credentials and `WEBSITE_SESSION_SECRET`: Portal authentication.
+- `WEBSITE_API_RESOURCE`: enables the bearer-only `/api/v1` (contract `features/api/lib/contract.ts`, committed `openapi/website-api.json`; regenerate with `bun run openapi:generate`). Tokens are introspected at Portal with the OIDC client credentials.
 - `VITE_PORTAL_URL`: public Portal destination; never include secrets in `VITE_*`.
 - `S3_*`: private member media storage.
 - `CROSSREF_CONTACT_EMAIL`: optional Crossref polite-pool contact.
