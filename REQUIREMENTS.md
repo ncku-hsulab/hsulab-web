@@ -353,6 +353,7 @@ email 寄送規則：
 ### API 邊界與資料一致性
 
 - 第一方介面可用 Start Server Functions；feeds、下載及必要整合用明確 HTTP routes。有外部客戶端契約時才提供版本化 API 與 OpenAPI，不平白維護第二套重複後端。
+- 2026-11-28 使用者核定（本地實作，尚未部署）：為 `hsulab` CLI 提供只接受 Bearer 的 `/api/v1`（內容、分類、論文、富文本 schema／驗證），token 由 Portal 發出、audience 為 `WEBSITE_API_RESOURCE`，網站向 Portal introspect 後建立與 cookie 相同的身分，呼叫同一批伺服器函式，權限與工作區一致。富文本白名單以機器可讀 schema 公開（`GET /api/v1/rich-text/schema`），API 路徑上會被清理的內容直接拒絕（422 `content_rejected`），網頁編輯器行為不變；OpenAPI 由 zod 產生並在 `bun run check` 檢查。
 - 所有端點共用伺服器端驗證與授權規則，包含直接呼叫 Server Functions。每次驗證 session、角色、操作、物件歸屬與允許編輯的欄位；預設拒絕，忽略客戶端聲稱的權限與作者身分。
 - 明確區分未登入、禁止、驗證錯誤、衝突、限流與暫時不可用，回應不含堆疊、秘密與不必要個資；私密資源必要時以一致的不存在回應避免枚舉。
 - 搜尋採參數化資料存取，限制查詢長度、日期範圍、排序欄位、分頁大小與回傳欄位；Prisma raw SQL 不得拼接未信任輸入。資料庫身份採最小權限。
