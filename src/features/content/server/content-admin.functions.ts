@@ -19,96 +19,24 @@ import {
   type Actor,
 } from "@/features/auth/server/permissions.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
+import { richTextLimits } from "@/features/rich-text/lib/rich-html-policy";
 import { Locale, PostKind } from "@/generated/prisma/enums.js";
 import type { Prisma } from "@/generated/prisma/client.js";
-import { menuPositionMax } from "@/features/site/lib/menu-pages";
+import {
+  bodyFormatSchema,
+  contentChangeSchema,
+  contentFields,
+  contentListSchema,
+  contentPreviewSchema,
+  contentReadSchema,
+  type kindSchema,
+} from "@/features/content/lib/content-admin-schema";
 import { memberAuthorIds, notifyCollaborators } from "./collaboration-notify.server";
 
-const kindSchema = z.enum(["news", "blog", "page"]);
-const bodyFormatSchema = z.enum(["PLAIN", "RICH_HTML"]);
-const pageFields = {
-  visibility: z.enum(["PUBLIC", "INTERNAL"]).optional(),
-  navigationLabel: z.string().trim().max(60).nullable().optional(),
-  menuPlacement: z.enum(["NONE", "MAIN", "GROUP"]).optional(),
-  menuPosition: z.number().int().min(0).max(menuPositionMax).optional(),
-};
-const idSchema = z
-  .string()
-  .min(8)
-  .max(128)
-  .regex(/^[A-Za-z0-9_-]+$/);
-const localeSchema = z.enum(["zh", "en"]);
-// Blog and news only; ignored for custom pages.
-const postFields = {
-  locale: localeSchema.optional(),
-  summary: z.string().trim().max(400).nullable().optional(),
-  categoryId: idSchema.nullable().optional(),
-  seriesId: idSchema.nullable().optional(),
-  seriesPosition: z.number().int().min(1).max(999).nullable().optional(),
-  tags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
-  authors: z
-    .array(
-      z.strictObject({
-        memberId: idSchema.nullable(),
-        externalName: z.string().trim().min(1).max(120).nullable(),
-      }),
-    )
-    .max(30)
-    .optional(),
-  publicationIds: z.array(idSchema).max(20).optional(),
-};
-const fields = {
-  ...pageFields,
-  ...postFields,
-  kind: kindSchema,
-  slug: z
-    .string()
-    .min(1)
-    .max(80)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
-  title: z.string().trim().min(1).max(180),
-  body: z.string().trim().min(1).max(80_000),
-  bodyFormat: bodyFormatSchema.default("PLAIN"),
-};
-const target = {
-  kind: kindSchema,
-  id: idSchema,
-  version: z.number().int().min(1).max(2_147_483_646),
-};
-const changeSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("create"), ...fields }),
-  z.strictObject({
-    action: z.literal("update"),
-    ...target,
-    slug: fields.slug,
-    title: fields.title,
-    body: fields.body,
-    bodyFormat: fields.bodyFormat,
-    ...pageFields,
-    ...postFields,
-  }),
-  z.strictObject({ action: z.literal("publish"), ...target }),
-  // Starts a draft in the other language with the same slug and organisation.
-  z.strictObject({ action: z.literal("translate"), ...target }),
-  z.strictObject({ action: z.literal("unpublish"), ...target }),
-  z.strictObject({
-    action: z.literal("delete"),
-    ...target,
-    impactKey: z.string().regex(/^[a-f0-9]{64}$/),
-  }),
-]);
-const readSchema = z.strictObject({ kind: kindSchema, id: target.id });
-const listSchema = z.strictObject({
-  kind: z.enum(["all", "news", "blog", "page"]).default("all"),
-  status: z.enum(["all", "DRAFT", "PUBLISHED"]).default("all"),
-  query: z.string().trim().max(100).default(""),
-  // Items the caller authors; always applied for members. Custom pages have no authors.
-  mine: z.boolean().default(false),
-  cursor: z
-    .strictObject({ kind: kindSchema, id: target.id, updatedAt: z.iso.datetime() })
-    .nullable()
-    .default(null),
-});
+const changeSchema = contentChangeSchema;
+const readSchema = contentReadSchema;
+const listSchema = contentListSchema;
+const fields = contentFields;
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
 type Kind = z.infer<typeof kindSchema>;
@@ -150,7 +78,7 @@ function validated<T>(schema: z.ZodType<T>, value: unknown): T {
 
 function safeBody(format: z.infer<typeof bodyFormatSchema>, body: string): string {
   if (format === "PLAIN") {
-    if (Array.from(body).length > 20_000) throw new ContentError("INVALID");
+    if (Array.from(body).length > richTextLimits.plainChars) throw new ContentError("INVALID");
     return body;
   }
   try {
@@ -160,7 +88,8 @@ function safeBody(format: z.infer<typeof bodyFormatSchema>, body: string): strin
   }
 }
 
-function failure(error: unknown) {
+/** The workspace error code for any failure of a content operation (logs unexpected ones). */
+export const contentFailure = createServerOnlyFn((error: unknown) => {
   if (error instanceof ContentError) return error.code;
   if (error && typeof error === "object" && "code" in error && error.code === "P2002")
     return "DUPLICATE_SLUG" as const;
@@ -169,7 +98,7 @@ function failure(error: unknown) {
     return "INVALID" as const;
   console.error("Website content admin operation failed");
   return "UNAVAILABLE" as const;
-}
+});
 
 function noStore() {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -589,7 +518,7 @@ export const getDraftDeletion = createServerFn({ method: "GET" })
     try {
       return { ok: true as const, impact: await readDraftDeletion(await currentIdentity(), data) };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: contentFailure(error) };
     }
   });
 
@@ -918,8 +847,19 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
   } catch (error) {
     if (change.action === "delete" && isWriteConflict(error)) throw new ContentError("CONFLICT");
     if (error instanceof ContentError) throw error;
-    throw new ContentError(failure(error));
+    throw new ContentError(contentFailure(error));
   }
+});
+
+/** The body as it would be stored, for any signed-in website role. */
+export const renderContentPreview = createServerOnlyFn((identity: Identity, input: unknown) => {
+  contentActor(identity);
+  const data = validated(contentPreviewSchema, input);
+  const body = safeBody(data.bodyFormat, data.body);
+  return {
+    html: data.bodyFormat === "RICH_HTML" ? body : null,
+    text: data.bodyFormat === "PLAIN" ? body : null,
+  };
 });
 
 export const getAdminContent = createServerFn({ method: "GET" })
@@ -932,7 +872,7 @@ export const getAdminContent = createServerFn({ method: "GET" })
         ...(await listAdminContent(await currentIdentity(), data)),
       };
     } catch (error) {
-      return { state: failure(error), items: [], nextCursor: null };
+      return { state: contentFailure(error), items: [], nextCursor: null };
     }
   });
 
@@ -944,7 +884,7 @@ export const getAdminContentItem = createServerFn({ method: "GET" })
       const item = await readAdminContent(await currentIdentity(), data);
       return item ? { state: "ready" as const, item } : { state: "not-found" as const };
     } catch (error) {
-      return { state: failure(error) };
+      return { state: contentFailure(error) };
     }
   });
 
@@ -955,24 +895,18 @@ export const changeAdminContent = createServerFn({ method: "POST" })
     try {
       return { ok: true as const, item: await applyContentChange(await currentIdentity(), data) };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: contentFailure(error) };
     }
   });
 
 export const previewAdminContent = createServerFn({ method: "POST" })
   .middleware([readOnlyRequest])
-  .validator(z.strictObject({ body: fields.body, bodyFormat: bodyFormatSchema }))
+  .validator(contentPreviewSchema)
   .handler(async ({ data }) => {
     noStore();
     try {
-      contentActor(await currentIdentity());
-      const body = safeBody(data.bodyFormat, data.body);
-      return {
-        ok: true as const,
-        html: data.bodyFormat === "RICH_HTML" ? body : null,
-        text: data.bodyFormat === "PLAIN" ? body : null,
-      };
+      return { ok: true as const, ...renderContentPreview(await currentIdentity(), data) };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: contentFailure(error) };
     }
   });

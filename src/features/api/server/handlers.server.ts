@@ -1,0 +1,265 @@
+import type { z } from "zod";
+import { requireMember, type Identity } from "@/features/auth/server/permissions.server";
+import {
+  applyContentChange,
+  contentFailure,
+  listAdminContent,
+  readAdminContent,
+  readDraftDeletion,
+  renderContentPreview,
+} from "@/features/content/server/content-admin.functions";
+import {
+  applyTaxonomyChange,
+  readPostOptions,
+  taxonomyFailure,
+} from "@/features/content/server/post-taxonomy.functions";
+import {
+  contentChangeSchema,
+  contentPreviewSchema,
+} from "@/features/content/lib/content-admin-schema";
+import { taxonomyChangeSchema } from "@/features/content/lib/post-taxonomy-schema";
+import {
+  applyPublicationChange,
+  listAdminPublications,
+  listPublicationMembers,
+  lookupPublicationDoi,
+  publicationFailure,
+  readAdminPublication,
+  readPublicationDeletion,
+  renderPublicationPreview,
+  searchPublicationDoi,
+  verifyPublicationDoi,
+} from "@/features/publications/server/publication-admin.functions";
+import { linkPublicationAuthor } from "@/features/publications/server/publication-author-link.functions";
+import {
+  authorLinkSchema,
+  doiSchema,
+  paperSearchSchema,
+  publicationChangeSchema,
+  publicationTarget,
+} from "@/features/publications/lib/publication-admin-schema";
+import { inspectRichHtml } from "@/features/rich-text/server/rich-content.server";
+import { richTextSchema } from "@/features/rich-text/server/rich-text-schema.server";
+import { richTextLimits } from "@/features/rich-text/lib/rich-html-policy";
+import { operations, type OperationId } from "@/features/api/lib/contract";
+import { workspaceErrors } from "@/features/api/lib/errors";
+import { openApiDocument } from "@/features/api/lib/openapi";
+import { ApiError, parsed } from "./http.server";
+
+type Operations = typeof operations;
+type Shape<T, K extends string> =
+  T extends Record<K, infer S extends z.ZodType> ? z.output<S> : Record<string, never>;
+export type HandlerInput<K extends OperationId> = {
+  identity: Identity;
+  params: Shape<Operations[K], "params">;
+  query: Shape<Operations[K], "query">;
+  /** The JSON body, validated by the handler against the workspace's own schema. */
+  body: unknown;
+};
+export type Handlers = {
+  [K in OperationId]: (input: HandlerInput<K>) => Promise<z.input<Operations[K]["response"]>>;
+};
+
+/** Runs a workspace operation, turning its error codes into API errors. */
+async function run<T>(failure: (error: unknown) => string, task: () => Promise<T> | T) {
+  try {
+    return await task();
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(workspaceErrors[failure(error)] ?? "unavailable");
+  }
+}
+
+/** The body object with the URL's fields added; a body may not restate them. */
+function withUrl(body: unknown, fromUrl: Record<string, unknown>) {
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    throw new ApiError("invalid_request", { message: "The body must be a JSON object." });
+  const repeated = Object.keys(fromUrl).filter((key) => key in body);
+  if (repeated.length)
+    throw new ApiError("invalid_request", {
+      message: `${repeated.join(", ")} come from the URL, not the body.`,
+    });
+  return { ...body, ...fromUrl };
+}
+
+/**
+ * API callers must send content that survives sanitising unchanged: anything the sanitiser
+ * would remove is refused (the web editor still stores the sanitised version silently).
+ */
+function rejectStripped(field: string, format: "PLAIN" | "RICH_HTML", body: string | null) {
+  if (format !== "RICH_HTML" || !body || body === "<p></p>") return;
+  let removed: ReturnType<typeof inspectRichHtml>["removed"];
+  try {
+    removed = inspectRichHtml(body).removed;
+  } catch {
+    // Length limits: the workspace operation reports them as invalid_request.
+    return;
+  }
+  if (removed.length)
+    throw new ApiError("content_rejected", {
+      message: `${field} contains markup the rich-text schema does not allow.`,
+      details: { field, removed },
+    });
+}
+
+const encodeCursor = (cursor: object | null) =>
+  cursor ? Buffer.from(JSON.stringify(cursor)).toString("base64url") : null;
+function decodeCursor(value: string | undefined): unknown {
+  if (value === undefined) return null;
+  try {
+    return JSON.parse(Buffer.from(value, "base64url").toString("utf8"));
+  } catch {
+    throw new ApiError("invalid_request", { message: "cursor is not one this API returned." });
+  }
+}
+const flag = (value: "true" | "false" | undefined) =>
+  value === undefined ? undefined : value === "true";
+
+function found<T>(value: T | null): T {
+  if (value === null) throw new ApiError("not_found");
+  return value;
+}
+
+async function changeContent(identity: Identity, change: unknown) {
+  const valid = parsed(contentChangeSchema, change);
+  if (valid.action === "create" || valid.action === "update")
+    rejectStripped("body", valid.bodyFormat, valid.body);
+  return run(contentFailure, () => applyContentChange(identity, valid));
+}
+
+async function changePublication(identity: Identity, change: unknown) {
+  const valid = parsed(publicationChangeSchema, change);
+  if (valid.action === "create" || valid.action === "update") {
+    rejectStripped("body", "RICH_HTML", valid.body);
+    rejectStripped("bodyEn", "RICH_HTML", valid.bodyEn);
+  }
+  return run(publicationFailure, () => applyPublicationChange(identity, valid));
+}
+
+export const handlers: Handlers = {
+  async listContent({ identity, query }) {
+    const result = await run(contentFailure, () =>
+      listAdminContent(identity, {
+        ...(query.kind ? { kind: query.kind } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.query !== undefined ? { query: query.query } : {}),
+        ...(query.mine !== undefined ? { mine: flag(query.mine) } : {}),
+        cursor: decodeCursor(query.cursor),
+      }),
+    );
+    return { ...result, nextCursor: encodeCursor(result.nextCursor) };
+  },
+  createContent: ({ identity, body }) =>
+    changeContent(identity, withUrl(body, { action: "create" })),
+  async previewContent({ identity, body }) {
+    const valid = parsed(contentPreviewSchema, body);
+    rejectStripped("body", valid.bodyFormat, valid.body);
+    return run(contentFailure, () => renderContentPreview(identity, valid));
+  },
+  readContent: async ({ identity, params }) =>
+    found(await run(contentFailure, () => readAdminContent(identity, params))),
+  updateContent: ({ identity, params, body }) =>
+    changeContent(identity, withUrl(body, { action: "update", ...params })),
+  publishContent: ({ identity, params, body }) =>
+    changeContent(identity, withUrl(body, { action: "publish", ...params })),
+  unpublishContent: ({ identity, params, body }) =>
+    changeContent(identity, withUrl(body, { action: "unpublish", ...params })),
+  translateContent: ({ identity, params, body }) =>
+    changeContent(identity, withUrl(body, { action: "translate", ...params })),
+  readContentDeletion: ({ identity, params }) =>
+    run(contentFailure, () => readDraftDeletion(identity, params)),
+  deleteContent: ({ identity, params, body }) =>
+    changeContent(identity, withUrl(body, { action: "delete", ...params })),
+
+  readPostOptions: ({ identity }) => run(taxonomyFailure, () => readPostOptions(identity)),
+  async changeTaxonomy({ identity, body }) {
+    const change = parsed(taxonomyChangeSchema, body);
+    return { id: await run(taxonomyFailure, () => applyTaxonomyChange(identity, change)) };
+  },
+
+  async listPublications({ identity, query }) {
+    const result = await run(publicationFailure, () =>
+      listAdminPublications(identity, {
+        ...(query.query !== undefined ? { query: query.query } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.type ? { type: query.type } : {}),
+        ...(query.showcase ? { showcase: query.showcase } : {}),
+        ...(query.mine !== undefined ? { mine: flag(query.mine) } : {}),
+        ...(query.sort ? { sort: query.sort } : {}),
+        cursor: decodeCursor(query.cursor),
+      }),
+    );
+    return { ...result, nextCursor: encodeCursor(result.nextCursor) };
+  },
+  createPublication: ({ identity, body }) =>
+    changePublication(identity, withUrl(body, { action: "create" })),
+  listPublicationMembers: async ({ identity }) => ({
+    members: await run(publicationFailure, () => listPublicationMembers(identity)),
+  }),
+  async previewPublication({ identity, body }) {
+    const input = withUrl(body, {});
+    const valid = parsed(operations.previewPublication.body, input);
+    rejectStripped("body", "RICH_HTML", valid.body);
+    return { html: await run(publicationFailure, () => renderPublicationPreview(identity, valid)) };
+  },
+  async lookupDoi({ identity, query }) {
+    if ((query.doi === undefined) === (query.title === undefined))
+      throw new ApiError("invalid_request", { message: "Give exactly one of doi or title." });
+    if (query.doi !== undefined) {
+      const doi = parsed(doiSchema, query.doi);
+      return {
+        paper: await run(publicationFailure, () => lookupPublicationDoi(identity, { doi })),
+      };
+    }
+    const search = parsed(paperSearchSchema, { title: query.title });
+    return { papers: await run(publicationFailure, () => searchPublicationDoi(identity, search)) };
+  },
+  readPublication: async ({ identity, params }) =>
+    found(await run(publicationFailure, () => readAdminPublication(identity, params))),
+  updatePublication: ({ identity, params, body }) =>
+    changePublication(identity, withUrl(body, { action: "update", ...params })),
+  publishPublication: ({ identity, params, body }) =>
+    changePublication(identity, withUrl(body, { action: "publish", ...params })),
+  unpublishPublication: ({ identity, params, body }) =>
+    changePublication(identity, withUrl(body, { action: "unpublish", ...params })),
+  showcasePublication: ({ identity, params, body }) =>
+    changePublication(identity, withUrl(body, { action: "showcase", ...params })),
+  readPublicationDeletion: ({ identity, params }) =>
+    run(publicationFailure, () => readPublicationDeletion(identity, params)),
+  deletePublication: ({ identity, params, body }) =>
+    changePublication(identity, withUrl(body, { action: "delete", ...params })),
+  async linkPublicationAuthor({ identity, params, body }) {
+    const change = parsed(authorLinkSchema, withUrl(body, params));
+    return run(publicationFailure, () => linkPublicationAuthor(identity, change));
+  },
+  async confirmPublicationDoi({ identity, params, body }) {
+    const target = parsed(
+      operations.confirmPublicationDoi.body.extend({ id: publicationTarget.id }),
+      withUrl(body, params),
+    );
+    return run(publicationFailure, () => verifyPublicationDoi(identity, target));
+  },
+
+  richTextSchema: async () => richTextSchema(),
+  async validateRichText({ identity, body }) {
+    requireMember(
+      identity,
+      (code) => new ApiError(code === "FORBIDDEN" ? "forbidden" : "unavailable"),
+    );
+    const valid = parsed(contentPreviewSchema, body);
+    if (valid.bodyFormat === "PLAIN") {
+      if (Array.from(valid.body).length > richTextLimits.plainChars)
+        throw new ApiError("invalid_request", { message: "The text is too long." });
+      return { ok: true, sanitized: valid.body, removed: [] };
+    }
+    try {
+      const { html, removed } = inspectRichHtml(valid.body);
+      return { ok: removed.length === 0, sanitized: html, removed };
+    } catch {
+      throw new ApiError("invalid_request", {
+        message: `The body must have 1 to ${richTextLimits.plainChars} characters of text.`,
+      });
+    }
+  },
+  openapi: async () => openApiDocument(),
+};

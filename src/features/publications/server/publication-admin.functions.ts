@@ -28,32 +28,18 @@ import {
 } from "@/features/auth/server/permissions.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import {
-  defaultPublicationSort,
   publicationAfter,
   publicationOrderBy,
-  publicationSorts,
 } from "@/features/publications/lib/publication-list-params";
-
-const publicationType = z.enum([
-  "JOURNAL_ARTICLE",
-  "CONFERENCE_PAPER",
-  "RESEARCH",
-  "RESEARCH_UPDATE",
-  "PROJECT",
-]);
-const paperTypes = ["JOURNAL_ARTICLE", "CONFERENCE_PAPER"];
-const projectUrl = z
-  .string()
-  .trim()
-  .max(2048)
-  .url()
-  .refine((value) => {
-    const url = URL.parse(value);
-    return (
-      url !== null && ["http:", "https:"].includes(url.protocol) && !url.username && !url.password
-    );
-  });
-const bodySchema = z.string().trim().max(80_000).nullable().default(null);
+import {
+  doiSchema,
+  paperSearchSchema,
+  publicationBodySchema as bodySchema,
+  publicationChangeSchema as changeSchema,
+  publicationIdSchema as memberId,
+  publicationListSchema as listSchema,
+  publicationTarget as target,
+} from "@/features/publications/lib/publication-admin-schema";
 
 function cleanBody(body: string | null): string | null {
   if (!body || body === "<p></p>") return null;
@@ -63,114 +49,6 @@ function cleanBody(body: string | null): string | null {
     throw new PublicationError("INVALID");
   }
 }
-
-const memberId = z
-  .string()
-  .min(8)
-  .max(128)
-  .regex(/^[A-Za-z0-9_-]+$/);
-const authorSchema = z
-  .strictObject({
-    memberId: memberId.nullable(),
-    externalName: z.string().trim().min(1).max(180).nullable(),
-  })
-  .refine((author) => Boolean(author.memberId) !== Boolean(author.externalName));
-const doiSchema = z
-  .string()
-  .trim()
-  .max(255)
-  .regex(/^10\.\d{4,9}\/\S+$/i)
-  .transform((value) => value.toLowerCase());
-const fields = {
-  title: z.string().trim().min(1).max(300),
-  venue: z.string().trim().max(300),
-  year: z.number().int().min(1800).max(2100),
-  type: publicationType,
-  doi: doiSchema.nullable(),
-  authors: z.array(authorSchema).max(100),
-  summary: z.string().trim().max(2000).nullable().default(null),
-  body: bodySchema,
-  progress: z
-    .string()
-    .trim()
-    .max(200)
-    // Reject HTML and control characters in this plain-text property.
-    // eslint-disable-next-line no-control-regex
-    .regex(/^[^<>\u0000-\u001f\u007f]*$/)
-    .nullable()
-    .default(null),
-  projectUrl: projectUrl.nullable().default(null),
-  fullTextUrl: projectUrl.nullable().default(null),
-  codeUrl: projectUrl.nullable().default(null),
-  pages: z
-    .string()
-    .trim()
-    .max(40)
-    .regex(/^[0-9A-Za-z\s.,:–—-]*$/)
-    .nullable()
-    .default(null),
-  // Optional English versions; the original is shown when empty.
-  titleEn: z.string().trim().max(300).nullable().default(null),
-  summaryEn: z.string().trim().max(2000).nullable().default(null),
-  bodyEn: bodySchema,
-  progressEn: z
-    .string()
-    .trim()
-    .max(200)
-    // eslint-disable-next-line no-control-regex
-    .regex(/^[^<>\u0000-\u001f\u007f]*$/)
-    .nullable()
-    .default(null),
-};
-const target = {
-  id: memberId,
-  version: z.number().int().min(1).max(2_147_483_646),
-};
-const changeSchema = z
-  .discriminatedUnion("action", [
-    z.strictObject({ action: z.literal("create"), ...fields }),
-    z.strictObject({
-      action: z.literal("update"),
-      ...target,
-      ...fields,
-      // The public address; editors only, checked by changeSlug.
-      slug: z.string().trim().toLowerCase().max(80).optional(),
-    }),
-    z.strictObject({ action: z.literal("publish"), ...target }),
-    z.strictObject({ action: z.literal("unpublish"), ...target }),
-    // Whether a published output joins the lab's selection; independent of publishing.
-    z.strictObject({ action: z.literal("showcase"), ...target, showcased: z.boolean() }),
-    z.strictObject({
-      action: z.literal("delete"),
-      ...target,
-      impactKey: z.string().regex(/^[a-f0-9]{64}$/),
-    }),
-  ])
-  .refine(
-    (change) =>
-      !(change.action === "create" || change.action === "update") ||
-      !paperTypes.includes(change.type) ||
-      Boolean(change.venue && change.authors.length),
-  );
-const listSchema = z.strictObject({
-  query: z.string().trim().max(100).default(""),
-  status: z.enum(["all", "DRAFT", "PUBLISHED"]).default("all"),
-  type: publicationType.or(z.literal("all")).default("all"),
-  showcase: z.enum(["all", "yes", "no"]).default("all"),
-  // Outputs the caller authors; always applied for members.
-  mine: z.boolean().default(false),
-  sort: z.enum(publicationSorts).default(defaultPublicationSort),
-  // The last row's sort keys; every sort pages by its own keyset (see publicationAfter).
-  cursor: z
-    .strictObject({
-      id: memberId,
-      updatedAt: z.iso.datetime(),
-      year: z.number().int().min(1800).max(2100),
-      title: z.string().max(300),
-    })
-    .nullable()
-    .default(null),
-});
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
 type Code =
@@ -201,7 +79,8 @@ function validated<T>(schema: z.ZodType<T>, input: unknown): T {
   return result.data;
 }
 
-function failure(error: unknown): Code {
+/** The workspace error code for any failure of an output operation (logs unexpected ones). */
+export const publicationFailure = createServerOnlyFn((error: unknown): Code => {
   if (error instanceof PublicationError) return error.code;
   if (error instanceof CrossrefError) return error.code;
   if (error instanceof SlugError) return error.code === "DUPLICATE_SLUG" ? error.code : "INVALID";
@@ -209,7 +88,7 @@ function failure(error: unknown): Code {
     return "DUPLICATE_DOI";
   console.error("Website publication admin operation failed");
   return "UNAVAILABLE";
-}
+});
 
 function noStore(): void {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -386,8 +265,6 @@ export const lookupPublicationDoi = createServerOnlyFn(
   },
 );
 
-const paperSearchSchema = z.strictObject({ title: z.string().trim().min(4).max(300) });
-
 export const searchPublicationDoi = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
     member(identity);
@@ -507,7 +384,7 @@ export const getPublicationDeletion = createServerFn({ method: "GET" })
         impact: await readPublicationDeletion(await currentIdentity(), data),
       };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: publicationFailure(error) };
     }
   });
 
@@ -762,7 +639,7 @@ export const applyPublicationChange = createServerOnlyFn(
     } catch (error) {
       if (change.action === "delete" && isWriteConflict(error))
         throw new PublicationError("CONFLICT");
-      throw new PublicationError(failure(error));
+      throw new PublicationError(publicationFailure(error));
     }
   },
 );
@@ -777,7 +654,7 @@ export const getAdminPublications = createServerFn({ method: "GET" })
         ...(await listAdminPublications(await currentIdentity(), data)),
       };
     } catch (error) {
-      return { state: failure(error), items: [], nextCursor: null };
+      return { state: publicationFailure(error), items: [], nextCursor: null };
     }
   });
 
@@ -789,7 +666,7 @@ export const getAdminPublication = createServerFn({ method: "GET" })
       const item = await readAdminPublication(await currentIdentity(), data);
       return item ? { state: "ready" as const, item } : { state: "not-found" as const };
     } catch (error) {
-      return { state: failure(error) };
+      return { state: publicationFailure(error) };
     }
   });
 
@@ -801,7 +678,7 @@ export const getPublicationMembers = createServerFn({ method: "GET" }).handler(a
       members: await listPublicationMembers(await currentIdentity()),
     };
   } catch (error) {
-    return { state: failure(error), members: [] };
+    return { state: publicationFailure(error), members: [] };
   }
 });
 
@@ -815,7 +692,7 @@ export const changePublication = createServerFn({ method: "POST" })
         item: await applyPublicationChange(await currentIdentity(), data),
       };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: publicationFailure(error) };
     }
   });
 
@@ -833,7 +710,7 @@ export const previewPublicationBody = createServerFn({ method: "POST" })
     try {
       return { ok: true as const, html: renderPublicationPreview(await currentIdentity(), data) };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: publicationFailure(error) };
     }
   });
 
@@ -847,7 +724,7 @@ export const getDoiMetadata = createServerFn({ method: "GET" })
         paper: await lookupPublicationDoi(await currentIdentity(), data),
       };
     } catch (error) {
-      return { state: failure(error) };
+      return { state: publicationFailure(error) };
     }
   });
 
@@ -861,7 +738,7 @@ export const findDoiByTitle = createServerFn({ method: "GET" })
         papers: await searchPublicationDoi(await currentIdentity(), data),
       };
     } catch (error) {
-      return { state: failure(error) };
+      return { state: publicationFailure(error) };
     }
   });
 
@@ -872,6 +749,6 @@ export const confirmPublicationDoi = createServerFn({ method: "POST" })
     try {
       return { ok: true as const, item: await verifyPublicationDoi(await currentIdentity(), data) };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: publicationFailure(error) };
     }
   });

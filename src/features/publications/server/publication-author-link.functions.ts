@@ -1,6 +1,6 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
-import { z } from "zod";
+import { authorLinkSchema } from "@/features/publications/lib/publication-admin-schema";
 import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
 import {
@@ -15,6 +15,8 @@ import {
 } from "@/features/content/server/collaboration-notify.server";
 import { PublicationError } from "./publication-admin.functions";
 
+const linkSchema = authorLinkSchema;
+
 /**
  * Links one existing author entry of an output to a website member, or unlinks it. This is
  * the only change a published output accepts without being taken down: names, order and
@@ -22,22 +24,6 @@ import { PublicationError } from "./publication-admin.functions";
  * entry; a member may only link an unlinked entry to themself (and may not unlink themself,
  * which would take their own edit access away).
  */
-const id = z
-  .string()
-  .min(8)
-  .max(128)
-  .regex(/^[A-Za-z0-9_-]+$/);
-const target = {
-  id,
-  version: z.number().int().min(1).max(2_147_483_646),
-  /** The entry's place in the byline (1-based), as the editor lists it. */
-  position: z.number().int().min(1).max(100),
-};
-const linkSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("link"), ...target, memberId: id }),
-  z.strictObject({ action: z.literal("unlink"), ...target }),
-]);
-
 export const linkPublicationAuthor = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
     const owner = requireMember(identity, (code) => new PublicationError(code));

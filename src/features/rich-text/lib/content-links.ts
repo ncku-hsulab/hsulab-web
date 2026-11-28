@@ -1,3 +1,5 @@
+import { contentLinkProtocols } from "./rich-html-policy";
+
 export function isAllowedContentHref(href: string): boolean {
   const value = href.trim();
   if (
@@ -13,7 +15,7 @@ export function isAllowedContentHref(href: string): boolean {
   if (value.startsWith("#")) return true;
   if (value.startsWith("/") && !value.startsWith("//")) return true;
   try {
-    return ["https:", "http:", "mailto:", "tel:"].includes(new URL(value).protocol);
+    return (contentLinkProtocols as readonly string[]).includes(new URL(value).protocol);
   } catch {
     return false;
   }

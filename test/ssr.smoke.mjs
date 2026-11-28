@@ -42,6 +42,30 @@ try {
     assert.equal(response.status, 403, "server functions must reject cross-site or unproven POSTs");
     assert.equal(await response.text(), "Forbidden");
   }
+  // The versioned API is reachable through the real router, bearer-only, and JSON throughout.
+  const schema = await fetch(origin + "/api/v1/rich-text/schema");
+  assert.equal(schema.status, 200);
+  assert.match(schema.headers.get("cache-control"), /^public/);
+  assert.ok((await schema.json()).tags.p, "public rich-text schema");
+  const openapi = await fetch(origin + "/api/v1/openapi.json");
+  assert.equal((await openapi.json()).openapi, "3.1.0");
+  for (const [method, path] of [
+    ["GET", "/api/v1/content"],
+    ["POST", "/api/v1/content/preview"],
+  ]) {
+    const response = await fetch(origin + path, {
+      method,
+      headers: { cookie: "hsulab_website_session_dev=x", "content-type": "application/json" },
+      ...(method === "POST" ? { body: '{"body":"x","bodyFormat":"PLAIN"}' } : {}),
+    });
+    assert.equal(response.status, 401, `${method} ${path}: cookies are not API credentials`);
+    assert.equal((await response.json()).error, "unauthorized");
+    assert.match(response.headers.get("www-authenticate"), /^Bearer/);
+    assert.equal(response.headers.get("access-control-allow-origin"), null);
+  }
+  const unknown = await fetch(origin + "/api/v1/not-an-endpoint");
+  assert.equal(unknown.status, 404);
+  assert.equal((await unknown.json()).error, "not_found");
   for (const [path, title, content] of [
     ["/zh", "HsuLab｜國立成功大學 敏求智慧運算學院", "10.1038/s42003-025-07926-y"],
     ["/zh/news", "最新消息 — HsuLab", "消息尚未上架"],

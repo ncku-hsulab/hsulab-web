@@ -51,6 +51,7 @@ import { Route as LangNewsSlugRouteImport } from './routes/$lang/news/$slug'
 import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages/$slug'
 import { Route as LangPublicationsSlugRouteImport } from './routes/$lang/publications_.$slug'
 import { Route as ApiNotificationsActRouteImport } from './routes/api/notifications/act'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as MediaSiteShareImageRouteImport } from './routes/media/site/share-image'
 import { Route as WorkspaceCalendarMembersRouteImport } from './routes/workspace/calendar_.members'
 import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs/series/index'
@@ -267,6 +268,11 @@ const ApiNotificationsActRoute = ApiNotificationsActRouteImport.update({
   path: '/api/notifications/act',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MediaSiteShareImageRoute = MediaSiteShareImageRouteImport.update({
   id: '/media/site/share-image',
   path: '/media/site/share-image',
@@ -334,6 +340,7 @@ export interface FileRoutesByFullPath {
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
   '/$lang/publications/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/workspace/calendar/members': typeof WorkspaceCalendarMembersRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
@@ -378,6 +385,7 @@ export interface FileRoutesByTo {
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
   '/$lang/publications/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/workspace/calendar/members': typeof WorkspaceCalendarMembersRoute
   '/$lang/blogs': typeof LangBlogsIndexRoute
@@ -428,6 +436,7 @@ export interface FileRoutesById {
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
   '/$lang/publications_/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/workspace/calendar_/members': typeof WorkspaceCalendarMembersRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
@@ -479,6 +488,7 @@ export interface FileRouteTypes {
     | '/$lang/pages/$slug'
     | '/$lang/publications/$slug'
     | '/api/notifications/act'
+    | '/api/v1/$'
     | '/media/site/share-image'
     | '/workspace/calendar/members'
     | '/$lang/blogs/'
@@ -523,6 +533,7 @@ export interface FileRouteTypes {
     | '/$lang/pages/$slug'
     | '/$lang/publications/$slug'
     | '/api/notifications/act'
+    | '/api/v1/$'
     | '/media/site/share-image'
     | '/workspace/calendar/members'
     | '/$lang/blogs'
@@ -572,6 +583,7 @@ export interface FileRouteTypes {
     | '/$lang/pages/$slug'
     | '/$lang/publications_/$slug'
     | '/api/notifications/act'
+    | '/api/v1/$'
     | '/media/site/share-image'
     | '/workspace/calendar_/members'
     | '/$lang/blogs/'
@@ -595,6 +607,7 @@ export interface RootRouteChildren {
   AuthLogoutRoute: typeof AuthLogoutRoute
   CalendarFeedTokenRoute: typeof CalendarFeedTokenRoute
   ApiNotificationsActRoute: typeof ApiNotificationsActRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
   MediaSiteShareImageRoute: typeof MediaSiteShareImageRoute
   MediaMembersIdKindRoute: typeof MediaMembersIdKindRoute
 }
@@ -895,6 +908,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiNotificationsActRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/media/site/share-image': {
       id: '/media/site/share-image'
       path: '/media/site/share-image'
@@ -1061,6 +1081,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLogoutRoute: AuthLogoutRoute,
   CalendarFeedTokenRoute: CalendarFeedTokenRoute,
   ApiNotificationsActRoute: ApiNotificationsActRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
   MediaSiteShareImageRoute: MediaSiteShareImageRoute,
   MediaMembersIdKindRoute: MediaMembersIdKindRoute,
 }
