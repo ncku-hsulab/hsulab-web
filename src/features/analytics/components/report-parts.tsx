@@ -9,7 +9,8 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { InfoTip } from "@/features/booking/components/info-tip";
+import { CountUp } from "./charts/count-up";
+import { Hint, Term } from "./charts/hint";
 
 /** Small building blocks shared by the traffic and search sections. */
 
@@ -24,9 +25,11 @@ export function SourceNote({ source, children }: { source: string; children?: Re
 
 export type Metric = {
   label: string;
-  value: string;
-  /** A short explanation behind ⓘ. */
-  info?: ReactNode;
+  /** The raw number (counts up) and how to print it. */
+  value: number;
+  format: (value: number) => string;
+  /** What the number means, in the black tooltip on the label. */
+  explain: ReactNode;
   /** Current and previous raw values; omitted when a comparison means nothing. */
   compare?: { current: number; previous: number; lowerIsBetter?: boolean };
 };
@@ -34,19 +37,16 @@ export type Metric = {
 /** Supporting numbers inside a tab; the page's key numbers sit above the tabs. */
 export function MetricRow({ metrics, children }: { metrics: Metric[]; children?: ReactNode }) {
   return (
-    <dl className="flex flex-wrap gap-x-10 gap-y-4">
+    <dl className="flex flex-wrap gap-x-10 gap-y-5">
       {metrics.map((metric) => (
         <div key={metric.label} className="min-w-0">
-          <dt className="flex h-5 items-center gap-0.5 text-[12.5px] text-muted-foreground">
-            {metric.label}
-            {metric.info && (
-              <InfoTip label={metric.label} className="size-6">
-                {metric.info}
-              </InfoTip>
-            )}
+          <dt className="text-[12.5px] text-muted-foreground">
+            <Term label={metric.label} explain={metric.explain} />
           </dt>
-          <dd className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-            <span className="text-lg font-semibold tabular-nums">{metric.value}</span>
+          <dd className="mt-1 flex flex-wrap items-baseline gap-x-2">
+            <span className="text-xl font-semibold tracking-tight">
+              <CountUp value={metric.value} format={metric.format} />
+            </span>
             {metric.compare && <Delta {...metric.compare} />}
           </dd>
         </div>
@@ -71,92 +71,20 @@ export function Delta({
   if (rounded === 0) return <span className="text-xs text-muted-foreground">持平</span>;
   const better = lowerIsBetter ? rounded < 0 : rounded > 0;
   return (
-    <span
-      className={cn("text-xs tabular-nums", better ? "text-primary" : "text-destructive")}
-      title="與前一段相同長度的期間相比"
+    <Hint
+      content={`與前一段相同長度的期間相比${rounded > 0 ? "增加" : "減少"} ${Math.abs(rounded)}%`}
     >
-      {rounded > 0 ? "↑" : "↓"} {Math.abs(rounded)}%
-      <span className="sr-only">（與前一期相比）</span>
-    </span>
-  );
-}
-
-/** Top-N list with proportional bars, like the old popular-sections card. */
-export function RankedList({
-  title,
-  rows,
-  empty = "這段期間沒有資料",
-  info,
-  unit,
-}: {
-  title: string;
-  /** `title` is the full text of a label that may be cut short; `onSelect` opens a detail. */
-  rows: {
-    label: ReactNode;
-    value: number;
-    key: string;
-    title?: string;
-    onSelect?: () => void;
-    selectLabel?: string;
-  }[];
-  empty?: string;
-  /** A short explanation behind ⓘ beside the title. */
-  info?: ReactNode;
-  /** Shown after each value for screen readers, e.g. 「次」. */
-  unit?: string;
-}) {
-  const max = Math.max(1, ...rows.map((row) => row.value));
-  return (
-    <section className="min-w-0">
-      <div className="mb-3 flex min-h-7 items-center gap-1">
-        <h3 className="text-[13px] font-medium text-muted-foreground">{title}</h3>
-        {info && <InfoTip label={title}>{info}</InfoTip>}
-      </div>
-      {rows.length ? (
-        <ul className="grid grid-cols-1 gap-3">
-          {rows.map((row, index) => {
-            const label = (
-              <span className="block min-w-0 flex-1 truncate" title={row.title}>
-                {row.label}
-              </span>
-            );
-            return (
-              <li key={row.key} className="grid min-w-0 grid-cols-1 gap-1.5">
-                <div className="flex items-baseline justify-between gap-3 text-sm">
-                  {row.onSelect ? (
-                    <button
-                      type="button"
-                      onClick={row.onSelect}
-                      aria-label={row.selectLabel}
-                      className="-mx-1 flex min-w-0 flex-1 overflow-hidden rounded-md px-1 text-left hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      {label}
-                    </button>
-                  ) : (
-                    label
-                  )}
-                  <span className="shrink-0 font-medium tabular-nums">
-                    {row.value.toLocaleString("zh-TW")}
-                    {unit && <span className="sr-only"> {unit}</span>}
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <div
-                    className="h-full origin-left rounded-full bg-primary/75 motion-safe:animate-[grow_0.7s_cubic-bezier(0.22,1,0.36,1)_both]"
-                    style={{
-                      width: `${(row.value / max) * 100}%`,
-                      animationDelay: `${index * 40}ms`,
-                    }}
-                  />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">{empty}</p>
-      )}
-    </section>
+      <button
+        type="button"
+        className={cn(
+          "cursor-help rounded-sm text-xs tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          better ? "text-success" : "text-destructive",
+        )}
+      >
+        {rounded > 0 ? "↑" : "↓"} {Math.abs(rounded)}%
+        <span className="sr-only">（與前一期相比）</span>
+      </button>
+    </Hint>
   );
 }
 

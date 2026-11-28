@@ -1,17 +1,21 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useLocation } from "@tanstack/react-router";
-import { readDepths, track, type AnalyticsEvents } from "@/features/analytics/lib/events";
+import { readDepths, track, type ReadType } from "@/features/analytics/lib/events";
 
 /**
- * Wraps an article or publication body and reports how far it was read: invisible
- * sentinels at 25, 50, 75 and 100 % of the body send one `read` event each per page view
- * when they enter the viewport. IntersectionObserver only — no scroll listeners.
+ * Wraps an article, a publication or a member profile and reports how far it was read:
+ * invisible sentinels at 25, 50, 75 and 100 % of the body send one `read` event each per
+ * view when they enter the viewport — also inside a scrolling dialog, since the observer
+ * accounts for the dialog's clipping. IntersectionObserver only, no scroll listeners.
+ * `target` is the item's own path; it defaults to the current page.
  */
 export function ReadDepth({
   type,
+  target,
   children,
 }: {
-  type: AnalyticsEvents["read"]["type"];
+  type: ReadType;
+  target?: string;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -28,13 +32,20 @@ export function ReadDepth({
         const depth = readDepths.find((value) => String(value) === mark);
         if (depth === undefined || sent.has(depth)) continue;
         sent.add(depth);
-        track("read", { depth, type });
+        const item = target ?? pathname;
+        track("read", {
+          depth,
+          type,
+          target: item,
+          started: depth === 25 ? item : undefined,
+          finished: depth === 100 ? item : undefined,
+        });
       }
     });
     sentinels.forEach((sentinel) => observer.observe(sentinel));
     return () => observer.disconnect();
     // A new page in the same component starts its own count.
-  }, [pathname, type]);
+  }, [pathname, type, target]);
   return (
     <div ref={root} className="read-depth" style={{ position: "relative" }}>
       {children}

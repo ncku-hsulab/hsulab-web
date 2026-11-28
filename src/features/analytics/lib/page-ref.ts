@@ -6,8 +6,16 @@
 
 export type PageLang = "zh" | "en";
 
-/** A path as the analytics page shows it: a name when known, its language, the path. */
-export type PageRef = { path: string; label: string | null; lang: PageLang | null };
+/**
+ * A path as the analytics page shows it: what kind of page (「成員」, 「研究成果」…) for detail
+ * pages, its name when known, its language and the path. Section pages carry only a name.
+ */
+export type PageRef = {
+  path: string;
+  kind: string | null;
+  label: string | null;
+  lang: PageLang | null;
+};
 
 export type DetailKind = "member" | "publication" | "news" | "blog" | "series" | "page";
 
@@ -26,6 +34,16 @@ const sections: Record<string, string> = {
   search: "搜尋",
   brand: "品牌素材",
   "brand/explore": "品牌素材探索",
+};
+
+/** How each detail kind reads before its name: 「成員 · 徐禕佑」. */
+export const detailKindNames: Record<DetailKind, string> = {
+  member: "成員",
+  publication: "研究成果",
+  news: "消息",
+  blog: "文章",
+  series: "系列",
+  page: "頁面",
 };
 
 const details: [RegExp, DetailKind][] = [
@@ -71,6 +89,7 @@ export function staticRef(path: string): PageRef {
   const target = pathTarget(path);
   return {
     path,
+    kind: target && target.kind !== "static" ? detailKindNames[target.kind] : null,
     label: target?.kind === "static" ? target.label : null,
     lang: target?.lang ?? null,
   };

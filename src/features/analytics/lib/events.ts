@@ -20,11 +20,22 @@ export type AnalyticsEvents = {
   /** Results only in buckets; the query itself is never sent. */
   search: { scope: string; results: SearchBucket };
   share: { method: "link" | "apa" | "bibtex" };
-  /** Read depth on an article or publication, once per threshold per page view. */
-  read: { depth: ReadDepth; type: "post" | "publication" };
+  /**
+   * Read depth of an article, a publication (its page or its dialog) or a member profile,
+   * once per threshold per view. `target` is the item's path (a dialog's page is the list);
+   * `started` (at 25 %) and `finished` (at 100 %) repeat it so reports can rank items.
+   */
+  read: {
+    depth: ReadDepth;
+    type: ReadType;
+    target: string;
+    started?: string;
+    finished?: string;
+  };
 };
 
 export type AnalyticsEvent = keyof AnalyticsEvents;
+export type ReadType = "post" | "publication" | "member";
 export type SearchBucket = "0" | "1-9" | "10+";
 export const readDepths = [25, 50, 75, 100] as const;
 export type ReadDepth = (typeof readDepths)[number];
@@ -43,7 +54,11 @@ declare global {
 const maxValue = 200;
 const clip = (value: string) => (value.length > maxValue ? value.slice(0, maxValue) : value);
 
-/** Sends one event with the current path; a no-op when the tracker is absent or blocked. */
+/**
+ * Sends one event with the current path. Events raised before the deferred tracker has run
+ * (a short article is fully read the moment it renders) wait for it briefly instead of
+ * being lost; without the tracker (blocked, private pages) nothing is sent.
+ */
 export function track<N extends AnalyticsEvent>(name: N, data: AnalyticsEvents[N]): void {
   send(name, data);
 }
@@ -53,12 +68,39 @@ export function trackLink(link: ClassifiedLink): void {
   send(link.name, link.data);
 }
 
-function send(name: AnalyticsEvent, data: Record<string, string | number>) {
-  if (typeof window === "undefined" || typeof window.umami?.track !== "function") return;
+type Pending = { name: AnalyticsEvent; payload: EventData };
+const pending: Pending[] = [];
+let waiting: ReturnType<typeof setTimeout> | undefined;
+let attempts = 0;
+const maxAttempts = 40; // 40 × 250 ms: the tracker is a small deferred script
+
+function flush() {
+  waiting = undefined;
+  const umami = window.umami;
+  if (typeof umami?.track === "function") {
+    for (const event of pending.splice(0))
+      void umami.track(event.name, event.payload).catch(() => undefined);
+    return;
+  }
+  if (++attempts >= maxAttempts) {
+    pending.length = 0;
+    return;
+  }
+  waiting = setTimeout(flush, 250);
+}
+
+function send(name: AnalyticsEvent, data: Record<string, string | number | undefined>) {
+  if (typeof window === "undefined") return;
   const payload: EventData = { page: clip(location.pathname) };
   for (const [key, value] of Object.entries(data))
-    payload[key] = typeof value === "string" ? clip(value) : value;
-  void window.umami.track(name, payload).catch(() => undefined);
+    if (value !== undefined) payload[key] = typeof value === "string" ? clip(value) : value;
+  // The page is captured now; a later flush would see the next page after navigation.
+  pending.push({ name, payload });
+  if (pending.length > 50) pending.shift();
+  if (!waiting) {
+    attempts = typeof window.umami?.track === "function" ? 0 : attempts;
+    flush();
+  }
 }
 
 export function searchBucket(count: number): SearchBucket {

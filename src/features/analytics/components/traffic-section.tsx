@@ -1,22 +1,22 @@
+import { useRouterState } from "@tanstack/react-router";
 import type { TrafficReport } from "@/features/analytics/lib/report";
-import type { TrafficView } from "@/features/analytics/lib/insights";
+import type { PageDetailReport, TrafficView } from "@/features/analytics/lib/insights";
 import type { ReportResult, TrafficInsight } from "@/features/analytics/server/analytics.functions";
-import type { PageDetailReport } from "@/features/analytics/lib/insights";
+import { glossary } from "@/features/analytics/lib/glossary";
 import { Segmented } from "@/features/workspace/components/segmented";
+import { cn } from "@/lib/utils";
 import { formatCount, formatDuration, formatPercent, MetricRow } from "./report-parts";
-import { TrafficNotice, TrafficPrivacyNote } from "./traffic-notice";
 import { TrendChart } from "./trend-chart";
 import { RealtimeVisitors } from "./realtime";
 import { PagesView } from "./pages-view";
-import { PathsView } from "./paths-view";
 import { AudienceView } from "./audience-view";
 import { EventsView } from "./events-view";
 import { VitalsView } from "./vitals-view";
 import { PageDetailView } from "./page-detail";
+import { TrafficNotice, TrafficPrivacyNote } from "./traffic-notice";
 
 const viewOptions: { value: TrafficView; label: string }[] = [
   { value: "pages", label: "頁面" },
-  { value: "paths", label: "路徑" },
   { value: "audience", label: "訪客" },
   { value: "events", label: "互動" },
   { value: "vitals", label: "速度" },
@@ -26,7 +26,10 @@ export type TrafficDetail =
   | { kind: "view"; result: ReportResult<TrafficInsight> }
   | { kind: "page"; result: ReportResult<PageDetailReport> };
 
-/** The 流量 tab: Umami's supporting numbers and daily views, then one detailed view. */
+/**
+ * The 流量 tab: the range's supporting numbers and daily chart stay mounted while the
+ * views below change, so only the view animates in; then one detailed view, or one page.
+ */
 export function TrafficSection({
   result,
   detail,
@@ -41,28 +44,37 @@ export function TrafficSection({
   /** Opens one page's detail; null returns to the list. */
   onPage: (path: string | null) => void;
 }) {
+  // While the next view loads, the current one stays put and quietly dims.
+  const loading = useRouterState({ select: (state) => state.isLoading });
+  if (result.state !== "ready")
+    return (
+      <section aria-label="流量">
+        <TrafficNotice result={result} />
+      </section>
+    );
   return (
     <section aria-label="流量">
-      {result.state === "ready" ? (
-        detail.kind === "page" ? (
-          <PageDetailView result={detail.result} onBack={() => onPage(null)} />
-        ) : (
-          <>
-            <TrafficOverview report={result.report} />
-            <Segmented
-              label="流量明細"
-              variant="plain"
-              className="mt-10 mb-6"
-              value={view}
-              options={viewOptions}
-              onChange={onView}
-            />
-            <InsightView result={detail.result} onPage={onPage} />
-            <TrafficPrivacyNote />
-          </>
-        )
+      {detail.kind === "page" ? (
+        <PageDetailView result={detail.result} onBack={() => onPage(null)} />
       ) : (
-        <TrafficNotice result={result} />
+        <>
+          <TrafficOverview report={result.report} />
+          <Segmented
+            label="流量明細"
+            variant="plain"
+            className="mt-12 mb-8"
+            value={view}
+            options={viewOptions}
+            onChange={onView}
+          />
+          <div
+            className={cn("transition-opacity duration-200", loading && "opacity-60")}
+            aria-busy={loading}
+          >
+            <InsightView key={view} result={detail.result} onPage={onPage} />
+          </div>
+          <TrafficPrivacyNote />
+        </>
       )}
     </section>
   );
@@ -76,36 +88,41 @@ function TrafficOverview({ report }: { report: TrafficReport }) {
         metrics={[
           {
             label: "造訪次數",
-            value: formatCount(stats.visits),
+            value: stats.visits,
+            format: formatCount,
+            explain: glossary.visits,
             compare: { current: stats.visits, previous: previous.visits },
-            info: "一次造訪是同一位訪客連續的瀏覽；閒置 30 分鐘後再來算新的一次。",
           },
           {
             label: "跳出率",
-            value: formatPercent(stats.bounceRate),
+            value: stats.bounceRate,
+            format: formatPercent,
+            explain: glossary.bounce,
             compare: {
               current: stats.bounceRate,
               previous: previous.bounceRate,
               lowerIsBetter: true,
             },
-            info: "只看了一頁就離開的造訪所占比例。",
           },
           {
             label: "平均停留",
-            value: formatDuration(stats.averageVisit),
+            value: stats.averageVisit,
+            format: formatDuration,
+            explain: glossary.time,
             compare: { current: stats.averageVisit, previous: previous.averageVisit },
           },
         ]}
       >
         <RealtimeVisitors />
       </MetricRow>
+      {/* Keyed by range: a new range draws in, a sub-tab change does not. */}
       <TrendChart
-        label={`近 ${report.days} 天每日瀏覽次數長條圖`}
-        unit="次"
+        key={report.days}
+        label={`近 ${report.days} 天每日瀏覽與訪客`}
         points={report.daily.map((day) => ({
           day: day.day,
           value: day.pageviews,
-          detail: `${day.visitors.toLocaleString("zh-TW")} 位訪客`,
+          secondary: day.visitors,
         }))}
       />
     </>
@@ -124,8 +141,6 @@ function InsightView({
   switch (insight.view) {
     case "pages":
       return <PagesView report={insight.report} onPage={onPage} />;
-    case "paths":
-      return <PathsView report={insight.report} onPage={onPage} />;
     case "audience":
       return <AudienceView report={insight.report} />;
     case "events":

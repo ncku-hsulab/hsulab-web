@@ -4,7 +4,7 @@ import { hasLevel, websiteLevel, type WebsiteLevel } from "@/features/auth/lib/w
 
 /**
  * Website capabilities (server only). Members work on blog posts and research outputs they
- * author; editors manage all content and read analytics; administrators also manage members,
+ * author and read analytics; editors manage all content; administrators also manage members,
  * the activity log and system settings. Every server function checks here, whatever the UI shows.
  */
 

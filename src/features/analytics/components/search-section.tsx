@@ -13,6 +13,8 @@ import {
 } from "./report-parts";
 import { TrendChart } from "./trend-chart";
 import { PageLabel } from "./page-label";
+import { Term } from "./charts/hint";
+import { InlineBar } from "./charts/ranked-bars";
 
 /** The 搜尋 tab: Google Search Console performance for the range, plus sitemap status. */
 export function SearchSection({ result }: { result: ReportResult<SearchReport> }) {
@@ -84,17 +86,28 @@ function SearchReportView({ report }: { report: SearchReport }) {
     <>
       <MetricRow
         metrics={[
-          { label: "點閱率", value: formatPercent(totals.ctr) },
-          { label: "平均排名", value: totals.position ? totals.position.toFixed(1) : "—" },
+          {
+            label: "點閱率",
+            value: totals.ctr,
+            format: formatPercent,
+            explain: "點閱率：搜尋結果出現本站時，被點進來的比例（點擊 ÷ 曝光）。",
+          },
+          {
+            label: "平均排名",
+            value: totals.position,
+            format: (value) => (value ? value.toFixed(1) : "—"),
+            explain: "平均排名：本站在 Google 搜尋結果中的平均名次，1 是第一個結果；越小越好。",
+          },
         ]}
       />
       <TrendChart
-        label={`近 ${report.days} 天每日搜尋曝光長條圖`}
-        unit="次曝光"
+        label={`近 ${report.days} 天每日搜尋曝光與點擊`}
+        primary="曝光"
+        secondary="點擊"
         points={report.daily.map((day) => ({
           day: day.day,
           value: day.impressions,
-          detail: `${day.clicks.toLocaleString("zh-TW")} 次點擊`,
+          secondary: day.clicks,
         }))}
       />
       <Segmented
@@ -170,6 +183,8 @@ function SearchTable({
   keyLabel: string;
   page?: boolean;
 }) {
+  const maxClicks = Math.max(1, ...rows.map((row) => row.clicks));
+  const maxImpressions = Math.max(1, ...rows.map((row) => row.impressions));
   return (
     <section className="min-w-0">
       <h3 className="sr-only">{title}</h3>
@@ -181,22 +196,22 @@ function SearchTable({
                 {keyLabel}
                 <span className="tabular-nums"> · 前 {rows.length} 名</span>
               </th>
-              <th scope="col" className="w-14 pb-2 text-right font-normal">
-                點擊
+              <th scope="col" className="w-16 pb-2 text-right font-normal">
+                <Term label="點擊" explain="在 Google 搜尋結果中點進本站的次數。" />
               </th>
               <th scope="col" className="w-16 pb-2 text-right font-normal">
-                曝光
+                <Term label="曝光" explain="出現在 Google 搜尋結果中的次數，不論有沒有被點。" />
               </th>
               <th scope="col" className="w-16 pb-2 text-right font-normal max-sm:hidden">
-                點閱率
+                <Term label="點閱率" explain="點擊 ÷ 曝光。" />
               </th>
               <th scope="col" className="w-14 pb-2 text-right font-normal">
-                排名
+                <Term label="排名" explain="平均名次，1 是第一個結果；越小越好。" />
               </th>
             </tr>
           </thead>
           <tbody className="tabular-nums">
-            {rows.map((row) => (
+            {rows.map((row, index) => (
               <tr key={row.key}>
                 <td className="py-2 pr-3" title={page ? pagePath(row.key) : row.key}>
                   {row.page ? (
@@ -205,8 +220,24 @@ function SearchTable({
                     <span className="block truncate">{page ? pagePath(row.key) : row.key}</span>
                   )}
                 </td>
-                <td className="py-2 text-right">{formatCount(row.clicks)}</td>
-                <td className="py-2 text-right">{formatCount(row.impressions)}</td>
+                <td className="relative py-2 text-right">
+                  <InlineBar
+                    share={row.clicks / maxClicks}
+                    index={index}
+                    align="right"
+                    className="inset-y-1.5 bg-[#2b7a52]/[0.16]"
+                  />
+                  <span className="relative pr-1">{formatCount(row.clicks)}</span>
+                </td>
+                <td className="relative py-2 text-right">
+                  <InlineBar
+                    share={row.impressions / maxImpressions}
+                    index={index}
+                    align="right"
+                    className="inset-y-1.5 bg-[#2b7a52]/[0.16]"
+                  />
+                  <span className="relative pr-1">{formatCount(row.impressions)}</span>
+                </td>
                 <td className="py-2 text-right max-sm:hidden">{formatPercent(row.ctr)}</td>
                 <td className="py-2 text-right">{row.position.toFixed(1)}</td>
               </tr>

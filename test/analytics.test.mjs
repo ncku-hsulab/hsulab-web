@@ -118,8 +118,16 @@ test("cache shares one request and expires failures quickly", async () => {
   mock.method(Date, "now", () => now);
   await assert.rejects(cached("b", 60_000, () => Promise.reject(new Error("down"))));
   await assert.rejects(cached("b", 60_000, async () => 1));
-  now += 31_000;
+  now += 21_000;
   assert.equal(await cached("b", 60_000, async () => 2), 2);
+  // An empty report is reused only briefly, so the first events appear within seconds.
+  const empty = (value) => value.length === 0;
+  assert.deepEqual(await cached("c", 300_000, async () => [], empty), []);
+  assert.deepEqual(await cached("c", 300_000, async () => ["late"], empty), []);
+  now += 21_000;
+  assert.deepEqual(await cached("c", 300_000, async () => ["new"], empty), ["new"]);
+  now += 60_000;
+  assert.deepEqual(await cached("c", 300_000, async () => ["newer"], empty), ["new"]);
 });
 
 test("Umami settings report exactly what is missing", () => {

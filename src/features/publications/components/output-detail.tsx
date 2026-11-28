@@ -7,7 +7,8 @@ import { track } from "@/features/analytics/lib/events";
 import type { PublicOutput } from "@/features/publications/server/public-output.server";
 import { doiHref } from "@/features/publications/lib/structured-data";
 import { type CitablePaper, paperApa, paperBibtex } from "@/features/publications/lib/citation";
-import { outputAnchorPath } from "@/features/publications/lib/output-links";
+import { outputAnchorPath, outputPagePath } from "@/features/publications/lib/output-links";
+import { ReadDepth } from "@/features/analytics/components/read-depth";
 import { memberPagePath } from "@/features/members/lib/member-links";
 import { EditPencil } from "@/features/site/components/edit-pencil";
 
@@ -192,7 +193,7 @@ export function OutputDetail({
  * returns focus to the title that opened it, and the page never scrolls.
  */
 export function useOutputDialog(outputs: readonly PublicOutput[], showOutputsLink: boolean) {
-  const { t } = useI18n();
+  const { t, path } = useI18n();
   // The last opened id stays set while the dialog animates out.
   const [shownId, setShownId] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -226,12 +227,17 @@ export function useOutputDialog(outputs: readonly PublicOutput[], showOutputsLin
           </Dialog.Close>
           {output && <OutputEdit id={output.id} className="output-dialog__edit" />}
           {output && (
-            <OutputDetail
-              output={output}
-              editInline={false}
-              showOutputsLink={showOutputsLink}
-              title={(text) => <Dialog.Title className="output-detail__title">{text}</Dialog.Title>}
-            />
+            // Most readers open publications here rather than on their own page.
+            <ReadDepth type="publication" target={path(outputPagePath(output.slug))}>
+              <OutputDetail
+                output={output}
+                editInline={false}
+                showOutputsLink={showOutputsLink}
+                title={(text) => (
+                  <Dialog.Title className="output-detail__title">{text}</Dialog.Title>
+                )}
+              />
+            </ReadDepth>
           )}
         </Dialog.Content>
       </Dialog.Portal>

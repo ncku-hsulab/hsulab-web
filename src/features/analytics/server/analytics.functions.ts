@@ -13,7 +13,6 @@ import {
   eventsReport,
   pageDetailReport,
   pagesReport,
-  pathsReport,
   realtimeReport,
   vitalsReport,
 } from "./umami-insights.server";
@@ -24,13 +23,12 @@ import {
   type EventsReport,
   type PageDetailReport,
   type PagesReport,
-  type PathsReport,
   type RealtimeReport,
   type VitalsReport,
 } from "@/features/analytics/lib/insights";
 import { normalizePath } from "@/features/analytics/lib/page-ref";
 
-/** Editor and administrator reads of Umami traffic and Search Console data; never writes. */
+/** Member reads of Umami traffic and Search Console data; never writes. */
 
 export type ReportResult<T> =
   | { state: "ready"; report: T }
@@ -41,6 +39,8 @@ export type ReportResult<T> =
 const days = z.union([z.literal(7), z.literal(30), z.literal(90)]);
 const input = z.object({ days });
 const ttl = 5 * 60_000;
+/** Detailed views change as visitors act; two minutes keeps them close to live. */
+const viewTtl = 2 * 60_000;
 
 // Provider errors name only the call and status; credentials never appear in them.
 const reason = (error: unknown) =>
@@ -49,7 +49,8 @@ const reason = (error: unknown) =>
 async function authorized() {
   setResponseHeader("Cache-Control", "private, no-store");
   const identity = await currentIdentity();
-  return hasLevel(identityLevel(identity), "editor");
+  // Every signed-in member reads analytics (2026-11-28); nothing here writes.
+  return hasLevel(identityLevel(identity), "member");
 }
 
 export const getTrafficReport = createServerFn({ method: "GET" })
@@ -62,7 +63,12 @@ export const getTrafficReport = createServerFn({ method: "GET" })
       const key = `umami:${settings.url}:${settings.websiteId}:${data.days}`;
       return {
         state: "ready",
-        report: await cached(key, ttl, () => trafficReport(settings, data.days)),
+        report: await cached(
+          key,
+          ttl,
+          () => trafficReport(settings, data.days),
+          (report) => report.stats.pageviews === 0,
+        ),
       };
     } catch (error) {
       console.error("Website analytics: Umami report unavailable:", reason(error));
@@ -116,7 +122,6 @@ export const getSearchReport = createServerFn({ method: "GET" })
 /** One detailed traffic view, as the page's sub-tab names it. */
 export type TrafficInsight =
   | { view: "pages"; report: PagesReport }
-  | { view: "paths"; report: PathsReport }
   | { view: "audience"; report: AudienceReport }
   | { view: "events"; report: EventsReport }
   | { view: "vitals"; report: VitalsReport };
@@ -126,13 +131,17 @@ async function umamiRead<T>(
   key: string,
   ttl: number,
   load: (settings: UmamiSettings) => Promise<T>,
+  isEmpty?: (report: T) => boolean,
 ): Promise<ReportResult<T>> {
   if (!(await authorized())) return { state: "forbidden" };
   const settings = umamiSettings(process.env);
   if ("missing" in settings) return { state: "unconfigured", missing: settings.missing };
   try {
     const cacheKey = `umami:${settings.url}:${settings.websiteId}:${key}`;
-    return { state: "ready", report: await cached(cacheKey, ttl, () => load(settings)) };
+    return {
+      state: "ready",
+      report: await cached(cacheKey, ttl, () => load(settings), isEmpty),
+    };
   } catch (error) {
     console.error(`Website analytics: Umami ${key.split(":")[0]} unavailable:`, reason(error));
     return { state: "unavailable" };
@@ -144,21 +153,38 @@ const insightInput = z.object({ days, view: z.enum(trafficViews) });
 export const getTrafficInsight = createServerFn({ method: "GET" })
   .validator(insightInput)
   .handler(async ({ data }): Promise<ReportResult<TrafficInsight>> =>
-    umamiRead(`${data.view}:${data.days}`, ttl, async (settings): Promise<TrafficInsight> => {
-      switch (data.view) {
-        case "pages":
-          return { view: "pages", report: await pagesReport(settings, data.days, labelPaths) };
-        case "paths":
-          return { view: "paths", report: await pathsReport(settings, data.days, labelPaths) };
-        case "audience":
-          return { view: "audience", report: await audienceReport(settings, data.days) };
-        case "events":
-          return { view: "events", report: await eventsReport(settings, data.days, labelPaths) };
-        case "vitals":
-          return { view: "vitals", report: await vitalsReport(settings, data.days, labelPaths) };
-      }
-    }),
+    umamiRead(
+      `${data.view}:${data.days}`,
+      viewTtl,
+      async (settings): Promise<TrafficInsight> => {
+        switch (data.view) {
+          case "pages":
+            return { view: "pages", report: await pagesReport(settings, data.days, labelPaths) };
+          case "audience":
+            return { view: "audience", report: await audienceReport(settings, data.days) };
+          case "events":
+            return { view: "events", report: await eventsReport(settings, data.days, labelPaths) };
+          case "vitals":
+            return { view: "vitals", report: await vitalsReport(settings, data.days, labelPaths) };
+        }
+      },
+      emptyInsight,
+    ),
   );
+
+/** A view with nothing in it yet is re-read within seconds, not after the full reuse time. */
+function emptyInsight(insight: TrafficInsight) {
+  switch (insight.view) {
+    case "pages":
+      return insight.report.pages.length === 0;
+    case "audience":
+      return insight.report.devices.length === 0;
+    case "events":
+      return insight.report.totals.length === 0;
+    case "vitals":
+      return insight.report.summary.count === 0;
+  }
+}
 
 /** A public path: starts with one slash, no query, bounded length. */
 const pagePath = z
@@ -170,8 +196,11 @@ const pagePath = z
 export const getPageDetail = createServerFn({ method: "GET" })
   .validator(z.object({ days, path: pagePath }))
   .handler(async ({ data }): Promise<ReportResult<PageDetailReport>> =>
-    umamiRead(`page:${data.days}:${data.path}`, ttl, (settings) =>
-      pageDetailReport(settings, data.days, data.path, labelPaths),
+    umamiRead(
+      `page:${data.days}:${data.path}`,
+      viewTtl,
+      (settings) => pageDetailReport(settings, data.days, data.path, labelPaths),
+      (report) => report.stats.pageviews === 0,
     ),
   );
 

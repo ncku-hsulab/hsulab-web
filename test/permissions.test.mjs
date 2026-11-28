@@ -139,20 +139,21 @@ test("a member's save keeps them as an author; new items add them when left out"
 test("workspace navigation follows the level", () => {
   const keys = (level) =>
     visibleGroups(level).flatMap((group) => group.items.map((item) => item.key));
-  assert.deepEqual(keys("member"), ["home", "calendar", "profile", "settings", "content"]);
-  assert.deepEqual(keys("editor"), [
+  // 網站分析 is a first-level entry every member may open; 系統 is for administrators.
+  assert.deepEqual(keys("member"), [
     "home",
     "calendar",
     "profile",
     "settings",
     "content",
-    "system",
+    "analytics",
   ]);
-  assert.deepEqual(keys("admin"), keys("editor"));
+  assert.deepEqual(keys("editor"), keys("member"));
+  assert.deepEqual(keys("admin"), [...keys("member"), "system"]);
   assert.deepEqual(keys(null), []);
   const open = (level) => subPages.filter((item) => canOpen(item, level)).map((item) => item.key);
   assert.deepEqual(open("member"), ["blog", "publications"]);
-  assert.deepEqual(open("editor"), ["blog", "news", "page", "publications", "analytics"]);
+  assert.deepEqual(open("editor"), ["blog", "news", "page", "publications"]);
   assert.deepEqual(open("admin"), [
     "blog",
     "news",
@@ -160,7 +161,6 @@ test("workspace navigation follows the level", () => {
     "publications",
     "members",
     "activity",
-    "analytics",
     "seo",
   ]);
 });

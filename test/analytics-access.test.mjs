@@ -12,8 +12,8 @@ const stubs = {
   "@tanstack/react-start/server": `${stateSource} export function setResponseHeader(name,value) { state.headers[name]=value; }`,
   "@/features/auth/server/identity.server": `${stateSource} export async function currentIdentity() { return state.identity; }`,
   "./umami.server": `${stateSource} export function umamiSettings(env) { return env.UMAMI_API_URL ? {url: env.UMAMI_API_URL, websiteId: "w"} : {missing: ["UMAMI_API_URL"]}; } export async function trafficReport(settings, days) { state.loads++; if (settings.url === "down") throw Error("Umami /stats failed (502)"); return {days}; }`,
-  "./umami-insights.server": `${stateSource} export async function pagesReport(settings, days, label) { state.loads++; const labels = await label(["/zh"]); return {days, pages: [...labels.values()]}; } export async function pathsReport() {} export async function audienceReport() {} export async function eventsReport() {} export async function vitalsReport() {} export async function pageDetailReport(settings, days, path) { state.loads++; return {days, path}; } export async function realtimeReport() { state.loads++; return {visitors: 1}; }`,
-  "./page-labels.server": `export async function labelPaths(paths) { return new Map([...paths].map((path) => [path, {path, label: "首頁", lang: "zh"}])); }`,
+  "./umami-insights.server": `${stateSource} export async function pagesReport(settings, days, label) { state.loads++; const labels = await label(["/zh"]); return {days, pages: [...labels.values()]}; } export async function audienceReport() {} export async function eventsReport() {} export async function vitalsReport() {} export async function pageDetailReport(settings, days, path) { state.loads++; return {days, path}; } export async function realtimeReport() { state.loads++; return {visitors: 1}; }`,
+  "./page-labels.server": `export async function labelPaths(paths) { return new Map([...paths].map((path) => [path, {path, kind: null, label: "首頁", lang: "zh"}])); }`,
   "./search-console.server": `export function searchConsoleSettings() { return {missing: ["GSC_SERVICE_ACCOUNT_JSON", "GSC_SITE_URL"]}; } export async function searchReport() { throw Error("unused"); }`,
 };
 const hooks = registerHooks({
@@ -40,13 +40,13 @@ after(() => {
   delete process.env.UMAMI_API_URL;
 });
 
-test("only editors and administrators read analytics, and responses are never cached", async () => {
+test("only signed-in members with a profile read analytics, never cached", async () => {
   process.env.UMAMI_API_URL = "http://umami";
   for (const identity of [
     null,
     { state: "unavailable" },
-    { state: "authenticated", member: { id: "m" }, roles: ["member"] },
     { state: "authenticated", member: null, roles: ["admin"] },
+    { state: "authenticated", member: { id: "m" }, roles: [] },
   ]) {
     state.identity = identity;
     assert.deepEqual(await getTrafficReport({ data: { days: 7 } }), { state: "forbidden" });
@@ -56,13 +56,20 @@ test("only editors and administrators read analytics, and responses are never ca
   assert.equal(state.headers["Cache-Control"], "private, no-store");
 });
 
-test("editors read analytics too", async () => {
+test("every member level reads analytics (2026-11-28)", async () => {
   process.env.UMAMI_API_URL = "http://umami";
-  state.identity = { state: "authenticated", member: { id: "m" }, roles: ["editor"] };
-  assert.deepEqual(await getTrafficReport({ data: { days: 90 } }), {
-    state: "ready",
-    report: { days: 90 },
-  });
+  for (const role of ["member", "editor", "admin"]) {
+    state.identity = { state: "authenticated", member: { id: "m" }, roles: [role] };
+    assert.deepEqual(await getTrafficReport({ data: { days: 90 } }), {
+      state: "ready",
+      report: { days: 90 },
+    });
+    assert.equal((await getRealtime()).state, "ready");
+    assert.equal((await getTrafficInsight({ data: { days: 7, view: "pages" } })).state, "ready");
+    assert.equal((await getPageDetail({ data: { days: 7, path: "/zh" } })).state, "ready");
+    // Search Console is unconfigured here, but the member passes the check.
+    assert.equal((await getSearchReport({ data: { days: 7 } })).state, "unconfigured");
+  }
   state.loads = 0;
 });
 
@@ -100,7 +107,7 @@ test("ranges are validated, results cached and outages reported without details"
 
 test("detailed views, page reports and realtime share the editor check and validation", async () => {
   process.env.UMAMI_API_URL = "http://umami";
-  state.identity = { state: "authenticated", member: { id: "m" }, roles: ["member"] };
+  state.identity = { state: "authenticated", member: null, roles: ["member"] };
   state.loads = 0;
   assert.deepEqual(await getTrafficInsight({ data: { days: 7, view: "pages" } }), {
     state: "forbidden",
@@ -116,7 +123,7 @@ test("detailed views, page reports and realtime share the editor check and valid
     state: "ready",
     report: {
       view: "pages",
-      report: { days: 7, pages: [{ path: "/zh", label: "首頁", lang: "zh" }] },
+      report: { days: 7, pages: [{ path: "/zh", kind: null, label: "首頁", lang: "zh" }] },
     },
   });
   assert.throws(() => getTrafficInsight({ data: { days: 7, view: "secrets" } }));

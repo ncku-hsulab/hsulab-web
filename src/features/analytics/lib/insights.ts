@@ -5,7 +5,7 @@
 import type { PageRef } from "./page-ref";
 import type { RangeDays, Ranked, TrafficStats } from "./report";
 
-export const trafficViews = ["pages", "paths", "audience", "events", "vitals"] as const;
+export const trafficViews = ["pages", "audience", "events", "vitals"] as const;
 export type TrafficView = (typeof trafficViews)[number];
 
 export type PageRow = {
@@ -23,16 +23,10 @@ export type PageRow = {
 
 export type RankedPage = { page: PageRef; value: number };
 
-export type PagesReport = { days: RangeDays; pages: PageRow[] };
-
 export type Journey = { steps: PageRef[]; count: number };
 
-export type PathsReport = {
-  days: RangeDays;
-  entries: RankedPage[];
-  exits: RankedPage[];
-  journeys: Journey[];
-};
+/** 頁面: every page with its entries and exits, and the common journeys between them. */
+export type PagesReport = { days: RangeDays; pages: PageRow[]; journeys: Journey[] };
 
 export type AudienceReport = {
   days: RangeDays;
@@ -60,6 +54,10 @@ export type EventsReport = {
   days: RangeDays;
   /** Every custom event name and its count. */
   totals: Ranked[];
+  /** Daily counts per event name, every day of the range. */
+  series: { name: string; days: { day: string; value: number }[] }[];
+  /** Items whose reading started (25 %) and finished (100 %), most started first. */
+  reading: { page: PageRef; started: number; finished: number }[];
   outbound: Ranked[];
   outboundSources: RankedPage[];
   downloads: Ranked[];
@@ -110,8 +108,10 @@ export type PageDetailReport = {
   entries: number;
   exits: number;
   referrers: Ranked[];
-  /** Only for article and publication pages. */
+  /** Only for article and publication pages: depth reached on this page itself. */
   read: ReadFunnel | null;
+  /** Reads of this item anywhere (its page or its dialog): started (25 %) and finished. */
+  reading: { started: number; finished: number } | null;
   vitals: VitalsSummary;
 };
 

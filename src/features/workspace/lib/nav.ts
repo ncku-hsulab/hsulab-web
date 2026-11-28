@@ -89,12 +89,20 @@ export const navGroups: NavGroup[] = [
         badge: "drafts",
       },
       {
+        // 2026-11-28: every member may read the site's traffic, so it has its own entry.
+        key: "analytics",
+        label: "網站分析",
+        short: "分析",
+        icon: ChartColumn,
+        href: "/workspace/analytics",
+      },
+      {
         key: "system",
         label: "系統",
         short: "系統",
         icon: Settings2,
         href: "/workspace/system",
-        minLevel: "editor",
+        minLevel: "admin",
       },
     ],
   },
@@ -149,14 +157,6 @@ export const subPages: NavItem[] = [
     minLevel: "admin",
   },
   {
-    key: "analytics",
-    label: "網站分析",
-    short: "分析",
-    icon: ChartColumn,
-    href: "/workspace/analytics",
-    minLevel: "editor",
-  },
-  {
     key: "seo",
     label: "搜尋與分享",
     short: "搜尋",
@@ -173,7 +173,6 @@ export const parentOf: Partial<Record<NavKey, NavKey>> = {
   publications: "content",
   members: "system",
   activity: "system",
-  analytics: "system",
   seo: "system",
 };
 

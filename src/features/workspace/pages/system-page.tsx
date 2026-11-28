@@ -7,22 +7,18 @@ import { actionLabels } from "@/features/workspace/lib/audit-labels";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 import { BookingPolicySettings } from "@/features/booking/components/booking-policy-settings";
 
-/** Members, the activity log and site analytics, one level down each; editors see analytics. */
+/** Members, the activity log and search/share settings, one level down each (administrators). */
 export function SystemPage({ summary }: { summary: WorkspaceSummary["summary"] }) {
-  if (!summary || !hasLevel(summary.level, "editor"))
+  if (!summary || !hasLevel(summary.level, "admin"))
     return (
       <Page width="narrow">
-        <EmptyState title="需要編輯權限" description="請以編輯或網站管理員帳號登入後再查看。" />
+        <EmptyState title="需要網站管理員權限" description="請以網站管理員帳號登入後再查看。" />
       </Page>
     );
   const latest = summary.history[0];
-  const analytics = { item: navItem("analytics"), summary: "流量（Umami）與 Google 搜尋表現" };
   return (
     <Page width="narrow">
-      <PageHeader
-        title="系統"
-        description={summary.canManage ? "成員、操作紀錄、網站分析與搜尋分享設定。" : "網站分析。"}
-      />
+      <PageHeader title="系統" description="成員、操作紀錄與搜尋分享設定。" />
       <DrillList
         label="系統管理"
         rows={
@@ -35,10 +31,9 @@ export function SystemPage({ summary }: { summary: WorkspaceSummary["summary"] }
                     ? `最近：${actionLabels[latest.action] ?? latest.action}${latest.target ? `「${latest.target}」` : ""} · ${formatTaipei(latest.createdAt, "short")}`
                     : "尚無操作紀錄",
                 },
-                analytics,
                 { item: navItem("seo"), summary: "首頁標題、描述、關鍵字與分享圖片" },
               ]
-            : [analytics]
+            : []
         }
       />
       {summary.level === "admin" && (

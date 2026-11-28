@@ -1,5 +1,6 @@
 import { websiteDb } from "@/server/db.server";
 import {
+  detailKindNames,
   pathTarget,
   staticRef,
   type DetailKind,
@@ -143,6 +144,7 @@ export const labelPaths: PathLabeler = async (paths) => {
     }
     refs.set(path, {
       path,
+      kind: detailKindNames[target.kind],
       label: pick(names.get(target.kind)?.get(target.slug), target.lang),
       lang: target.lang,
     });

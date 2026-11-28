@@ -112,5 +112,12 @@ test("paths resolve to names in their language with one query per kind", async (
   assert.equal(label(paths[8]), null);
   assert.equal(label("/zh/members"), "成員");
   assert.equal(label("/"), "首頁");
-  assert.deepEqual(labels.get("/wp-admin"), { path: "/wp-admin", label: null, lang: null });
+  assert.deepEqual(labels.get("/wp-admin"), {
+    path: "/wp-admin",
+    kind: null,
+    label: null,
+    lang: null,
+  });
+  assert.equal(labels.get(paths[0]).kind, "成員");
+  assert.equal(labels.get(paths[2]).kind, "研究成果");
 });

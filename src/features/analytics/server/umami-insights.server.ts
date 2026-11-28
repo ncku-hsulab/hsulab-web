@@ -13,7 +13,6 @@ import {
   type PageDetailReport,
   type PageRow,
   type PagesReport,
-  type PathsReport,
   type RankedPage,
   type RealtimeReport,
   type VitalsReport,
@@ -61,6 +60,7 @@ const performanceStatsSchema = z.object({
 });
 const performanceRowsSchema = z.array(percentiles.extend({ name: z.string().nullable(), count }));
 const activeSchema = z.object({ visitors: count });
+const eventSeriesSchema = z.array(z.object({ x: z.string(), t: z.string(), y: count }));
 const realtimeSchema = z.object({
   urls: z.record(z.string(), count).catch({}),
   countries: z.record(z.string(), count).catch({}),
@@ -130,12 +130,15 @@ export async function pagesReport(
   now = Date.now(),
 ): Promise<PagesReport> {
   const range = rangeOf(days, now);
-  const [expanded, entries, exits] = await Promise.all([
+  const [expanded, entries, exits, journeys] = await Promise.all([
     get(settings, "/metrics/expanded", { ...range, type: "path", limit: pageLimit }).then((value) =>
       expandedSchema.parse(value),
     ),
     metric(settings, range, "entry", 100),
     metric(settings, range, "exit", 100),
+    get(settings, "/journeys", { ...range, steps: 3, timezone }).then((value) =>
+      normalizeJourneys(journeysSchema.parse(value), 20),
+    ),
   ]);
   // Umami 3.5's expanded rows report zero bounces and time for paths, so the visit numbers
   // come from the summary filtered to each page: visits that include that page.
@@ -148,7 +151,10 @@ export async function pagesReport(
   const exitCounts = new Map<string, number>();
   for (const row of exits)
     exitCounts.set(pathOf(row.x), (exitCounts.get(pathOf(row.x)) ?? 0) + row.y);
-  const labels = await label(expanded.map((row) => pathOf(row.name)));
+  const labels = await label([
+    ...expanded.map((row) => pathOf(row.name)),
+    ...journeys.flatMap((journey) => journey.steps.map(pathOf)),
+  ]);
   const pages: PageRow[] = expanded.map((row, index) => {
     const path = pathOf(row.name);
     const stats = measured[index] ? trafficStats(measured[index]) : null;
@@ -163,33 +169,9 @@ export async function pagesReport(
       exits: exitCounts.get(path) ?? 0,
     };
   });
-  return { days, pages };
-}
-
-export async function pathsReport(
-  settings: UmamiSettings,
-  days: RangeDays,
-  label: PathLabeler,
-  now = Date.now(),
-): Promise<PathsReport> {
-  const range = rangeOf(days, now);
-  const [entries, exits, journeys] = await Promise.all([
-    metric(settings, range, "entry", 10),
-    metric(settings, range, "exit", 10),
-    get(settings, "/journeys", { ...range, steps: 3, timezone }).then((value) =>
-      normalizeJourneys(journeysSchema.parse(value)),
-    ),
-  ]);
-  const paths = [
-    ...entries.map((row) => pathOf(row.x)),
-    ...exits.map((row) => pathOf(row.x)),
-    ...journeys.flatMap((journey) => journey.steps.map(pathOf)),
-  ];
-  const labels = await label(paths);
   return {
     days,
-    entries: rankPages(ranked(entries), labels),
-    exits: rankPages(ranked(exits), labels),
+    pages,
     journeys: journeys.map((journey) => ({
       steps: journey.steps.map((step) => labels.get(pathOf(step)) ?? staticRef(pathOf(step))),
       count: journey.count,
@@ -255,6 +237,9 @@ export async function eventsReport(
     bookings,
     depths,
     views,
+    series,
+    started,
+    finished,
   ] = await Promise.all([
     metric(settings, range, "event", 20).then((rows) =>
       ranked(rows).sort((a, b) => b.value - a.value),
@@ -271,10 +256,20 @@ export async function eventsReport(
     values(settings, range, "booking", "page"),
     values(settings, range, "read", "depth"),
     readableViews(settings, range),
+    get(settings, "/events/series", { ...range, unit: "day", timezone, limit: 20 }).then((value) =>
+      eventSeriesSchema.parse(value),
+    ),
+    values(settings, range, "read", "started"),
+    values(settings, range, "read", "finished"),
   ]);
   const labels = await label(
-    [...outboundSources, ...opens, ...bookings].slice(0, 200).map((row) => pathOf(row.value)),
+    [...outboundSources, ...opens, ...bookings, ...started.slice(0, 20)].map((row) =>
+      pathOf(row.value),
+    ),
   );
+  const window = reportWindow(days, now);
+  const names = [...new Set([...totals.map((row) => row.label), ...series.map((row) => row.x)])];
+  const finishedBy = new Map(finished.map((row) => [pathOf(row.value), row.total]));
   const pageRanks = (rows: z.infer<typeof valuesSchema>) =>
     rankPages(
       rows.map((row) => ({ label: row.value, value: row.total })),
@@ -283,6 +278,24 @@ export async function eventsReport(
   return {
     days,
     totals,
+    series: names.map((name) => ({
+      name,
+      days: fillDays(
+        window.days,
+        series
+          .filter((row) => row.x === name)
+          .map((row) => ({ day: row.t, values: { value: row.y } })),
+        ["value"],
+      ).map((day) => ({ day: day.day, value: day.value })),
+    })),
+    reading: started.slice(0, 10).map((row) => {
+      const path = pathOf(row.value);
+      return {
+        page: labels.get(path) ?? staticRef(path),
+        started: row.total,
+        finished: finishedBy.get(path) ?? 0,
+      };
+    }),
     outbound: valueRanks(outbound),
     outboundSources: pageRanks(outboundSources),
     downloads: valueRanks(downloads),
@@ -356,17 +369,22 @@ export async function pageDetailReport(
   const range = { startAt: window.startAt, endAt: window.endAt };
   const filter = { path };
   const readable = isReadablePath(path);
-  const [stats, pageviews, entries, exits, referrers, vitals, depths] = await Promise.all([
-    get(settings, "/stats", { ...range, ...filter }).then((value) => statsSchema.parse(value)),
-    get(settings, "/pageviews", { ...range, ...filter, unit: "day", timezone }).then((value) =>
-      pageviewsSchema.parse(value),
-    ),
-    metric(settings, range, "entry", 100),
-    metric(settings, range, "exit", 100),
-    metric(settings, range, "referrer", 8, filter),
-    performanceSummary(settings, range, filter),
-    readable ? values(settings, range, "read", "depth", filter) : Promise.resolve(null),
-  ]);
+  const [stats, pageviews, entries, exits, referrers, vitals, depths, started, finished] =
+    await Promise.all([
+      get(settings, "/stats", { ...range, ...filter }).then((value) => statsSchema.parse(value)),
+      get(settings, "/pageviews", { ...range, ...filter, unit: "day", timezone }).then((value) =>
+        pageviewsSchema.parse(value),
+      ),
+      metric(settings, range, "entry", 100),
+      metric(settings, range, "exit", 100),
+      metric(settings, range, "referrer", 8, filter),
+      performanceSummary(settings, range, filter),
+      readable ? values(settings, range, "read", "depth", filter) : Promise.resolve(null),
+      readable ? values(settings, range, "read", "started") : Promise.resolve(null),
+      readable ? values(settings, range, "read", "finished") : Promise.resolve(null),
+    ]);
+  const reads = (rows: z.infer<typeof valuesSchema> | null) =>
+    rows?.filter((row) => pathOf(row.value) === path).reduce((sum, row) => sum + row.total, 0) ?? 0;
   const labels = await label([path]);
   const countFor = (rows: z.infer<typeof metricsSchema>) =>
     rows.filter((row) => pathOf(row.x) === path).reduce((sum, row) => sum + row.y, 0);
@@ -387,6 +405,7 @@ export async function pageDetailReport(
     exits: countFor(exits),
     referrers: ranked(referrers),
     read: depths ? readFunnel(trafficTotals.pageviews, depths) : null,
+    reading: readable ? { started: reads(started), finished: reads(finished) } : null,
     vitals,
   };
 }

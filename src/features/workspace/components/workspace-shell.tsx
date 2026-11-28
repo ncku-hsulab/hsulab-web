@@ -19,6 +19,7 @@ import { RouteView } from "./route-view";
 import { InstallPrompt } from "./install-prompt";
 import { TourButton, TourCenter, TourOffer } from "@/features/tour/components/tour-center";
 import { useWorkspaceTour } from "@/features/tour/hooks/use-workspace-tour";
+import { routeViewKey } from "@/features/workspace/lib/route-static-data";
 
 export type ShellUser = {
   displayName: string;
@@ -62,7 +63,7 @@ export function WorkspaceShell({
   useEffect(() => lockZoomWhenInstalled(), []);
   const reduced = useReducedMotion();
   const tour = useWorkspaceTour({ level: user?.level ?? null, due: Boolean(user?.tourDue) });
-  const pageKey = useRouterState({ select: (state) => state.matches.at(-1)?.id });
+  const pageKey = useRouterState({ select: (state) => routeViewKey(state.matches.at(-1)) });
   const pagePath = useRouterState({
     select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
   });

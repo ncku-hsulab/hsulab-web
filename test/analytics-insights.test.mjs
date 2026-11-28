@@ -20,7 +20,6 @@ import {
   eventsReport,
   pageDetailReport,
   pagesReport,
-  pathsReport,
   realtimeReport,
 } from "../src/features/analytics/server/umami-insights.server.ts";
 
@@ -114,11 +113,21 @@ test("paths name their public page; unknown paths keep the path", () => {
   assert.deepEqual(pathTarget("/zh/blogs/series/s"), { kind: "series", lang: "zh", slug: "s" });
   assert.deepEqual(staticRef("/zh/publications"), {
     path: "/zh/publications",
+    kind: null,
     label: "成果",
     lang: "zh",
   });
-  assert.deepEqual(staticRef("/"), { path: "/", label: "首頁", lang: null });
-  assert.deepEqual(staticRef("/wp-login.php"), { path: "/wp-login.php", label: null, lang: null });
+  assert.deepEqual(staticRef("/"), { path: "/", kind: null, label: "首頁", lang: null });
+  assert.deepEqual(staticRef("/wp-login.php"), {
+    path: "/wp-login.php",
+    kind: null,
+    label: null,
+    lang: null,
+  });
+  // Detail pages say what they are before their name: 「成員 · …」.
+  assert.equal(staticRef("/en/members/a").kind, "成員");
+  assert.equal(staticRef("/zh/publications/p").kind, "研究成果");
+  assert.equal(staticRef("/zh/blogs/b").kind, "文章");
   assert.equal(isReadablePath("/zh/news/a"), true);
   assert.equal(isReadablePath("/zh/members/a"), false);
 });
@@ -184,11 +193,7 @@ const labeler = async (paths) =>
   new Map(
     [...paths].map((path) => [
       path,
-      {
-        path,
-        label: path === "/en/members/a" ? "Member A" : staticRef(path).label,
-        lang: staticRef(path).lang,
-      },
+      { ...staticRef(path), label: path === "/en/members/a" ? "Member A" : staticRef(path).label },
     ]),
   );
 
@@ -201,6 +206,11 @@ test("pages report measures visit numbers per page and labels every row", async 
       ];
     if (path === "/metrics")
       return query.get("type") === "entry" ? [{ x: "/zh", y: 4 }] : [{ x: "/en/members/a/", y: 2 }];
+    if (path === "/journeys")
+      return [
+        { items: ["/zh", null], count: 9 },
+        { items: ["/zh", "/en/members/a", null], count: 2 },
+      ];
     if (path === "/stats") {
       const zh = query.get("path") === "/zh";
       const totals = {
@@ -215,7 +225,7 @@ test("pages report measures visit numbers per page and labels every row", async 
   });
   const report = await pagesReport(settings, 7, labeler, Date.parse("2026-11-26T04:00:00Z"));
   assert.deepEqual(report.pages[0], {
-    page: { path: "/zh", label: "首頁", lang: "zh" },
+    page: { path: "/zh", kind: null, label: "首頁", lang: "zh" },
     views: 10,
     visitors: 4,
     visits: 5,
@@ -227,9 +237,21 @@ test("pages report measures visit numbers per page and labels every row", async 
   assert.equal(report.pages[1].page.label, "Member A");
   assert.equal(report.pages[1].exits, 2);
   assert.equal(seen.filter((url) => url.pathname.endsWith("/stats")).length, 2);
+  // 頁面 and 路徑 are one view: the journeys come with the pages, labelled.
+  assert.deepEqual(report.journeys, [
+    {
+      steps: [
+        { path: "/zh", kind: null, label: "首頁", lang: "zh" },
+        { path: "/en/members/a", kind: "成員", label: "Member A", lang: "en" },
+      ],
+      count: 2,
+    },
+  ]);
+  const journeys = seen.find((url) => url.pathname.endsWith("/journeys"));
+  assert.equal(journeys.searchParams.get("steps"), "3");
 });
 
-test("paths, events, page detail and realtime read bounded Umami lists", async () => {
+test("events, page detail and realtime read bounded Umami lists", async () => {
   const seen = fakeUmami((path, query) => {
     if (path === "/metrics") {
       const type = query.get("type");
@@ -258,6 +280,8 @@ test("paths, events, page detail and realtime read bounded Umami lists", async (
           { value: 100, total: 2 },
         ];
       if (key === "open:target") return [{ value: "/en/members/a", total: 3 }];
+      if (key === "read:started") return [{ value: "/zh/news/a", total: 6 }];
+      if (key === "read:finished") return [{ value: "/zh/news/a", total: 2 }];
       return [];
     }
     if (path === "/stats") {
@@ -270,23 +294,15 @@ test("paths, events, page detail and realtime read bounded Umami lists", async (
       return { count: 1, lcp: p, inp: p, cls: p, fcp: p, ttfb: p };
     }
     if (path === "/active") return { visitors: 2 };
+    if (path === "/events/series")
+      return [
+        { x: "open", t: "2026-11-25T00:00:00Z", y: 3 },
+        { x: "open", t: "2026-11-26T00:00:00Z", y: 2 },
+      ];
     if (path === "/api/realtime/" + websiteId)
       return { urls: { "/zh": 3, "/zh/": 1 }, countries: { TW: 2 }, events: [{ sessionId: "s" }] };
   });
   const now = Date.parse("2026-11-26T04:00:00Z");
-  const paths = await pathsReport(settings, 30, labeler, now);
-  assert.deepEqual(paths.journeys, [
-    {
-      steps: [
-        { path: "/zh", label: "首頁", lang: "zh" },
-        { path: "/en/members/a", label: "Member A", lang: "en" },
-      ],
-      count: 2,
-    },
-  ]);
-  const journeys = seen.find((url) => url.pathname.endsWith("/journeys"));
-  assert.equal(journeys.searchParams.get("steps"), "3");
-
   const events = await eventsReport(settings, 30, labeler, now);
   assert.deepEqual(events.totals, [
     { label: "open", value: 5 },
@@ -302,10 +318,29 @@ test("paths, events, page detail and realtime read bounded Umami lists", async (
     ],
   });
   assert.equal(events.opens[0].page.label, "Member A");
+  const open = events.series.find((row) => row.name === "open");
+  assert.equal(open.days.length, 30);
+  assert.deepEqual(open.days.slice(-2), [
+    { day: "2026-11-25", value: 3 },
+    { day: "2026-11-26", value: 2 },
+  ]);
+  assert.deepEqual(events.series.find((row) => row.name === "read").days.at(-1), {
+    day: "2026-11-26",
+    value: 0,
+  });
+  assert.deepEqual(events.reading, [
+    {
+      page: { path: "/zh/news/a", kind: "消息", label: null, lang: "zh" },
+      started: 6,
+      finished: 2,
+    },
+  ]);
 
   const detail = await pageDetailReport(settings, 7, "/zh/news/a", labeler, now);
   assert.equal(detail.stats.averageVisit, 20);
   assert.ok(detail.read);
+  // Reads in a dialog count for the item too, through its `started`/`finished` target.
+  assert.deepEqual(detail.reading, { started: 6, finished: 2 });
   const filtered = seen.filter((url) => url.searchParams.get("path") === "/zh/news/a");
   assert.ok(filtered.some((url) => url.pathname.endsWith("/performance/stats")));
   assert.ok(filtered.some((url) => url.pathname.endsWith("/event-data/values")));
@@ -314,8 +349,64 @@ test("paths, events, page detail and realtime read bounded Umami lists", async (
   // Session ids in Umami's realtime answer never reach the page.
   assert.deepEqual(realtime, {
     visitors: 2,
-    pages: [{ page: { path: "/zh", label: "首頁", lang: "zh" }, value: 4 }],
+    pages: [{ page: { path: "/zh", kind: null, label: "首頁", lang: "zh" }, value: 4 }],
     countries: [{ label: "TW", value: 2 }],
     at: now,
   });
+});
+
+test("sub-tabs keep the analytics page mounted; other pages still remount on new deps", async () => {
+  const { routeViewKey } = await import("../src/features/workspace/lib/route-static-data.ts");
+  const analytics = (search) => ({
+    id: `/workspace/analytics${JSON.stringify(search)}`,
+    routeId: "/workspace/analytics",
+    staticData: { stableView: true },
+  });
+  // Regression (v0.1.42): the match id changes with ?view=, which replayed the summary chart.
+  assert.equal(
+    routeViewKey(analytics({ days: 30, view: "events" })),
+    routeViewKey(analytics({ days: 30, view: "vitals" })),
+  );
+  const editor = (id) => ({
+    id: `/workspace/content{"id":"${id}"}`,
+    routeId: "/workspace/content",
+    staticData: {},
+  });
+  assert.notEqual(routeViewKey(editor("a")), routeViewKey(editor("b")));
+  assert.equal(routeViewKey(undefined), undefined);
+});
+
+test("events raised before the deferred tracker runs are sent once it arrives", async () => {
+  // Regression (v0.1.42): a short article's read events fired before window.umami existed.
+  const sent = [];
+  globalThis.window = {};
+  globalThis.location = { pathname: "/zh/news/a" };
+  mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const { track } = await import("../src/features/analytics/lib/events.ts");
+    track("read", { depth: 25, type: "post", target: "/zh/news/a", started: "/zh/news/a" });
+    track("read", { depth: 50, type: "post", target: "/zh/news/a", finished: undefined });
+    assert.equal(sent.length, 0);
+    window.umami = { track: async (name, data) => void sent.push([name, data]) };
+    mock.timers.tick(300);
+    assert.deepEqual(sent, [
+      [
+        "read",
+        {
+          page: "/zh/news/a",
+          depth: 25,
+          type: "post",
+          target: "/zh/news/a",
+          started: "/zh/news/a",
+        },
+      ],
+      ["read", { page: "/zh/news/a", depth: 50, type: "post", target: "/zh/news/a" }],
+    ]);
+    track("share", { method: "apa" });
+    assert.equal(sent.length, 3);
+  } finally {
+    mock.timers.reset();
+    delete globalThis.window;
+    delete globalThis.location;
+  }
 });

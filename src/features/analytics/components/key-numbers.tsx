@@ -1,10 +1,14 @@
 import type { RangeDays, SearchReport, TrafficReport } from "@/features/analytics/lib/report";
 import type { ReportResult } from "@/features/analytics/server/analytics.functions";
 import { Delta, formatCount } from "./report-parts";
+import { CountUp } from "./charts/count-up";
+import { Term } from "./charts/hint";
+import { glossary } from "@/features/analytics/lib/glossary";
 
 type Key = {
   label: string;
-  value: string | null;
+  explain: string;
+  value: number | null;
   compare?: { current: number; previous: number };
   /** Why there is no number: the source is not connected or not answering. */
   missing?: string;
@@ -32,7 +36,8 @@ export function KeyNumbers({
   const keys: Key[] = [
     {
       label: "瀏覽次數",
-      value: stats && formatCount(stats.stats.pageviews),
+      explain: glossary.views,
+      value: stats ? stats.stats.pageviews : null,
       compare: stats
         ? { current: stats.stats.pageviews, previous: stats.previous.pageviews }
         : undefined,
@@ -40,7 +45,8 @@ export function KeyNumbers({
     },
     {
       label: "不重複訪客",
-      value: stats && formatCount(stats.stats.visitors),
+      explain: glossary.visitors,
+      value: stats ? stats.stats.visitors : null,
       compare: stats
         ? { current: stats.stats.visitors, previous: stats.previous.visitors }
         : undefined,
@@ -48,12 +54,14 @@ export function KeyNumbers({
     },
     {
       label: "搜尋點擊",
-      value: totals && formatCount(totals.clicks),
+      explain: "搜尋點擊：在 Google 搜尋結果中點進本站的次數（Search Console，通常延遲 2–3 天）。",
+      value: totals ? totals.clicks : null,
       missing: missing(search, "Search Console"),
     },
     {
       label: "搜尋曝光",
-      value: totals && formatCount(totals.impressions),
+      explain: "搜尋曝光：本站網頁出現在 Google 搜尋結果中的次數，不論有沒有被點。",
+      value: totals ? totals.impressions : null,
       missing: missing(search, "Search Console"),
     },
   ];
@@ -62,10 +70,12 @@ export function KeyNumbers({
       <dl className="grid grid-cols-2 gap-x-6 gap-y-6 lg:grid-cols-4">
         {keys.map((key) => (
           <div key={key.label} className="min-w-0">
-            <dt className="text-[13px] text-muted-foreground">{key.label}</dt>
+            <dt className="text-[13px] text-muted-foreground">
+              <Term label={key.label} explain={key.explain} />
+            </dt>
             <dd className="mt-1">
               <span className="block text-[28px] leading-tight font-semibold tracking-tight tabular-nums lg:text-[34px]">
-                {key.value ?? "—"}
+                {key.value === null ? "—" : <CountUp value={key.value} format={formatCount} />}
               </span>
               <span className="mt-0.5 block min-h-4 text-xs">
                 {key.compare ? (

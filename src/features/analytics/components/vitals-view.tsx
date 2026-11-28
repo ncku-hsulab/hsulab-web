@@ -1,134 +1,106 @@
 import { useState } from "react";
-import { CircleAlert, CircleCheck, CircleX } from "lucide-react";
-import {
-  vitalRating,
-  vitalThresholds,
-  type Percentiles,
-  type VitalName,
-  type VitalRating,
-  type VitalsReport,
-  type VitalsSummary,
-} from "@/features/analytics/lib/insights";
+import type { VitalsReport, VitalsSummary } from "@/features/analytics/lib/insights";
+import { glossary } from "@/features/analytics/lib/glossary";
+import { status } from "@/features/analytics/lib/chart-colors";
 import { deviceName } from "@/features/analytics/lib/dimension-labels";
 import { InfoTip } from "@/features/booking/components/info-tip";
 import { Segmented } from "@/features/workspace/components/segmented";
-import { cn } from "@/lib/utils";
-import { PageLabel } from "./page-label";
+import { PageLabel, pageText } from "./page-label";
 import { ViewGroup } from "./report-parts";
+import { Term } from "./charts/hint";
+import {
+  formatVital,
+  measured,
+  RatingBadge,
+  ratingText,
+  VitalGauge,
+  VitalTrack,
+} from "./charts/vital-charts";
 
-/** Status colours, reserved for ratings and always paired with an icon and a word. */
-const ratingStyle: Record<VitalRating, { color: string; label: string; Icon: typeof CircleCheck }> =
-  {
-    good: { color: "#0ca30c", label: "良好", Icon: CircleCheck },
-    "needs-improvement": { color: "#d99100", label: "需要改善", Icon: CircleAlert },
-    poor: { color: "#d03b3b", label: "不佳", Icon: CircleX },
-  };
+const core = [
+  { name: "lcp", short: "LCP", title: "主要內容出現" },
+  { name: "inp", short: "INP", title: "點擊後的反應" },
+  { name: "cls", short: "CLS", title: "版面穩不穩" },
+] as const;
 
-const vitalInfo: Record<VitalName, { name: string; about: string }> = {
-  lcp: { name: "最大內容繪製 LCP", about: "主要內容（大標題、首圖）出現所需的時間。" },
-  inp: { name: "互動到下一次繪製 INP", about: "點擊、輸入後畫面回應所需的時間。" },
-  cls: { name: "累計版面位移 CLS", about: "載入時內容意外跳動的程度，沒有單位。" },
-  fcp: { name: "首次內容繪製 FCP", about: "第一個文字或圖片出現的時間。" },
-  ttfb: { name: "第一個位元組 TTFB", about: "伺服器開始回應所需的時間。" },
-};
-
-export function formatVital(name: VitalName, value: number) {
-  if (name === "cls") return value.toFixed(2);
-  if (value >= 1000) return `${(value / 1000).toFixed(1)} 秒`;
-  return `${Math.round(value)} 毫秒`;
-}
-
-export function RatingBadge({ name, value }: { name: VitalName; value: number }) {
-  const rating = ratingStyle[vitalRating(name, value)];
+function SpeedExplainer() {
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-foreground">
-      <rating.Icon className="size-3.5" style={{ color: rating.color }} aria-hidden />
-      {rating.label}
-    </span>
+    <InfoTip label="速度怎麼看">
+      <p>
+        這些數字來自真實訪客的瀏覽器，每次瀏覽回報一次。每個指標取 p75：四分之三的瀏覽比它快，這也是
+        Google 評分的方式。
+      </p>
+      <p className="mt-2">
+        綠色是良好、琥珀色需要改善、紅色不佳，門檻是 Google
+        的建議值。指針指在哪一區，就是這段期間大多數訪客的體驗。
+      </p>
+    </InfoTip>
   );
 }
 
-/** Where p75 sits against Google's thresholds: good, needs improvement, poor. */
-function ThresholdBar({ name, value }: { name: VitalName; value: number }) {
-  const [good, poor] = vitalThresholds[name];
-  const end = poor * 1.5;
-  const at = (point: number) => `${Math.min(100, (point / end) * 100)}%`;
-  return (
-    <div className="relative mt-3 h-1.5" aria-hidden>
-      <div className="flex h-full gap-[2px] overflow-hidden rounded-full">
-        <span style={{ width: at(good), background: "#0ca30c55" }} />
-        <span style={{ width: `calc(${at(poor)} - ${at(good)})`, background: "#fab21966" }} />
-        <span className="flex-1" style={{ background: "#d03b3b44" }} />
-      </div>
-      <span
-        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground ring-2 ring-background"
-        style={{ left: at(value) }}
-      />
-    </div>
-  );
-}
-
-function VitalTile({ name, value }: { name: VitalName; value: Percentiles }) {
-  const info = vitalInfo[name];
-  const [good, poor] = vitalThresholds[name];
-  return (
-    <div className="min-w-0">
-      <dt className="flex h-6 items-center gap-0.5 text-[12.5px] text-muted-foreground">
-        {info.name}
-        <InfoTip label={info.name} className="size-6">
-          <p>{info.about}</p>
-          <p className="mt-2">
-            這裡是真實訪客的第 75 百分位數（四分之三的瀏覽比它快）。Google 標準：
-            {formatVital(name, good)} 以內良好，超過 {formatVital(name, poor)} 不佳。
-          </p>
-          <p className="mt-2 text-muted-foreground">
-            中位數 {formatVital(name, value.p50)}；最慢 5% 約 {formatVital(name, value.p95)}。
-          </p>
-        </InfoTip>
-      </dt>
-      <dd className="mt-0.5">
-        <span className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-2xl font-semibold tracking-tight tabular-nums">
-            {formatVital(name, value.p75)}
-          </span>
-          <RatingBadge name={name} value={value.p75} />
-        </span>
-        <ThresholdBar name={name} value={value.p75} />
-      </dd>
-    </div>
-  );
-}
-
-/** p75 tiles for the core vitals, with FCP and TTFB as quieter supporting numbers. */
+/** p75 gauges for the three core vitals, with FCP and TTFB as quieter numbers. */
 export function VitalTiles({ summary }: { summary: VitalsSummary }) {
   if (!summary.count)
     return (
-      <p className="text-sm text-muted-foreground">
-        這段期間還沒有速度資料。公開頁面每次瀏覽會在離開或 10 秒後回報一次。
+      <p className="max-w-md text-sm text-pretty text-muted-foreground">
+        這段期間還沒有速度資料。公開頁面每次瀏覽會在訪客離開或 10 秒後回報一次載入與互動速度。
       </p>
     );
   return (
-    <div>
-      <dl className="grid gap-x-10 gap-y-8 sm:grid-cols-3">
-        {(["lcp", "inp", "cls"] as const).map((name) => (
-          <VitalTile key={name} name={name} value={summary[name]} />
-        ))}
-      </dl>
-      <p className="mt-6 text-[13px] text-muted-foreground tabular-nums">
-        {summary.count.toLocaleString("zh-TW")} 次量測 · FCP {formatVital("fcp", summary.fcp.p75)} ·
-        TTFB {formatVital("ttfb", summary.ttfb.p75)}（皆為 p75）
+    <div className="grid grid-cols-1 gap-8">
+      <div className="grid grid-cols-3 gap-x-3 gap-y-10 sm:gap-x-8">
+        {core.map((metric) => {
+          const value = summary[metric.name];
+          const ok = measured(metric.name, value);
+          return (
+            <div key={metric.name} className="grid min-w-0 justify-items-center text-center">
+              <span className="text-[11.5px] text-balance text-muted-foreground sm:text-[12.5px]">
+                <span className="max-sm:hidden">{metric.title} </span>
+                <Term label={metric.short} explain={glossary[metric.name]} />
+              </span>
+              {ok ? (
+                <>
+                  <VitalGauge name={metric.name} value={value} />
+                  <span className="mt-1 text-lg font-semibold tracking-tight tabular-nums sm:text-2xl">
+                    {formatVital(metric.name, value.p75)}
+                  </span>
+                  <span className="mt-1 flex flex-wrap items-center justify-center gap-x-2">
+                    <RatingBadge name={metric.name} value={value.p75} />
+                    <Term
+                      className="text-[11px] text-muted-foreground"
+                      label="p75"
+                      explain={`${glossary.p75} 中位數 ${formatVital(metric.name, value.p50)}；最慢 5% 約 ${formatVital(metric.name, value.p95)}。`}
+                    />
+                  </span>
+                </>
+              ) : (
+                <p className="mt-6 max-w-48 text-sm text-pretty text-muted-foreground">
+                  尚無量測：訪客還沒有在頁面上點擊或輸入。
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <p className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] text-muted-foreground tabular-nums">
+        <span>
+          <Term label="量測" explain={glossary.measurements} />{" "}
+          {summary.count.toLocaleString("zh-TW")} 次
+        </span>
+        <span>
+          <Term label="FCP" explain={glossary.fcp} /> {formatVital("fcp", summary.fcp.p75)}
+        </span>
+        <span>
+          <Term label="TTFB" explain={glossary.ttfb} /> {formatVital("ttfb", summary.ttfb.p75)}
+        </span>
       </p>
     </div>
   );
 }
 
-const pageMetrics = [
-  { value: "lcp", label: "LCP" },
-  { value: "inp", label: "INP" },
-  { value: "cls", label: "CLS" },
-] as const;
+const metricOptions = core.map((metric) => ({ value: metric.name, label: metric.short }));
 
-/** 速度: Core Web Vitals from real visitors, the slowest pages and by device. */
+/** 速度: Core Web Vitals from real visitors, the slowest pages and devices side by side. */
 export function VitalsView({
   report,
   onPage,
@@ -137,64 +109,108 @@ export function VitalsView({
   onPage: (path: string) => void;
 }) {
   const [metric, setMetric] = useState<"lcp" | "inp" | "cls">("lcp");
-  const pages = report.pages[metric];
+  const pages = report.pages[metric].filter((row) => measured(metric, row));
   return (
-    <div className="grid grid-cols-1 gap-y-12">
-      <VitalTiles summary={report.summary} />
+    <div className="grid grid-cols-1 gap-y-14">
+      <section aria-label="整體速度" className="min-w-0">
+        <div className="mb-6 flex items-center gap-1">
+          <h3 className="text-sm font-semibold">整體速度（p75）</h3>
+          <SpeedExplainer />
+        </div>
+        <VitalTiles summary={report.summary} />
+      </section>
       {report.summary.count > 0 && (
-        <ViewGroup title="各頁面" columns={1}>
-          <section className="min-w-0">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h4 className="text-[13px] font-medium text-muted-foreground">p75 最慢的頁面</h4>
-              <Segmented label="指標" value={metric} options={pageMetrics} onChange={setMetric} />
+        <ViewGroup title="哪裡慢" columns={1}>
+          <div className="grid min-w-0 gap-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Legend />
+              <Segmented label="指標" value={metric} options={metricOptions} onChange={setMetric} />
             </div>
-            {pages.length ? (
-              <ul className="grid gap-1">
-                {pages.map((row) => (
-                  <li key={row.page.path}>
-                    <button
-                      type="button"
-                      onClick={() => onPage(row.page.path)}
-                      className="-mx-2 flex w-[calc(100%+1rem)] min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    >
-                      <PageLabel page={row.page} layout="stack" className="flex-1" />
-                      <span className="shrink-0 text-right">
-                        <span className="block font-medium tabular-nums">
-                          {formatVital(metric, row.p75)}
-                        </span>
-                        <span className="flex items-center justify-end gap-2 text-xs text-muted-foreground tabular-nums">
-                          <RatingBadge name={metric} value={row.p75} />
-                          <span className={cn(row.count < 20 && "text-warning")}>
-                            {row.count} 次
+            <div className="grid min-w-0 gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              <section className="min-w-0">
+                <h4 className="mb-3 text-[13px] font-medium text-muted-foreground">最慢的頁面</h4>
+                {pages.length ? (
+                  <ul className="grid grid-cols-1 gap-1">
+                    {pages.map((row) => (
+                      <li
+                        key={row.page.path}
+                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_7rem] items-center gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_10rem_5.5rem]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onPage(row.page.path)}
+                          aria-label={`${pageText(row.page)}，查看這頁的報表`}
+                          className="min-w-0 rounded-lg py-1.5 text-left text-sm hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                          <PageLabel page={row.page} layout="stack" />
+                        </button>
+                        <div className="max-sm:col-span-2 max-sm:row-start-2">
+                          <VitalTrack name={metric} value={row} label={pageText(row.page)} />
+                        </div>
+                        <span className="text-right text-sm tabular-nums max-sm:col-start-2 max-sm:row-start-1">
+                          <span className="block font-medium">{formatVital(metric, row.p75)}</span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {row.count} 次量測
                           </span>
                         </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="text-sm text-muted-foreground">這段期間沒有這個指標的頁面資料。</p>
+                )}
+              </section>
+              <section className="min-w-0">
+                <h4 className="mb-3 text-[13px] font-medium text-muted-foreground">各裝置的 LCP</h4>
+                <ul className="grid grid-cols-1 gap-4">
+                  {report.devices.map((row) => (
+                    <li key={row.label} className="grid min-w-0 gap-1.5">
+                      <span className="flex items-baseline justify-between gap-3 text-sm">
+                        <span>{deviceName(row.label)}</span>
+                        <span className="flex items-center gap-2 tabular-nums">
+                          <span className="font-medium">{formatVital("lcp", row.p75)}</span>
+                          <RatingBadge name="lcp" value={row.p75} />
+                        </span>
                       </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm text-muted-foreground">這段期間沒有資料</p>
-            )}
-            <p className="mt-3 text-xs text-muted-foreground">量測少於 20 次的頁面數字容易浮動。</p>
-          </section>
-        </ViewGroup>
-      )}
-      {report.devices.length > 0 && (
-        <ViewGroup title="各裝置的 LCP">
-          <ul className="grid gap-2 text-sm">
-            {report.devices.map((row) => (
-              <li key={row.label} className="flex items-center justify-between gap-3">
-                <span>{deviceName(row.label)}</span>
-                <span className="flex items-center gap-2 tabular-nums">
-                  {formatVital("lcp", row.p75)}
-                  <RatingBadge name="lcp" value={row.p75} />
-                </span>
-              </li>
-            ))}
-          </ul>
+                      <VitalTrack name="lcp" value={row} label={deviceName(row.label)} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          </div>
         </ViewGroup>
       )}
     </div>
+  );
+}
+
+/** How to read a track: zones, the p50–p95 band and the p75 dot. */
+function Legend() {
+  const zones = (["good", "needs-improvement", "poor"] as const).map((rating) => (
+    <span key={rating} className="inline-flex items-center gap-1.5">
+      <span
+        aria-hidden
+        className="h-2 w-3.5 rounded-full"
+        style={{
+          background: status[rating].fill,
+          boxShadow: `inset 0 0 0 1px ${status[rating].ink}33`,
+        }}
+      />
+      {ratingText[rating].label}
+    </span>
+  ));
+  return (
+    <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {zones}
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden className="h-1.5 w-5 rounded-full bg-foreground/20" />
+        一半到 95% 的瀏覽
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span aria-hidden className="size-2.5 rounded-full bg-foreground" />
+        p75
+      </span>
+    </p>
   );
 }

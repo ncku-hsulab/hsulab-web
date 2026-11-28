@@ -45,7 +45,9 @@ export const Route = createFileRoute("/workspace/analytics")({
       ...(parsed.page ? { page: parsed.page } : {}),
     };
   },
-  beforeLoad: () => requireWorkspaceAccess("/workspace/analytics", "editor"),
+  beforeLoad: () => requireWorkspaceAccess("/workspace/analytics", "member"),
+  // Sub-tabs and an opened page change only search params: the summary stays mounted.
+  staticData: { stableView: true },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "網站分析 — HsuLab 網站管理" }] }),
   // The range, the traffic view and an opened page refetch; switching tabs reuses them.

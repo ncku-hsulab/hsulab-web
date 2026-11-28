@@ -4,6 +4,9 @@ import { getRealtime } from "@/features/analytics/server/analytics.functions";
 import { countryName, flag } from "@/features/analytics/lib/dimension-labels";
 import { InfoTip } from "@/features/booking/components/info-tip";
 import { PageLabel } from "./page-label";
+import { CountUp } from "./charts/count-up";
+import { Term } from "./charts/hint";
+import { glossary } from "@/features/analytics/lib/glossary";
 
 const interval = 30_000;
 
@@ -58,9 +61,9 @@ export function RealtimeVisitors({ initial }: { initial?: RealtimeReport | null 
           aria-hidden
           className={`mr-1 size-1.5 rounded-full ${visitors ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/40"}`}
         />
-        目前在線
-        <InfoTip label="目前在線" className="size-6">
-          <p>最近 5 分鐘內有活動的訪客，每 30 秒更新（分頁在背景時暫停）。</p>
+        <Term label="目前在線" explain={glossary.realtime} />
+        <InfoTip label="最近瀏覽的頁面" className="size-6">
+          {!report?.pages.length && <p>最近 30 分鐘沒有瀏覽。</p>}
           {report && report.pages.length > 0 && (
             <>
               <p className="mt-3 mb-1.5 text-xs text-muted-foreground">最近 30 分鐘瀏覽的頁面</p>
@@ -83,8 +86,12 @@ export function RealtimeVisitors({ initial }: { initial?: RealtimeReport | null 
           )}
         </InfoTip>
       </dt>
-      <dd className="mt-0.5 text-lg font-semibold tabular-nums" aria-live="polite">
-        {visitors === undefined ? "—" : `${visitors.toLocaleString("zh-TW")} 人`}
+      <dd className="mt-1 text-xl font-semibold tracking-tight" aria-live="polite">
+        {visitors === undefined ? (
+          "—"
+        ) : (
+          <CountUp value={visitors} format={(value) => `${Math.round(value)} 人`} />
+        )}
       </dd>
     </div>
   );
