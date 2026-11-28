@@ -41,7 +41,7 @@ const matches = (name: string, query: string) =>
 
 /**
  * The whole byline in order, as the public pages print it: lab members linked to a website
- * profile carry their avatar and an underline; external names stay plain. Each name is its own
+ * profile carry their avatar (their photo when they have one); external names stay plain. Each name is its own
  * flex item centred on one line, and its comma stays with it, so wrapping never strands a comma
  * under the next avatar.
  */
@@ -55,16 +55,17 @@ function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string
         return author.memberId ? (
           <span
             key={`${author.memberId}-${index}`}
-            className="inline-flex max-w-full min-w-0 items-center gap-1"
+            className="inline-flex h-5 max-w-full min-w-0 items-center gap-1.5"
           >
+            {/* Same height as the line, so the circle and the name share one centre. */}
             <MemberAvatar
               memberId={author.memberId}
               name={author.name}
               hasPhoto={author.hasPhoto}
-              className="size-4 text-[9px]"
+              className="size-5 text-[10px] leading-none"
             />
-            <span className="min-w-0 truncate">
-              <span className="font-medium text-foreground underline decoration-primary/35 underline-offset-[3px]">
+            <span className="min-w-0 truncate leading-5">
+              <span className="font-medium text-foreground">
                 <Highlight text={author.name} query={query} />
               </span>
               <span className="sr-only">（已關聯成員）</span>
