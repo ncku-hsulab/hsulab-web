@@ -162,8 +162,15 @@ test("workspace navigation follows the level", () => {
   ]);
   assert.deepEqual(keys(null), []);
   const open = (level) => subPages.filter((item) => canOpen(item, level)).map((item) => item.key);
-  assert.deepEqual(open("member"), ["blog", "publications"]);
-  assert.deepEqual(open("editor"), ["blog", "news", "page", "publications"]);
+  assert.deepEqual(open("member"), ["blog", "publications", "cli-content", "cli-publications"]);
+  assert.deepEqual(open("editor"), [
+    "blog",
+    "news",
+    "page",
+    "publications",
+    "cli-content",
+    "cli-publications",
+  ]);
   assert.deepEqual(open("admin"), [
     "blog",
     "news",
@@ -171,6 +178,8 @@ test("workspace navigation follows the level", () => {
     "publications",
     "members",
     "activity",
+    "cli-content",
+    "cli-publications",
     "seo",
   ]);
 });

@@ -33,7 +33,9 @@ export type NavKey =
   | "activity"
   | "analytics"
   | "seo"
-  | "cli";
+  | "cli"
+  | "cli-content"
+  | "cli-publications";
 
 export type NavItem = {
   key: NavKey;
@@ -177,6 +179,20 @@ export const subPages: NavItem[] = [
     minLevel: "admin",
   },
   {
+    key: "cli-content",
+    label: "撰寫文章與頁面",
+    short: "文章",
+    icon: FileText,
+    href: "/workspace/cli/content",
+  },
+  {
+    key: "cli-publications",
+    label: "研究成果",
+    short: "成果",
+    icon: FlaskConical,
+    href: "/workspace/cli/publications",
+  },
+  {
     key: "seo",
     label: "搜尋與分享",
     short: "搜尋",
@@ -194,6 +210,8 @@ export const parentOf: Partial<Record<NavKey, NavKey>> = {
   members: "system",
   activity: "system",
   seo: "system",
+  "cli-content": "cli",
+  "cli-publications": "cli",
 };
 
 const allItems = [...navGroups.flatMap((group) => group.items), ...subPages];
@@ -223,6 +241,11 @@ export function activeNavKey(pathname: string, search: string): NavKey {
   }
   const segment = path.split("/")[2];
   if (segment === "publish") return "content";
+  if (segment === "cli") {
+    const sub = path.split("/")[3];
+    if (sub === "content") return "cli-content";
+    if (sub === "publications") return "cli-publications";
+  }
   const keys: NavKey[] = [
     "calendar",
     "profile",
