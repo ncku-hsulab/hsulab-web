@@ -440,6 +440,12 @@ export function useBookingComposer({
       setDirect(true);
       void load();
     },
+    /** A new meeting with this person already chosen (成員行事曆's 約時間). */
+    startWith(personId: string) {
+      reset();
+      setSelected([personId]);
+      void load();
+    },
     /** Back to the people page while arranging, keeping who is chosen. */
     editPeople() {
       if (!options) void load();

@@ -1,4 +1,5 @@
-import { Bell, CalendarClock, Link2, type LucideIcon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { Bell, CalendarClock, Link2, UsersRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { getCalendarFeedFn } from "@/features/booking/server/notification.functions";
@@ -179,6 +180,23 @@ export function useCalendarSettings(options: {
               label="Email、推播、勿擾與裝置"
               onOpen={open("notifications")}
             />
+          </Section>
+          <Section title="成員行事曆" status={{ text: "看別人公開的行程與忙碌時段", on: false }}>
+            <Link
+              to="/workspace/calendar/members"
+              className="group flex min-h-13 w-full items-center gap-3 px-3.5 py-2 text-left text-[14px] transition-colors hover:bg-muted/70"
+            >
+              <span className="grid size-8 place-items-center rounded-lg bg-background text-foreground">
+                <UsersRound className="size-4" aria-hidden />
+              </span>
+              <span className="flex-1">查看其他成員的行事曆</span>
+              <span
+                aria-hidden
+                className="text-muted-foreground transition-transform group-hover:translate-x-0.5"
+              >
+                ›
+              </span>
+            </Link>
           </Section>
           <Section
             tour="calendar-settings-hours"

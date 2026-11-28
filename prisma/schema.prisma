@@ -626,6 +626,9 @@ model BookingSettings {
   defaultMeetingMinutes Int      @default(60)
   // A new timed event's alert (minutes before); null: none.
   defaultAlertMinutes   Int?     @default(15)
+  // 讓實驗室成員查看我的行事曆 (成員行事曆): off hides every event from that page; the
+  // booking flow still shows busy times so meetings can be arranged.
+  shareCalendar         Boolean  @default(true)
   updatedAt             DateTime @updatedAt @db.Timestamptz(3)
 }
 

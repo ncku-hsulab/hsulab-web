@@ -19,6 +19,7 @@ import {
   removeTimeOffFn,
   saveBookingPolicyFn,
   saveCalendarPreferencesFn,
+  saveCalendarSharingFn,
   saveWeeklyRulesFn,
 } from "@/features/booking/server/availability.functions";
 import { messages, type ActionResult } from "@/features/booking/hooks/use-calendar";
@@ -112,6 +113,12 @@ export function CalendarPreferences() {
     if (!(await report(await saveCalendarPreferencesFn({ data: next }), "已更新"))) void load();
   };
 
+  const saveSharing = async (shareCalendar: boolean) => {
+    setAvailability({ ...availability, shareCalendar });
+    if (!(await report(await saveCalendarSharingFn({ data: { shareCalendar } }), "已更新")))
+      void load();
+  };
+
   return (
     <div className="grid gap-9">
       <SettingsBlock title="顯示與預設" summary="行事曆的時區，以及新行程預先選好的值。">
@@ -182,6 +189,29 @@ export function CalendarPreferences() {
                 </option>
               ))}
             </select>
+          </Row>
+        </Group>
+      </SettingsBlock>
+
+      <SettingsBlock
+        title="成員行事曆"
+        summary={
+          availability.shareCalendar
+            ? "實驗室成員看得到你公開的行程；不公開的只顯示為「忙碌」。"
+            : "成員行事曆不會顯示你的行程。"
+        }
+      >
+        <Group>
+          <Row
+            label="讓實驗室成員查看我的行事曆"
+            htmlFor={`${id}-share`}
+            info="公開的行程顯示標題、時間與地點；不公開的只顯示為「忙碌」；標為「空閒」的不顯示。備註與連結永遠不給別人看。關閉後，別人找你約時間時仍會看到你哪些時段忙碌。"
+          >
+            <Switch
+              id={`${id}-share`}
+              checked={availability.shareCalendar}
+              onCheckedChange={(shareCalendar) => void saveSharing(shareCalendar)}
+            />
           </Row>
         </Group>
       </SettingsBlock>

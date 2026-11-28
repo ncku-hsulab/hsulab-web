@@ -9,6 +9,7 @@ import {
   saveWeeklyRules,
 } from "./availability-settings.server";
 import { act, requireMember } from "./member-guard.server";
+import { saveCalendarSharing } from "./member-calendar.server";
 
 export const getAvailabilitySettingsFn = createServerFn({ method: "GET" }).handler(async () => {
   const settings = await getAvailabilitySettings(await requireMember());
@@ -78,3 +79,8 @@ export const addTimeOffFn = createServerFn({ method: "POST" })
 export const removeTimeOffFn = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().min(8).max(128) }))
   .handler(({ data }) => act((id) => removeTimeOff(id, data.id)));
+
+/** 讓實驗室成員查看我的行事曆 (成員行事曆). */
+export const saveCalendarSharingFn = createServerFn({ method: "POST" })
+  .validator(z.object({ shareCalendar: z.boolean() }))
+  .handler(({ data }) => act((id) => saveCalendarSharing(id, data.shareCalendar)));

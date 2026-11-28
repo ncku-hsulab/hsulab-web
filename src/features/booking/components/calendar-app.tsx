@@ -9,8 +9,10 @@ import {
   TriangleAlert,
   UserPlus,
   Users,
+  UsersRound,
   X,
 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -120,10 +122,20 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       at: params.get("at"),
       // ?settings=hours (and the other sections): the settings sheet, open on that section.
       settings: settingsDeepLink(params.get("settings")),
+      // ?with=<member id>: 找人約時間 with that person chosen (from 成員行事曆).
+      with: params.get("with"),
     };
   });
   useEffect(() => {
     if (!deepLink || !calendar) return;
+    if (deepLink.with) {
+      // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once
+      setDeepLink(null);
+      window.history.replaceState(window.history.state, "", window.location.pathname);
+      composer.startWith(deepLink.with);
+      setStack(["people"]);
+      return;
+    }
     if (deepLink.settings) {
       // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once
       setDeepLink(null);
@@ -149,7 +161,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       setDetail(found);
       setStack(["detail"]);
     }
-  }, [deepLink, calendar, date, state, loadSettings]);
+  }, [deepLink, calendar, date, state, loadSettings, composer]);
 
   const opener = useSubjectOpener(calendar, (next, stacked) => {
     setDetail(next);
@@ -585,6 +597,20 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               onClick={() => open("search")}
             >
               <Search />
+            </Button>
+          )}
+          {!arranging && (
+            <Button
+              asChild
+              variant="ghost"
+              size="sm"
+              title="查看其他成員的行事曆"
+              className="max-sm:size-9 max-sm:px-0"
+            >
+              <Link to="/workspace/calendar/members">
+                <UsersRound />
+                <span className="max-sm:sr-only">成員行事曆</span>
+              </Link>
             </Button>
           )}
           {!arranging && (

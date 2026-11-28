@@ -63,9 +63,10 @@ export async function saveCalendarPreferences(memberId: string, input: CalendarP
 export async function getAvailabilitySettings(memberId: string, now = new Date()) {
   assertMemberId(memberId);
   const db = websiteDb();
-  const [policy, preferences, rules, timeOff] = await Promise.all([
+  const [policy, preferences, sharing, rules, timeOff] = await Promise.all([
     bookingPolicy(db, memberId),
     calendarPreferences(db, memberId),
+    db.bookingSettings.findUnique({ where: { memberId }, select: { shareCalendar: true } }),
     db.availabilityRule.findMany({
       where: { memberId },
       orderBy: [{ weekday: "asc" }, { startMinute: "asc" }],
@@ -78,7 +79,14 @@ export async function getAvailabilitySettings(memberId: string, now = new Date()
       select: { id: true, startsAt: true, endsAt: true, note: true },
     }),
   ]);
-  return { policy, preferences, rules, timeOff };
+  return {
+    policy,
+    preferences,
+    // 讓實驗室成員查看我的行事曆; on unless turned off.
+    shareCalendar: sharing?.shareCalendar ?? true,
+    rules,
+    timeOff,
+  };
 }
 
 /** Taking bookings or paused, and the time zone the weekly hours are in. */

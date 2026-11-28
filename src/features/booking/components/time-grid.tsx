@@ -63,7 +63,8 @@ export function TimeGrid({
   items: GridItem[];
   now: Date;
   onOpen: (key: string) => void;
-  onCreate: (range: { startsAt: Date; endsAt: Date }) => void;
+  /** Without it the timeline is read-only (someone else's calendar): nothing can be selected. */
+  onCreate?: (range: { startsAt: Date; endsAt: Date }) => void;
   busy?: boolean;
   /** Off when a week strip above already names the day. */
   showDayHeader?: boolean;
@@ -95,7 +96,7 @@ export function TimeGrid({
     onSelect: (range) => {
       markSelectionLearned();
       setLearned(true);
-      onCreate({ startsAt: new Date(range.startsAt), endsAt: new Date(range.endsAt) });
+      onCreate?.({ startsAt: new Date(range.startsAt), endsAt: new Date(range.endsAt) });
     },
     onOpenSelection: () => onOpenSelection?.(),
   });
@@ -157,7 +158,9 @@ export function TimeGrid({
         tabIndex={0}
         // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
         role="region"
-        aria-label="時間表，可捲動；拖曳空白處選取時段，觸控請先按住再拖曳"
+        aria-label={
+          onCreate ? "時間表，可捲動；拖曳空白處選取時段，觸控請先按住再拖曳" : "時間表，可捲動"
+        }
         data-tour="calendar-grid"
         className="min-h-0 flex-1 overflow-auto overscroll-contain outline-none"
       >
@@ -289,9 +292,9 @@ export function TimeGrid({
                   "bg-[repeating-linear-gradient(to_bottom,transparent_0,transparent_47px,color-mix(in_oklab,var(--border)_80%,transparent)_47px,color-mix(in_oklab,var(--border)_80%,transparent)_48px)]",
                 )}
                 style={{ height: hourHeight * 24 }}
-                {...gesture.column(day)}
+                {...(onCreate ? gesture.column(day) : {})}
                 onDoubleClick={(event) => {
-                  if (event.target !== event.currentTarget) return;
+                  if (!onCreate || event.target !== event.currentTarget) return;
                   const rect = event.currentTarget.getBoundingClientRect();
                   const ratio = Math.min(
                     Math.max((event.clientY - rect.top) / rect.height, 0),

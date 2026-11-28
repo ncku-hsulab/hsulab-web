@@ -11,6 +11,29 @@ import { occurrences } from "@/features/booking/lib/recurrence";
 
 type Db = Prisma.TransactionClient | ReturnType<typeof websiteDb>;
 
+/** Confirmed events that may have an occurrence in the window (series still to expand). */
+export function inWindowWhere(
+  where: Prisma.MemberEventWhereInput,
+  window: TimeRange,
+): Prisma.MemberEventWhereInput {
+  // AND keeps the caller's own OR (e.g. busy-or-booking) from being overwritten.
+  return {
+    AND: [
+      where,
+      { status: EventStatus.CONFIRMED, startsAt: { lt: window.endsAt } },
+      {
+        OR: [
+          { recurrence: null, endsAt: { gt: window.startsAt } },
+          {
+            recurrence: { not: null },
+            OR: [{ recurrenceEnd: null }, { recurrenceEnd: { gt: window.startsAt } }],
+          },
+        ],
+      },
+    ],
+  };
+}
+
 /** Events that overlap the window, recurring series expanded into occurrences. */
 export async function eventOccurrences(
   db: Db,
@@ -19,22 +42,7 @@ export async function eventOccurrences(
   limit = 1000,
 ) {
   const rows = await db.memberEvent.findMany({
-    // AND keeps the caller's own OR (e.g. busy-or-booking) from being overwritten.
-    where: {
-      AND: [
-        where,
-        { status: EventStatus.CONFIRMED, startsAt: { lt: window.endsAt } },
-        {
-          OR: [
-            { recurrence: null, endsAt: { gt: window.startsAt } },
-            {
-              recurrence: { not: null },
-              OR: [{ recurrenceEnd: null }, { recurrenceEnd: { gt: window.startsAt } }],
-            },
-          ],
-        },
-      ],
-    },
+    where: inWindowWhere(where, window),
     orderBy: { startsAt: "asc" },
     take: limit + 1,
   });

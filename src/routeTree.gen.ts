@@ -52,6 +52,7 @@ import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages/$slug'
 import { Route as LangPublicationsSlugRouteImport } from './routes/$lang/publications_.$slug'
 import { Route as ApiNotificationsActRouteImport } from './routes/api/notifications/act'
 import { Route as MediaSiteShareImageRouteImport } from './routes/media/site/share-image'
+import { Route as WorkspaceCalendarMembersRouteImport } from './routes/workspace/calendar_.members'
 import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs/series/index'
 import { Route as LangBlogsSeriesSlugRouteImport } from './routes/$lang/blogs/series/$slug'
 import { Route as MediaMembersIdKindRouteImport } from './routes/media/members/$id/$kind'
@@ -271,6 +272,12 @@ const MediaSiteShareImageRoute = MediaSiteShareImageRouteImport.update({
   path: '/media/site/share-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WorkspaceCalendarMembersRoute =
+  WorkspaceCalendarMembersRouteImport.update({
+    id: '/calendar_/members',
+    path: '/calendar/members',
+    getParentRoute: () => WorkspaceRouteRoute,
+  } as any)
 const LangBlogsSeriesIndexRoute = LangBlogsSeriesIndexRouteImport.update({
   id: '/series/',
   path: '/series/',
@@ -328,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/$lang/publications/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
+  '/workspace/calendar/members': typeof WorkspaceCalendarMembersRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
@@ -371,6 +379,7 @@ export interface FileRoutesByTo {
   '/$lang/publications/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
+  '/workspace/calendar/members': typeof WorkspaceCalendarMembersRoute
   '/$lang/blogs': typeof LangBlogsIndexRoute
   '/$lang/members': typeof LangMembersIndexRoute
   '/$lang/news': typeof LangNewsIndexRoute
@@ -420,6 +429,7 @@ export interface FileRoutesById {
   '/$lang/publications_/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
+  '/workspace/calendar_/members': typeof WorkspaceCalendarMembersRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
@@ -470,6 +480,7 @@ export interface FileRouteTypes {
     | '/$lang/publications/$slug'
     | '/api/notifications/act'
     | '/media/site/share-image'
+    | '/workspace/calendar/members'
     | '/$lang/blogs/'
     | '/$lang/members/'
     | '/$lang/news/'
@@ -513,6 +524,7 @@ export interface FileRouteTypes {
     | '/$lang/publications/$slug'
     | '/api/notifications/act'
     | '/media/site/share-image'
+    | '/workspace/calendar/members'
     | '/$lang/blogs'
     | '/$lang/members'
     | '/$lang/news'
@@ -561,6 +573,7 @@ export interface FileRouteTypes {
     | '/$lang/publications_/$slug'
     | '/api/notifications/act'
     | '/media/site/share-image'
+    | '/workspace/calendar_/members'
     | '/$lang/blogs/'
     | '/$lang/members/'
     | '/$lang/news/'
@@ -889,6 +902,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MediaSiteShareImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/workspace/calendar_/members': {
+      id: '/workspace/calendar_/members'
+      path: '/calendar/members'
+      fullPath: '/workspace/calendar/members'
+      preLoaderRoute: typeof WorkspaceCalendarMembersRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
     '/$lang/blogs/series/': {
       id: '/$lang/blogs/series/'
       path: '/series'
@@ -1005,6 +1025,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceSettingsRoute: typeof WorkspaceSettingsRoute
   WorkspaceSystemRoute: typeof WorkspaceSystemRoute
   WorkspaceIndexRoute: typeof WorkspaceIndexRoute
+  WorkspaceCalendarMembersRoute: typeof WorkspaceCalendarMembersRoute
 }
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
@@ -1020,6 +1041,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceSettingsRoute: WorkspaceSettingsRoute,
   WorkspaceSystemRoute: WorkspaceSystemRoute,
   WorkspaceIndexRoute: WorkspaceIndexRoute,
+  WorkspaceCalendarMembersRoute: WorkspaceCalendarMembersRoute,
 }
 
 const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(
