@@ -444,7 +444,8 @@ export function useBookingComposer({
     startWith(personId: string) {
       reset();
       setSelected([personId]);
-      void load();
+      // Returned so the opener can show the sheet once the people are in.
+      return load();
     },
     /** Back to the people page while arranging, keeping who is chosen. */
     editPeople() {

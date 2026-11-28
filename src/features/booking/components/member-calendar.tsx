@@ -276,7 +276,12 @@ export function MemberCalendar({
                 )}
                 {person?.accepting && result?.state === "shared" && (
                   <Button asChild size="sm" variant="secondary" className="ml-auto rounded-full">
-                    <Link to="/workspace/calendar" search={{ with: person.id }}>
+                    <Link
+                      to="/workspace/calendar"
+                      search={{ with: person.id }}
+                      preload="intent"
+                      preloadDelay={0}
+                    >
                       <CalendarClock />
                       約時間
                     </Link>

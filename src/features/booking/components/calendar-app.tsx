@@ -56,6 +56,20 @@ const overlaps = (a: TimeRange, b: { startsAt: string | Date; endsAt: string | D
 const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
 
 /** The workspace calendar: personal events and group bookings in one place. */
+/** Resolves when the route's own entrance (view transition or CSS) has finished. */
+function afterPageSettles(): Promise<void> {
+  const transition = (document as Document & { activeViewTransition?: { finished: Promise<void> } })
+    .activeViewTransition;
+  const view = document.querySelector(".workspace-route-view");
+  const running = [
+    transition?.finished,
+    ...(view?.getAnimations() ?? []).map((animation) => animation.finished),
+  ].filter(Boolean) as Promise<unknown>[];
+  const settled = Promise.allSettled(running).then(() => undefined);
+  // Never wait long: a missed or endless animation must not hold the sheet back.
+  return Promise.race([settled, new Promise<void>((resolve) => setTimeout(resolve, 450))]);
+}
+
 export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }) {
   const state = useCalendar(preloaded);
   const { calendar, view, date, direction } = state;
@@ -129,11 +143,17 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
   useEffect(() => {
     if (!deepLink || !calendar) return;
     if (deepLink.with) {
+      const memberId = deepLink.with;
       // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once
       setDeepLink(null);
       window.history.replaceState(window.history.state, "", window.location.pathname);
-      composer.startWith(deepLink.with);
-      setStack(["people"]);
+      // Arriving from 成員行事曆: let the page settle first, so the sheet rises once over a
+      // still page instead of sliding in while the page itself is still fading in.
+      // Not cancelled on re-run: clearing the deep link above re-runs this effect at once.
+      void Promise.all([
+        afterPageSettles(),
+        composer.startWith(memberId).catch(() => undefined),
+      ]).then(() => setStack(["people"]));
       return;
     }
     if (deepLink.settings) {
