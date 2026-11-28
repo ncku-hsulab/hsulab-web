@@ -523,6 +523,8 @@ test("showcase is per output: the selection hides it, every author page keeps it
       year: 2026,
       type: "CONFERENCE_PAPER",
       doi: null,
+      volume: " 4283 ",
+      issue: "2",
       pages: "4434 - 4454",
       fullTextUrl: "https://ceur-ws.org/Vol-4283/paper326.pdf",
       codeUrl: "https://github.com/example/code",
@@ -535,6 +537,7 @@ test("showcase is per output: the selection hides it, every author page keeps it
     const draft = await readAdminPublication(actor, { id: created.id });
     assert.equal(draft.showcased, false, "new outputs start outside the selection");
     assert.equal(draft.pages, "4434–4454");
+    assert.deepEqual([draft.volume, draft.issue], ["4283", "2"]);
 
     // Choosing a draft is allowed, but drafts stay unreadable everywhere.
     let version = (
@@ -553,6 +556,9 @@ test("showcase is per output: the selection hides it, every author page keeps it
     const shown = (await listShowcasedOutputs("en")).find((item) => item.id === created.id);
     assert.ok(shown, "published and showcased: on the outputs page");
     assert.equal(shown.fullTextUrl, "https://ceur-ws.org/Vol-4283/paper326.pdf");
+    assert.deepEqual([shown.volume, shown.issue], ["4283", "2"]);
+    // Without page text the lists keep the dialog instead of linking to the page.
+    assert.equal(shown.hasContent, false);
 
     // Turning it off removes it from the selection only.
     await assert.rejects(

@@ -201,7 +201,10 @@ model Publication {
   /// Official full text or publisher page; shown even without a DOI.
   fullTextUrl   String?
   codeUrl       String?
-  /// Page range as printed, e.g. "4434–4454".
+  /// Journal volume and issue as printed, e.g. "65" and "5".
+  volume        String?
+  issue         String?
+  /// Page range as printed, e.g. "4434–4454", or an article number ("Article 462").
   pages         String?
   progress      String?
   // Optional English versions; the original is shown when empty.

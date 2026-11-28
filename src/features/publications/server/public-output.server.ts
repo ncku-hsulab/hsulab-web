@@ -24,6 +24,8 @@ export const publicOutputSelect = {
   type: true,
   year: true,
   venue: true,
+  volume: true,
+  issue: true,
   pages: true,
   summary: true,
   summaryEn: true,
@@ -69,9 +71,16 @@ function publicAuthor(locale: Locale, author: Row["authors"][number]) {
   };
 }
 
+/** Readable text or media; an empty paragraph left by the editor is not page content. */
+const hasPageContent = (html: string | null) =>
+  Boolean(html) &&
+  (/<(img|video|audio|iframe|table|pre)\b/i.test(html!) ||
+    html!.replace(/<[^>]*>/g, "").replace(/&nbsp;|&#160;|\s/g, "") !== "");
+
 export function publicOutput(locale: Locale, row: Row) {
   const wanted = locale === "en" ? "EN" : "ZH";
-  const body = pickOptional(locale, row.body, row.bodyEn);
+  const source = pickOptional(locale, row.body, row.bodyEn);
+  const body = source ? sanitizeRichHtml(source).html : null;
   return {
     id: row.id,
     slug: row.slug,
@@ -83,9 +92,13 @@ export function publicOutput(locale: Locale, row: Row) {
     type: row.type,
     year: row.year,
     venue: row.venue,
+    volume: row.volume,
+    issue: row.issue,
     pages: row.pages,
     summary: pickOptional(locale, row.summary, row.summaryEn),
-    body: body ? sanitizeRichHtml(body).html : null,
+    body,
+    /** The output has its own page text: lists link to the page instead of opening a dialog. */
+    hasContent: hasPageContent(body),
     projectUrl: row.projectUrl,
     fullTextUrl: row.fullTextUrl,
     codeUrl: row.codeUrl,

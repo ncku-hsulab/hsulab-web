@@ -7,6 +7,8 @@ type Output = {
   originalTitle: string;
   year: number;
   venue: string;
+  volume: string | null;
+  issue: string | null;
   pages: string | null;
   summary: string | null;
   doi: string | null;
@@ -43,9 +45,15 @@ export function publicationDescription(output: Output): string {
 export const isScholarlyPaper = (type: string) =>
   type === "JOURNAL_ARTICLE" || type === "CONFERENCE_PAPER";
 
-/** "4434–4454" → first and last page; a single page or an article number gives only the first. */
+/**
+ * "4434–4454" → first and last page; a single page or an article number ("e77868",
+ * "Article 462") gives only the first.
+ */
 function pageRange(pages: string | null) {
-  const match = pages?.trim().match(/^([A-Za-z]?\d+)(?:\s*[-–—]\s*([A-Za-z]?\d+))?$/);
+  const match = pages
+    ?.trim()
+    .replace(/^article\s+/i, "")
+    .match(/^([A-Za-z]*\d+)(?:\s*[-–—]\s*([A-Za-z]*\d+))?$/);
   return match ? { first: match[1]!, last: match[2] ?? null } : null;
 }
 
@@ -71,6 +79,8 @@ export function scholarMeta(output: Output, canonicalUrl: string | null) {
   const doi = output.doiVerified && doiHref(output.doi) ? output.doi!.trim() : null;
   const pdf = pdfUrl(output.fullTextUrl);
   const venue = output.venue.trim();
+  const volume = output.volume?.trim();
+  const issue = output.issue?.trim();
   return [
     { name: "citation_title", content: output.originalTitle },
     ...output.authors
@@ -89,6 +99,8 @@ export function scholarMeta(output: Output, canonicalUrl: string | null) {
           },
         ]
       : []),
+    ...(volume ? [{ name: "citation_volume", content: volume }] : []),
+    ...(issue ? [{ name: "citation_issue", content: issue }] : []),
     ...(range ? [{ name: "citation_firstpage", content: range.first }] : []),
     ...(range?.last ? [{ name: "citation_lastpage", content: range.last }] : []),
     ...(doi ? [{ name: "citation_doi", content: doi }] : []),

@@ -91,7 +91,7 @@ function OutputItem({
 }: {
   output: Output;
   enter: boolean;
-  onOpen: ReturnType<typeof useOutputDialog>["open"];
+  onOpen: ReturnType<typeof useOutputDialog>["trigger"];
 }) {
   const { t, path } = useI18n();
   return (
@@ -109,11 +109,7 @@ function OutputItem({
         {output.venue && <span>{output.venue}</span>}
       </p>
       <h3 className="output-item__title">
-        <a
-          href={path(outputPagePath(output.slug))}
-          aria-haspopup="dialog"
-          onClick={onOpen(output.id)}
-        >
+        <a href={path(outputPagePath(output.slug))} {...onOpen(output)}>
           {output.title}
         </a>
       </h3>
@@ -274,7 +270,7 @@ export function OutputsPage({ result }: { result: Listing }) {
                             key={output.id}
                             output={output}
                             enter={filtered}
-                            onOpen={detail.open}
+                            onOpen={detail.trigger}
                           />
                         ))}
                       </ol>

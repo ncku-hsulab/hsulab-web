@@ -509,11 +509,18 @@
 .output-detail__section p {
   margin: 6px 0 0;
 }
-.output-detail__section .public-detail__body {
-  margin-top: 6px;
+/* The page text: main reading after the abstract, without a heading or rule of its own. */
+.output-detail .output-detail__body {
+  max-width: 68ch;
+  margin-top: 28px;
   padding-top: 0;
   border-top: 0;
-  font-size: 15px;
+  color: #2f382b;
+  font-size: 16px;
+  line-height: 1.85;
+}
+.output-detail .output-detail__body > :last-child {
+  margin-bottom: 0;
 }
 .output-detail .output-actions {
   margin-top: 28px;

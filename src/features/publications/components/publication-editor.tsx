@@ -60,7 +60,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
   const locked = busy || item?.status === "PUBLISHED";
   const english = language === "en";
   const bodyLabel = isPaper
-    ? "成果補充說明"
+    ? "頁面內容"
     : fields.type === "RESEARCH_UPDATE"
       ? "近況與階段成果"
       : fields.type === "PROJECT"
@@ -459,7 +459,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                   id={english ? "publication-body-en-label" : "content-body-label"}
                   className="mb-1.5 block text-xs font-medium text-muted-foreground"
                 >
-                  {english ? "Content" : bodyLabel}
+                  {english ? (isPaper ? "Page content" : "Content") : bodyLabel}
                 </span>
                 {english ? (
                   <ContentEditor

@@ -6,7 +6,12 @@ import { CopyButton } from "@/components/copy-button";
 import { track } from "@/features/analytics/lib/events";
 import type { PublicOutput } from "@/features/publications/server/public-output.server";
 import { doiHref } from "@/features/publications/lib/structured-data";
-import { type CitablePaper, paperApa, paperBibtex } from "@/features/publications/lib/citation";
+import {
+  type CitablePaper,
+  paperApa,
+  paperBibtex,
+  paperSource,
+} from "@/features/publications/lib/citation";
 import { outputAnchorPath, outputPagePath } from "@/features/publications/lib/output-links";
 import { ReadDepth } from "@/features/analytics/components/read-depth";
 import { memberPagePath } from "@/features/members/lib/member-links";
@@ -119,7 +124,7 @@ export function OutputDetail({
   showOutputsLink: boolean;
 }) {
   const { t, path } = useI18n();
-  const source = [output.venue, output.pages && `pp. ${output.pages}`].filter(Boolean).join(", ");
+  const source = paperSource(output);
   return (
     <article className="output-detail">
       <p className="output-item__meta">
@@ -152,11 +157,12 @@ export function OutputDetail({
           <p>{output.summary}</p>
         </section>
       )}
-      {output.body && (
-        <section className="output-detail__section">
-          <h3>{t.publications.notes}</h3>
-          <div className="public-detail__body" dangerouslySetInnerHTML={{ __html: output.body }} />
-        </section>
+      {output.hasContent && output.body && (
+        // The output's own page text, read straight after the abstract.
+        <div
+          className="public-detail__body output-detail__body"
+          dangerouslySetInnerHTML={{ __html: output.body }}
+        />
       )}
       <OutputLinks output={output} />
       {output.posts.length > 0 && (
@@ -189,8 +195,9 @@ export function OutputDetail({
 /**
  * Opens an output in place: a centred dialog on wide screens, a scrolling bottom sheet on
  * phones. Titles stay real links to the output's own page, so new tabs, crawlers and
- * script-less visits still reach it; a plain click opens the dialog instead. Closing
- * returns focus to the title that opened it, and the page never scrolls.
+ * script-less visits still reach it. A plain click opens the dialog only for outputs without
+ * page content; one with its own page text navigates there like any link (依內容決定).
+ * Closing returns focus to the title that opened it, and the page never scrolls.
  */
 export function useOutputDialog(outputs: readonly PublicOutput[], showOutputsLink: boolean) {
   const { t, path } = useI18n();
@@ -208,6 +215,10 @@ export function useOutputDialog(outputs: readonly PublicOutput[], showOutputsLin
     setShownId(id);
     setIsOpen(true);
   };
+
+  /** Props for a title link to the output's page: the dialog trigger, or none for a page. */
+  const trigger = (target: PublicOutput) =>
+    target.hasContent ? {} : { "aria-haspopup": "dialog" as const, onClick: open(target.id) };
 
   const dialog = (
     <Dialog.Root open={isOpen && output !== null} onOpenChange={setIsOpen}>
@@ -244,5 +255,5 @@ export function useOutputDialog(outputs: readonly PublicOutput[], showOutputsLin
     </Dialog.Root>
   );
 
-  return { open, dialog };
+  return { trigger, dialog };
 }

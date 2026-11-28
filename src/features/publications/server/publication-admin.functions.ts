@@ -81,6 +81,14 @@ const doiSchema = z
   .max(255)
   .regex(/^10\.\d{4,9}\/\S+$/i)
   .transform((value) => value.toLowerCase());
+/** Volume, issue or page range as printed: "65", "5", "4434–4454", "e77868". */
+const bibliographic = z
+  .string()
+  .trim()
+  .max(40)
+  .regex(/^[0-9A-Za-z\s.,:–—-]*$/)
+  .nullable()
+  .default(null);
 const fields = {
   title: z.string().trim().min(1).max(300),
   venue: z.string().trim().max(300),
@@ -102,13 +110,9 @@ const fields = {
   projectUrl: projectUrl.nullable().default(null),
   fullTextUrl: projectUrl.nullable().default(null),
   codeUrl: projectUrl.nullable().default(null),
-  pages: z
-    .string()
-    .trim()
-    .max(40)
-    .regex(/^[0-9A-Za-z\s.,:–—-]*$/)
-    .nullable()
-    .default(null),
+  volume: bibliographic,
+  issue: bibliographic,
+  pages: bibliographic,
   // Optional English versions; the original is shown when empty.
   titleEn: z.string().trim().max(300).nullable().default(null),
   summaryEn: z.string().trim().max(2000).nullable().default(null),
@@ -352,6 +356,8 @@ export const readAdminPublication = createServerOnlyFn(
       projectUrl: item.projectUrl,
       fullTextUrl: item.fullTextUrl,
       codeUrl: item.codeUrl,
+      volume: item.volume,
+      issue: item.issue,
       pages: item.pages,
       showcased: item.showcased,
       titleEn: item.titleEn,
@@ -581,6 +587,8 @@ export const applyPublicationChange = createServerOnlyFn(
               projectUrl: change.projectUrl,
               fullTextUrl: change.fullTextUrl,
               codeUrl: change.codeUrl,
+              volume: change.volume || null,
+              issue: change.issue || null,
               pages: change.pages?.replace(/\s*[-–—]+\s*/g, "–") || null,
               titleEn: change.titleEn || null,
               summaryEn: change.summaryEn || null,

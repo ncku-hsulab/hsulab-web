@@ -26,7 +26,21 @@ test("title search returns distinct DOI candidates and leaves chapter classifica
           { invalid: true },
           chapter,
           chapter,
-          { ...chapter, type: "proceedings-article", DOI: "10.1109/CONF.2025" },
+          {
+            ...chapter,
+            type: "proceedings-article",
+            DOI: "10.1109/CONF.2025",
+            volume: "12",
+            issue: " 3 ",
+            page: "45 - 50",
+          },
+          {
+            ...chapter,
+            type: "journal-article",
+            DOI: "10.1093/db/bat076",
+            "article-number": "bat076",
+            volume: "<b>2013</b>",
+          },
         ],
       },
     });
@@ -40,10 +54,16 @@ test("title search returns distinct DOI candidates and leaves chapter classifica
     year: 2025,
     type: null,
     authors: ["Devin Lautan", "Yi-Yu Hsu"],
+    volume: null,
+    issue: null,
+    pages: null,
   });
-  assert.equal(result.length, 2);
+  assert.equal(result.length, 3);
   assert.equal(result[1].doi, "10.1109/conf.2025");
   assert.equal(result[1].type, "CONFERENCE_PAPER");
+  assert.deepEqual([result[1].volume, result[1].issue, result[1].pages], ["12", "3", "45–50"]);
+  // An article number stands in for pages; a value the editor would refuse is left out.
+  assert.deepEqual([result[2].volume, result[2].pages], [null, "Article bat076"]);
   await assert.rejects(searchCrossrefPapers(title), { code: "RATE_LIMIT" });
   assert.equal(request.mock.callCount(), 1);
 });
