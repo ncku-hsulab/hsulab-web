@@ -67,6 +67,9 @@ before(async () => {
       displayName: `Overhaul ${index}`,
       isListed: true,
       notificationEmail: `member${index}@hsulab.test`,
+      // Delivery and the ICS feed run only for profiles bound to a live central account.
+      centralIssuer: "https://overhaul-fixture.invalid",
+      centralSubject: id,
     })),
   });
 });

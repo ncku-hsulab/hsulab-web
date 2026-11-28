@@ -94,6 +94,9 @@ before(async () => {
       displayName: `Notify ${index}`,
       isListed: true,
       notificationEmail: `notify${index}@hsulab.test`,
+      // Email/push delivery and action tokens run only for profiles bound to a live account.
+      centralIssuer: "https://notify-fixture.invalid",
+      centralSubject: id,
     })),
   });
   await db.pushSubscription.createMany({

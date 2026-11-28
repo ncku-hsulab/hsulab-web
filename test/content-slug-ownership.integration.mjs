@@ -59,7 +59,7 @@ test("a translation needs a post the actor edits in the group; a rename needs al
   });
   postIds.push(translation.id);
   // Co-authoring one sibling is not enough to move the other's address.
-  await db.postAuthor.create({ data: { postId: translation.id, memberId: other, position: 1 } });
+  await db.postAuthor.create({ data: { postId: translation.id, memberId: other, position: 2 } });
   const row = await db.post.findUniqueOrThrow({ where: { id: translation.id } });
   await assert.rejects(
     applyContentChange(actor(other), {
