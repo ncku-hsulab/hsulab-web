@@ -407,3 +407,11 @@ email 寄送規則：
 - [Core Web Vitals 與效能門檻](https://web.dev/articles/vitals)。
 - [OWASP ASVS](https://owasp.org/projects/asvs)、[API4 資源消耗與防濫用](https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/)。
 - [RFC 5545／iCalendar](https://www.rfc-editor.org/rfc/rfc5545)、[RFC 5546／iTIP](https://www.rfc-editor.org/rfc/rfc5546)。
+
+
+## 待使用者決定（2026-11-27 工作規劃移入）
+
+- Umami 流量資料是否設保留期限（其他紀錄已是 30 天，內容資料保留）。
+- 行事曆動態的 30 天規則是否與通知類紀錄的 30 天保留一致。
+- 會議的編輯規則、時段重疊警告、通知是否發給自己。
+- 其餘頁面的整體簡化：先出設計稿、使用者確認後再改。
