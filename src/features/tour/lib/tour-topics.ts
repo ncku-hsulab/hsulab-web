@@ -353,9 +353,11 @@ export const tourTopics: Topic[] = [
         action: "在頁面設定裡決定放進主選單，或收在「活動與專頁」。",
       },
       {
-        anchor: "nav-analytics",
+        // On phones 網站分析 sits in the 「更多」 sheet, beside 設定 and 命令列工具.
+        anchor: "nav-more",
         title: "網站分析",
         body: "看網站的流量，以及在 Google 搜尋上的表現；每位成員都能看。",
+        action: "手機上收在「更多」裡，和個人設定、命令列工具放在一起。",
       },
     ],
   },

@@ -3,7 +3,7 @@ import type { RealtimeReport } from "@/features/analytics/lib/insights";
 import { getRealtime } from "@/features/analytics/server/analytics.functions";
 import { countryName, flag } from "@/features/analytics/lib/dimension-labels";
 import { InfoTip } from "@/features/booking/components/info-tip";
-import { PageLabel } from "./page-label";
+import { PageLabel, pageText } from "./page-label";
 import { CountUp } from "./charts/count-up";
 import { Term } from "./charts/hint";
 import { glossary } from "@/features/analytics/lib/glossary";
@@ -66,11 +66,20 @@ export function RealtimeVisitors({ initial }: { initial?: RealtimeReport | null 
           {!report?.pages.length && <p>最近 30 分鐘沒有瀏覽。</p>}
           {report && report.pages.length > 0 && (
             <>
-              <p className="mt-3 mb-1.5 text-xs text-muted-foreground">最近 30 分鐘瀏覽的頁面</p>
-              <ul className="grid gap-1.5">
+              <p className="mb-2 text-xs text-muted-foreground">最近 30 分鐘瀏覽的頁面</p>
+              {/* minmax(0,1fr): a long title truncates instead of widening the popover. */}
+              <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
                 {report.pages.map((row) => (
-                  <li key={row.page.path} className="flex items-center justify-between gap-3">
-                    <PageLabel page={row.page} className="text-[13px]" />
+                  <li
+                    key={row.page.path}
+                    title={`${pageText(row.page)}\n${row.page.path}`}
+                    className="flex min-w-0 items-center justify-between gap-3"
+                  >
+                    <PageLabel
+                      page={row.page}
+                      layout="stack"
+                      className="flex-1 text-[13px] leading-snug"
+                    />
                     <span className="shrink-0 tabular-nums">{row.value}</span>
                   </li>
                 ))}
@@ -78,7 +87,7 @@ export function RealtimeVisitors({ initial }: { initial?: RealtimeReport | null 
             </>
           )}
           {report && report.countries.length > 0 && (
-            <p className="mt-3 text-xs text-muted-foreground" suppressHydrationWarning>
+            <p className="mt-3 text-xs text-pretty text-muted-foreground" suppressHydrationWarning>
               {report.countries
                 .map((row) => `${flag(row.label)} ${countryName(row.label)} ${row.value}`)
                 .join("　")}

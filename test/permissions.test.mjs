@@ -14,7 +14,7 @@ import {
   requireMember,
   withSelfAsAuthor,
 } from "../src/features/auth/server/permissions.server.ts";
-import { visibleGroups, canOpen, subPages } from "../src/features/workspace/lib/nav.ts";
+import { visibleGroups, canOpen, phoneNav, subPages } from "../src/features/workspace/lib/nav.ts";
 
 const identity = (roles, member = { id: "member-1" }) => ({
   state: "authenticated",
@@ -139,7 +139,7 @@ test("a member's save keeps them as an author; new items add them when left out"
 test("workspace navigation follows the level", () => {
   const keys = (level) =>
     visibleGroups(level).flatMap((group) => group.items.map((item) => item.key));
-  // 網站分析 is a first-level entry every member may open; 系統 is for administrators.
+  // 網站分析 and 命令列工具 are first-level entries every member may open; 系統 is for administrators.
   assert.deepEqual(keys("member"), [
     "home",
     "calendar",
@@ -147,9 +147,19 @@ test("workspace navigation follows the level", () => {
     "settings",
     "content",
     "analytics",
+    "cli",
   ]);
   assert.deepEqual(keys("editor"), keys("member"));
-  assert.deepEqual(keys("admin"), [...keys("member"), "system"]);
+  assert.deepEqual(keys("admin"), [
+    "home",
+    "calendar",
+    "profile",
+    "settings",
+    "content",
+    "analytics",
+    "system",
+    "cli",
+  ]);
   assert.deepEqual(keys(null), []);
   const open = (level) => subPages.filter((item) => canOpen(item, level)).map((item) => item.key);
   assert.deepEqual(open("member"), ["blog", "publications"]);
@@ -163,4 +173,28 @@ test("workspace navigation follows the level", () => {
     "activity",
     "seo",
   ]);
+});
+
+test("phones show four tabs and put the other first-level pages under 「更多」", () => {
+  const phone = (level) => {
+    const { tabs, more } = phoneNav(level);
+    return {
+      tabs: tabs.map((item) => item.key),
+      more: more.map((group) => [group.label, group.items.map((item) => item.key)]),
+    };
+  };
+  assert.deepEqual(phone("member"), {
+    tabs: ["home", "content", "calendar", "profile"],
+    more: [
+      ["個人", ["settings"]],
+      ["管理", ["analytics"]],
+      ["工具", ["cli"]],
+    ],
+  });
+  assert.deepEqual(phone("admin").more, [
+    ["個人", ["settings"]],
+    ["管理", ["analytics", "system"]],
+    ["工具", ["cli"]],
+  ]);
+  assert.deepEqual(phone(null), { tabs: [], more: [] });
 });

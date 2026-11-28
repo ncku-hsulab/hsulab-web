@@ -28,7 +28,7 @@ import {
   typeLabels,
   type PublicationAdmin,
 } from "@/features/publications/hooks/use-publication-admin";
-import { Field } from "./field";
+import { Field, softInput } from "./field";
 import { PreviewDialog } from "./preview-dialog";
 import { PublicationSettings, View } from "./publication-settings";
 import { hasLevel } from "@/features/auth/lib/website-level";
@@ -426,6 +426,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                       placeholder={fields.progress}
                       maxLength={200}
                       disabled={readOnly}
+                      className={softInput}
                     />
                   </Field>
                 )}

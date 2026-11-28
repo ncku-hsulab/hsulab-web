@@ -7,7 +7,8 @@ import {
   type PublicationAdmin,
 } from "@/features/publications/hooks/use-publication-admin";
 import { findDoiByTitle } from "@/features/publications/server/publication-admin.functions";
-import { Field } from "./field";
+import { cn } from "@/lib/utils";
+import { Field, softInput } from "./field";
 
 type TitleSearch = Awaited<ReturnType<typeof findDoiByTitle>> | { state: "searching" };
 
@@ -29,8 +30,10 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
       setSearch({ title, result: { state: "UNAVAILABLE" } });
     }
   }
+  // Sample values only where they can be typed; a locked empty field must not look filled.
+  const sample = (value: string) => (locked ? undefined : value);
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-5">
       <div className="grid gap-4">
         <Field label="期刊或會議名稱" htmlFor="publication-venue">
           <Input
@@ -40,19 +43,22 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
             required={isPaper}
             maxLength={300}
             disabled={locked}
+            title={fields.venue || undefined}
+            className={softInput}
           />
         </Field>
         <div className="grid gap-1.5">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-[1fr_1fr_2fr]">
+          {/* One row even at phone width: volume and issue are short, pages get the room. */}
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] gap-2.5">
             <Field label="卷" htmlFor="publication-volume">
               <Input
                 id="publication-volume"
                 value={fields.volume}
                 onChange={(event) => fields.setVolume(event.target.value)}
                 maxLength={40}
-                placeholder="65"
+                placeholder={sample("65")}
                 disabled={locked}
-                className="font-mono text-sm"
+                className={cn(softInput, "px-3 font-mono text-sm")}
               />
             </Field>
             <Field label="期" htmlFor="publication-issue">
@@ -61,34 +67,40 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
                 value={fields.issue}
                 onChange={(event) => fields.setIssue(event.target.value)}
                 maxLength={40}
-                placeholder="5"
+                placeholder={sample("5")}
                 disabled={locked}
-                className="font-mono text-sm"
+                className={cn(softInput, "px-3 font-mono text-sm")}
               />
             </Field>
-            <Field label="頁碼" htmlFor="publication-pages" className="col-span-2 sm:col-span-1">
+            <Field label="頁碼" htmlFor="publication-pages">
               <Input
                 id="publication-pages"
                 value={fields.pages}
                 onChange={(event) => fields.setPages(event.target.value)}
                 maxLength={40}
-                placeholder="897–899"
+                placeholder={sample("897–899")}
                 disabled={locked}
-                className="font-mono text-sm"
+                className={cn(softInput, "px-3 font-mono text-sm")}
               />
             </Field>
           </div>
-          <p className="text-xs text-pretty text-muted-foreground">
-            皆為選填，依原文填寫；會帶進公開頁出處、APA 與 BibTeX。
+          <p className="px-1 text-[12.5px] leading-relaxed text-pretty text-muted-foreground">
+            選填，依原文填寫；用於公開頁出處與引用格式。
           </p>
         </div>
         <Field
           label="DOI（選填）"
           htmlFor="publication-doi"
-          hint="未經核對的 DOI 不會在公開頁變成連結；不需 DOI 的會議論文可留空。"
+          hint="未經核對的 DOI 不會在公開頁成為連結；沒有 DOI 可留空。"
         >
-          <div className="flex gap-2">
-            <Input
+          {/* The lookup sits inside the field it reads, like a search box. */}
+          <div
+            className={cn(
+              "flex h-11 min-w-0 items-center rounded-xl bg-muted/45 pr-1.5 focus-within:bg-muted/60 focus-within:ring-2 focus-within:ring-ring/40",
+              locked && "bg-muted/30",
+            )}
+          >
+            <input
               ref={doiInput}
               id="publication-doi"
               value={fields.doi}
@@ -96,20 +108,27 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
                 fields.setDoi(event.target.value);
                 fields.setDoiPaper(null);
               }}
-              placeholder="10.xxxx/xxxxx"
+              placeholder={sample("10.xxxx/xxxxx")}
               maxLength={255}
               disabled={locked}
-              className="font-mono text-sm"
+              spellCheck={false}
+              autoCapitalize="none"
+              title={fields.doi || undefined}
+              className="h-full min-w-0 flex-1 bg-transparent pl-3.5 font-mono text-sm outline-none placeholder:text-muted-foreground/60 disabled:text-foreground/75"
             />
-            <Button
+            <button
               type="button"
-              variant="outline"
               disabled={busy || searching || !fields.doi}
               onClick={() => void actions.lookupDoi()}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-card px-3 text-[13px] font-medium text-foreground shadow-soft transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:bg-transparent disabled:text-muted-foreground disabled:shadow-none pointer-coarse:h-9"
             >
-              {busy ? <Loader2 className="animate-spin" /> : <Search />}
+              {busy ? (
+                <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : (
+                <Search className="size-3.5" aria-hidden />
+              )}
               查詢
-            </Button>
+            </button>
           </div>
         </Field>
       </div>
@@ -117,8 +136,8 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
         <div className="grid gap-2">
           <Button
             type="button"
-            variant="outline"
-            className="min-h-11 justify-self-start"
+            variant="secondary"
+            className="min-h-11 justify-self-start rounded-full px-4"
             disabled={busy || searching || title.length < 4}
             onClick={() => void searchTitle()}
           >
@@ -129,9 +148,11 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
             )}
             依標題搜尋 DOI
           </Button>
-          {title.length < 4 && <p className="text-xs text-muted-foreground">請先填寫成果標題。</p>}
+          {title.length < 4 && (
+            <p className="px-1 text-[12.5px] text-muted-foreground">請先填寫成果標題。</p>
+          )}
           {result && (
-            <output className="block text-sm text-muted-foreground">
+            <output className="block px-1 text-[13px] text-muted-foreground">
               {result.state === "searching"
                 ? "正在查詢 Crossref…"
                 : result.state === "ready"
@@ -148,7 +169,7 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
               {result.papers.map((candidate) => (
                 <li
                   key={candidate.doi}
-                  className="grid min-w-0 gap-1 rounded-xl border p-3 text-sm"
+                  className="grid min-w-0 gap-1 rounded-xl bg-muted/45 p-3.5 text-sm"
                 >
                   <p className="font-medium [overflow-wrap:anywhere]">{candidate.title}</p>
                   <p className="text-muted-foreground">
@@ -159,7 +180,7 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
                   <Button
                     type="button"
                     variant="outline"
-                    className="mt-1 min-h-11 justify-self-start"
+                    className="mt-1 min-h-11 justify-self-start rounded-full"
                     aria-label={`採用 DOI ${candidate.doi}`}
                     disabled={locked}
                     onClick={() => {
@@ -178,12 +199,9 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
         </div>
       )}
       {paper && (
-        <section
-          aria-label="Crossref 來源資料"
-          className="rounded-2xl border border-primary/20 bg-accent/40 p-4"
-        >
+        <section aria-label="Crossref 來源資料" className="min-w-0 rounded-2xl bg-accent/60 p-4">
           <p className="text-xs text-muted-foreground">Crossref 來源資料 · 請與原文核對</p>
-          <h3 className="mt-1.5 font-medium text-pretty">{paper.title}</h3>
+          <h3 className="mt-1.5 font-medium text-pretty [overflow-wrap:anywhere]">{paper.title}</h3>
           <p className="mt-1 text-sm text-muted-foreground">
             {[
               paper.year,
@@ -195,7 +213,7 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
               .filter(Boolean)
               .join(" · ")}
           </p>
-          <p className="mt-1 text-sm">{paper.authors.join(", ")}</p>
+          <p className="mt-1 text-sm [overflow-wrap:anywhere]">{paper.authors.join(", ")}</p>
           {paper.type === null && (
             <p className="mt-2 text-xs text-muted-foreground">
               Crossref 將此筆登錄為書籍章節。若它是會議論文，請確認成果類型。

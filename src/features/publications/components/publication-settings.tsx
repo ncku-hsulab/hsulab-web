@@ -25,7 +25,7 @@ import { formatTaipei } from "@/features/workspace/lib/format-date";
 import { SlugField } from "@/features/workspace/components/slug-field";
 import { hasLevel } from "@/features/auth/lib/website-level";
 import { publicationSlugBase } from "@/lib/public-slug";
-import { Field } from "./field";
+import { Field, softInput } from "./field";
 import { PaperSource } from "./paper-source";
 import { Authors } from "./authors-editor";
 
@@ -177,6 +177,7 @@ export function PublicationSettings({
               onChange={(event) => fields.setYear(event.target.value)}
               required
               disabled={readOnly}
+              className={softInput}
             />
           </Field>
         );
@@ -196,6 +197,7 @@ export function PublicationSettings({
                 disabled={readOnly}
                 onChange={(event) => fields.setFullTextUrl(event.target.value)}
                 placeholder="https://"
+                className={softInput}
               />
             </Field>
             <Field label="程式碼（選填）" htmlFor="publication-code">
@@ -207,6 +209,7 @@ export function PublicationSettings({
                 disabled={readOnly}
                 onChange={(event) => fields.setCodeUrl(event.target.value)}
                 placeholder="https://github.com/…"
+                className={softInput}
               />
             </Field>
             <Field label="進度（純文字）" htmlFor="publication-progress">
@@ -217,6 +220,7 @@ export function PublicationSettings({
                 disabled={readOnly}
                 onChange={(event) => fields.setProgress(event.target.value)}
                 placeholder="填寫目前階段"
+                className={softInput}
               />
             </Field>
             <Field
@@ -231,6 +235,7 @@ export function PublicationSettings({
                 disabled={readOnly}
                 onChange={(event) => fields.setProjectUrl(event.target.value)}
                 placeholder="https://"
+                className={softInput}
               />
             </Field>
           </div>

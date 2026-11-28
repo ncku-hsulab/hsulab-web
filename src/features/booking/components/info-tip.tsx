@@ -71,7 +71,7 @@ export function InfoTip({
               <X className="size-4" aria-hidden />
             </SheetClose>
           </div>
-          <div className="mt-3 overflow-y-auto overscroll-contain text-[14px] leading-relaxed">
+          <div className="mt-3 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain text-[14px] leading-relaxed">
             {children}
           </div>
         </SheetContent>
@@ -85,7 +85,7 @@ export function InfoTip({
       <PopoverContent
         align="start"
         collisionPadding={12}
-        className="max-h-[min(var(--radix-popover-content-available-height),34rem)] w-80 max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain surface-inverse rounded-xl shadow-[0_12px_32px_-12px_rgb(25_28_24/0.4)] bg-[#1f231e] px-3.5 py-3 text-[13px] leading-relaxed ring-0"
+        className="max-h-[min(var(--radix-popover-content-available-height),34rem)] w-80 max-w-[calc(100vw-24px)] overflow-x-hidden overflow-y-auto overscroll-contain surface-inverse rounded-xl shadow-[0_12px_32px_-12px_rgb(25_28_24/0.4)] bg-[#1f231e] px-3.5 py-3 text-[13px] leading-relaxed ring-0"
       >
         {children}
       </PopoverContent>

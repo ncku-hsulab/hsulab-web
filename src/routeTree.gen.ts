@@ -33,6 +33,7 @@ import { Route as WorkspaceIndexRouteImport } from './routes/workspace/index'
 import { Route as WorkspaceActivityRouteImport } from './routes/workspace/activity'
 import { Route as WorkspaceAnalyticsRouteImport } from './routes/workspace/analytics'
 import { Route as WorkspaceCalendarRouteImport } from './routes/workspace/calendar'
+import { Route as WorkspaceCliRouteImport } from './routes/workspace/cli'
 import { Route as WorkspaceContentRouteImport } from './routes/workspace/content'
 import { Route as WorkspaceMembersRouteImport } from './routes/workspace/members'
 import { Route as WorkspaceProfileRouteImport } from './routes/workspace/profile'
@@ -176,6 +177,11 @@ const WorkspaceAnalyticsRoute = WorkspaceAnalyticsRouteImport.update({
 const WorkspaceCalendarRoute = WorkspaceCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => WorkspaceRouteRoute,
+} as any)
+const WorkspaceCliRoute = WorkspaceCliRouteImport.update({
+  id: '/cli',
+  path: '/cli',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
 const WorkspaceContentRoute = WorkspaceContentRouteImport.update({
@@ -323,6 +329,7 @@ export interface FileRoutesByFullPath {
   '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/analytics': typeof WorkspaceAnalyticsRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
+  '/workspace/cli': typeof WorkspaceCliRoute
   '/workspace/content': typeof WorkspaceContentRoute
   '/workspace/members': typeof WorkspaceMembersRoute
   '/workspace/profile': typeof WorkspaceProfileRoute
@@ -368,6 +375,7 @@ export interface FileRoutesByTo {
   '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/analytics': typeof WorkspaceAnalyticsRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
+  '/workspace/cli': typeof WorkspaceCliRoute
   '/workspace/content': typeof WorkspaceContentRoute
   '/workspace/members': typeof WorkspaceMembersRoute
   '/workspace/profile': typeof WorkspaceProfileRoute
@@ -419,6 +427,7 @@ export interface FileRoutesById {
   '/workspace/activity': typeof WorkspaceActivityRoute
   '/workspace/analytics': typeof WorkspaceAnalyticsRoute
   '/workspace/calendar': typeof WorkspaceCalendarRoute
+  '/workspace/cli': typeof WorkspaceCliRoute
   '/workspace/content': typeof WorkspaceContentRoute
   '/workspace/members': typeof WorkspaceMembersRoute
   '/workspace/profile': typeof WorkspaceProfileRoute
@@ -471,6 +480,7 @@ export interface FileRouteTypes {
     | '/workspace/activity'
     | '/workspace/analytics'
     | '/workspace/calendar'
+    | '/workspace/cli'
     | '/workspace/content'
     | '/workspace/members'
     | '/workspace/profile'
@@ -516,6 +526,7 @@ export interface FileRouteTypes {
     | '/workspace/activity'
     | '/workspace/analytics'
     | '/workspace/calendar'
+    | '/workspace/cli'
     | '/workspace/content'
     | '/workspace/members'
     | '/workspace/profile'
@@ -566,6 +577,7 @@ export interface FileRouteTypes {
     | '/workspace/activity'
     | '/workspace/analytics'
     | '/workspace/calendar'
+    | '/workspace/cli'
     | '/workspace/content'
     | '/workspace/members'
     | '/workspace/profile'
@@ -780,6 +792,13 @@ declare module '@tanstack/react-router' {
       path: '/calendar'
       fullPath: '/workspace/calendar'
       preLoaderRoute: typeof WorkspaceCalendarRouteImport
+      parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/workspace/cli': {
+      id: '/workspace/cli'
+      path: '/cli'
+      fullPath: '/workspace/cli'
+      preLoaderRoute: typeof WorkspaceCliRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
     '/workspace/content': {
@@ -1036,6 +1055,7 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceActivityRoute: typeof WorkspaceActivityRoute
   WorkspaceAnalyticsRoute: typeof WorkspaceAnalyticsRoute
   WorkspaceCalendarRoute: typeof WorkspaceCalendarRoute
+  WorkspaceCliRoute: typeof WorkspaceCliRoute
   WorkspaceContentRoute: typeof WorkspaceContentRoute
   WorkspaceMembersRoute: typeof WorkspaceMembersRoute
   WorkspaceProfileRoute: typeof WorkspaceProfileRoute
@@ -1052,6 +1072,7 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceActivityRoute: WorkspaceActivityRoute,
   WorkspaceAnalyticsRoute: WorkspaceAnalyticsRoute,
   WorkspaceCalendarRoute: WorkspaceCalendarRoute,
+  WorkspaceCliRoute: WorkspaceCliRoute,
   WorkspaceContentRoute: WorkspaceContentRoute,
   WorkspaceMembersRoute: WorkspaceMembersRoute,
   WorkspaceProfileRoute: WorkspaceProfileRoute,

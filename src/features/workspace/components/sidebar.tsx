@@ -40,6 +40,8 @@ export function SidebarLink({
   const link = (
     <Link
       {...workspaceLinkProps(item.href)}
+      // `active` (the section) decides; the router's fuzzy match would also mark 總覽.
+      activeOptions={{ exact: true, includeSearch: false }}
       aria-current={active ? "page" : undefined}
       data-tour={`nav-${item.key}`}
       className={cn(

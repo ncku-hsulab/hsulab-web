@@ -45,32 +45,51 @@ export function SlugField({
           </p>
         </InfoTip>
       </div>
-      <div className="flex min-h-11 items-center rounded-xl bg-muted/45 pr-1 pl-3.5 focus-within:ring-2 focus-within:ring-ring">
-        <span className="shrink-0 font-mono text-[13px] text-muted-foreground">{prefix}</span>
-        <input
+      {/* The fixed part sits on its own line and the slug wraps, so a narrow panel never
+          clips the address. Spaces and line breaks become hyphens, so it stays one line. */}
+      <div className="grid min-w-0 gap-0.5 rounded-xl bg-muted/45 px-3.5 py-2 focus-within:bg-muted/60 focus-within:ring-2 focus-within:ring-ring/40">
+        <span
+          aria-hidden
+          className="font-mono text-[12px] leading-5 text-muted-foreground [overflow-wrap:anywhere]"
+        >
+          {prefix}
+        </span>
+        <textarea
           id={id}
           value={value}
+          rows={1}
           maxLength={80}
           disabled={disabled}
           spellCheck={false}
           autoCapitalize="none"
+          autoComplete="off"
           aria-invalid={problem ? true : undefined}
-          aria-describedby={problem ? `${id}-problem` : undefined}
+          aria-describedby={[`${id}-prefix`, problem && `${id}-problem`].filter(Boolean).join(" ")}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.preventDefault();
+          }}
           onChange={(event) => onChange(event.target.value.toLowerCase().replace(/\s+/g, "-"))}
-          className="h-10 min-w-0 flex-1 bg-transparent font-mono text-[14px] outline-none"
+          className="min-h-6 w-full resize-none bg-transparent font-mono text-[14px] leading-6 break-all outline-none [field-sizing:content] disabled:text-foreground/75"
         />
-        {suggestion && suggestion !== value && (
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => onChange(suggestion)}
-            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            <Wand2 className="size-3.5" aria-hidden />
-            {suggestionLabel ?? "自動產生"}
-          </button>
-        )}
+        <span id={`${id}-prefix`} className="sr-only">
+          網址開頭為 {prefix}
+        </span>
       </div>
+      {suggestion && suggestion !== value && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() => onChange(suggestion)}
+          title={suggestion}
+          className="inline-flex h-8 max-w-full items-center gap-1.5 justify-self-start rounded-full px-2.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
+        >
+          <Wand2 className="size-3.5 shrink-0" aria-hidden />
+          <span className="shrink-0">{suggestionLabel ?? "自動產生"}</span>
+          <span className="min-w-0 truncate font-mono text-[12px] text-muted-foreground/80">
+            {suggestion}
+          </span>
+        </button>
+      )}
       {problem && (
         <p id={`${id}-problem`} className="px-1 text-[12.5px] text-warning">
           {problems[problem]}
