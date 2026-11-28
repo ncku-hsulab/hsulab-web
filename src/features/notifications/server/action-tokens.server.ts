@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { websiteDb } from "@/server/db.server";
+import { identityStatusSelect, isActiveIdentity } from "@/features/auth/lib/identity-status";
 
 /**
  * One-time tokens for push action buttons. The raw token only travels in the encrypted
@@ -39,6 +40,8 @@ export type SpentToken = {
   subjectId: string;
   /** Site-relative deep link. */
   url: string;
+  /** Still bound to a central account Portal has not reported gone. */
+  recipientActive: boolean;
 };
 
 /**
@@ -66,8 +69,21 @@ export async function spendActionToken(
     });
     const notification = await tx.notification.findUnique({
       where: { id: spent.notificationId },
-      select: { recipientId: true, topic: true, subjectType: true, subjectId: true, url: true },
+      select: {
+        recipientId: true,
+        topic: true,
+        subjectType: true,
+        subjectId: true,
+        url: true,
+        recipient: { select: identityStatusSelect },
+      },
     });
-    return notification ? { notificationId: spent.notificationId, ...notification } : null;
+    if (!notification) return null;
+    const { recipient, ...rest } = notification;
+    return {
+      notificationId: spent.notificationId,
+      ...rest,
+      recipientActive: isActiveIdentity(recipient),
+    };
   });
 }

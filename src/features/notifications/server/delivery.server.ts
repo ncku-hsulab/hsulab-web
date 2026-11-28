@@ -1,6 +1,7 @@
 import { DeliveryState, type DeliveryChannel } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { channelEnabled } from "@/features/notifications/lib/topic";
+import { identityStatusSelect, isActiveIdentity } from "@/features/auth/lib/identity-status";
 import { isStale, nextAttempt, quietUntil } from "@/features/notifications/lib/schedule";
 import { issueActionToken } from "./action-tokens.server";
 import { siteAdminIds } from "./admin-recipients.server";
@@ -38,6 +39,7 @@ async function load(ids: string[]) {
           recipient: {
             select: {
               id: true,
+              ...identityStatusSelect,
               notificationEmail: true,
               bookingSettings: { select: { timeZone: true } },
               notificationSettings: true,
@@ -69,6 +71,8 @@ async function attempt(
   const row = delivery.notification;
   const recipient = row.recipient;
   if (row.activeUntil && row.activeUntil <= now) return { state: "SKIPPED", code: "retired" };
+  // Unbound, or Portal reported the account gone: no email or push reaches the old person.
+  if (!isActiveIdentity(recipient)) return { state: "SKIPPED", code: "inactive_recipient" };
   if (isStale(row.createdAt, now))
     return delivery.attempts
       ? { state: "FAILED", code: "gave_up" }

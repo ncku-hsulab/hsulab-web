@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { bookingCategories } from "@/features/booking/lib/booking-categories";
+import { eventUrlSchema } from "@/features/booking/lib/event-url";
 import { websiteDb } from "@/server/db.server";
 import { ID_PATTERN } from "@/lib/ids";
 import {
@@ -30,7 +31,7 @@ const requestSchema = z.object({
   category: z.enum(bookingCategories),
   purpose: z.string().trim().min(1).max(200),
   location: optionalText(300),
-  url: z.url().max(2000).nullable().optional(),
+  url: eventUrlSchema,
   notes: optionalText(4000),
 });
 
@@ -114,7 +115,7 @@ const recurrenceSchema = z
 const eventSchema = z.object({
   title: z.string().trim().min(1).max(200),
   location: optionalText(300),
-  url: z.url().max(2000).nullable().optional(),
+  url: eventUrlSchema,
   notes: optionalText(4000),
   allDay: z.boolean(),
   startsAt: z.iso.datetime(),

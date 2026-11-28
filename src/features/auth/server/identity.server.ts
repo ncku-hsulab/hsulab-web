@@ -3,6 +3,12 @@ import { getCookie, useSession } from "@tanstack/react-start/server";
 import { websiteDb } from "@/server/db.server";
 import { z } from "zod";
 import { syncNotificationEmail } from "./notification-email.server";
+import { clearIdentityRevoked, markIdentityRevoked } from "./identity-status.server";
+import {
+  fetchDirectory,
+  scheduleCentralAccountSync,
+  type DirectoryFilter,
+} from "./directory-sync.server";
 import { notify } from "@/features/notifications/server/notify.server";
 import {
   siteAdminIds,
@@ -13,6 +19,7 @@ import { memberBoundTopic } from "@/features/members/server/membership-topics";
 import { newId } from "@/server/ids.server";
 import { freeSlug } from "@/server/public-slugs.server";
 import { memberSlugBase } from "@/lib/public-slug";
+import { safeReturnPath } from "@/features/auth/lib/return-path";
 
 type LoginTransaction = {
   verifier?: string;
@@ -210,17 +217,7 @@ async function renewSession(
   return "renewed";
 }
 
-export function safeReturnPath(path: string | null): string {
-  if (
-    !path ||
-    path.length > 2048 ||
-    !path.startsWith("/") ||
-    path.startsWith("//") ||
-    /[\\\p{Cc}]/u.test(path)
-  )
-    return "/workspace";
-  return path;
-}
+export { safeReturnPath };
 
 export async function beginLogin(returnPath: string | null): Promise<URL> {
   const config = settings();
@@ -378,10 +375,20 @@ export async function currentIdentity() {
       return { state: "unavailable" as const };
     }
     if (info.email_verified !== true || roles.length === 0) {
+      // Portal answered for this account: it has no website role (or no verified address).
+      // Sessionless channels (ICS, push actions, delivery) stop until a verified sign-in.
+      await markIdentityRevoked(issuer, subject, observedAt).catch(() => undefined);
       verifiedUsers.delete(accessToken);
       await session.clear();
       return null;
     }
+    try {
+      await clearIdentityRevoked(issuer, subject);
+    } catch {
+      return { state: "unavailable" as const };
+    }
+    // An administrator's verified session lets the site re-check bound accounts with Portal.
+    if (roles.includes("admin")) scheduleCentralAccountSync(config.issuer, accessToken);
     checked = {
       subject,
       roles,
@@ -479,14 +486,25 @@ export async function hasWebsiteSession(): Promise<boolean> {
 /**
  * Ends this site's session and returns where the browser goes next: Portal's sign-out page,
  * which ends the central session and every app's sign-in ("log out everywhere"), then comes
- * back to the home page. Falls back to the home page when Portal is unreachable.
+ * back to the home page. Falls back to the home page when Portal is unreachable. The browser
+ * may name its push endpoint so that device is removed from this account.
  */
-export async function endSession(): Promise<string> {
+export async function endSession(pushEndpoint: string | null = null): Promise<string> {
   if (!isIdentityConfigured()) return "/";
   const config = settings();
   const session = await websiteSession(config);
   if (session.data.accessToken) verifiedUsers.delete(session.data.accessToken);
-  const { refreshToken } = session.data;
+  const { refreshToken, issuer, subject } = session.data;
+  // This browser's push device stops with the sign-in: the next person on it gets nothing.
+  if (pushEndpoint && issuer === config.issuer.origin && subject)
+    await websiteDb()
+      .pushSubscription.deleteMany({
+        where: {
+          endpoint: pushEndpoint,
+          member: { centralIssuer: issuer, centralSubject: subject },
+        },
+      })
+      .catch(() => undefined);
   await session.clear();
   try {
     const client = await provider(config);
@@ -504,19 +522,7 @@ export async function endSession(): Promise<string> {
   }
 }
 
-const directorySchema = z.object({
-  items: z
-    .array(
-      z.object({
-        subject: z.uuid(),
-        displayName: z.string(),
-        username: z.string(),
-        email: z.email(),
-      }),
-    )
-    .max(20),
-});
-export async function fetchCentralAccounts(filter: { query: string } | { subject: string }) {
+export async function fetchCentralAccounts(filter: DirectoryFilter) {
   const config = settings();
   const session = await websiteSession(config);
   if (
@@ -526,13 +532,7 @@ export async function fetchCentralAccounts(filter: { query: string } | { subject
   ) {
     if ((await renewSession(config, session)) !== "renewed") throw new Error("Expired session");
   }
-  const url = new URL("/api/v1/member-directory", config.issuer);
-  for (const [key, value] of Object.entries(filter)) url.searchParams.set(key, value);
-  const response = await fetch(url, {
-    headers: { Authorization: `Bearer ${session.data.accessToken}` },
-    signal: AbortSignal.timeout(5000),
-    redirect: "error",
-  });
-  if (!response.ok) throw new Error("Directory unavailable");
-  return directorySchema.parse(await response.json()).items;
+  const token = session.data.accessToken;
+  if (!token) throw new Error("Expired session");
+  return fetchDirectory(config.issuer, token, filter);
 }

@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import type { WebsiteLevel } from "@/features/auth/lib/website-level";
+import { activeIdentityWhere } from "@/features/auth/lib/identity-status";
 
 /**
  * Who receives administrator notifications (membership, system), from the role snapshot
@@ -18,9 +19,8 @@ async function membersAtLeast(db: Db, levels: WebsiteLevel[], now: Date) {
     where: {
       notifyLevel: { in: levels },
       notifyLevelObservedAt: { gte: new Date(now.getTime() - notifyLevelMaxAgeMs) },
-      // Only profiles still bound to a central account.
-      centralIssuer: { not: null },
-      centralSubject: { not: null },
+      // Only profiles still bound to a central account that Portal has not reported gone.
+      ...activeIdentityWhere,
     },
     select: { id: true },
     orderBy: { id: "asc" },

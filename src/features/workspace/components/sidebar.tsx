@@ -16,6 +16,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { workspaceLinkProps, type NavItem } from "@/features/workspace/lib/nav";
 import { Logo } from "@/features/brand/components/logo";
+import { attachPushEndpointOnSubmit } from "@/features/notifications/lib/push-client";
 
 /** The lab's mark, the same component as on the public site. */
 export function BrandMark() {
@@ -221,7 +222,7 @@ export function AccountMenu({
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />
-        <form action="/auth/logout" method="post">
+        <form action="/auth/logout" method="post" onSubmit={attachPushEndpointOnSubmit}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">
               <LogOut className="size-4" />

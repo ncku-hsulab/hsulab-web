@@ -73,6 +73,22 @@ export async function canEditPost(db: AuthorTables, actor: Actor, postId: string
   return count > 0;
 }
 
+/**
+ * A translation group shares one slug. Adding a post to an existing group needs edit rights on
+ * at least one post already in it (an author adding a translation of their own post); an empty
+ * group is free. Renaming a group moves every sibling's address, so it needs edit rights on all.
+ */
+export async function canEditAnyPost(db: AuthorTables, actor: Actor, postIds: readonly string[]) {
+  if (!postIds.length || !ownItemsOnly(actor)) return true;
+  for (const postId of postIds) if (await canEditPost(db, actor, postId)) return true;
+  return false;
+}
+
+export async function canEditEveryPost(db: AuthorTables, actor: Actor, postIds: readonly string[]) {
+  for (const postId of postIds) if (!(await canEditPost(db, actor, postId))) return false;
+  return true;
+}
+
 /** Editors edit any output; a member only those whose stored authors include them. */
 export async function canEditPublication(db: AuthorTables, actor: Actor, publicationId: string) {
   if (!ownItemsOnly(actor)) return true;

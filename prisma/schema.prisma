@@ -131,6 +131,10 @@ model Member {
   // receives administrator notifications; never authorization. Older than 30 days: unknown.
   notifyLevel                 String?                  @db.VarChar(10)
   notifyLevelObservedAt       DateTime?                @db.Timestamptz(3)
+  // Set when Portal authoritatively reports the bound account gone: its directory no longer
+  // lists the subject, or a verified UserInfo carries no website role. Delivery, ICS feeds and
+  // push action tokens stop while set; the next verified sign-in or a rebind clears it.
+  identityRevokedAt           DateTime?                @db.Timestamptz(3)
   authorships                 PublicationAuthor[]
   postAuthorships             PostAuthor[]
   availabilityRules           AvailabilityRule[]

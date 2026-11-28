@@ -1,16 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
 import { LoginPage } from "@/features/auth/pages/login-page";
-
-function safePath(value: unknown) {
-  return typeof value === "string" && value.startsWith("/") && !value.startsWith("//")
-    ? value
-    : "/workspace";
-}
+import { safeReturnPath } from "@/features/auth/lib/return-path";
 
 export const Route = createFileRoute("/login")({
   validateSearch: (search: Record<string, unknown>): { returnTo: string } => ({
-    returnTo: safePath(search.returnTo),
+    returnTo: safeReturnPath(search.returnTo),
   }),
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({

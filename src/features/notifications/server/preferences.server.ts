@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import { Prisma, type NotificationChannel } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { hasLevel, type WebsiteLevel } from "@/features/auth/lib/website-level";
@@ -134,7 +135,26 @@ const cleanLabel = (label: string) =>
     .trim()
     .slice(0, 100);
 
-/** Endpoint ownership is immutable; a URL does not authorize a device transfer. */
+/**
+ * The same browser hands the same subscription (endpoint and keys) to whoever signs in on it.
+ * A different member's row moves to the caller only when the keys match too: the `auth`
+ * secret never leaves that browser and this server, so knowing an endpoint alone moves
+ * nothing. The previous member stops receiving on that device.
+ */
+const sameSecret = (a: string, b: string) =>
+  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
+
+export function transfersDevice(
+  stored: { memberId: string; p256dh: string; auth: string } | null,
+  memberId: string,
+  input: { p256dh: string; auth: string },
+): "own" | "transfer" | "foreign" {
+  if (!stored || stored.memberId === memberId) return "own";
+  return sameSecret(stored.p256dh, input.p256dh) && sameSecret(stored.auth, input.auth)
+    ? "transfer"
+    : "foreign";
+}
+
 export async function savePushSubscription(
   memberId: string,
   input: { endpoint: string; p256dh: string; auth: string; label: string },
@@ -152,7 +172,22 @@ export async function savePushSubscription(
   });
   if (count >= 10) throw new BookingError("RATE_LIMIT");
   const label = cleanLabel(input.label) || "瀏覽器";
+  const stored = await db.pushSubscription.findUnique({
+    where: { endpoint: input.endpoint },
+    select: { memberId: true, p256dh: true, auth: true },
+  });
+  const ownership = transfersDevice(stored, memberId, input);
+  if (ownership === "foreign") throw new BookingError("FORBIDDEN");
   try {
+    if (ownership === "transfer" && stored) {
+      await db.$transaction([
+        db.pushSubscription.deleteMany({
+          where: { endpoint: input.endpoint, memberId: stored.memberId },
+        }),
+        db.pushSubscription.create({ data: { memberId, ...input, label } }),
+      ]);
+      return;
+    }
     await db.pushSubscription.upsert({
       where: { endpoint: input.endpoint, memberId },
       create: { memberId, ...input, label },

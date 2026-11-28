@@ -9,6 +9,8 @@ import { currentIdentity } from "@/features/auth/server/identity.server";
 import {
   auditActor,
   authoredBy,
+  canEditAnyPost,
+  canEditEveryPost,
   canEditPost,
   keepsSelfAsAuthor,
   ownItemsOnly,
@@ -634,12 +636,20 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
                 })
               : null;
           if (change.action === "update" && !original) throw new ContentError("CONFLICT");
-          const group = original
-            ? await tx.post.findMany({
-                where: { kind: postKinds[kind], slug: original.slug },
-                select: { id: true, version: true },
-              })
-            : [];
+          const group = await tx.post.findMany({
+            where: { kind: postKinds[kind], slug: original?.slug ?? change.slug },
+            select: { id: true, version: true },
+          });
+          // Creating with a group's slug makes the post that group's translation.
+          if (
+            change.action === "create" &&
+            !(await canEditAnyPost(
+              tx,
+              member,
+              group.map((row) => row.id),
+            ))
+          )
+            throw new ContentError("FORBIDDEN");
           const history = await tx.postSlugHistory.findMany({
             where: { slug: change.slug, post: { kind: postKinds[kind] } },
             select: { postId: true, post: { select: { slug: true } } },
@@ -664,6 +674,15 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
             )
               throw new ContentError("DUPLICATE_SLUG");
             renamed = group.filter((row) => row.id !== change.id);
+            // Renaming moves every sibling's public address, so each must be the actor's to edit.
+            if (
+              !(await canEditEveryPost(
+                tx,
+                member,
+                renamed.map((row) => row.id),
+              ))
+            )
+              throw new ContentError("FORBIDDEN");
           }
         }
       }

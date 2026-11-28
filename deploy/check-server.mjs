@@ -23,10 +23,17 @@ try {
   assert.equal(await (await fetch(`${origin}/healthz`)).text(), "ok");
   const traversal = await fetch(`${origin}/..%2fserver%2fserver.js`);
   assert.equal(traversal.status, 404);
+  // Above the 12 MiB body ceiling: refused before the app reads it.
+  const oversized = await fetch(`${origin}/api/notifications/act`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: new Uint8Array(13 * 1024 * 1024),
+  }).catch(() => null);
+  assert.ok(!oversized || oversized.status === 413, "oversized bodies are refused");
   const home = await fetch(`${origin}/zh`);
   assert.equal(home.status, 200);
   assert.ok((await home.text()).includes("HsuLab"));
-  console.log("Bun production server: health, path boundary and SSR passed");
+  console.log("Bun production server: health, path boundary, body limit and SSR passed");
 } finally {
   child.kill();
 }

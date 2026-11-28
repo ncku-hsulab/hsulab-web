@@ -3,6 +3,7 @@ import { BookingStatus, EventShowAs, EventStatus } from "@/generated/prisma/clie
 import { websiteDb } from "@/server/db.server";
 import { icsCalendar, type IcsEvent } from "@/features/booking/lib/ics";
 import { assertMemberId, BookingError } from "./booking.server";
+import { identityStatusSelect, isActiveIdentity } from "@/features/auth/lib/identity-status";
 
 // A private, read-only subscription URL. The token is a bearer secret: looked up by
 // SHA-256, kept AES-GCM-sealed (key derived from WEBSITE_SESSION_SECRET) so its owner
@@ -77,8 +78,12 @@ export async function revokeCalendarFeed(memberId: string) {
 export async function calendarFeedIcs(token: string): Promise<string | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const db = websiteDb();
-  const feed = await db.calendarFeed.findUnique({ where: { tokenHash: hashToken(token) } });
-  if (!feed) return null;
+  const feed = await db.calendarFeed.findUnique({
+    where: { tokenHash: hashToken(token) },
+    include: { member: { select: identityStatusSelect } },
+  });
+  // A feed follows its profile's central account: unbound or reported gone, it stops.
+  if (!feed || !isActiveIdentity(feed.member)) return null;
   const now = new Date();
   if (!feed.lastReadAt || now.getTime() - feed.lastReadAt.getTime() > 600_000)
     await db.calendarFeed.update({ where: { memberId: feed.memberId }, data: { lastReadAt: now } });

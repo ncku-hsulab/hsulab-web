@@ -48,6 +48,8 @@ export async function performAction(input: unknown, client: string): Promise<Act
   const declared = topic?.actions?.[action];
   if (!topic || !declared) return { ok: false, error: "GONE" };
   const url = spent.url;
+  // The token outlives the session it was sent under: an unbound or revoked account loses it.
+  if (!spent.recipientActive) return { ok: false, error: "FORBIDDEN", url };
   const context = {
     recipientId: spent.recipientId,
     subject: { type: spent.subjectType, id: spent.subjectId },
@@ -59,4 +61,62 @@ export async function performAction(input: unknown, client: string): Promise<Act
     return { ok: false, error: "FAILED", url };
   }
   return { ok: true, title: declared.done, url };
+}
+
+const replyHeaders = {
+  "cache-control": "no-store",
+  "content-type": "application/json; charset=utf-8",
+  "x-content-type-options": "nosniff",
+  "x-robots-tag": "noindex, nofollow",
+};
+const reply = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), { status, headers: replyHeaders });
+const statusOf = { INVALID: 400, RATE_LIMIT: 429, GONE: 410, FORBIDDEN: 403, FAILED: 409 } as const;
+/** Largest request body this endpoint reads; a token and an action name fit easily. */
+export const maxActBodyBytes = 1000;
+
+/** The body as text, or null once it passes `limit` bytes (never buffered beyond that). */
+export async function readLimitedText(request: Request, limit: number): Promise<string | null> {
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (!Number.isFinite(declared) || declared > limit) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > limit) {
+      await reader.cancel().catch(() => undefined);
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
+/**
+ * The HTTP side of POST /api/notifications/act. `clientAddress` is the address the server
+ * itself observed (deploy/server.mjs sets it from the TCP peer, or from the trusted local
+ * proxy's report), never a header the client chose.
+ */
+export async function actResponse(request: Request, clientAddress: string | undefined) {
+  if (rateLimited("all", 600)) return reply({ ok: false, error: "RATE_LIMIT" }, 429);
+  if (!request.headers.get("content-type")?.startsWith("application/json"))
+    return reply({ ok: false, error: "INVALID" }, 415);
+  const text = await readLimitedText(request, maxActBodyBytes).catch(() => "");
+  if (text === null) return reply({ ok: false, error: "INVALID" }, 413);
+  let input: unknown = null;
+  try {
+    input = JSON.parse(text);
+  } catch {
+    return reply({ ok: false, error: "INVALID" }, 400);
+  }
+  try {
+    const result = await performAction(input, `client:${clientAddress || "direct"}`);
+    return reply(result, result.ok ? 200 : statusOf[result.error]);
+  } catch {
+    return reply({ ok: false, error: "FAILED" }, 503);
+  }
 }

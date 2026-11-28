@@ -22,7 +22,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "oxlint --react-plugin --jsx-a11y-plugin src",
     "format:check": "oxfmt --check src test deploy/generate-brand-assets.ts deploy/generate-app-icons.ts deploy/generate-og-image.ts prisma/seed.ts prisma7.config.ts package.json tsconfig.json vite.config.ts README.md '!src/routeTree.gen.ts' '!src/generated/**'",
-    "check": "bun audit --ignore=GHSA-fc5q-39xc-vjpf && bun run format:check && bun run lint && bun run typecheck && bun run test"
+    "check": "bun audit && bun run format:check && bun run lint && bun run typecheck && bun run test"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1141.0",
@@ -105,5 +105,5 @@
     "source-map-js": "1.2.2",
     "undici": "8.12.3"
   },
-  "packageManager": "bun@1.3.14"
+  "packageManager": "bun@1.4.4"
 }

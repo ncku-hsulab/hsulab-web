@@ -8,7 +8,7 @@ import {
 
 // Manual security regression; never sends a push notification.
 // node --env-file=.env.local --import tsx test/push-ownership.security.mjs
-// Foreign writes are rejected; the owner can still update the subscription.
+// Foreign writes are rejected unless the browser's keys match; the owner can still update.
 const url = new URL(process.env.DATABASE_URL ?? "");
 assert.equal(url.host, "127.0.0.1:55433", "Use only the local website database");
 const db = websiteDb();
@@ -56,6 +56,17 @@ try {
   const updated = await db.pushSubscription.findUniqueOrThrow({ where: { endpoint } });
   assert.equal(updated.memberId, ids[0]);
   assert.equal(updated.p256dh, "E".repeat(87));
+  // The same browser signed in as someone else hands over the same subscription and keys:
+  // the device follows the new member and the previous one stops receiving on it.
+  await savePushSubscription(ids[1], {
+    endpoint,
+    p256dh: "E".repeat(87),
+    auth: "F".repeat(22),
+    label: "Same browser, next member",
+  });
+  const moved = await db.pushSubscription.findUniqueOrThrow({ where: { endpoint } });
+  assert.equal(moved.memberId, ids[1]);
+  assert.equal(await db.pushSubscription.count({ where: { memberId: ids[0] } }), 0);
 } finally {
   await db.pushSubscription.deleteMany({ where: { endpoint } });
   await db.member.deleteMany({ where: { id: { in: ids } } });

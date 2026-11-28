@@ -94,6 +94,7 @@ export async function previewTakeover(tx: Prisma.TransactionClient, { targetId, 
       notificationEmailObservedAt: holder.notificationEmailObservedAt,
       notifyLevel: holder.notifyLevel,
       notifyLevelObservedAt: holder.notifyLevelObservedAt,
+      identityRevokedAt: holder.identityRevokedAt,
     },
     moves: {
       bookings: c.requestedBookings + c.participations,
@@ -206,6 +207,34 @@ export async function applyTakeover(
   if (!(await purgeMember(tx, preview.holder))) throw new MemberError("CONFLICT");
 }
 
+type Credentials = Pick<
+  Prisma.TransactionClient,
+  "pushSubscription" | "calendarFeed" | "notificationActionToken"
+>;
+
+/** Whether a link change hands the profile to a different central account (or to none). */
+export function changesAccount(
+  before: { centralIssuer: string | null; centralSubject: string | null } | null,
+  next: { issuer: string; subject: string | null },
+) {
+  if (!before) return true;
+  if (!next.subject) return before.centralSubject !== null;
+  return before.centralSubject !== next.subject || before.centralIssuer !== next.issuer;
+}
+
+/**
+ * What lets a profile reach a person without a session: push devices, the ICS feed and
+ * unused push action tokens. They belong to whoever was signed in when they were made, so
+ * they go when the profile's account changes; the next account sets up its own.
+ */
+export async function dropSessionlessCredentials(tx: Credentials, memberId: string) {
+  await tx.pushSubscription.deleteMany({ where: { memberId } });
+  await tx.calendarFeed.deleteMany({ where: { memberId } });
+  await tx.notificationActionToken.deleteMany({
+    where: { usedAt: null, notification: { recipientId: memberId } },
+  });
+}
+
 type Admin = { issuer: string; subject: string; memberId: string };
 type LinkInput = {
   id: string;
@@ -233,6 +262,19 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
         let notificationEmailObservedAt: Date | null = null;
         let notifyLevel: string | null = null;
         let notifyLevelObservedAt: Date | null = null;
+        let identityRevokedAt: Date | null = null;
+        // Same fixed lock order as the takeover below, so concurrent changes cannot deadlock.
+        for (const id of [data.id, ...(data.takeover ? [data.takeover.holderId] : [])].sort())
+          await tx.$queryRaw`SELECT id FROM "Member" WHERE id = ${id} FOR UPDATE`;
+        const before = await tx.member.findUnique({
+          where: { id: data.id },
+          select: { centralIssuer: true, centralSubject: true, identityRevokedAt: true },
+        });
+        // Unchanged account: keep its devices, feed and Portal status.
+        if (!changesAccount(before, { issuer: admin.issuer, subject: data.subject }))
+          identityRevokedAt = before?.identityRevokedAt ?? null;
+        // Before a takeover moves the holder's own devices and feed in.
+        else await dropSessionlessCredentials(tx, data.id);
         if (data.takeover) {
           const pair = { targetId: data.id, holderId: data.takeover.holderId };
           // Lock both profiles in a fixed order so concurrent takeovers cannot deadlock.
@@ -258,6 +300,7 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
           notificationEmailObservedAt = preview.holder.notificationEmailObservedAt;
           notifyLevel = preview.holder.notifyLevel;
           notifyLevelObservedAt = preview.holder.notifyLevelObservedAt;
+          identityRevokedAt = preview.holder.identityRevokedAt;
           await tx.contentAudit.create({
             data: {
               ...actor,
@@ -279,6 +322,7 @@ export async function linkAccount(admin: Admin, data: LinkInput) {
             // The role snapshot belongs to the account; the next sign-in refreshes it.
             notifyLevel,
             notifyLevelObservedAt,
+            identityRevokedAt,
             version: { increment: 1 },
           },
         });

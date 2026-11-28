@@ -5,7 +5,14 @@ import {
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
-import sharp from "sharp";
+import type sharp from "sharp";
+import {
+  ImageBusyError,
+  sniffImageFormat,
+  untrustedImage,
+  withImageSlot,
+  type ImageFormat,
+} from "@/server/image-decoding.server";
 
 /** Member photo kinds: a square avatar and a portrait for the profile page. */
 export const photoKinds = {
@@ -15,8 +22,8 @@ export const photoKinds = {
 export type PhotoKind = keyof typeof photoKinds;
 
 export const maxPhotoBytes = 8 * 1024 * 1024;
-// Raster formats only; SVG and other vector or document formats are refused.
-const acceptedFormats = new Set(["jpeg", "png", "webp", "gif", "heif"]);
+// Raster formats only; SVG and other vector or document formats are refused before decoding.
+const acceptedFormats = new Set<ImageFormat>(["jpeg", "png", "webp", "gif", "heif"]);
 
 export class PhotoError extends Error {
   constructor(public readonly code: "INVALID" | "TOO_LARGE" | "UNSUPPORTED" | "UNAVAILABLE") {
@@ -61,36 +68,52 @@ export type Crop = { x: number; y: number; width: number; height: number };
  */
 export async function processPhoto(input: Buffer, kind: PhotoKind, crop: Crop): Promise<Buffer> {
   if (input.byteLength > maxPhotoBytes) throw new PhotoError("TOO_LARGE");
-  let image: ReturnType<typeof sharp>;
-  let width: number;
-  let height: number;
+  const format = sniffImageFormat(input);
+  if (!format || !acceptedFormats.has(format)) throw new PhotoError("UNSUPPORTED");
+  return withPhotoSlot(async () => {
+    let image: ReturnType<typeof sharp>;
+    let width: number;
+    let height: number;
+    try {
+      image = untrustedImage(input);
+      const meta = await image.metadata();
+      // The decoder must agree with the leading bytes.
+      if (meta.format !== format) throw new PhotoError("UNSUPPORTED");
+      // Orientation 5–8 swaps width and height after rotation.
+      const swapped = (meta.orientation ?? 1) >= 5;
+      width = (swapped ? meta.height : meta.width) ?? 0;
+      height = (swapped ? meta.width : meta.height) ?? 0;
+      if (!width || !height) throw new PhotoError("INVALID");
+    } catch (error) {
+      if (error instanceof PhotoError) throw error;
+      throw new PhotoError("INVALID");
+    }
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+    const left = Math.round(clamp(crop.x) * width);
+    const top = Math.round(clamp(crop.y) * height);
+    const cropWidth = Math.max(1, Math.min(width - left, Math.round(clamp(crop.width) * width)));
+    const cropHeight = Math.max(1, Math.min(height - top, Math.round(clamp(crop.height) * height)));
+    const size = photoKinds[kind];
+    try {
+      return await image
+        .rotate()
+        .extract({ left, top, width: cropWidth, height: cropHeight })
+        .resize(size.width, size.height, { fit: "cover" })
+        .webp({ quality: 82 })
+        .toBuffer();
+    } catch {
+      throw new PhotoError("INVALID");
+    }
+  });
+}
+
+/** Image work waits for a free slot; a full queue reads as a temporary outage. */
+export async function withPhotoSlot<T>(work: () => Promise<T>): Promise<T> {
   try {
-    image = sharp(input, { failOn: "error", limitInputPixels: 50_000_000 }).rotate();
-    const meta = await sharp(input).metadata();
-    if (!meta.format || !acceptedFormats.has(meta.format)) throw new PhotoError("UNSUPPORTED");
-    // Orientation 5–8 swaps width and height after rotation.
-    const swapped = (meta.orientation ?? 1) >= 5;
-    width = (swapped ? meta.height : meta.width) ?? 0;
-    height = (swapped ? meta.width : meta.height) ?? 0;
-    if (!width || !height) throw new PhotoError("INVALID");
+    return await withImageSlot(work);
   } catch (error) {
-    if (error instanceof PhotoError) throw error;
-    throw new PhotoError("INVALID");
-  }
-  const clamp = (value: number) => Math.min(1, Math.max(0, value));
-  const left = Math.round(clamp(crop.x) * width);
-  const top = Math.round(clamp(crop.y) * height);
-  const cropWidth = Math.max(1, Math.min(width - left, Math.round(clamp(crop.width) * width)));
-  const cropHeight = Math.max(1, Math.min(height - top, Math.round(clamp(crop.height) * height)));
-  const size = photoKinds[kind];
-  try {
-    return await image
-      .extract({ left, top, width: cropWidth, height: cropHeight })
-      .resize(size.width, size.height, { fit: "cover" })
-      .webp({ quality: 82 })
-      .toBuffer();
-  } catch {
-    throw new PhotoError("INVALID");
+    if (error instanceof ImageBusyError) throw new PhotoError("UNAVAILABLE");
+    throw error;
   }
 }
 

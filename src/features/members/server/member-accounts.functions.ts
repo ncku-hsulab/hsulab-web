@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { currentIdentity, fetchCentralAccounts } from "@/features/auth/server/identity.server";
+import { markIdentityRevoked } from "@/features/auth/server/identity-status.server";
 import { identityLevel } from "@/features/auth/server/permissions.server";
 import { websiteDb } from "@/server/db.server";
 import { LinkedElsewhere, linkAccount, previewTakeover } from "./member-account-merge.server";
@@ -60,7 +61,8 @@ async function bindingOrigin(memberId: string) {
 export const getMemberAccount = createServerFn({ method: "GET" })
   .validator(z.strictObject({ id: idSchema }))
   .handler(async ({ data }) => {
-    if (!(await administrator())) return { state: "FORBIDDEN" as const };
+    const identity = await administrator();
+    if (!identity) return { state: "FORBIDDEN" as const };
     const member = await websiteDb().member.findUnique({
       where: { id: data.id },
       select: { centralIssuer: true, centralSubject: true },
@@ -76,6 +78,11 @@ export const getMemberAccount = createServerFn({ method: "GET" })
           (entry) => entry.subject === member.centralSubject,
         ) ?? null;
       lookup = account ? "found" : "missing";
+      // The directory lists every active or pending account: missing means disabled or gone.
+      if (!account && member.centralIssuer === identity.issuer)
+        await markIdentityRevoked(member.centralIssuer, member.centralSubject, new Date()).catch(
+          () => undefined,
+        );
     } catch {
       lookup = "unavailable";
     }

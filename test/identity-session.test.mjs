@@ -28,6 +28,9 @@ const state = {
   dbFailure: false,
   provisions: [],
   audits: [],
+  revoked: [],
+  restored: 0,
+  sweeps: 0,
 };
 globalThis[key] = state;
 Object.assign(process.env, {
@@ -68,6 +71,12 @@ const stubs = {
     }
   };}`,
 };
+stubs["./identity-status.server"] = `${source}
+  export async function markIdentityRevoked(issuer, subject, at) { state.revoked.push([issuer, subject, at]); return 1; }
+  export async function clearIdentityRevoked() { state.restored++; return 0; }`;
+stubs["./directory-sync.server"] = `${source}
+  export function scheduleCentralAccountSync() { state.sweeps++; return true; }
+  export async function fetchDirectory() { return []; }`;
 // The notification role snapshot writes elsewhere, so the contact snapshots stay countable.
 stubs.levels = `${source} export function websiteDb(){return {
   async $executeRaw(sql,...values) { if(state.dbFailure) throw new Error('database outage'); state.levels.push(values); return 1; },
@@ -143,8 +152,13 @@ test("verified website roles provision private members; the identity cache and r
   // The notification-recipient snapshot follows the verified level, and clears with it.
   assert.equal(state.levels[0][0], "admin");
   assert.equal(state.levels.at(-1)[0], null);
+  // Portal answered that the account has no website role: sessionless channels stop.
+  assert.deepEqual(state.revoked, [[state.data.issuer, state.data.subject, new Date(now)]]);
+  const restoredBefore = state.restored;
   state.info.hsulab_roles = ["website:admin"];
   assert.deepEqual((await currentIdentity()).roles, ["admin"]);
+  assert.equal(state.restored, restoredBefore + 1, "a verified sign-in clears the mark");
+  assert.ok(state.sweeps >= 1, "an administrator's session schedules the directory check");
   state.outage = true;
   now += 30_000;
   const before = state.calls;
@@ -168,8 +182,14 @@ test("verified website roles provision private members; the identity cache and r
   assert.equal(state.calls, before + 3);
   now += 30_000;
   state.rejected = true;
+  const revokedBefore = state.revoked.length;
   assert.equal(await currentIdentity(), null);
   assert.equal(state.clears, 2);
+  assert.equal(
+    state.revoked.length,
+    revokedBefore,
+    "a rejected token (logout, email change, expiry) is not an account revocation",
+  );
   state.rejected = false;
   state.dbFailure = true;
   assert.deepEqual(

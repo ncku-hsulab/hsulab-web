@@ -3,9 +3,14 @@ import { isIP } from "node:net";
 import start from "../dist/server/server.js";
 
 const root = resolve("dist/client");
+// Largest legitimate body: one 8 MiB photo or share image (maxPhotoBytes in
+// src/features/members/server/media.server.ts) plus multipart framing. Anything larger is
+// refused with 413 before it is buffered, whoever sends it.
+const maxRequestBodySize = 12 * 1024 * 1024;
 const server = Bun.serve({
   hostname: process.env.HOST ?? "0.0.0.0",
   port: Number(process.env.PORT ?? 3000),
+  maxRequestBodySize,
   async fetch(request, server) {
     const peer = server.requestIP(request)?.address;
     const trusted = (process.env.TRUSTED_PROXY_IPS ?? "").split(",");

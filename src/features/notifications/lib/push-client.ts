@@ -88,3 +88,38 @@ export async function unsubscribePush(): Promise<string | null> {
   await subscription.unsubscribe();
   return endpoint;
 }
+
+/** This browser's push endpoint, without registering anything (null when there is none). */
+export async function existingPushEndpoint(): Promise<string | null> {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
+  const existing = await navigator.serviceWorker.getRegistration("/workspace");
+  const subscription = await existing?.pushManager?.getSubscription();
+  return subscription?.endpoint ?? null;
+}
+
+/**
+ * Submit handler for the sign-out form: names this browser's push endpoint so the server
+ * removes the device from the account. Sign-out never waits more than a second for it. The
+ * menu holding the form may close (and unmount it) meanwhile, so a fresh form is posted.
+ */
+export function attachPushEndpointOnSubmit(event: {
+  currentTarget: HTMLFormElement;
+  preventDefault(): void;
+}) {
+  const action = event.currentTarget.action;
+  event.preventDefault();
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000));
+  void Promise.race([existingPushEndpoint().catch(() => null), timeout]).then((endpoint) => {
+    const form = document.createElement("form");
+    form.method = "post";
+    form.action = action;
+    form.hidden = true;
+    const field = document.createElement("input");
+    field.type = "hidden";
+    field.name = "pushEndpoint";
+    field.value = endpoint ?? "";
+    form.append(field);
+    document.body.append(form);
+    form.submit();
+  });
+}

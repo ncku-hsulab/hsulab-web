@@ -8,7 +8,7 @@ The stack is TanStack Start, React, TypeScript, PostgreSQL 17, Prisma 7 and Tipt
 
 ## Development
 
-Bun 1.3.14 and Node.js 24.20.0 are pinned in `mise.toml`. Dependencies use `bun.lock`; production SSR runs on Bun. Tests requiring Node module hooks retain Node.js.
+Bun 1.4.4 and Node.js 24.20.0 are pinned in `mise.toml`. Dependencies use `bun.lock`; production SSR runs on Bun. Tests requiring Node module hooks retain Node.js.
 
 ```sh
 mise trust
@@ -48,7 +48,7 @@ The shared [local development guide](https://github.com/ncku-hsulab/hsulab-porta
 
 Run checks appropriate to the change; installation, migrations and the full suite are not required on every startup.
 
-The audit ignores only [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) (picomatch ReDoS, no patched release as of 2026-11-18). picomatch is reached only through Vite and TanStack build tooling matching project file paths, not visitor input, and is absent from the server bundle. Remove the ignore once a fixed picomatch is available.
+`bun audit` runs without ignores; the picomatch advisory GHSA-fc5q-39xc-vjpf it used to skip was withdrawn.
 
 ## Structure
 
@@ -118,6 +118,7 @@ Bookings, notifications and expiry changes use transactional state transitions. 
 - **Availability** (`lib/booking-availability.ts`, `availability-settings.server.ts`): weekly hours in the member's time zone, one-off extra slots, time off, buffer, minimum notice, horizon, durations and a pause switch. With neither weekly hours nor extra slots a member is bookable all day (minus busy time).
 - **Notifications**: every state change writes an outbox row in the same transaction. The booking worker (`booking-expiry-worker.ts`, entry point unchanged) expires invitations every minute and every 15 seconds delivers email and Web Push according to each member's preferences, retries transient failures (1, 5, 30, 120 minutes), never sends anything older than a day, and turns due event alerts into reminders. Email goes to the shared Cloudflare mail Worker (`MAIL_WORKER_URL`, `MAIL_WORKER_TOKEN` = the Worker's `WEBSITE_TOKEN`; recipients must be on its verified allowlist) or, locally, to Mailpit (`MAILPIT_URL`). Push uses VAPID keys (`WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT`); generate them with `npx web-push generate-vapid-keys`. iOS delivers push only to Home Screen installs (16.4+).
 - **ICS**: per-event and per-meeting downloads (`/event-ics/…`, `/booking-ics/…`) and a private subscription feed (`/calendar-feed/<token>.ics`, confirmed events only, cancellations kept as CANCELLED for 30 days). The token is stored hashed for lookup and AES-GCM-sealed with a key derived from `WEBSITE_SESSION_SECRET`; regenerating it revokes the old link.
+- **Account status** (`features/auth/lib/identity-status.ts`): email and push delivery, the ICS feed, push action buttons and administrator recipients reach only profiles bound to a central account that Portal has not reported gone (`Member.identityRevokedAt`, set when the member directory stops listing the subject or a verified UserInfo carries no website role; cleared by the next verified sign-in or a rebind). An administrator's verified session re-checks bound accounts against the directory every six hours and follows confirmed address changes. Not signing in never stops notifications. Unbinding or rebinding a profile removes its push devices, ICS feed and unused action tokens; signing out removes this browser's push device.
 - **PWA**: `public/app/manifest.json`, `public/workspace-sw.js` (scope `/workspace`, no page caching) and the workspace install prompt; dismissing it is remembered in `localStorage`.
 
 Production: add `WEB_PUSH_PUBLIC_KEY`, `WEB_PUSH_PRIVATE_KEY`, `WEB_PUSH_SUBJECT`, `MAIL_WORKER_URL` and `MAIL_WORKER_TOKEN` to the `web-runtime` secret (used by both the web and booking-worker deployments). The worker already has HTTPS egress for the mail Worker and the browser push services. Without these variables, email and push are skipped and in-app notifications keep working.

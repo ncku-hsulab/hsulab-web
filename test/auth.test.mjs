@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as oidc from "openid-client";
@@ -38,6 +39,16 @@ test("SSO return path cannot redirect outside this website", () => {
     `/${"a".repeat(2049)}`,
   ])
     assert.equal(safeReturnPath(unsafe), "/workspace");
+});
+
+test("the /login page's return path uses the same rule as sign-in", async () => {
+  const { safeReturnPath: shared } = await import("../src/features/auth/lib/return-path.ts");
+  assert.equal(shared, safeReturnPath, "one rule for /login and /auth/login");
+  // The router decodes search values first, so `?returnTo=/%5Cevil.example` arrives as `/\evil.example`.
+  for (const unsafe of [undefined, 42, "/\\evil.example", "/\t/evil.example"])
+    assert.equal(shared(unsafe), "/workspace");
+  const route = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
+  assert.match(route, /returnTo: safeReturnPath\(search\.returnTo\)/);
 });
 
 test("UserInfo 401 is invalid credentials, not a provider outage", () => {

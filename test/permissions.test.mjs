@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { hasLevel, websiteLevel } from "../src/features/auth/lib/website-level.ts";
 import {
+  canEditAnyPost,
+  canEditEveryPost,
   canEditPost,
   canEditPublication,
   identityLevel,
@@ -96,6 +98,22 @@ test("members edit only blog posts and outputs whose stored authors include them
     assert.equal(await canEditPublication(db, editor, "other-output"), true);
     assert.equal(queries.length, before, "editors need no authorship lookup");
   }
+});
+
+test("a member joins a translation group only through a post they edit, and renames only their own group", async () => {
+  const member = requireMember(identity(["member"]), refuse);
+  const editor = requireMember(identity(["editor"]), refuse);
+  const { db } = authorTables(["postAuthor:own-zh", "postAuthor:own-en"]);
+  // Creating with another member's slug would make the new post that post's translation.
+  assert.equal(await canEditAnyPost(db, member, ["victim-zh"]), false);
+  assert.equal(await canEditAnyPost(db, member, ["victim-zh", "own-zh"]), true);
+  assert.equal(await canEditAnyPost(db, member, []), true, "a new slug is free");
+  assert.equal(await canEditAnyPost(db, editor, ["victim-zh"]), true);
+  // Renaming moves every sibling's address, so one foreign sibling refuses the rename.
+  assert.equal(await canEditEveryPost(db, member, ["own-en"]), true);
+  assert.equal(await canEditEveryPost(db, member, ["own-en", "victim-zh"]), false);
+  assert.equal(await canEditEveryPost(db, member, []), true);
+  assert.equal(await canEditEveryPost(db, editor, ["victim-zh"]), true);
 });
 
 test("a member's save keeps them as an author; new items add them when left out", () => {

@@ -1,7 +1,7 @@
-import sharp from "sharp";
 import { websiteDb } from "@/server/db.server";
 import { resolveSiteSeo, SHARE_IMAGE_SIZE, type SiteSeo } from "@/features/site/lib/site-seo";
-import { maxPhotoBytes, PhotoError } from "@/features/members/server/media.server";
+import { maxPhotoBytes, PhotoError, withPhotoSlot } from "@/features/members/server/media.server";
+import { sniffImageFormat, untrustedImage, type ImageFormat } from "@/server/image-decoding.server";
 
 /** Where the uploaded share image lives in the private bucket (served by /media/site/...). */
 export const SHARE_IMAGE_KEY = "site/share-image.jpg";
@@ -35,22 +35,27 @@ export function forgetSiteSeo() {
   cache = null;
 }
 
-const acceptedFormats = new Set(["jpeg", "png", "webp"]);
+const acceptedFormats = new Set<ImageFormat>(["jpeg", "png", "webp"]);
 
 /** 1200×630 cover crop, EXIF orientation applied, re-encoded as JPEG without metadata. */
 export async function processShareImage(input: Buffer): Promise<Buffer> {
   if (input.byteLength > maxPhotoBytes) throw new PhotoError("TOO_LARGE");
-  try {
-    const meta = await sharp(input).metadata();
-    if (!meta.format || !acceptedFormats.has(meta.format)) throw new PhotoError("UNSUPPORTED");
-    return await sharp(input, { failOn: "error", limitInputPixels: 50_000_000 })
-      .rotate()
-      .resize(SHARE_IMAGE_SIZE.width, SHARE_IMAGE_SIZE.height, { fit: "cover" })
-      .flatten({ background: "#ffffff" })
-      .jpeg({ quality: 85, mozjpeg: true })
-      .toBuffer();
-  } catch (error) {
-    if (error instanceof PhotoError) throw error;
-    throw new PhotoError("INVALID");
-  }
+  const format = sniffImageFormat(input);
+  if (!format || !acceptedFormats.has(format)) throw new PhotoError("UNSUPPORTED");
+  return withPhotoSlot(async () => {
+    try {
+      const image = untrustedImage(input);
+      const meta = await image.metadata();
+      if (meta.format !== format) throw new PhotoError("UNSUPPORTED");
+      return await image
+        .rotate()
+        .resize(SHARE_IMAGE_SIZE.width, SHARE_IMAGE_SIZE.height, { fit: "cover" })
+        .flatten({ background: "#ffffff" })
+        .jpeg({ quality: 85, mozjpeg: true })
+        .toBuffer();
+    } catch (error) {
+      if (error instanceof PhotoError) throw error;
+      throw new PhotoError("INVALID");
+    }
+  });
 }
