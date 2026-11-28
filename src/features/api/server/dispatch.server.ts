@@ -1,7 +1,7 @@
 import { bearerIdentity, bearerToken } from "@/features/auth/server/api-token.server";
 import type { Identity } from "@/features/auth/server/permissions.server";
 import { operations, type Operation, type OperationId } from "@/features/api/lib/contract";
-import { readLimitedText } from "@/server/request-body.server";
+import { readLimitedBytes, readLimitedText } from "@/server/request-body.server";
 import { handlers, type HandlerInput } from "./handlers.server";
 import { ApiError, errorResponse, jsonResponse, maxApiBodyBytes, parsed } from "./http.server";
 import { apiQuotas } from "./quota.server";
@@ -87,6 +87,38 @@ async function readBody(request: Request): Promise<unknown> {
   }
 }
 
+/** Room for the multipart boundaries and part headers around the one file. */
+const multipartOverhead = 64 * 1024;
+
+/** A multipart body with exactly one file in `file`; returns its bytes. */
+async function readUpload(request: Request, maxBytes: number): Promise<{ file: Buffer }> {
+  const type = request.headers.get("content-type") ?? "";
+  if (!/^multipart\/form-data\s*;\s*boundary=/i.test(type))
+    throw new ApiError("unsupported_media_type", {
+      message: "Send multipart/form-data with the image in the field file.",
+    });
+  const bytes = await readLimitedBytes(request, maxBytes + multipartOverhead).catch(() => null);
+  if (bytes === null) throw new ApiError("payload_too_large");
+  let form: FormData;
+  try {
+    form = await new Response(new Uint8Array(bytes), {
+      headers: { "content-type": type },
+    }).formData();
+  } catch {
+    throw new ApiError("invalid_request", { message: "The multipart body could not be read." });
+  }
+  const files = form.getAll("file");
+  const file = files[0];
+  if (
+    files.length !== 1 ||
+    !(file instanceof File) ||
+    [...form.keys()].some((key) => key !== "file")
+  )
+    throw new ApiError("invalid_request", { message: "Send exactly one file, in the field file." });
+  if (file.size > maxBytes) throw new ApiError("payload_too_large");
+  return { file: Buffer.from(await file.arrayBuffer()) };
+}
+
 function quota(operation: Operation, identity: Identity) {
   if (!operation.quota || identity?.state !== "authenticated") return;
   const wait = apiQuotas[operation.quota].take(`${identity.issuer}\n${identity.subject}`);
@@ -118,7 +150,11 @@ export async function apiV1Response(request: Request, client: string | undefined
       query: operation.query
         ? parsed(operation.query, Object.fromEntries(new URL(request.url).searchParams))
         : {},
-      body: operation.body ? await readBody(request) : undefined,
+      body: operation.upload
+        ? await readUpload(request, operation.upload.maxBytes)
+        : operation.body
+          ? await readBody(request)
+          : undefined,
     } as HandlerInput<typeof id>;
     const handler = handlers[id] as (input: HandlerInput<typeof id>) => Promise<unknown>;
     const result = operation.response.parse(await handler(input));

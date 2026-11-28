@@ -293,9 +293,54 @@ html[data-installed] {
     flex: 1;
   }
   .rich-text img {
+    display: block;
     max-width: 100%;
     height: auto;
-    border-radius: 8px;
+    margin: 1.5em auto;
+    border-radius: 16px;
+  }
+  .rich-text .editor-image img {
+    margin: 0;
+    border-radius: 0;
+  }
+  /* Upload placeholder (ProseMirror widget, see lib/image-upload.ts). */
+  .editor-image-upload {
+    display: grid;
+    gap: 10px;
+    justify-items: center;
+    margin: 1.5em auto;
+    padding: 28px 16px;
+    max-width: 32rem;
+    border-radius: 16px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    font-size: 13px;
+    user-select: none;
+  }
+  .editor-image-upload__bar {
+    position: relative;
+    overflow: hidden;
+    width: min(14rem, 70%);
+    height: 4px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--foreground) 10%, transparent);
+  }
+  .editor-image-upload__bar::after {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 40%;
+    border-radius: inherit;
+    background: var(--primary);
+    animation: editor-image-upload 1.1s ease-in-out infinite;
+  }
+  @keyframes editor-image-upload {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
+    }
   }
 
   /* Code: VS Code Dark+ tokens (lowlight / highlight.js classes). */
@@ -439,6 +484,11 @@ html[data-installed] {
     border-radius: 6px;
     background: color-mix(in oklab, var(--accent) 70%, transparent);
     box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 70%, transparent);
+  }
+  /* A selected image shows a ring on the picture itself (editor-image.tsx), not a tinted box. */
+  .rich-text .node-image.ProseMirror-selectednode {
+    background: none;
+    box-shadow: none;
   }
   .rich-text.is-reordering > * {
     will-change: transform;

@@ -7,6 +7,8 @@ export type ContentEditorProps = {
   onSourceModeChange: (open: boolean) => void;
   /** Id of the element naming this editor; pages with two editors pass their own. */
   labelledBy?: string;
+  /** Offer image upload (button, paste, drop); bodies that cannot hold images leave it off. */
+  images?: boolean;
 };
 const BlockEditor = lazy(() => import("./block-editor"));
 export function ContentEditor(props: ContentEditorProps) {

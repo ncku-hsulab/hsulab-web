@@ -2,6 +2,7 @@ import { defaultMine } from "@/features/workspace/components/mine-toggle";
 import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { missingAltMessage } from "@/features/rich-text/lib/content-images";
 import {
   changeAdminContent,
   getAdminContent,
@@ -83,6 +84,7 @@ export const contentErrors: Record<string, string> = {
   CONFLICT: "資料已被修改或狀態已變更。請重新選取後再操作。",
   DUPLICATE_SLUG: "同一語言已有相同網址代稱的內容，請換一個。",
   AUTHOR_REQUIRED: "作者名單需要保留你自己，否則儲存後就無法再編輯。",
+  ALT_REQUIRED: missingAltMessage(undefined),
   TRANSLATION_EXISTS: "另一種語言的版本已經存在，請從語言欄開啟。",
   UNAVAILABLE: "暫時無法完成操作，請稍後再試。",
 };
@@ -199,10 +201,12 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) &&
     title.trim().length > 0 &&
     title.trim().length <= 180 &&
-    body
-      .replace(/<[^>]*>/g, "")
-      .replace(/&nbsp;|&#160;/gi, " ")
-      .trim().length > 0 &&
+    // Text or an image (a body may be a single figure, as the server allows).
+    (/<img\b/i.test(body) ||
+      body
+        .replace(/<[^>]*>/g, "")
+        .replace(/&nbsp;|&#160;/gi, " ")
+        .trim().length > 0) &&
     body.length <= 80_000;
   const unsaved =
     mode === "create"
@@ -562,7 +566,11 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         data: { action, kind: item.kind, id: item.id, version: item.version },
       });
       if (!result.ok) {
-        fail(contentErrors[result.error]);
+        fail(
+          result.error === "ALT_REQUIRED"
+            ? missingAltMessage("missingAlt" in result ? result.missingAlt : undefined)
+            : contentErrors[result.error],
+        );
         return;
       }
       notifyWorkspaceBadgesChanged();

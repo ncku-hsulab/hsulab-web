@@ -2,9 +2,14 @@ import { createHash } from "node:crypto";
 import { getSchema } from "@tiptap/core";
 import { createEditorExtensions } from "@/features/rich-text/lib/tiptap-extensions";
 import {
+  contentImageLimits,
+  contentImageSrcPattern,
+} from "@/features/rich-text/lib/content-images";
+import {
   bodyFormats,
   contentLinkProtocols,
   richHtmlGlobalAttributes,
+  richHtmlImageRules,
   richHtmlInputTypes,
   richHtmlStyleProperties,
   richHtmlTags,
@@ -53,6 +58,19 @@ function buildSchema() {
         "Relative links are root-relative (one leading '/', never '//'). Fragments start with '#'. Backslashes, whitespace and control characters are refused anywhere in href.",
     },
     inputTypes: [...richHtmlInputTypes],
+    images: {
+      srcPattern: contentImageSrcPattern.source,
+      upload: {
+        path: "/api/v1/media",
+        field: "file",
+        maxBytes: contentImageLimits.maxBytes,
+        maxEdge: contentImageLimits.maxEdge,
+        formats: ["jpeg", "png", "webp", "gif", "heic", "avif"],
+      },
+      altChars: contentImageLimits.altChars,
+      altRequiredToPublish: true,
+      notes: { ...richHtmlImageRules },
+    },
     limits: { ...richTextLimits },
     tiptap: {
       nodes: Object.keys(editor.nodes).sort(),

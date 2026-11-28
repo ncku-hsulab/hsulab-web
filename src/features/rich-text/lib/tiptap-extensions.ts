@@ -8,6 +8,7 @@ import { OrderedList, TaskItem, TaskList } from "@tiptap/extension-list";
 import { common, createLowlight } from "lowlight";
 import { htmlBlockElement, sanitizeEditorHtml } from "./tiptap-html";
 import { isAllowedContentHref } from "./content-links";
+import { contentImageId, contentImagePath } from "./content-images";
 
 export type HtmlBlockEdit = { position: number; html: string };
 const lowlight = createLowlight(common);
@@ -122,6 +123,45 @@ const SavedTaskItem = TaskItem.extend({
   ],
 }).configure({ nested: true });
 
+const positive = (value: string | null) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : null;
+};
+
+/**
+ * An uploaded image (block). Only `/media/content/<id>` sources parse, so pasted HTML with
+ * external images drops them; the server checks the id and sets the stored size on save.
+ */
+export const ContentImage = Node.create({
+  name: "image",
+  group: "block",
+  atom: true,
+  draggable: true,
+  selectable: true,
+  addAttributes: () => ({
+    src: {
+      default: null,
+      parseHTML: (element) => {
+        const id = contentImageId(element.getAttribute("src"));
+        return id ? contentImagePath(id) : null;
+      },
+    },
+    alt: {
+      default: null,
+      parseHTML: (element) => element.getAttribute("alt")?.replace(/\s+/g, " ").trim() || null,
+    },
+    width: { default: null, parseHTML: (element) => positive(element.getAttribute("width")) },
+    height: { default: null, parseHTML: (element) => positive(element.getAttribute("height")) },
+  }),
+  parseHTML: () => [
+    {
+      tag: "img[src]",
+      getAttrs: (element) => (contentImageId(element.getAttribute("src")) ? {} : false),
+    },
+  ],
+  renderHTML: ({ HTMLAttributes }) => ["img", HTMLAttributes],
+});
+
 export function createEditorExtensions(onEditHtml?: (block: HtmlBlockEdit) => void) {
   const HtmlBlock = Node.create({
     name: "htmlBlock",
@@ -187,5 +227,6 @@ export function createEditorExtensions(onEditHtml?: (block: HtmlBlockEdit) => vo
     BlockColors,
     TextAlign.configure({ types: ["heading", "paragraph"] }),
     HtmlBlock,
+    ContentImage,
   ];
 }

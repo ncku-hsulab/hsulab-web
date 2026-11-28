@@ -126,6 +126,24 @@
   background: #e8ece4;
   border-radius: 6px;
 }
+/* Uploaded images: width and height come from the stored file, so space is reserved. */
+.public-detail__body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 2.2em auto;
+  border-radius: 14px;
+  background: #e3e5dd;
+}
+@media (max-width: 640px) {
+  /* Phones: images run edge to edge instead of sitting in a narrow column. */
+  .public-detail__body img {
+    width: 100vw;
+    max-width: none;
+    margin-inline: calc(50% - 50vw);
+    border-radius: 0;
+  }
+}
 .public-detail__body code {
   font-size: 0.9em;
 }

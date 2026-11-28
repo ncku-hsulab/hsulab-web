@@ -8,7 +8,7 @@ import {
   storeShareImage,
 } from "../src/features/site/server/site-seo.functions.ts";
 import { readSiteSeo, SHARE_IMAGE_KEY } from "../src/features/site/server/site-seo.server.ts";
-import { readObject } from "../src/features/members/server/media.server.ts";
+import { readObject } from "../src/server/object-storage.server.ts";
 import { websiteDb } from "../src/server/db.server.ts";
 
 // Needs the database and the S3_* settings (RustFS locally). The settings row present before

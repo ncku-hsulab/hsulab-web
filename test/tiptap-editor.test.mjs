@@ -450,3 +450,39 @@ test("editor dialogs validate links and preserve source pause, cancel, apply and
     globalThis.IS_REACT_ACT_ENVIRONMENT = previousAct;
   }
 });
+
+test("uploaded images round-trip with alt text; pasted external images never enter the editor", () => {
+  const src = `/media/content/c${"d".repeat(24)}`;
+  const editor = create(
+    `<p>Before</p><img src="${src}" alt="Microscope" width="640" height="480"><p>After</p>` +
+      `<p><img src="https://example.com/x.png" alt="external"><img src="data:image/png;base64,AA=="></p>`,
+  );
+  const json = editor.getJSON();
+  const images = json.content.filter((node) => node.type === "image");
+  assert.deepEqual(
+    images.map((node) => ({ ...node.attrs })),
+    [{ src, alt: "Microscope", width: 640, height: 480 }],
+  );
+  const saved = sanitizeRichHtml(editor.getHTML(), { images: "stored" });
+  assert.match(
+    saved.html,
+    new RegExp(`<img src="${src}" alt="Microscope" width="640" height="480">`),
+  );
+  assert.doesNotMatch(saved.html, /example\.com|data:/);
+  // Alt text edited in the editor is what the server stores.
+  editor.commands.setContent(prepareEditorHtml(saved.html));
+  const position = editor.getJSON().content.findIndex((node) => node.type === "image");
+  assert.ok(position > 0);
+  editor.commands.command(({ tr, state }) => {
+    state.doc.descendants((node, pos) => {
+      if (node.type.name === "image")
+        tr.setNodeMarkup(pos, undefined, { ...node.attrs, alt: null });
+    });
+    return true;
+  });
+  assert.doesNotMatch(editor.getHTML(), /alt=/);
+  assert.match(
+    sanitizeEditorHtml(`<p src="${src}">x</p><img src="//evil.test/a.png">`),
+    /^<p>x<\/p>$/,
+  );
+});

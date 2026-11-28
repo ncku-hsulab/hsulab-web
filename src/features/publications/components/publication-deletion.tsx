@@ -13,13 +13,20 @@ function plan(impact: Impact): DeletionPlan {
     title: impact.title,
     version: impact.version,
     impactKey: impact.impactKey,
-    removed: ["這筆成果的中英文內容", ...(c.authors > 0 ? [`${c.authors} 筆作者署名`] : [])],
+    removed: [
+      "這筆成果的中英文內容",
+      ...(c.authors > 0 ? [`${c.authors} 筆作者署名`] : []),
+      ...(c.images > 0 ? [`${c.images} 張只用在這裡的圖片（24 小時後從儲存空間清除）`] : []),
+    ],
     changed: [
       ...(c.publishedState > 0 ? ["目前已公開，會從成果列表消失"] : []),
       ...(c.referencingPosts > 0 ? [`${c.referencingPosts} 篇文章不再連到這筆成果`] : []),
       ...(c.incoming > 0 ? [`${c.incoming} 份內容裡連到這筆成果的連結會失效`] : []),
     ],
-    kept: ["成員檔案、文章本文與操作紀錄"],
+    kept: [
+      ...(c.sharedImages > 0 ? [`${c.sharedImages} 張其他內容也在用的圖片`] : []),
+      "成員檔案、文章本文與操作紀錄",
+    ],
   };
 }
 

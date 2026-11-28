@@ -55,6 +55,8 @@ const people = {
   other: { id: randomUUID(), subject: randomUUID(), roles: ["website:member"] },
 };
 const created = { posts: [], publications: [], categories: [] };
+const { collectContentImages } =
+  await import("../src/features/rich-text/server/content-image-gc.server.ts");
 
 function tokenFor(person) {
   const value = `api-v1-${person.subject}`;
@@ -104,6 +106,14 @@ after(async () => {
     await db.post.deleteMany({ where: { id: { in: created.posts } } });
     await db.publication.deleteMany({ where: { id: { in: created.publications } } });
     await db.postCategory.deleteMany({ where: { id: { in: created.categories } } });
+    // Uploads by the test accounts go through the real cleanup (objects included).
+    const members = Object.values(people).map((p) => p.id);
+    await db.contentImageUse.deleteMany({ where: { subjectId: { in: ids } } });
+    await db.contentImage.updateMany({
+      where: { uploaderId: { in: members } },
+      data: { orphanedAt: new Date(0) },
+    });
+    await collectContentImages(new Date(), 500);
     await db.member.deleteMany({ where: { id: { in: Object.values(people).map((p) => p.id) } } });
   } finally {
     hooks.deregister();
@@ -336,3 +346,125 @@ test("API publication writes follow the workspace's rules", async () => {
   });
   assert.equal(deleted.status, 200);
 });
+
+async function upload(person, form, headers = {}) {
+  apiQuotas.write.reset();
+  const response = await apiV1Response(
+    new Request("https://site.api-v1-test.invalid/api/v1/media", {
+      method: "POST",
+      headers: { authorization: `Bearer ${tokenFor(person)}`, ...headers },
+      body: form,
+    }),
+    "203.0.113.30",
+  );
+  return { status: response.status, body: await response.json() };
+}
+
+test("API uploads images, and bodies may only use them with alt text to publish", async () => {
+  const { default: sharp } = await import("sharp");
+  const jpeg = await sharp({
+    create: { width: 3200, height: 1600, channels: 3, background: "#3a5" },
+  })
+    .jpeg()
+    .toBuffer();
+  const form = (bytes, name = "figure.jpg", type = "image/jpeg") => {
+    const data = new FormData();
+    data.set("file", new File([bytes], name, { type }));
+    return data;
+  };
+  const uploaded = await upload(people.member, form(jpeg));
+  assert.equal(uploaded.status, 201);
+  assert.match(uploaded.body.id, /^c[a-z0-9]{24}$/);
+  assert.deepEqual(uploaded.body, {
+    id: uploaded.body.id,
+    url: `/media/content/${uploaded.body.id}`,
+    width: 2400,
+    height: 1200,
+  });
+
+  // Refusals: not an image, no file, JSON instead of multipart, not signed in.
+  const svg = await upload(
+    people.member,
+    form('<svg xmlns="http://www.w3.org/2000/svg"/>', "x.svg", "image/svg+xml"),
+  );
+  assert.equal(svg.status, 415);
+  assert.equal(svg.body.error, "unsupported_media_type");
+  const empty = new FormData();
+  empty.set("note", "no file");
+  assert.equal((await upload(people.member, empty)).body.error, "invalid_request");
+  const json = await call(people.member, "POST", "/media", { file: "x" });
+  assert.equal(json.status, 415);
+  const anonymous = await apiV1Response(
+    new Request("https://site.api-v1-test.invalid/api/v1/media", {
+      method: "POST",
+      body: form(jpeg),
+    }),
+    "203.0.113.30",
+  );
+  assert.equal(anonymous.status, 401);
+
+  // The upload's url is the only accepted src; external images are refused, not stripped.
+  const src = uploaded.body.url;
+  const external = await call(people.member, "POST", "/content", {
+    kind: "blog",
+    slug: `api-image-${run}`,
+    title: "API image",
+    body: '<p>Figure</p><img src="https://example.com/a.png" alt="A">',
+    bodyFormat: "RICH_HTML",
+  });
+  assert.equal(external.status, 422);
+  assert.equal(external.body.error, "content_rejected");
+  assert.deepEqual(external.body.details.removed, [
+    { kind: "image", name: "https://example.com/a.png", path: "img[1]", reason: "external" },
+  ]);
+  // Someone else's unused upload is not theirs to place.
+  const foreign = await call(people.other, "POST", "/rich-text/validate", {
+    body: `<p>x</p><img src="${src}" alt="A">`,
+    bodyFormat: "RICH_HTML",
+  });
+  assert.equal(foreign.body.ok, false);
+  assert.equal(foreign.body.removed[0].reason, "unavailable");
+
+  const draft = await call(people.member, "POST", "/content", {
+    kind: "blog",
+    slug: `api-image-${run}`,
+    title: "API image",
+    body: `<p>Figure</p><img src="${src}">`,
+    bodyFormat: "RICH_HTML",
+  });
+  assert.equal(draft.status, 201, "a draft may leave alt text for later");
+  created.posts.push(draft.body.id);
+  const stored = await call(people.member, "GET", `/content/blog/${draft.body.id}`);
+  assert.equal(stored.body.body, `<p>Figure</p><img src="${src}" width="2400" height="1200">`);
+  const refused = await call(people.member, "POST", `/content/blog/${draft.body.id}/publish`, {
+    version: 1,
+  });
+  assert.equal(refused.status, 422);
+  assert.equal(refused.body.error, "alt_required");
+  assert.deepEqual(refused.body.details.images, [{ id: uploaded.body.id, position: 1 }]);
+  const withAlt = await call(people.member, "PATCH", `/content/blog/${draft.body.id}`, {
+    version: 1,
+    slug: `api-image-${run}`,
+    title: "API image",
+    body: `<p>Figure</p><img src="${src}" alt="A green test card" width="2400" height="1200">`,
+    bodyFormat: "RICH_HTML",
+  });
+  assert.equal(withAlt.status, 200);
+  const published = await call(people.member, "POST", `/content/blog/${draft.body.id}/publish`, {
+    version: 2,
+  });
+  assert.equal(published.status, 200);
+
+  const schema = await responseJson(
+    await apiV1Response(
+      new Request("https://site.api-v1-test.invalid/api/v1/rich-text/schema"),
+      "203.0.113.30",
+    ),
+  );
+  assert.equal(schema.images.upload.path, "/api/v1/media");
+  assert.equal(new RegExp(schema.images.srcPattern).test(src), true);
+  assert.equal(schema.images.altRequiredToPublish, true);
+  assert.deepEqual(schema.tags.img.attributes, ["src", "alt", "width", "height"]);
+});
+
+const responseJson = (response) => response.json();

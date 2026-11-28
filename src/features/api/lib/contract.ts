@@ -13,6 +13,7 @@ import {
   publicationType,
 } from "@/features/publications/lib/publication-admin-schema";
 import { publicationSorts } from "@/features/publications/lib/publication-list-params";
+import { contentImageLimits } from "@/features/rich-text/lib/content-images";
 import { apiErrorCodes, type ApiErrorCode } from "./errors";
 
 /**
@@ -23,9 +24,11 @@ import { apiErrorCodes, type ApiErrorCode } from "./errors";
  */
 
 export const removalSchema = z.object({
-  kind: z.enum(["element", "attribute", "style", "link"]),
+  kind: z.enum(["element", "attribute", "style", "link", "image"]),
   name: z.string(),
   path: z.string().optional(),
+  /** Images only: not an upload of this site, or not one the caller may place here. */
+  reason: z.enum(["external", "unavailable"]).optional(),
 });
 
 export const errorSchema = z.object({
@@ -242,6 +245,19 @@ export const richTextSchemaResponse = z.object({
     notes: z.string(),
   }),
   inputTypes: z.array(z.string()),
+  images: z.object({
+    srcPattern: z.string(),
+    upload: z.object({
+      path: z.string(),
+      field: z.string(),
+      maxBytes: z.number().int(),
+      maxEdge: z.number().int(),
+      formats: z.array(z.string()),
+    }),
+    altChars: z.number().int(),
+    altRequiredToPublish: z.boolean(),
+    notes: z.record(z.string(), z.string()),
+  }),
   limits: z.object({ bodyChars: z.number().int(), plainChars: z.number().int() }),
   tiptap: z.object({ nodes: z.array(z.string()), marks: z.array(z.string()) }),
 });
@@ -250,6 +266,20 @@ export const richTextValidateResponse = z.object({
   ok: z.boolean(),
   sanitized: z.string(),
   removed: z.array(removalSchema),
+});
+
+export const mediaUploadBody = z.object({
+  file: z.string().meta({
+    format: "binary",
+    description: `One JPEG, PNG, WebP, GIF, HEIC or AVIF image of at most ${contentImageLimits.maxBytes} bytes.`,
+  }),
+});
+export const mediaUploadResponse = z.object({
+  id: z.string(),
+  /** Root-relative; use it verbatim as <img src>. */
+  url: z.string(),
+  width: z.number().int(),
+  height: z.number().int(),
 });
 
 // Query strings: every value arrives as text.
@@ -317,6 +347,8 @@ export type Operation = {
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;
+  /** The body is multipart/form-data carrying one file (field `file`), not JSON. */
+  upload?: { maxBytes: number };
   status?: 200 | 201;
   response: z.ZodType;
   /** OpenAPI component names (`#/components/schemas/<name>`) for code generators. */
@@ -389,7 +421,8 @@ export const operations = {
   publishContent: {
     method: "post",
     path: "/content/{kind}/{id}/publish",
-    summary: "Publish a draft.",
+    summary:
+      "Publish a draft. Refused with alt_required (details.images) while any image lacks alt text.",
     auth: true,
     quota: "write",
     params: contentParams,
@@ -397,7 +430,7 @@ export const operations = {
     response: contentChangeResponse,
     responseName: "ContentChange",
     bodyName: "ContentVersion",
-    errors: ["conflict"],
+    errors: ["conflict", "alt_required"],
   },
   unpublishContent: {
     method: "post",
@@ -547,7 +580,8 @@ export const operations = {
   publishPublication: {
     method: "post",
     path: "/publications/{id}/publish",
-    summary: "Publish a draft output.",
+    summary:
+      "Publish a draft output. Refused with alt_required (details.images) while any image in body or bodyEn lacks alt text.",
     auth: true,
     quota: "write",
     params: publicationParams,
@@ -555,7 +589,7 @@ export const operations = {
     response: versioned,
     responseName: "PublicationChange",
     bodyName: "PublicationVersion",
-    errors: ["conflict"],
+    errors: ["conflict", "alt_required"],
   },
   unpublishPublication: {
     method: "post",
@@ -633,6 +667,21 @@ export const operations = {
     responseName: "PublicationChange",
     bodyName: "PublicationVersion",
     errors: ["conflict", "not_found"],
+  },
+  uploadMedia: {
+    method: "post",
+    path: "/media",
+    summary:
+      "Upload an image for a rich-text body. It is re-encoded as WebP without metadata and stays private to the uploader until a saved body uses it; unused uploads are deleted after 24 hours.",
+    auth: true,
+    quota: "write",
+    body: mediaUploadBody,
+    upload: { maxBytes: contentImageLimits.maxBytes },
+    status: 201,
+    response: mediaUploadResponse,
+    responseName: "MediaUpload",
+    bodyName: "MediaUploadForm",
+    errors: ["unsupported_media_type", "payload_too_large", "rate_limited"],
   },
   richTextSchema: {
     method: "get",

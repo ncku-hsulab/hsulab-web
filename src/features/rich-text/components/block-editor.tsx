@@ -19,6 +19,7 @@ import {
   Heading2,
   Heading3,
   Heading4,
+  ImagePlus,
   Italic,
   Link2,
   List,
@@ -38,14 +39,34 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 import type { ContentEditorProps } from "./content-editor";
 import {
+  ContentImage,
   createEditorExtensions,
   SavedCodeBlock,
   type HtmlBlockEdit,
 } from "@/features/rich-text/lib/tiptap-extensions";
+import {
+  addUploadPlaceholder,
+  ImageUploadPlaceholders,
+  promptAltFor,
+  removeUploadPlaceholder,
+  uploadPlaceholderPosition,
+} from "@/features/rich-text/lib/image-upload";
+import { contentImageAccept, contentImageLimits } from "@/features/rich-text/lib/content-images";
+import { uploadContentImage } from "@/features/rich-text/server/content-images.functions";
+import { ImageView } from "./editor-image";
 import {
   HtmlInputError,
   prepareEditorHtml,
@@ -121,6 +142,20 @@ const blockTypes: { label: string; icon: LucideIcon; apply: (editor: Editor) => 
 const EditorCodeBlock = SavedCodeBlock.extend({
   addNodeView: () => ReactNodeViewRenderer(CodeBlockView),
 });
+const EditorImage = ContentImage.extend({
+  addNodeView: () => ReactNodeViewRenderer(ImageView),
+});
+
+const uploadErrors: Record<string, string> = {
+  TOO_LARGE: `圖片超過 ${contentImageLimits.maxBytes / 1024 / 1024} MB，請先縮小再上傳。`,
+  UNSUPPORTED: "只能上傳 JPEG、PNG、WebP、GIF、HEIC 或 AVIF 圖片。",
+  INVALID: "無法讀取這張圖片，檔案可能已損毀。",
+  RATE_LIMIT: "短時間內上傳太多圖片，請稍後再試，或先使用已上傳的圖片。",
+  FORBIDDEN: "登入已失效，請重新登入後再上傳。",
+  UNAVAILABLE: "暫時無法上傳圖片，請稍後再試。",
+};
+const isImageFile = (file: File) =>
+  file.type.startsWith("image/") || /\.(heic|heif|avif)$/i.test(file.name);
 
 // Must be a stable object: DragHandle re-creates its plugin (hiding the handle) whenever
 // this config changes identity.
@@ -137,6 +172,7 @@ export default function BlockEditor({
   disabled,
   onSourceModeChange,
   labelledBy = "content-body-label",
+  images = false,
 }: ContentEditorProps) {
   const [initial] = useState(() => {
     try {
@@ -164,6 +200,9 @@ export default function BlockEditor({
   const shell = useRef<HTMLDivElement>(null);
   const [sourcePane, setSourcePane] = useState<"code" | "preview">("code");
   const linkInput = useRef<HTMLInputElement>(null);
+  const filePicker = useRef<HTMLInputElement>(null);
+  // Paste and drop handlers are created once; they call the current uploader.
+  const uploader = useRef<(files: File[], at?: number) => boolean>(() => false);
   const menuId = useId();
   const reducedMotion = useReducedMotion();
   const editor = useEditor({
@@ -172,9 +211,15 @@ export default function BlockEditor({
         setSource({ html, from: position, to: position + 1, editing: true });
         onSourceModeChange(true);
       }).map((extension) =>
-        // Editor-only: code blocks get a language picker; saved HTML is unchanged.
-        extension.name === "codeBlock" ? EditorCodeBlock : extension,
+        // Editor-only: code blocks get a language picker and images an alt-text field; saved
+        // HTML is unchanged.
+        extension.name === "codeBlock"
+          ? EditorCodeBlock
+          : extension.name === "image"
+            ? EditorImage
+            : extension,
       ),
+      ImageUploadPlaceholders,
       Placeholder.configure({
         showOnlyCurrent: true,
         placeholder: ({ node }) =>
@@ -189,6 +234,18 @@ export default function BlockEditor({
     editorProps: {
       attributes: { "aria-labelledby": labelledBy, class: "rich-text" },
       transformPastedHTML: prepareEditorHtml,
+      handlePaste: (_view, event) => {
+        const files = [...(event.clipboardData?.files ?? [])].filter(isImageFile);
+        return files.length > 0 && uploader.current(files);
+      },
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved) return false;
+        const files = [...(event.dataTransfer?.files ?? [])].filter(isImageFile);
+        if (!files.length) return false;
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos;
+        event.preventDefault();
+        return uploader.current(files, at);
+      },
       // While the slash menu is open, the caret stays in the editor (Notion-style):
       // arrows move the highlight, Enter inserts, Escape dismisses.
       handleKeyDown: (_view, event) => {
@@ -289,6 +346,58 @@ export default function BlockEditor({
   useEffect(() => {
     if (initial.error) onSourceModeChange(true);
   }, [initial.error, onSourceModeChange]);
+  /**
+   * Uploads images in order, each into a placeholder after the block at `at` (default: the
+   * caret's block). The image's alt field takes focus once it lands.
+   */
+  useLayoutEffect(() => {
+    uploader.current = (files, at) => uploadImages(files, at);
+  });
+  const openImagePicker = useCallback(() => filePicker.current?.click(), []);
+  function uploadImages(files: File[], at?: number): boolean {
+    if (!images || disabled || !editor?.isEditable) return false;
+    const { doc } = editor.state;
+    const $at = doc.resolve(
+      Math.max(0, Math.min(at ?? editor.state.selection.to, doc.content.size)),
+    );
+    // An empty line takes the image above it (the line stays for typing on); otherwise the
+    // image goes after the block.
+    const emptyLine =
+      $at.depth === 1 && $at.parent.type.name === "paragraph" && $at.parent.content.size === 0;
+    const pos = !$at.depth ? $at.pos : emptyLine ? $at.before(1) : $at.after(1);
+    const queue = files.map((file) => ({ file, id: crypto.randomUUID() }));
+    for (const { file, id } of queue)
+      editor.view.dispatch(addUploadPlaceholder(editor.state, id, pos, file.name));
+    void (async () => {
+      for (const { file, id } of queue) {
+        let result: Awaited<ReturnType<typeof uploadContentImage>>;
+        if (file.size > contentImageLimits.maxBytes) result = { ok: false, error: "TOO_LARGE" };
+        else
+          try {
+            const form = new FormData();
+            form.set("file", file);
+            result = await uploadContentImage({ data: form });
+          } catch {
+            result = { ok: false, error: "UNAVAILABLE" };
+          }
+        if (editor.isDestroyed) return;
+        const where = uploadPlaceholderPosition(editor.state, id);
+        editor.view.dispatch(removeUploadPlaceholder(editor.state, id));
+        if (!result.ok) {
+          toast.error(`「${file.name}」上傳失敗`, { description: uploadErrors[result.error] });
+          continue;
+        }
+        if (where === null) continue;
+        const { url, width, height } = result.image;
+        promptAltFor(url);
+        editor
+          .chain()
+          .insertContentAt(where, { type: "image", attrs: { src: url, width, height, alt: null } })
+          .run();
+      }
+    })();
+    return true;
+  }
   // One reorder engine per editor; handles read it when pressed.
   const reorder = useRef<ReturnType<typeof attachBlockReorder> | null>(null);
   useEffect(() => {
@@ -579,6 +688,20 @@ export default function BlockEditor({
           .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
           .run(),
     },
+    ...(images
+      ? [
+          {
+            label: "圖片",
+            hint: "上傳圖片，也可以直接貼上或拖曳",
+            search: "image picture photo img upload 圖片 照片",
+            icon: ImagePlus,
+            run: () => {
+              editor.chain().focus().deleteRange(range).run();
+              openImagePicker();
+            },
+          },
+        ]
+      : []),
     {
       label: "HTML 區塊",
       hint: "安全清理後的自訂 HTML",
@@ -947,6 +1070,16 @@ export default function BlockEditor({
                 active: state.focused && state.link,
                 onSelect: openLink,
               },
+              ...(images
+                ? [
+                    {
+                      id: "image",
+                      label: "插入圖片",
+                      icon: ImagePlus,
+                      onSelect: openImagePicker,
+                    },
+                  ]
+                : []),
               {
                 id: "list",
                 label: "清單與引用",
@@ -1008,6 +1141,22 @@ export default function BlockEditor({
         </div>
       )}
       {menu && createPortal(menu, document.body)}
+      {images && (
+        <input
+          ref={filePicker}
+          type="file"
+          accept={contentImageAccept}
+          multiple
+          hidden
+          tabIndex={-1}
+          aria-hidden
+          onChange={(event) => {
+            const files = [...(event.target.files ?? [])];
+            event.target.value = "";
+            if (files.length) uploadImages(files);
+          }}
+        />
+      )}
 
       <Dialog open={Boolean(source)} onOpenChange={(open) => !open && closeSource()}>
         <DialogContent

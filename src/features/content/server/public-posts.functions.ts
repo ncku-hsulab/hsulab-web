@@ -148,7 +148,7 @@ export const listPublicPosts = createServerOnlyFn(async (input: unknown) => {
     items: posts.slice((page - 1) * pageSize, page * pageSize).map((post) => {
       const text =
         post.bodyFormat === "RICH_HTML"
-          ? sanitizeRichHtml(post.body).text
+          ? sanitizeRichHtml(post.body, { images: "published" }).text
           : bodyParagraphs(post.body).join(" ");
       return {
         id: post.id,
@@ -265,7 +265,8 @@ export const readPublicPost = createServerOnlyFn(
           input.locale,
         )
       : [];
-    const rich = post.bodyFormat === "RICH_HTML" ? sanitizeRichHtml(post.body) : null;
+    const rich =
+      post.bodyFormat === "RICH_HTML" ? sanitizeRichHtml(post.body, { images: "published" }) : null;
     const anchored = rich ? anchorHeadings(rich.html) : null;
     const text = rich?.text ?? post.body;
     // About 400 Chinese characters or 220 English words a minute.
@@ -451,7 +452,7 @@ export const readPublicSeries = createServerOnlyFn(async (slug: string, locale: 
     posts: posts.map((post, index) => {
       const text =
         post.bodyFormat === "RICH_HTML"
-          ? sanitizeRichHtml(post.body).text
+          ? sanitizeRichHtml(post.body, { images: "published" }).text
           : bodyParagraphs(post.body).join(" ");
       return {
         id: post.id,

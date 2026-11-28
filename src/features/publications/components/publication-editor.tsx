@@ -470,6 +470,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                     disabled={readOnly}
                     onSourceModeChange={fields.setSourceOpen}
                     labelledBy="publication-body-en-label"
+                    images
                   />
                 ) : (
                   <ContentEditor
@@ -478,6 +479,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                     onChange={fields.setBody}
                     disabled={readOnly}
                     onSourceModeChange={fields.setSourceOpen}
+                    images
                   />
                 )}
               </motion.div>

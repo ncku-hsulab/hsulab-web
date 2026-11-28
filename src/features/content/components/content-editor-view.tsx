@@ -308,6 +308,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
               }}
               disabled={locked}
               onSourceModeChange={studio.setSourceOpen}
+              images
             />
           </div>
         </div>

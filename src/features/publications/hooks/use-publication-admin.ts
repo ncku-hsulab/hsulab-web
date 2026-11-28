@@ -1,6 +1,7 @@
 import { useBlocker } from "@tanstack/react-router";
 import { useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { missingAltMessage } from "@/features/rich-text/lib/content-images";
 import {
   changePublication,
   confirmPublicationDoi,
@@ -44,6 +45,7 @@ export const messages: Record<string, string> = {
   DUPLICATE_DOI: "這個 DOI 已存在。",
   DUPLICATE_SLUG: "這個公開網址已被其他成果使用（或曾經使用），請換一個。",
   AUTHOR_REQUIRED: "名單需要保留你自己，否則儲存後就無法再編輯這筆成果。",
+  ALT_REQUIRED: missingAltMessage(undefined),
   NOT_FOUND: "Crossref 查不到這個 DOI；請檢查字串，或保留手動輸入。",
   RATE_LIMIT: "DOI 查詢太頻繁或來源暫時限流，請稍後再試。",
   UNSUPPORTED: "來源資料不完整或不屬於目前支援的期刊／會議論文，請手動輸入。",
@@ -451,7 +453,12 @@ export function usePublicationAdmin(
       const result = await changePublication({
         data: { action, id: item.id, version: item.version },
       });
-      if (!result.ok) return fail(messages[result.error]);
+      if (!result.ok)
+        return fail(
+          result.error === "ALT_REQUIRED"
+            ? missingAltMessage("missingAlt" in result ? result.missingAlt : undefined)
+            : messages[result.error],
+        );
       committed = true;
       await refresh();
       if (await select(item.id))

@@ -366,19 +366,19 @@ test("research and projects validate rich content, URLs, filters, and publicatio
     progress: "資料整理中",
     projectUrl: "https://example.org/research",
   };
-  assert.throws(() => renderPublicationPreview(null, { body: input.body }), rejected("FORBIDDEN"));
-  assert.throws(
-    () => renderPublicationPreview({ ...actor, roles: [] }, { body: input.body }),
+  await assert.rejects(renderPublicationPreview(null, { body: input.body }), rejected("FORBIDDEN"));
+  await assert.rejects(
+    renderPublicationPreview({ ...actor, roles: [] }, { body: input.body }),
     rejected("FORBIDDEN"),
   );
-  assert.throws(
-    () => renderPublicationPreview(actor, { body: "<script>alert(1)</script>" }),
+  await assert.rejects(
+    renderPublicationPreview(actor, { body: "<script>alert(1)</script>" }),
     rejected("INVALID"),
   );
-  const preview = renderPublicationPreview(actor, { body: input.body });
+  const preview = await renderPublicationPreview(actor, { body: input.body });
   assert.match(preview, /<strong>content<\/strong>/);
   assert.doesNotMatch(preview, /onclick|script|javascript:/i);
-  assert.equal(renderPublicationPreview(actor, { body: null }), "");
+  assert.equal(await renderPublicationPreview(actor, { body: null }), "");
   await assert.rejects(applyPublicationChange(null, input), rejected("FORBIDDEN"));
   await assert.rejects(
     applyPublicationChange({ ...actor, member: null }, input),

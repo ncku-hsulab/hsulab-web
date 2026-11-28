@@ -26,7 +26,17 @@ import {
   withSelfAsAuthor,
   type Actor,
 } from "@/features/auth/server/permissions.server";
-import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
+import {
+  imagesMissingAlt,
+  sanitizeRichHtml,
+  type ImagePolicy,
+} from "@/features/rich-text/server/rich-content.server";
+import {
+  imageUseCounts,
+  placeableImages,
+  releaseImageUses,
+  syncImageUses,
+} from "@/features/rich-text/server/content-images.server";
 import {
   publicationAfter,
   publicationOrderBy,
@@ -41,10 +51,10 @@ import {
   publicationTarget as target,
 } from "@/features/publications/lib/publication-admin-schema";
 
-function cleanBody(body: string | null): string | null {
+function cleanBody(body: string | null, images: ImagePolicy = "stored"): string | null {
   if (!body || body === "<p></p>") return null;
   try {
-    return sanitizeRichHtml(body).html;
+    return sanitizeRichHtml(body, { images }).html;
   } catch {
     throw new PublicationError("INVALID");
   }
@@ -61,10 +71,15 @@ type Code =
   | "AUTHOR_REQUIRED"
   | "RATE_LIMIT"
   | "UNSUPPORTED"
+  | "ALT_REQUIRED"
   | "UNAVAILABLE";
 
 export class PublicationError extends Error {
-  constructor(public readonly code: Code) {
+  constructor(
+    public readonly code: Code,
+    /** ALT_REQUIRED: images without alternative text, per body field (1-based position). */
+    public readonly missingAlt?: { field: "body" | "bodyEn"; id: string; position: number }[],
+  ) {
     super(code);
   }
 }
@@ -315,6 +330,7 @@ async function publicationDeletionImpact(tx: Prisma.TransactionClient, id: strin
     include: { _count: { select: { authors: true, posts: true } } },
   });
   if (!row) throw new PublicationError("CONFLICT");
+  const images = await imageUseCounts(tx, { kind: "publication", id });
   const publicationHistory = await tx.contentAudit.count({
     where: { kind: "publication", contentId: id, action: { in: ["publish", "unpublish"] } },
   });
@@ -347,6 +363,7 @@ async function publicationDeletionImpact(tx: Prisma.TransactionClient, id: strin
   const counts = {
     authors: row._count.authors,
     referencingPosts: row._count.posts,
+    ...images,
     incoming,
     publicationHistory,
     publishedTimestamp: row.publishedAt ? 1 : 0,
@@ -441,6 +458,7 @@ export const applyPublicationChange = createServerOnlyFn(
               },
             });
             if (result.count !== 1) throw new PublicationError("CONFLICT");
+            await releaseImageUses(tx, { kind: "publication", id: change.id });
             await tx.contentAudit.create({
               data: {
                 ...actor,
@@ -453,9 +471,15 @@ export const applyPublicationChange = createServerOnlyFn(
             return { id: change.id, version: change.version + 1 };
           }
           if (change.action === "create" || change.action === "update") {
+            const known = await placeableImages(
+              tx,
+              owner,
+              change.action === "update" ? { kind: "publication", id: change.id } : null,
+              [change.body, change.bodyEn],
+            );
             const details = {
               summary: change.summary || null,
-              body: cleanBody(change.body),
+              body: cleanBody(change.body, { known }),
               progress: change.progress || null,
               projectUrl: change.projectUrl,
               fullTextUrl: change.fullTextUrl,
@@ -465,7 +489,7 @@ export const applyPublicationChange = createServerOnlyFn(
               pages: change.pages?.replace(/\s*[-–—]+\s*/g, "–") || null,
               titleEn: change.titleEn || null,
               summaryEn: change.summaryEn || null,
-              bodyEn: cleanBody(change.bodyEn),
+              bodyEn: cleanBody(change.bodyEn, { known }),
               progressEn: change.progressEn || null,
             };
             const submitted =
@@ -502,6 +526,10 @@ export const applyPublicationChange = createServerOnlyFn(
                 },
                 select: { id: true },
               });
+              await syncImageUses(tx, { kind: "publication", id: row.id }, [
+                details.body,
+                details.bodyEn,
+              ]);
               await tx.contentAudit.create({
                 data: {
                   ...actor,
@@ -544,6 +572,10 @@ export const applyPublicationChange = createServerOnlyFn(
               },
             });
             if (result.count !== 1) throw new PublicationError("CONFLICT");
+            await syncImageUses(tx, { kind: "publication", id: change.id }, [
+              details.body,
+              details.bodyEn,
+            ]);
             const subject = { type: "publication" as const, id: change.id };
             const authorsBefore = await memberAuthorIds(tx, subject);
             await tx.publicationAuthor.deleteMany({ where: { publicationId: change.id } });
@@ -595,6 +627,16 @@ export const applyPublicationChange = createServerOnlyFn(
               );
             return { id: change.id, version: change.version + 1 };
           }
+          if (change.action === "publish") {
+            const stored = await tx.publication.findUnique({
+              where: { id: change.id },
+              select: { body: true, bodyEn: true },
+            });
+            const missing = (["body", "bodyEn"] as const).flatMap((field) =>
+              imagesMissingAlt(stored?.[field] ?? "").map((image) => ({ field, ...image })),
+            );
+            if (missing.length) throw new PublicationError("ALT_REQUIRED", missing);
+          }
           const result = await tx.publication.updateMany({
             where: {
               id: change.id,
@@ -643,6 +685,7 @@ export const applyPublicationChange = createServerOnlyFn(
     } catch (error) {
       if (change.action === "delete" && isWriteConflict(error))
         throw new PublicationError("CONFLICT");
+      if (error instanceof PublicationError) throw error;
       throw new PublicationError(publicationFailure(error));
     }
   },
@@ -696,15 +739,24 @@ export const changePublication = createServerFn({ method: "POST" })
         item: await applyPublicationChange(await currentIdentity(), data),
       };
     } catch (error) {
-      return { ok: false as const, error: publicationFailure(error) };
+      return {
+        ok: false as const,
+        error: publicationFailure(error),
+        ...(error instanceof PublicationError && error.missingAlt
+          ? { missingAlt: error.missingAlt }
+          : {}),
+      };
     }
   });
 
-export const renderPublicationPreview = createServerOnlyFn((identity: Identity, input: unknown) => {
-  member(identity);
-  const { body } = validated(z.strictObject({ body: bodySchema }), input);
-  return cleanBody(body) ?? "";
-});
+export const renderPublicationPreview = createServerOnlyFn(
+  async (identity: Identity, input: unknown) => {
+    const actor = member(identity);
+    const { body } = validated(z.strictObject({ body: bodySchema }), input);
+    const known = await placeableImages(websiteDb(), actor, null, [body]);
+    return cleanBody(body, { known }) ?? "";
+  },
+);
 
 export const previewPublicationBody = createServerFn({ method: "POST" })
   .middleware([readOnlyRequest])
@@ -712,7 +764,10 @@ export const previewPublicationBody = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     noStore();
     try {
-      return { ok: true as const, html: renderPublicationPreview(await currentIdentity(), data) };
+      return {
+        ok: true as const,
+        html: await renderPublicationPreview(await currentIdentity(), data),
+      };
     } catch (error) {
       return { ok: false as const, error: publicationFailure(error) };
     }

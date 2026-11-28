@@ -103,7 +103,7 @@ The complete configuration contract is in `.env.example`.
 - `WEBSITE_OIDC_ISSUER`, client credentials and `WEBSITE_SESSION_SECRET`: Portal authentication.
 - `WEBSITE_API_RESOURCE`: enables the bearer-only `/api/v1` (contract `features/api/lib/contract.ts`, committed `openapi/website-api.json`; regenerate with `bun run openapi:generate`). Tokens are introspected at Portal with the OIDC client credentials.
 - `VITE_PORTAL_URL`: public Portal destination; never include secrets in `VITE_*`.
-- `S3_*`: private member media storage.
+- `S3_*`: private media storage (member photos, the share image, and images in rich-text bodies under `content/<id>.webp`, served at `/media/content/<id>`). The booking worker deletes body images no item has used for 24 hours, so it needs these settings and network access to the bucket too.
 - `CROSSREF_CONTACT_EMAIL`: optional Crossref polite-pool contact.
 
 Member ownership uses verified OIDC `(issuer, subject)`, not email. Only explicit `website:*` roles authorize the workspace. Public content is present in SSR; drafts, internal content and private notifications must not leak through HTML, media, search or caches.

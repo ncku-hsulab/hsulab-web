@@ -4,15 +4,17 @@ import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { websiteDb } from "@/server/db.server";
 import { pruneHistory } from "@/server/retention.server";
+import { collectContentImages } from "@/features/rich-text/server/content-image-gc.server";
 import { expireBookings } from "./booking-expiry.server";
 import { deliverNotifications } from "@/features/notifications/server/delivery.server";
 import { queueReminders } from "./reminders.server";
 import { createJobScheduler, type WorkerJob } from "./worker-jobs";
 
-// The booking worker runs four jobs on their own schedules: expiring unanswered
+// The booking worker runs five jobs on their own schedules: expiring unanswered
 // invitations (every minute), queueing due event reminders and delivering notifications
-// by email and Web Push (every 15 seconds), and pruning notification and audit history
-// past the retention window (hourly). The entry point keeps its name so existing
+// by email and Web Push (every 15 seconds), pruning notification and audit history
+// past the retention window (hourly), and deleting content images no item has used for
+// 24 hours (every 15 minutes; needs the S3_* settings). The entry point keeps its name so existing
 // deployments and health checks continue to work.
 const heartbeat = join(tmpdir(), "hsulab-booking-expiry-heartbeat");
 const tickMs = 15_000;
@@ -69,6 +71,17 @@ const jobs: WorkerJob[] = [
     run: async () => {
       const pruned = await pruneHistory();
       return pruned.notifications || pruned.audits ? { event: "history.pruned", ...pruned } : null;
+    },
+  },
+  {
+    name: "content-images",
+    everyMs: 900_000,
+    failureEvent: "content.images.gc.failed",
+    inOnce: false,
+    affectsHealth: false,
+    run: async () => {
+      const collected = await collectContentImages();
+      return collected.deleted ? { event: "content.images.collected", ...collected } : null;
     },
   },
 ];

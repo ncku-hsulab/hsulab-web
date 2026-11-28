@@ -39,6 +39,13 @@ import {
   publicationTarget,
 } from "@/features/publications/lib/publication-admin-schema";
 import { inspectRichHtml } from "@/features/rich-text/server/rich-content.server";
+import {
+  contentImageFailure,
+  placeableImages,
+  storeContentImage,
+  type ImageSubject,
+} from "@/features/rich-text/server/content-images.server";
+import { websiteDb } from "@/server/db.server";
 import { richTextSchema } from "@/features/rich-text/server/rich-text-schema.server";
 import { richTextLimits } from "@/features/rich-text/lib/rich-html-policy";
 import { operations, type OperationId } from "@/features/api/lib/contract";
@@ -66,9 +73,28 @@ async function run<T>(failure: (error: unknown) => string, task: () => Promise<T
     return await task();
   } catch (error) {
     if (error instanceof ApiError) throw error;
-    throw new ApiError(workspaceErrors[failure(error)] ?? "unavailable");
+    const code = workspaceErrors[failure(error)] ?? "unavailable";
+    // Publishing with images that lack alt text names them (1-based position in the body).
+    const missingAlt =
+      error && typeof error === "object" && "missingAlt" in error ? error.missingAlt : undefined;
+    if (code === "alt_required" && Array.isArray(missingAlt))
+      throw new ApiError(code, {
+        message: "Every image needs alt text before publishing.",
+        details: { images: missingAlt },
+      });
+    throw new ApiError(code);
   }
 }
+
+const apiActor = (identity: Identity) =>
+  requireMember(
+    identity,
+    (code) => new ApiError(code === "FORBIDDEN" ? "forbidden" : "unavailable"),
+  );
+
+/** Images the caller may place in `subject`, so the strict check accepts exactly those. */
+const placeable = (identity: Identity, subject: ImageSubject | null, bodies: (string | null)[]) =>
+  placeableImages(websiteDb(), apiActor(identity), subject, bodies);
 
 /** The body object with the URL's fields added; a body may not restate them. */
 function withUrl(body: unknown, fromUrl: Record<string, unknown>) {
@@ -86,11 +112,18 @@ function withUrl(body: unknown, fromUrl: Record<string, unknown>) {
  * API callers must send content that survives sanitising unchanged: anything the sanitiser
  * would remove is refused (the web editor still stores the sanitised version silently).
  */
-function rejectStripped(field: string, format: "PLAIN" | "RICH_HTML", body: string | null) {
+async function rejectStripped(
+  identity: Identity,
+  subject: ImageSubject | null,
+  field: string,
+  format: "PLAIN" | "RICH_HTML",
+  body: string | null,
+) {
   if (format !== "RICH_HTML" || !body || body === "<p></p>") return;
+  const known = await placeable(identity, subject, [body]);
   let removed: ReturnType<typeof inspectRichHtml>["removed"];
   try {
-    removed = inspectRichHtml(body).removed;
+    removed = inspectRichHtml(body, { images: { known } }).removed;
   } catch {
     // Length limits: the workspace operation reports them as invalid_request.
     return;
@@ -123,15 +156,23 @@ function found<T>(value: T | null): T {
 async function changeContent(identity: Identity, change: unknown) {
   const valid = parsed(contentChangeSchema, change);
   if (valid.action === "create" || valid.action === "update")
-    rejectStripped("body", valid.bodyFormat, valid.body);
+    await rejectStripped(
+      identity,
+      valid.action === "update" ? { kind: valid.kind, id: valid.id } : null,
+      "body",
+      valid.bodyFormat,
+      valid.body,
+    );
   return run(contentFailure, () => applyContentChange(identity, valid));
 }
 
 async function changePublication(identity: Identity, change: unknown) {
   const valid = parsed(publicationChangeSchema, change);
   if (valid.action === "create" || valid.action === "update") {
-    rejectStripped("body", "RICH_HTML", valid.body);
-    rejectStripped("bodyEn", "RICH_HTML", valid.bodyEn);
+    const subject =
+      valid.action === "update" ? { kind: "publication" as const, id: valid.id } : null;
+    await rejectStripped(identity, subject, "body", "RICH_HTML", valid.body);
+    await rejectStripped(identity, subject, "bodyEn", "RICH_HTML", valid.bodyEn);
   }
   return run(publicationFailure, () => applyPublicationChange(identity, valid));
 }
@@ -153,7 +194,7 @@ export const handlers: Handlers = {
     changeContent(identity, withUrl(body, { action: "create" })),
   async previewContent({ identity, body }) {
     const valid = parsed(contentPreviewSchema, body);
-    rejectStripped("body", valid.bodyFormat, valid.body);
+    await rejectStripped(identity, null, "body", valid.bodyFormat, valid.body);
     return run(contentFailure, () => renderContentPreview(identity, valid));
   },
   readContent: async ({ identity, params }) =>
@@ -199,7 +240,7 @@ export const handlers: Handlers = {
   async previewPublication({ identity, body }) {
     const input = withUrl(body, {});
     const valid = parsed(operations.previewPublication.body, input);
-    rejectStripped("body", "RICH_HTML", valid.body);
+    await rejectStripped(identity, null, "body", "RICH_HTML", valid.body);
     return { html: await run(publicationFailure, () => renderPublicationPreview(identity, valid)) };
   },
   async lookupDoi({ identity, query }) {
@@ -240,20 +281,46 @@ export const handlers: Handlers = {
     return run(publicationFailure, () => verifyPublicationDoi(identity, target));
   },
 
+  async uploadMedia({ identity, body }) {
+    const { file } = body as { file: Buffer };
+    try {
+      return await storeContentImage(identity, file);
+    } catch (error) {
+      const code = contentImageFailure(error);
+      throw new ApiError(
+        code === "TOO_LARGE"
+          ? "payload_too_large"
+          : code === "UNSUPPORTED"
+            ? "unsupported_media_type"
+            : code === "INVALID"
+              ? "invalid_request"
+              : code === "RATE_LIMIT"
+                ? "rate_limited"
+                : code === "FORBIDDEN"
+                  ? "forbidden"
+                  : "unavailable",
+        code === "UNSUPPORTED"
+          ? { message: "Send a JPEG, PNG, WebP, GIF, HEIC or AVIF image." }
+          : code === "INVALID"
+            ? { message: "The file could not be read as an image." }
+            : code === "RATE_LIMIT"
+              ? { message: "Too many uploads; use or wait for earlier ones.", retryAfter: 3600 }
+              : {},
+      );
+    }
+  },
   richTextSchema: async () => richTextSchema(),
   async validateRichText({ identity, body }) {
-    requireMember(
-      identity,
-      (code) => new ApiError(code === "FORBIDDEN" ? "forbidden" : "unavailable"),
-    );
+    apiActor(identity);
     const valid = parsed(contentPreviewSchema, body);
     if (valid.bodyFormat === "PLAIN") {
       if (Array.from(valid.body).length > richTextLimits.plainChars)
         throw new ApiError("invalid_request", { message: "The text is too long." });
       return { ok: true, sanitized: valid.body, removed: [] };
     }
+    const known = await placeable(identity, null, [valid.body]);
     try {
-      const { html, removed } = inspectRichHtml(valid.body);
+      const { html, removed } = inspectRichHtml(valid.body, { images: { known } });
       return { ok: removed.length === 0, sanitized: html, removed };
     } catch {
       throw new ApiError("invalid_request", {

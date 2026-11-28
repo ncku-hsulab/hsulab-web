@@ -18,7 +18,17 @@ import {
   withSelfAsAuthor,
   type Actor,
 } from "@/features/auth/server/permissions.server";
-import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
+import {
+  imagesMissingAlt,
+  sanitizeRichHtml,
+  type ImagePolicy,
+} from "@/features/rich-text/server/rich-content.server";
+import {
+  imageUseCounts,
+  placeableImages,
+  releaseImageUses,
+  syncImageUses,
+} from "@/features/rich-text/server/content-images.server";
 import { richTextLimits } from "@/features/rich-text/lib/rich-html-policy";
 import { Locale, PostKind } from "@/generated/prisma/enums.js";
 import type { Prisma } from "@/generated/prisma/client.js";
@@ -49,6 +59,7 @@ type Code =
   | "DUPLICATE_SLUG"
   | "TRANSLATION_EXISTS"
   | "AUTHOR_REQUIRED"
+  | "ALT_REQUIRED"
   | "UNAVAILABLE";
 type PostKindName = Exclude<Kind, "page">;
 const postKinds = { blog: PostKind.BLOG, news: PostKind.NEWS } as const;
@@ -56,10 +67,23 @@ const locales = { zh: Locale.ZH, en: Locale.EN } as const;
 const localeName = (value: Locale): "zh" | "en" => (value === Locale.EN ? "en" : "zh");
 
 export class ContentError extends Error {
-  constructor(public readonly code: Code) {
+  constructor(
+    public readonly code: Code,
+    /** ALT_REQUIRED: the images without alternative text (1-based position in the body). */
+    public readonly missingAlt?: { id: string; position: number }[],
+  ) {
     super(code);
   }
 }
+
+/** Publishing needs alternative text on every image of a rich body. */
+export const requireImageAlt = createServerOnlyFn(
+  (format: z.infer<typeof bodyFormatSchema>, body: string) => {
+    if (format !== "RICH_HTML") return;
+    const missing = imagesMissingAlt(body);
+    if (missing.length) throw new ContentError("ALT_REQUIRED", missing);
+  },
+);
 
 /** Any website role signs in here; what it may reach is narrowed by `requireKind`. */
 const contentActor = (identity: Identity): Actor =>
@@ -76,16 +100,43 @@ function validated<T>(schema: z.ZodType<T>, value: unknown): T {
   return parsed.data;
 }
 
-function safeBody(format: z.infer<typeof bodyFormatSchema>, body: string): string {
+function safeBody(
+  format: z.infer<typeof bodyFormatSchema>,
+  body: string,
+  images: ImagePolicy = "stored",
+): string {
   if (format === "PLAIN") {
     if (Array.from(body).length > richTextLimits.plainChars) throw new ContentError("INVALID");
     return body;
   }
   try {
-    return sanitizeRichHtml(body).html;
+    return sanitizeRichHtml(body, { images }).html;
   } catch {
     throw new ContentError("INVALID");
   }
+}
+
+/** A body as stored: rich bodies keep only the images the actor may place in this item. */
+async function bodyForSave(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  subject: { kind: Kind; id: string } | null,
+  format: z.infer<typeof bodyFormatSchema>,
+  body: string,
+): Promise<string> {
+  if (format === "PLAIN") return safeBody(format, body);
+  return safeBody(format, body, { known: await placeableImages(tx, actor, subject, [body]) });
+}
+
+/** The item's image uses follow its stored body (plain text never references images). */
+async function syncBodyImages(
+  tx: Prisma.TransactionClient,
+  kind: Kind,
+  id: string,
+  format: z.infer<typeof bodyFormatSchema>,
+  body: string,
+) {
+  await syncImageUses(tx, { kind, id }, format === "RICH_HTML" ? [body] : []);
 }
 
 /** The workspace error code for any failure of a content operation (logs unexpected ones). */
@@ -481,6 +532,7 @@ async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string)
   ]).then((counts) => counts.reduce((sum, count) => sum + count, 0));
   const counts = {
     ...row._count,
+    ...(await imageUseCounts(tx, { kind, id })),
     translations,
     incoming,
     navigation: "menuPlacement" in row && row.menuPlacement !== "NONE" ? 1 : 0,
@@ -619,7 +671,7 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         const data = {
           slug: change.slug,
           title: change.title,
-          body: safeBody(change.bodyFormat, change.body),
+          body: await bodyForSave(tx, member, null, change.bodyFormat, change.body),
           bodyFormat: change.bodyFormat,
         };
         let row: { id: string };
@@ -661,6 +713,7 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
             version: 1,
           });
         }
+        await syncBodyImages(tx, kind, row.id, data.bodyFormat, data.body);
         await tx.contentAudit.create({
           data: { ...actor, kind, contentId: row.id, action: "create", version: 1 },
         });
@@ -681,6 +734,7 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
             ? await tx.customPage.deleteMany({ where })
             : await tx.post.deleteMany({ where: { ...where, kind: postKinds[kind] } });
         if (result.count !== 1) throw new ContentError("CONFLICT");
+        await releaseImageUses(tx, { kind, id });
         await tx.contentAudit.create({
           data: { ...actor, kind, contentId: id, action: "delete", version: version + 1 },
         });
@@ -714,6 +768,8 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
           },
           select: { id: true },
         });
+        // The copied body uses the same images as its source.
+        await syncBodyImages(tx, kind, row.id, source.bodyFormat, source.body);
         await writePostRelations(tx, row.id, {
           authors: source.authors.map(({ memberId, externalName }) => ({
             memberId,
@@ -745,6 +801,7 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
           row,
         );
         safeBody(row.bodyFormat, row.body);
+        requireImageAlt(row.bodyFormat, row.body);
       }
 
       const subject = { type: "post" as const, id };
@@ -757,12 +814,16 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         version,
         status: change.action === "unpublish" ? ("PUBLISHED" as const) : ("DRAFT" as const),
       };
+      const savedBody =
+        change.action === "update"
+          ? await bodyForSave(tx, member, { kind, id }, change.bodyFormat, change.body)
+          : "";
       const data =
         change.action === "update"
           ? {
               slug: change.slug,
               title: change.title,
-              body: safeBody(change.bodyFormat, change.body),
+              body: savedBody,
               bodyFormat: change.bodyFormat,
               version: { increment: 1 },
             }
@@ -806,6 +867,8 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
               },
             });
       if (result.count !== 1) throw new ContentError("CONFLICT");
+      if (change.action === "update")
+        await syncBodyImages(tx, kind, id, change.bodyFormat, savedBody);
       if (change.action === "update" && kind !== "page" && renamed.length) {
         // A translation group retains one slug. Bump sibling versions so stale editors conflict.
         await tx.post.updateMany({
@@ -852,15 +915,17 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
 });
 
 /** The body as it would be stored, for any signed-in website role. */
-export const renderContentPreview = createServerOnlyFn((identity: Identity, input: unknown) => {
-  contentActor(identity);
-  const data = validated(contentPreviewSchema, input);
-  const body = safeBody(data.bodyFormat, data.body);
-  return {
-    html: data.bodyFormat === "RICH_HTML" ? body : null,
-    text: data.bodyFormat === "PLAIN" ? body : null,
-  };
-});
+export const renderContentPreview = createServerOnlyFn(
+  async (identity: Identity, input: unknown) => {
+    const actor = contentActor(identity);
+    const data = validated(contentPreviewSchema, input);
+    const body = await bodyForSave(websiteDb(), actor, null, data.bodyFormat, data.body);
+    return {
+      html: data.bodyFormat === "RICH_HTML" ? body : null,
+      text: data.bodyFormat === "PLAIN" ? body : null,
+    };
+  },
+);
 
 export const getAdminContent = createServerFn({ method: "GET" })
   .validator(listSchema)
@@ -895,7 +960,13 @@ export const changeAdminContent = createServerFn({ method: "POST" })
     try {
       return { ok: true as const, item: await applyContentChange(await currentIdentity(), data) };
     } catch (error) {
-      return { ok: false as const, error: contentFailure(error) };
+      return {
+        ok: false as const,
+        error: contentFailure(error),
+        ...(error instanceof ContentError && error.missingAlt
+          ? { missingAlt: error.missingAlt }
+          : {}),
+      };
     }
   });
 
@@ -905,7 +976,7 @@ export const previewAdminContent = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     noStore();
     try {
-      return { ok: true as const, ...renderContentPreview(await currentIdentity(), data) };
+      return { ok: true as const, ...(await renderContentPreview(await currentIdentity(), data)) };
     } catch (error) {
       return { ok: false as const, error: contentFailure(error) };
     }

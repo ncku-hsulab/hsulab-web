@@ -6,12 +6,11 @@ import { websiteDb } from "@/server/db.server";
 import { currentIdentity } from "@/features/auth/server/identity.server";
 import { auditActor, requireAdmin } from "@/features/auth/server/permissions.server";
 import {
-  deleteObject,
   maxPhotoBytes,
   PhotoError,
   photoStorageReady,
-  putObject,
 } from "@/features/members/server/media.server";
+import { deleteObject, ObjectStorageUnavailable, putObject } from "@/server/object-storage.server";
 import {
   groupColumns,
   overridesFor,
@@ -102,7 +101,12 @@ export const storeShareImage = createServerOnlyFn(async (identity: Identity, byt
 });
 
 function failure(error: unknown): Code {
-  if (error instanceof SiteSeoError || error instanceof PhotoError) return error.code;
+  if (
+    error instanceof SiteSeoError ||
+    error instanceof PhotoError ||
+    error instanceof ObjectStorageUnavailable
+  )
+    return error.code;
   console.error("Website SEO settings operation failed");
   return "UNAVAILABLE";
 }

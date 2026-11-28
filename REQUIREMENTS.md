@@ -351,10 +351,20 @@ email 寄送規則：
 
 目標以 OWASP ASVS 5.0 適用的 Level 2 控制為最低驗證基線；管理員、敏感資料匯出與身份綁定另做風險分析，採用必要的更高強度控制。建立逐條適用性、測試與證據，不能僅憑套件名稱宣稱符合或絕對安全。
 
+## 已核定：正文圖片（2026-11-29）
+
+本地實作，尚未部署。適用最新消息、部落格、自訂頁與研究成果（中英文）正文；成員介紹不放圖片。
+
+- **只接受上傳**：圖片上傳到網站自己的 S3 相容 bucket（與成員照片同一套設定），經伺服器驗證真實格式（JPEG、PNG、WebP、GIF、HEIC／AVIF；SVG 拒絕）、輸入 8 MB 與 5,000 萬像素上限，轉正方向後縮到 2400 px 以內、重新編碼為 WebP 並移除 EXIF／GPS 等所有中繼資料。網址為 `hsulab.net/media/content/<id>`。外部圖片網址、`data:` 一律不接受：網頁編輯器貼上時去除，API 直接拒絕（422 `content_rejected`，`reason: external`）。
+- **可見性跟隨內容**：未被任何內容使用的上傳只有上傳者與網站管理員看得到；用在草稿或內部頁時，只有能編輯（內部頁：能閱讀）該內容的人看得到；任一使用它的內容公開後，任何人都可讀取並可短暫快取。成員只能放自己上傳的圖、這篇已在用的圖，以及自己能編輯或已公開內容裡的圖；編輯與管理員可放任何上傳。
+- **清理**：每次存檔依正文重寫該內容使用的圖片；刪除內容或從正文移除圖片即解除關聯。沒有任何內容使用滿 24 小時的圖片由背景 worker 刪除（先刪物件再刪資料列）。刪除審查會列出「只用在這裡的圖片」與「其他內容也在用的圖片」。
+- **替代文字必填於發布**：上傳後編輯器立即把焦點放到圖片下方的替代文字欄；草稿可暫缺，發布（含 API）時任何一張缺替代文字就拒絕，並指出第幾張（API：422 `alt_required`，`details.images`）。
+- 上傳限流：每人每小時 60 張、未使用的上傳最多 100 張；API 另計入每分鐘 60 次寫入。公開頁輸出 `width`／`height`、`loading="lazy"`、`decoding="async"`，手機滿版、桌面圓角，不加圖說。
+
 ### API 邊界與資料一致性
 
 - 第一方介面可用 Start Server Functions；feeds、下載及必要整合用明確 HTTP routes。有外部客戶端契約時才提供版本化 API 與 OpenAPI，不平白維護第二套重複後端。
-- 2026-11-28 使用者核定（本地實作，尚未部署）：為 `hsulab` CLI 提供只接受 Bearer 的 `/api/v1`（內容、分類、論文、富文本 schema／驗證），token 由 Portal 發出、audience 為 `WEBSITE_API_RESOURCE`，網站向 Portal introspect 後建立與 cookie 相同的身分，呼叫同一批伺服器函式，權限與工作區一致。富文本白名單以機器可讀 schema 公開（`GET /api/v1/rich-text/schema`），API 路徑上會被清理的內容直接拒絕（422 `content_rejected`），網頁編輯器行為不變；OpenAPI 由 zod 產生並在 `bun run check` 檢查。
+- 2026-11-28 使用者核定（本地實作，尚未部署）：為 `hsulab` CLI 提供只接受 Bearer 的 `/api/v1`（內容、分類、論文、富文本 schema／驗證），token 由 Portal 發出、audience 為 `WEBSITE_API_RESOURCE`，網站向 Portal introspect 後建立與 cookie 相同的身分，呼叫同一批伺服器函式，權限與工作區一致。富文本白名單以機器可讀 schema 公開（`GET /api/v1/rich-text/schema`），API 路徑上會被清理的內容直接拒絕（422 `content_rejected`），網頁編輯器行為不變；OpenAPI 由 zod 產生並在 `bun run check` 檢查。2026-11-29 加上 `POST /api/v1/media`（multipart `file` → `{ id, url, width, height }`）供 CLI 上傳正文圖片，schema 的 `images` 段落與 `tags.img` 描述圖片規則。
 - 所有端點共用伺服器端驗證與授權規則，包含直接呼叫 Server Functions。每次驗證 session、角色、操作、物件歸屬與允許編輯的欄位；預設拒絕，忽略客戶端聲稱的權限與作者身分。
 - 明確區分未登入、禁止、驗證錯誤、衝突、限流與暫時不可用，回應不含堆疊、秘密與不必要個資；私密資源必要時以一致的不存在回應避免枚舉。
 - 搜尋採參數化資料存取，限制查詢長度、日期範圍、排序欄位、分頁大小與回傳欄位；Prisma raw SQL 不得拼接未信任輸入。資料庫身份採最小權限。

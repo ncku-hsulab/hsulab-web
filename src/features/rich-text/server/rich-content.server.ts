@@ -2,6 +2,11 @@ import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import { isAllowedContentHref } from "@/features/rich-text/lib/content-links";
 import {
+  contentImageId,
+  contentImageLimits,
+  contentImagePath,
+} from "@/features/rich-text/lib/content-images";
+import {
   richHtmlAttributes,
   richHtmlForbiddenTags,
   richHtmlInputTypes,
@@ -16,11 +21,37 @@ const purifier = createDOMPurify(document.defaultView!);
 
 /** What sanitising took out; reported only to API callers, which must send clean content. */
 export type RichHtmlRemoval = {
-  kind: "element" | "attribute" | "style" | "link";
+  kind: "element" | "attribute" | "style" | "link" | "image";
   name: string;
   /** Approximate location, e.g. `p[2]/a[1]` (1-based among same-named siblings). */
   path?: string;
+  /**
+   * Images only: `external` (src is not an upload of this site) or `unavailable` (no such
+   * upload, or not one the caller may place here).
+   */
+  reason?: "external" | "unavailable";
 };
+
+/** An uploaded image's stored size; saving sets width and height from it. */
+export type KnownImage = { width: number; height: number };
+
+/**
+ * How `<img>` is treated:
+ * - `none`: removed (member biographies and other bodies without images);
+ * - `known`: saving; only images in the map (ones the actor may place) are kept, and their
+ *   width and height come from the map;
+ * - `stored`: a body already saved through `known`; well-formed upload images are kept;
+ * - `published`: as `stored`, with lazy loading for public pages.
+ */
+export type ImagePolicy =
+  | "none"
+  | "stored"
+  | "published"
+  | { known: ReadonlyMap<string, KnownImage> };
+export type SanitizeOptions = { images?: ImagePolicy };
+
+const imageAttributes = new Set(["src", "alt", "width", "height"]);
+const maxStoredEdge = 20_000;
 
 /** Upper bound on reported removals; the content is rejected either way. */
 const maxReportedRemovals = 200;
@@ -39,8 +70,13 @@ function pathOf(node: Node | null | undefined, root?: Node): string | undefined 
   return segments.length ? segments.join("/") : undefined;
 }
 
-function sanitize(input: string, report?: RichHtmlRemoval[]): { html: string; text: string } {
+function sanitize(
+  input: string,
+  options: SanitizeOptions,
+  report?: RichHtmlRemoval[],
+): { html: string; text: string } {
   if (input.length > richTextLimits.bodyChars) throw new Error("Rich content too large");
+  const images = options.images ?? "none";
   const note = (removal: RichHtmlRemoval) => {
     if (report && report.length < maxReportedRemovals)
       report.push(
@@ -48,7 +84,7 @@ function sanitize(input: string, report?: RichHtmlRemoval[]): { html: string; te
       );
   };
   const cleaned = purifier.sanitize(input, {
-    ALLOWED_TAGS: [...richHtmlTagNames],
+    ALLOWED_TAGS: richHtmlTagNames.filter((tag) => images !== "none" || tag !== "img"),
     ALLOWED_ATTR: richHtmlAttributes,
     ALLOW_DATA_ATTR: false,
     FORBID_TAGS: [...richHtmlForbiddenTags],
@@ -69,6 +105,62 @@ function sanitize(input: string, report?: RichHtmlRemoval[]): { html: string; te
     }
   const container = document.createElement("div");
   container.innerHTML = cleaned;
+  // DOMPurify's allowlist is not per element: image attributes belong on <img> only.
+  for (const element of container.querySelectorAll("[src], [alt], [width], [height]")) {
+    if (element.tagName === "IMG") continue;
+    for (const name of imageAttributes)
+      if (element.hasAttribute(name)) {
+        note({ kind: "attribute", name, path: pathOf(element, container) });
+        element.removeAttribute(name);
+      }
+  }
+  // Paths are taken before any image is removed, so they match the submitted markup.
+  const located = Array.from(container.querySelectorAll("img"), (image) => ({
+    image,
+    path: pathOf(image, container),
+  }));
+  for (const { image, path } of located) {
+    const src = image.getAttribute("src") ?? "";
+    const id = contentImageId(src);
+    let size: KnownImage | null = null;
+    if (id && typeof images === "object") size = images.known.get(id) ?? null;
+    else if (id) {
+      const width = Number(image.getAttribute("width"));
+      const height = Number(image.getAttribute("height"));
+      const valid = (value: number) =>
+        Number.isInteger(value) && value > 0 && value <= maxStoredEdge;
+      size = valid(width) && valid(height) ? { width, height } : null;
+    }
+    if (!id || !size) {
+      note({
+        kind: "image",
+        name: src.slice(0, 200),
+        path,
+        reason: id ? "unavailable" : "external",
+      });
+      image.remove();
+      continue;
+    }
+    let alt = (image.getAttribute("alt") ?? "").replace(/\s+/g, " ").trim();
+    if (Array.from(alt).length > contentImageLimits.altChars) {
+      note({ kind: "attribute", name: "alt", path });
+      alt = Array.from(alt).slice(0, contentImageLimits.altChars).join("");
+    }
+    for (const attribute of Array.from(image.attributes))
+      if (!imageAttributes.has(attribute.name)) {
+        note({ kind: "attribute", name: attribute.name, path });
+        image.removeAttribute(attribute.name);
+      }
+    image.setAttribute("src", contentImagePath(id));
+    if (alt) image.setAttribute("alt", alt);
+    else image.removeAttribute("alt");
+    image.setAttribute("width", String(size.width));
+    image.setAttribute("height", String(size.height));
+    if (images === "published") {
+      image.setAttribute("loading", "lazy");
+      image.setAttribute("decoding", "async");
+    }
+  }
   for (const element of container.querySelectorAll<HTMLElement>("[style]")) {
     const declared = (element.getAttribute("style") ?? "")
       .split(";")
@@ -115,27 +207,47 @@ function sanitize(input: string, report?: RichHtmlRemoval[]): { html: string; te
     block.after(document.createTextNode(" "));
   }
   const text = (textContainer.textContent ?? "").replace(/\s+/g, " ").trim();
-  if (!text || Array.from(text).length > richTextLimits.plainChars)
+  // An image counts as content: a body may be a single figure.
+  if (
+    (!text && !container.querySelector("img")) ||
+    Array.from(text).length > richTextLimits.plainChars
+  )
     throw new Error("Invalid rich content length");
   return { html: container.innerHTML, text };
 }
 
 /** Stored rich HTML: everything outside the policy is removed silently (the web editor's path). */
-export function sanitizeRichHtml(input: string): { html: string; text: string } {
-  return sanitize(input);
+export function sanitizeRichHtml(
+  input: string,
+  options: SanitizeOptions = {},
+): { html: string; text: string } {
+  return sanitize(input, options);
 }
 
 /**
  * Sanitises like `sanitizeRichHtml` and also lists what was removed. The versioned API
  * rejects content with any removal, so a client never stores something it did not send.
  */
-export function inspectRichHtml(input: string): {
+export function inspectRichHtml(
+  input: string,
+  options: SanitizeOptions = {},
+): {
   html: string;
   text: string;
   removed: RichHtmlRemoval[];
 } {
   const removed: RichHtmlRemoval[] = [];
-  return { ...sanitize(input, removed), removed };
+  return { ...sanitize(input, options, removed), removed };
+}
+
+/** Images in a stored body without alternative text, in document order (publishing needs none). */
+export function imagesMissingAlt(html: string): { id: string; position: number }[] {
+  const container = document.createElement("div");
+  container.innerHTML = html;
+  return [...container.querySelectorAll("img")].flatMap((image, index) => {
+    const id = contentImageId(image.getAttribute("src"));
+    return id && !(image.getAttribute("alt") ?? "").trim() ? [{ id, position: index + 1 }] : [];
+  });
 }
 
 export type OutlineEntry = { id: string; text: string; level: 2 | 3 };

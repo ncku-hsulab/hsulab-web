@@ -1,5 +1,6 @@
 import createDOMPurify from "dompurify";
 import { isAllowedContentHref } from "./content-links";
+import { contentImageId, contentImagePath } from "./content-images";
 
 /** A rejected HTML input, with a message written for the editor (shown as is). */
 export class HtmlInputError extends Error {}
@@ -42,9 +43,14 @@ export function sanitizeEditorHtml(input: string): string {
       "input",
       "details",
       "summary",
+      "img",
     ],
     ALLOWED_ATTR: [
       "href",
+      "src",
+      "alt",
+      "width",
+      "height",
       "style",
       "class",
       "colspan",
@@ -100,6 +106,16 @@ export function sanitizeEditorHtml(input: string): string {
     if (element.tagName === "CODE" && language && !element.hasAttribute("data-language"))
       element.setAttribute("data-language", language.slice(9));
     element.removeAttribute("class");
+  }
+  // Uploaded images only; external, data: and other sources are dropped.
+  for (const image of container.querySelectorAll("img")) {
+    const id = contentImageId(image.getAttribute("src"));
+    if (!id) image.remove();
+    else image.setAttribute("src", contentImagePath(id));
+  }
+  for (const element of container.querySelectorAll("[src]:not(img), [alt]:not(img)")) {
+    element.removeAttribute("src");
+    element.removeAttribute("alt");
   }
   for (const link of container.querySelectorAll("a[href]"))
     if (!isAllowedContentHref(link.getAttribute("href") ?? "")) link.removeAttribute("href");

@@ -77,7 +77,10 @@ export const getPublicDetail = createServerFn({ method: "GET" })
       const item = page?.state === "ready" ? page.item : null;
 
       if (!item) return { state: "not-found" as const };
-      const rich = item.bodyFormat === "RICH_HTML" ? sanitizeRichHtml(item.body) : null;
+      const rich =
+        item.bodyFormat === "RICH_HTML"
+          ? sanitizeRichHtml(item.body, { images: "published" })
+          : null;
       let canonicalUrl: string | null = null;
       try {
         // Custom pages are written in Chinese; the Chinese URL is canonical.

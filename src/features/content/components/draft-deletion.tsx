@@ -20,6 +20,7 @@ function plan(kind: keyof typeof kinds, impact: Impact): DeletionPlan {
     removed: [
       `這篇${noun}的內容與草稿`,
       ...(c.slugHistory > 0 ? [`${c.slugHistory} 個舊網址的轉址`] : []),
+      ...(c.images > 0 ? [`${c.images} 張只用在這裡的圖片（24 小時後從儲存空間清除）`] : []),
     ],
     changed: [
       ...(c.publishedState > 0 ? [`目前已公開，訪客之後會看到「找不到頁面」`] : []),
@@ -30,6 +31,7 @@ function plan(kind: keyof typeof kinds, impact: Impact): DeletionPlan {
     ],
     kept: [
       ...(c.translations > 0 ? [`${c.translations} 個其他語言版本`] : []),
+      ...(c.sharedImages > 0 ? [`${c.sharedImages} 張其他內容也在用的圖片`] : []),
       "成員、成果與操作紀錄",
     ],
   };

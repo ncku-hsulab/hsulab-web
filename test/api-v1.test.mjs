@@ -113,6 +113,7 @@ test("the rich-text schema is public, cacheable and generated from the sanitiser
   assert.deepEqual(Object.keys(schema).sort(), [
     "formats",
     "globalAttributes",
+    "images",
     "inputTypes",
     "limits",
     "link",
@@ -244,7 +245,7 @@ test("API previews reject anything the sanitiser would strip; the web editor kee
     member: { id: "member-web", displayName: "Web", title: null },
   };
   assert.equal(
-    renderContentPreview(identity, { body: dirty, bodyFormat: "RICH_HTML" }).html,
+    (await renderContentPreview(identity, { body: dirty, bodyFormat: "RICH_HTML" })).html,
     "<p>A <a>paper</a></p>",
   );
   const before = state.introspections;

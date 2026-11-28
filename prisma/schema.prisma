@@ -151,6 +151,7 @@ model Member {
   calendarFeed                CalendarFeed?
   tourProgress                MemberTourProgress?
   slugHistory                 MemberSlugHistory[]
+  contentImages               ContentImage[]
   createdAt                   DateTime                 @default(now())
   updatedAt                   DateTime                 @updatedAt
 
@@ -359,6 +360,42 @@ model CustomPage {
   slugHistory     PageSlugHistory[]
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
+}
+
+/// An image uploaded for a rich-text body (news, blog, custom page, research output). Stored
+/// re-encoded as WebP without metadata in the private bucket under `storageKey` and served at
+/// /media/content/<id>; who may load it follows the items that use it (ContentImageUse).
+model ContentImage {
+  id         String            @id @default(cuid())
+  /// The member who uploaded it; until an item uses it, only they and administrators see it.
+  uploaderId String?
+  uploader   Member?           @relation(fields: [uploaderId], references: [id], onDelete: SetNull)
+  storageKey String            @unique
+  width      Int
+  height     Int
+  bytes      Int
+  /// Set while no item uses the image: from the upload, and again when the last use goes
+  /// away. The worker deletes images orphaned for 24 hours (object first, then this row).
+  orphanedAt DateTime?         @default(now()) @db.Timestamptz(3)
+  createdAt  DateTime          @default(now()) @db.Timestamptz(3)
+  uses       ContentImageUse[]
+
+  @@index([orphanedAt])
+  @@index([uploaderId, createdAt])
+}
+
+/// One item whose stored body references the image. Rewritten on every save of that body;
+/// removed when the item is deleted.
+model ContentImageUse {
+  imageId     String
+  image       ContentImage @relation(fields: [imageId], references: [id], onDelete: Cascade)
+  /// news | blog | page | publication
+  subjectKind String       @db.VarChar(20)
+  subjectId   String
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+
+  @@id([imageId, subjectKind, subjectId])
+  @@index([subjectKind, subjectId])
 }
 
 model PageSlugHistory {

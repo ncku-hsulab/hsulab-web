@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { errorSchema, operations, type Operation } from "./contract";
+import { contentImageLimits } from "@/features/rich-text/lib/content-images";
 import { errorStatus, type ApiErrorCode } from "./errors";
 
 /**
@@ -103,7 +104,7 @@ export function openApiDocument() {
             requestBody: {
               required: true,
               content: {
-                "application/json": {
+                [operation.upload ? "multipart/form-data" : "application/json"]: {
                   schema: components.ref(
                     operation.bodyName ?? `${operationId}Body`,
                     operation.body,
@@ -117,9 +118,12 @@ export function openApiDocument() {
       ...(operation.quota
         ? {
             description:
-              operation.quota === "write"
+              (operation.quota === "write"
                 ? "Counts toward the per-account quota of 60 writes per minute."
-                : "Counts toward the per-account quota of 10 DOI lookups per minute.",
+                : "Counts toward the per-account quota of 10 DOI lookups per minute.") +
+              (operation.upload
+                ? ` Uploads are also limited to ${contentImageLimits.uploadsPerHour} per hour and ${contentImageLimits.pendingPerMember} not yet used by any item, per account.`
+                : ""),
           }
         : {}),
       responses: responses(operation, components),

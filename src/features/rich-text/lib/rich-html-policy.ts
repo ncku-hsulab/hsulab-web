@@ -34,6 +34,11 @@ export const richHtmlTags = {
   code: { attributes: ["data-language"], notes: "Inline code, or the code of a <pre> block." },
   hr: { attributes: [], notes: "Horizontal rule." },
   a: { attributes: ["href"], notes: "Link; href must follow the link rules." },
+  img: {
+    attributes: ["src", "alt", "width", "height"],
+    notes:
+      "Uploaded image only; src, alt, width and height must follow the image rules (no other attributes).",
+  },
   div: {
     attributes: ["data-html-block"],
     notes: 'Generic block; data-html-block="true" marks a safe HTML block.',
@@ -102,6 +107,20 @@ export const richHtmlInputTypes = ["checkbox"] as const;
 
 /** Absolute link protocols; root-relative paths and fragments are also allowed. */
 export const contentLinkProtocols = ["https:", "http:", "mailto:", "tel:"] as const;
+
+/** Images in bodies are uploads served by this site; see `contentImageSrcPattern`. */
+export const richHtmlImageRules = {
+  upload:
+    "POST /api/v1/media (multipart/form-data, field file) returns { id, url, width, height }.",
+  src: "Exactly the url an upload returned (/media/content/<id>). External, data: and other URLs are refused.",
+  permission:
+    "An image may be placed by its uploader, by anyone who may edit an item already using it, or anywhere once a published item uses it; editors and administrators may place any image.",
+  alt: "Alternative text. Optional while saving a draft; publishing is refused (alt_required) while any image has empty alt.",
+  dimensions:
+    "width and height are set from the stored image on save; omit them or send the values the upload returned.",
+  rendering:
+    "Published pages add loading=lazy and decoding=async; an image is visible to visitors only while a public item uses it.",
+} as const;
 
 export const richTextLimits = {
   /** Characters of submitted HTML (or plain text before trimming). */

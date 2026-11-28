@@ -1,10 +1,3 @@
-import {
-  DeleteObjectCommand,
-  GetObjectCommand,
-  NoSuchKey,
-  PutObjectCommand,
-  S3Client,
-} from "@aws-sdk/client-s3";
 import type sharp from "sharp";
 import {
   ImageBusyError,
@@ -13,6 +6,13 @@ import {
   withImageSlot,
   type ImageFormat,
 } from "@/server/image-decoding.server";
+import {
+  deleteObject,
+  ObjectStorageUnavailable,
+  objectStorageReady,
+  putObject,
+  readObject,
+} from "@/server/object-storage.server";
 
 /** Member photo kinds: a square avatar and a portrait for the profile page. */
 export const photoKinds = {
@@ -31,31 +31,8 @@ export class PhotoError extends Error {
   }
 }
 
-type Config = { client: S3Client; bucket: string };
-let config: Config | null | undefined;
-
-/** The S3 client from S3_* settings, or null when photo storage is not configured. */
-function storage(): Config | null {
-  if (config !== undefined) return config;
-  const { S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = process.env;
-  if (!S3_BUCKET || !S3_ACCESS_KEY_ID || !S3_SECRET_ACCESS_KEY) {
-    config = null;
-    return config;
-  }
-  config = {
-    bucket: S3_BUCKET,
-    client: new S3Client({
-      region: S3_REGION || "us-east-1",
-      ...(S3_ENDPOINT ? { endpoint: S3_ENDPOINT } : {}),
-      forcePathStyle: process.env.S3_FORCE_PATH_STYLE === "true",
-      credentials: { accessKeyId: S3_ACCESS_KEY_ID, secretAccessKey: S3_SECRET_ACCESS_KEY },
-    }),
-  };
-  return config;
-}
-
 export function photoStorageReady() {
-  return storage() !== null;
+  return objectStorageReady();
 }
 
 const photoKey = (memberId: string, kind: PhotoKind) => `members/${memberId}/${kind}.webp`;
@@ -118,45 +95,24 @@ export async function withPhotoSlot<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export async function putPhoto(memberId: string, kind: PhotoKind, body: Buffer) {
-  await putObject(photoKey(memberId, kind), body, "image/webp");
+  await asPhotoError(() => putObject(photoKey(memberId, kind), body, "image/webp"));
 }
 
 export async function deletePhoto(memberId: string, kind: PhotoKind) {
-  await deleteObject(photoKey(memberId, kind));
+  await asPhotoError(() => deleteObject(photoKey(memberId, kind)));
+}
+
+/** Missing storage reads as the photo error callers already map. */
+export async function asPhotoError<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof ObjectStorageUnavailable) throw new PhotoError("UNAVAILABLE");
+    throw error;
+  }
 }
 
 /** The stored WebP bytes, or null when the object is missing. */
 export async function readPhoto(memberId: string, kind: PhotoKind): Promise<Uint8Array | null> {
   return readObject(photoKey(memberId, kind));
-}
-
-/* The same private bucket also holds site-wide images (the share preview image). */
-
-export async function putObject(key: string, body: Buffer, contentType: string) {
-  const target = storage();
-  if (!target) throw new PhotoError("UNAVAILABLE");
-  await target.client.send(
-    new PutObjectCommand({ Bucket: target.bucket, Key: key, Body: body, ContentType: contentType }),
-  );
-}
-
-export async function deleteObject(key: string) {
-  const target = storage();
-  if (!target) throw new PhotoError("UNAVAILABLE");
-  await target.client.send(new DeleteObjectCommand({ Bucket: target.bucket, Key: key }));
-}
-
-/** The stored bytes, or null when the object is missing or storage is not configured. */
-export async function readObject(key: string): Promise<Uint8Array | null> {
-  const target = storage();
-  if (!target) return null;
-  try {
-    const result = await target.client.send(
-      new GetObjectCommand({ Bucket: target.bucket, Key: key }),
-    );
-    return result.Body ? await result.Body.transformToByteArray() : null;
-  } catch (error) {
-    if (error instanceof NoSuchKey) return null;
-    throw error;
-  }
 }

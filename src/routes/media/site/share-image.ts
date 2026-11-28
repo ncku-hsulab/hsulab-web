@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { readObject } from "@/features/members/server/media.server";
+import { readObject } from "@/server/object-storage.server";
 import { readSiteSeo, SHARE_IMAGE_KEY } from "@/features/site/server/site-seo.server";
 
 const notFound = () =>

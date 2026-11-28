@@ -18,7 +18,6 @@ import { cn } from "@/lib/utils";
 import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 import { actionLabels, kindLabels } from "@/features/workspace/lib/audit-labels";
 import { taipeiParts } from "@/features/workspace/lib/format-date";
-import { AgentPromptButton } from "@/features/cli/components/agent-prompt-button";
 import { HomeMasthead, Rise } from "@/features/workspace/components/home-masthead";
 
 export function greeting(hour: number) {
@@ -152,10 +151,6 @@ export function DashboardPage({
           <Recent history={summary.history} />
         </Rise>
       )}
-
-      <Rise index={4}>
-        <AgentStrip />
-      </Rise>
     </Page>
   );
 }
@@ -456,34 +451,5 @@ function Recent({ history }: { history: Summary["history"] }) {
         </div>
       ))}
     </section>
-  );
-}
-
-/** A low-key pointer to the CLI, for people who would rather hand the work to an agent. */
-function AgentStrip() {
-  return (
-    <aside
-      aria-labelledby="home-cli"
-      className="mt-12 flex flex-col gap-4 border-t border-border pt-6 lg:mt-14 lg:flex-row lg:items-center lg:justify-between"
-    >
-      <div className="min-w-0">
-        <p id="home-cli" className="text-[14px] font-medium">
-          在終端機寫內容，或交給 AI agent
-        </p>
-        <code className="mt-1.5 block truncate font-mono text-[12.5px] text-muted-foreground">
-          <span aria-hidden className="select-none">
-            ${" "}
-          </span>
-          hsulab site content create --file post.md
-        </code>
-      </div>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <AgentPromptButton tone="quiet" />
-        <Link to="/workspace/cli" className={linkClass}>
-          了解 hsulab-cli
-          <ArrowRight className="size-3.5" aria-hidden />
-        </Link>
-      </div>
-    </aside>
   );
 }

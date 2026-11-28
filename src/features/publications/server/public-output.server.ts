@@ -80,7 +80,7 @@ const hasPageContent = (html: string | null) =>
 export function publicOutput(locale: Locale, row: Row) {
   const wanted = locale === "en" ? "EN" : "ZH";
   const source = pickOptional(locale, row.body, row.bodyEn);
-  const body = source ? sanitizeRichHtml(source).html : null;
+  const body = source ? sanitizeRichHtml(source, { images: "published" }).html : null;
   return {
     id: row.id,
     slug: row.slug,
