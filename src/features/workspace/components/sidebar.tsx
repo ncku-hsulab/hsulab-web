@@ -98,6 +98,8 @@ export function SiteCard({ collapsed }: { collapsed: boolean }) {
         <TooltipTrigger asChild>
           <a
             href="/zh"
+            target="_blank"
+            rel="noopener noreferrer"
             aria-label="查看公開網站"
             className="mx-auto grid size-9 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:-translate-y-px"
           >
@@ -110,6 +112,8 @@ export function SiteCard({ collapsed }: { collapsed: boolean }) {
   return (
     <a
       href="/zh"
+      target="_blank"
+      rel="noopener noreferrer"
       className="group relative flex items-center gap-3 overflow-hidden rounded-2xl bg-primary p-3 text-primary-foreground transition-transform hover:-translate-y-px active:scale-[0.99]"
     >
       <span
@@ -210,14 +214,14 @@ export function AccountMenu({
           <Link to="/workspace/profile">我的公開頁</Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <a href="/zh">
+          <a href="/zh" target="_blank" rel="noopener noreferrer">
             查看公開網站
             <Globe2 className="ml-auto size-4" />
           </a>
         </DropdownMenuItem>
         {portalUrl && (
           <DropdownMenuItem asChild>
-            <a href={portalUrl}>
+            <a href={portalUrl} target="_blank" rel="noopener noreferrer">
               單一入口
               <ArrowUpRight className="ml-auto size-4" />
             </a>

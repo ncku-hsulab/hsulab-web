@@ -27,6 +27,73 @@ async function startPreview(env = {}) {
   return { server, origin };
 }
 
+/** A page of the installed workspace that renders content (not blank, not external). */
+async function assertWorkspacePage(url, text) {
+  assert.ok(
+    url.pathname === "/workspace" || url.pathname.startsWith("/workspace/"),
+    `${url.href}: ends inside the workspace scope`,
+  );
+  const response = await fetch(url);
+  const final = new URL(response.url);
+  assert.ok(final.pathname.startsWith("/workspace/"), `${url.href}: stays in the workspace`);
+  assert.equal(response.status, 200, url.href);
+  assert.match(response.headers.get("content-type") ?? "", /^text\/html/);
+  const html = await response.text();
+  assert.ok(html.includes(text), `${url.href}: shows ${text}`);
+  assert.match(html, /rel="manifest" href="\/app\/manifest.json"/, `${url.href}: app manifest`);
+}
+
+/**
+ * 登出 follows every hop a browser would (this site, then Portal's sign-out form when Portal
+ * runs locally) and must end on the workspace's own sign-in page saying 已登出.
+ */
+async function assertLogoutEndsInWorkspace(origin) {
+  let response = await fetch(origin + "/auth/logout", {
+    method: "POST",
+    redirect: "manual",
+    headers: { Origin: origin, "Sec-Fetch-Site": "same-origin" },
+  });
+  assert.equal(response.status, 303);
+  let next = new URL(response.headers.get("location"), origin);
+  if (next.origin !== new URL(origin).origin) {
+    // Portal's sign-out: a page that posts its form (with its xsrf field) back to Portal.
+    const page = await fetch(next, { redirect: "manual" }).catch(() => null);
+    if (!page) {
+      console.warn("Portal is not running; the logout check stops at Portal's sign-out page.");
+      assert.equal(next.searchParams.get("state"), "workspace-signed-out");
+      next = new URL("/?state=workspace-signed-out", origin);
+    } else {
+      const html = await page.text();
+      const cookie = (page.headers.getSetCookie?.() ?? []).map((value) => value.split(";")[0]);
+      const action = /<form[^>]*action="([^"]+)"/.exec(html)?.[1];
+      assert.ok(action, "Portal's sign-out page has a form that works without the script");
+      const fields = new URLSearchParams(
+        [...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/g)].map((m) => [
+          m[1],
+          m[2],
+        ]),
+      );
+      const confirm = await fetch(new URL(action, next), {
+        method: "POST",
+        redirect: "manual",
+        headers: { cookie: cookie.join("; "), "content-type": "application/x-www-form-urlencoded" },
+        body: fields,
+      });
+      assert.equal(confirm.status, 303);
+      next = new URL(confirm.headers.get("location"));
+      // Portal returns to this site's registered address (configured origin) with the state.
+      next = new URL(next.pathname + next.search, origin);
+    }
+  }
+  for (let hop = 0; hop < 5 && !next.pathname.startsWith("/workspace/"); hop++) {
+    response = await fetch(next, { redirect: "manual" });
+    assert.ok([302, 303, 307].includes(response.status), `${next.href}: redirects on`);
+    next = new URL(response.headers.get("location"), origin);
+  }
+  assert.equal(next.pathname + next.search, "/workspace/sign-in?returnTo=%2Fworkspace&signedOut=1");
+  await assertWorkspacePage(next, "已登出");
+}
+
 const { server, origin } = await startPreview();
 try {
   for (const headers of [
@@ -205,11 +272,13 @@ try {
     const response = await fetch(origin + path, { redirect: "manual" });
     assert.equal(response.status, 307, `${path}: guest redirect`);
     assert.equal(response.headers.get("cache-control"), "private, no-store");
+    // The installed workspace never leaves its scope to ask for a sign-in.
     assert.equal(
       response.headers.get("location"),
-      `/auth/login?returnTo=${encodeURIComponent(path)}`,
+      `/workspace/sign-in?returnTo=${encodeURIComponent(path)}`,
     );
   }
+  await assertLogoutEndsInWorkspace(origin);
   for (const path of [
     "/zh/blogs/not-published",
     "/en/news/not-published",

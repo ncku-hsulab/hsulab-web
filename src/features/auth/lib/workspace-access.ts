@@ -1,6 +1,7 @@
 import { redirect } from "@tanstack/react-router";
 import { getWorkspaceAccess } from "@/features/auth/server/workspace-access.functions";
 import { hasLevel, type WebsiteLevel } from "@/features/auth/lib/website-level";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 type Access = Awaited<ReturnType<typeof getWorkspaceAccess>>;
 
@@ -36,14 +37,9 @@ export async function requireWorkspaceAccess(returnTo: string, level: WebsiteLev
   if (isLevel(result) && hasLevel(result, level)) return;
   // Route `headers()` do not apply to redirects, so private caching is set here.
   const headers = { "Cache-Control": "private, no-store" };
-  if (result === "login")
-    throw redirect({
-      href: `/auth/login?returnTo=${encodeURIComponent(returnTo)}`,
-      reloadDocument: true,
-      headers,
-    });
+  if (result === "login") throw redirect({ href: workspaceSignInPath(returnTo), headers });
   throw redirect({
-    to: "/access",
+    to: "/workspace/access",
     search: { reason: isLevel(result) ? "forbidden" : result },
     headers,
   });

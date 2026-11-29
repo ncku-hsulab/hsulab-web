@@ -112,7 +112,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
       aria-label={mode === "create" ? "新增成果" : "編輯成果"}
       className="flex min-h-dvh flex-col bg-card"
     >
-      <div className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border/70 bg-card/90 px-2 backdrop-blur-md sm:px-4 lg:h-16">
+      <div className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b border-border/70 bg-card/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-4 lg:h-16 lg:pt-0">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

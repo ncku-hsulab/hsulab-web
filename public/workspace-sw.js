@@ -6,11 +6,16 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 
 const fallback = "/workspace/calendar";
 
-/** Only same-origin links are followed; anything else opens the calendar. */
+const inWorkspace = (pathname) => pathname === "/workspace" || pathname.startsWith("/workspace/");
+
+/**
+ * Only workspace pages are followed: anything else (another origin, the public site) would
+ * open outside the installed app. Those open the calendar instead.
+ */
 function sameOrigin(value) {
   try {
     const target = new URL(value ?? "", self.location.origin);
-    if (target.origin === self.location.origin) return target.href;
+    if (target.origin === self.location.origin && inWorkspace(target.pathname)) return target.href;
   } catch {
     // keep the fallback
   }
@@ -53,17 +58,21 @@ self.addEventListener("push", (event) => {
   );
 });
 
-/** Focus an open workspace window and take it to `url`, or open a new one. */
+/**
+ * Focus an open workspace window and take it to `url`, or open a new one (inside the
+ * workspace's scope, so an installed app opens its own window). Public-site tabs are left
+ * alone. The workspace moves there through its router (no reload, so a draft's leave-page
+ * check still applies).
+ */
 async function openUrl(url) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  const open =
-    windows.find((client) => new URL(client.url).pathname.startsWith("/workspace")) ?? windows[0];
-  if (open) {
-    await open.focus();
-    if (open.url !== url && "navigate" in open) return open.navigate(url).catch(() => open);
-    return open;
-  }
-  return self.clients.openWindow(url);
+  const open = windows.find((client) => inWorkspace(new URL(client.url).pathname));
+  if (!open) return self.clients.openWindow(url);
+  await open.focus().catch(() => undefined);
+  if (open.url === url) return open;
+  const target = new URL(url);
+  open.postMessage({ type: "hsulab:navigate", url: target.pathname + target.search + target.hash });
+  return open;
 }
 
 /** Runs an action button with the notification's one-time token (no cookies involved). */

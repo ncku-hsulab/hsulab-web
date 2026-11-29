@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as LangRouteRouteImport } from './routes/$lang/route'
-import { Route as AccessRouteImport } from './routes/access'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -42,6 +41,8 @@ import { Route as WorkspacePublishRouteImport } from './routes/workspace/publish
 import { Route as WorkspaceSeoRouteImport } from './routes/workspace/seo'
 import { Route as WorkspaceSettingsRouteImport } from './routes/workspace/settings'
 import { Route as WorkspaceSystemRouteImport } from './routes/workspace/system'
+import { Route as WorkspaceAccessRouteImport } from './routes/workspace_.access'
+import { Route as WorkspaceSignInRouteImport } from './routes/workspace_.sign-in'
 import { Route as LangBlogsIndexRouteImport } from './routes/$lang/blogs/index'
 import { Route as LangBlogsSlugRouteImport } from './routes/$lang/blogs/$slug'
 import { Route as LangBrandExploreRouteImport } from './routes/$lang/brand_.explore'
@@ -70,11 +71,6 @@ const IndexRoute = IndexRouteImport.update({
 const LangRouteRoute = LangRouteRouteImport.update({
   id: '/$lang',
   path: '/$lang',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AccessRoute = AccessRouteImport.update({
-  id: '/access',
-  path: '/access',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -227,6 +223,16 @@ const WorkspaceSystemRoute = WorkspaceSystemRouteImport.update({
   path: '/system',
   getParentRoute: () => WorkspaceRouteRoute,
 } as any)
+const WorkspaceAccessRoute = WorkspaceAccessRouteImport.update({
+  id: '/workspace_/access',
+  path: '/workspace/access',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceSignInRoute = WorkspaceSignInRouteImport.update({
+  id: '/workspace_/sign-in',
+  path: '/workspace/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LangBlogsIndexRoute = LangBlogsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -329,7 +335,6 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$lang': typeof LangRouteRouteWithChildren
   '/workspace': typeof WorkspaceRouteRouteWithChildren
-  '/access': typeof AccessRoute
   '/login': typeof LoginRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -357,6 +362,8 @@ export interface FileRoutesByFullPath {
   '/workspace/seo': typeof WorkspaceSeoRoute
   '/workspace/settings': typeof WorkspaceSettingsRoute
   '/workspace/system': typeof WorkspaceSystemRoute
+  '/workspace/access': typeof WorkspaceAccessRoute
+  '/workspace/sign-in': typeof WorkspaceSignInRoute
   '/$lang/': typeof LangIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
@@ -381,7 +388,6 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/access': typeof AccessRoute
   '/login': typeof LoginRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -406,6 +412,8 @@ export interface FileRoutesByTo {
   '/workspace/seo': typeof WorkspaceSeoRoute
   '/workspace/settings': typeof WorkspaceSettingsRoute
   '/workspace/system': typeof WorkspaceSystemRoute
+  '/workspace/access': typeof WorkspaceAccessRoute
+  '/workspace/sign-in': typeof WorkspaceSignInRoute
   '/$lang': typeof LangIndexRoute
   '/workspace': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
@@ -433,7 +441,6 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/$lang': typeof LangRouteRouteWithChildren
   '/workspace': typeof WorkspaceRouteRouteWithChildren
-  '/access': typeof AccessRoute
   '/login': typeof LoginRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -461,6 +468,8 @@ export interface FileRoutesById {
   '/workspace/seo': typeof WorkspaceSeoRoute
   '/workspace/settings': typeof WorkspaceSettingsRoute
   '/workspace/system': typeof WorkspaceSystemRoute
+  '/workspace_/access': typeof WorkspaceAccessRoute
+  '/workspace_/sign-in': typeof WorkspaceSignInRoute
   '/$lang/': typeof LangIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
@@ -489,7 +498,6 @@ export interface FileRouteTypes {
     | '/'
     | '/$lang'
     | '/workspace'
-    | '/access'
     | '/login'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -517,6 +525,8 @@ export interface FileRouteTypes {
     | '/workspace/seo'
     | '/workspace/settings'
     | '/workspace/system'
+    | '/workspace/access'
+    | '/workspace/sign-in'
     | '/$lang/'
     | '/workspace/'
     | '/$lang/blogs/$slug'
@@ -541,7 +551,6 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/access'
     | '/login'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -566,6 +575,8 @@ export interface FileRouteTypes {
     | '/workspace/seo'
     | '/workspace/settings'
     | '/workspace/system'
+    | '/workspace/access'
+    | '/workspace/sign-in'
     | '/$lang'
     | '/workspace'
     | '/$lang/blogs/$slug'
@@ -592,7 +603,6 @@ export interface FileRouteTypes {
     | '/'
     | '/$lang'
     | '/workspace'
-    | '/access'
     | '/login'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -620,6 +630,8 @@ export interface FileRouteTypes {
     | '/workspace/seo'
     | '/workspace/settings'
     | '/workspace/system'
+    | '/workspace_/access'
+    | '/workspace_/sign-in'
     | '/$lang/'
     | '/workspace/'
     | '/$lang/blogs/$slug'
@@ -647,7 +659,6 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   LangRouteRoute: typeof LangRouteRouteWithChildren
   WorkspaceRouteRoute: typeof WorkspaceRouteRouteWithChildren
-  AccessRoute: typeof AccessRoute
   LoginRoute: typeof LoginRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -655,6 +666,8 @@ export interface RootRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
   CalendarFeedTokenRoute: typeof CalendarFeedTokenRoute
+  WorkspaceAccessRoute: typeof WorkspaceAccessRoute
+  WorkspaceSignInRoute: typeof WorkspaceSignInRoute
   ApiNotificationsActRoute: typeof ApiNotificationsActRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   MediaContentIdRoute: typeof MediaContentIdRoute
@@ -676,13 +689,6 @@ declare module '@tanstack/react-router' {
       path: '/$lang'
       fullPath: '/$lang'
       preLoaderRoute: typeof LangRouteRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/access': {
-      id: '/access'
-      path: '/access'
-      fullPath: '/access'
-      preLoaderRoute: typeof AccessRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -894,6 +900,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/workspace/system'
       preLoaderRoute: typeof WorkspaceSystemRouteImport
       parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/workspace_/access': {
+      id: '/workspace_/access'
+      path: '/workspace/access'
+      fullPath: '/workspace/access'
+      preLoaderRoute: typeof WorkspaceAccessRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace_/sign-in': {
+      id: '/workspace_/sign-in'
+      path: '/workspace/sign-in'
+      fullPath: '/workspace/sign-in'
+      preLoaderRoute: typeof WorkspaceSignInRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/$lang/blogs/': {
       id: '/$lang/blogs/'
@@ -1156,7 +1176,6 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LangRouteRoute: LangRouteRouteWithChildren,
   WorkspaceRouteRoute: WorkspaceRouteRouteWithChildren,
-  AccessRoute: AccessRoute,
   LoginRoute: LoginRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
@@ -1164,6 +1183,8 @@ const rootRouteChildren: RootRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,
   CalendarFeedTokenRoute: CalendarFeedTokenRoute,
+  WorkspaceAccessRoute: WorkspaceAccessRoute,
+  WorkspaceSignInRoute: WorkspaceSignInRoute,
   ApiNotificationsActRoute: ApiNotificationsActRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   MediaContentIdRoute: MediaContentIdRoute,

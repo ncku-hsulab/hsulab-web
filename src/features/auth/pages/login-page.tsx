@@ -1,15 +1,31 @@
+import type { MouseEvent } from "react";
 import "@/features/auth/styles/login-page.css";
 import { Logo } from "@/features/brand/components/logo";
 
-/** The website's sign-in page before handing off to the HsuLab single sign-on. */
+export type LoginAction = {
+  label: string;
+  href: string;
+  onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
+};
+
+/**
+ * The website's sign-in page before handing off to the HsuLab single sign-on, used by the
+ * public /login and by the workspace's own /workspace/sign-in.
+ */
 export function LoginPage({
-  signedIn,
-  loginHref,
-  returnTo,
+  title,
+  note,
+  action,
+  status,
+  backExternal = false,
 }: {
-  signedIn: boolean;
-  loginHref: string;
-  returnTo: string;
+  title: string;
+  note: string;
+  action: LoginAction | null;
+  /** A live line under the note (waiting for the sign-in window, a blocked popup). */
+  status?: string | null;
+  /** Inside the installed workspace the public site opens in the browser, not in the app. */
+  backExternal?: boolean;
 }) {
   return (
     <main className="login" aria-labelledby="login-title">
@@ -25,22 +41,27 @@ export function LoginPage({
       </section>
 
       <section className="login__panel">
-        <a className="login__back" href="/">
+        <a
+          className="login__back"
+          href="/"
+          {...(backExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+        >
           <span aria-hidden="true">←</span> 回到網站
         </a>
         <div className="login__form">
-          <h1 id="login-title">{signedIn ? "你已登入" : "登入網站管理"}</h1>
-          <p className="login__note">
-            {signedIn
-              ? "可以直接進入網站管理；要切換帳號，先在網站管理登出即可。"
-              : "使用 HsuLab 單一入口帳號登入。"}
+          <h1 id="login-title">{title}</h1>
+          <p className="login__note">{note}</p>
+          {action && (
+            <a className="login__primary" href={action.href} onClick={action.onClick}>
+              <span>{action.label}</span>
+              <span className="login__arrow" aria-hidden="true">
+                →
+              </span>
+            </a>
+          )}
+          <p className="login__status" role="status">
+            {status}
           </p>
-          <a className="login__primary" href={signedIn ? returnTo : loginHref}>
-            <span>{signedIn ? "進入網站管理" : "以 HsuLab 帳號登入"}</span>
-            <span className="login__arrow" aria-hidden="true">
-              →
-            </span>
-          </a>
         </div>
         <p className="login__foot">HsuLab · Workspace</p>
       </section>

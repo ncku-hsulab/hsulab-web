@@ -5,6 +5,7 @@ import { getPublicAuthStatus } from "@/features/auth/server/public-auth.function
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { type ContentKind } from "@/features/content/hooks/use-content-studio";
 import { ContentStudioPage } from "@/features/content/pages/content-studio-page";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 export const Route = createFileRoute("/workspace/content")({
   // Members write blog posts; news and custom pages belong to editors.
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/workspace/content")({
     const signedIn = result.state === "ready" || (await getPublicAuthStatus()).signedIn;
     if (result.state === "FORBIDDEN" && !signedIn)
       throw redirect({
-        href: `/auth/login?returnTo=${encodeURIComponent(`/workspace/content?kind=${kind}`)}`,
+        href: workspaceSignInPath(`/workspace/content?kind=${kind}`),
         reloadDocument: true,
         headers: { "Cache-Control": "private, no-store" },
       });

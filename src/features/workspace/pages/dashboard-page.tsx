@@ -19,6 +19,7 @@ import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 import { actionLabels, kindLabels } from "@/features/workspace/lib/audit-labels";
 import { taipeiParts } from "@/features/workspace/lib/format-date";
 import { HomeMasthead, Rise } from "@/features/workspace/components/home-masthead";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 export function greeting(hour: number) {
   return hour < 5
@@ -71,7 +72,7 @@ export function DashboardPage({
           }
           action={
             <Button asChild>
-              <a href="/auth/login?returnTo=%2Fworkspace">重新登入</a>
+              <a href={workspaceSignInPath("/workspace")}>重新登入</a>
             </Button>
           }
         />
@@ -136,6 +137,8 @@ export function DashboardPage({
               <a
                 key={page.slug}
                 href={`/zh/pages/${page.slug}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 hover:underline hover:underline-offset-4"
               >
                 {page.navigationLabel || page.title}

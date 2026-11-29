@@ -32,6 +32,7 @@ import { DeletionActions } from "@/features/workspace/components/deletion-wizard
 import { DraftDeletion } from "./draft-deletion";
 import { MineToggle } from "@/features/workspace/components/mine-toggle";
 import { hasLevel } from "@/features/auth/lib/website-level";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "全部" },
@@ -110,11 +111,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           description="請重新登入後再管理內容。"
           action={
             <Button asChild>
-              <a
-                href={`/auth/login?returnTo=${encodeURIComponent(`/workspace/content?kind=${kind}`)}`}
-              >
-                前往登入
-              </a>
+              <a href={workspaceSignInPath(`/workspace/content?kind=${kind}`)}>前往登入</a>
             </Button>
           }
         />

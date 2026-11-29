@@ -82,6 +82,8 @@
   animation: login-fade 0.35s ease-out both;
   flex-direction: column;
   padding: clamp(24px, 4vw, 48px);
+  /* Installed on an iPhone, the foot stays above the home indicator. */
+  padding-bottom: max(clamp(24px, 4vw, 48px), calc(env(safe-area-inset-bottom) + 16px));
 }
 .login__back {
   display: inline-flex;
@@ -167,6 +169,15 @@
 }
 .login__primary:active {
   scale: 0.985;
+}
+.login__status {
+  min-height: 1.6em;
+  margin: 0;
+  color: #5b6155;
+  font-size: 14px;
+}
+.login__status:empty {
+  visibility: hidden;
 }
 .login__foot {
   margin: 0;

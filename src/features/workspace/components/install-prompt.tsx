@@ -1,3 +1,4 @@
+import { isStandalone } from "@/lib/display-mode";
 import { Share, SquarePlus, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
@@ -17,9 +18,7 @@ type InstallEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
-const standalone = () =>
-  window.matchMedia("(display-mode: standalone)").matches ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+const standalone = () => isStandalone();
 
 /**
  * Suggests adding the workspace to the home screen, on phones and tablets only: Chromium's

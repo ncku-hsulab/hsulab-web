@@ -7,7 +7,10 @@ export const Route = createFileRoute("/auth/login")({
       GET: async ({ request }) => {
         try {
           const url = new URL(request.url);
-          const destination = await beginLogin(url.searchParams.get("returnTo"));
+          const destination = await beginLogin(
+            url.searchParams.get("returnTo"),
+            url.searchParams.get("popup"),
+          );
           return new Response(null, {
             status: 303,
             headers: { location: destination.href, "cache-control": "no-store" },
@@ -15,7 +18,10 @@ export const Route = createFileRoute("/auth/login")({
         } catch {
           return new Response(null, {
             status: 303,
-            headers: { location: "/access?reason=unavailable", "cache-control": "no-store" },
+            headers: {
+              location: "/workspace/access?reason=unavailable",
+              "cache-control": "no-store",
+            },
           });
         }
       },

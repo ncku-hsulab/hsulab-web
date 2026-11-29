@@ -15,6 +15,8 @@ export type StatusAction = {
   href?: string;
   onClick?: () => void;
   primary?: boolean;
+  /** Opens outside this window (the public site from the installed workspace). */
+  external?: boolean;
 };
 
 /** Full-viewport status page in the public homepage language (dark, display type, lime). */
@@ -25,7 +27,10 @@ export function StatusScreen({
   detail,
   actions,
   children,
+  home = { href: "/", label: "HsuLab，回到首頁" },
 }: {
+  /** Where the logo leads: the home page, or the workspace for its own pages. */
+  home?: { href: string; label: string };
   code: string;
   title: string;
   description: ReactNode;
@@ -87,7 +92,7 @@ export function StatusScreen({
       <div className="status-screen__glow" aria-hidden="true" />
       <div className="status-screen__orb" aria-hidden="true" />
       <header className="status-screen__top">
-        <a className="status-screen__brand" href="/" aria-label="HsuLab，回到首頁">
+        <a className="status-screen__brand" href={home.href} aria-label={home.label}>
           <Logo tone="dark" wordmark animate />
         </a>
       </header>
@@ -110,6 +115,7 @@ export function StatusScreen({
                 key={action.label}
                 href={action.href}
                 className={action.primary ? "is-primary" : undefined}
+                {...(action.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
               >
                 {action.label}
                 <span aria-hidden="true">{action.primary ? "↗" : "→"}</span>

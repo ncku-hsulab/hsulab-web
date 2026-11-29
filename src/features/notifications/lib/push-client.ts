@@ -1,3 +1,4 @@
+import { isStandalone } from "@/lib/display-mode";
 // Browser side of Web Push: ask permission, subscribe this device with the site's VAPID
 // public key, and hand the subscription to the server. iOS allows it only in the
 // installed (Home Screen) app.
@@ -9,9 +10,7 @@ export function pushSupport(): PushSupport {
   const ios =
     /iPhone|iPad|iPod/.test(navigator.userAgent) ||
     (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  const standalone =
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
+  const standalone = isStandalone();
   if (ios && !standalone) return "install-first";
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window))
     return "unsupported";

@@ -15,7 +15,7 @@ export const Route = createFileRoute("/auth/callback")({
           return new Response(null, {
             status: 303,
             headers: {
-              location: `/access?reason=${loginCallbackReason(error)}`,
+              location: `/workspace/access?reason=${loginCallbackReason(error)}`,
               "cache-control": "no-store",
             },
           });

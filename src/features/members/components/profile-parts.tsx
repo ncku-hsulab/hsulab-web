@@ -236,6 +236,8 @@ export function MemberWorks({ item }: { item: Works }) {
           node: (
             <Link
               reloadDocument
+              target="_blank"
+              rel="noopener noreferrer"
               to="/$lang/publications"
               params={{ lang: "zh" }}
               hash={`publication-${work.id}`}
@@ -256,6 +258,8 @@ export function MemberWorks({ item }: { item: Works }) {
           node: (
             <Link
               reloadDocument
+              target="_blank"
+              rel="noopener noreferrer"
               to="/$lang/blogs/$slug"
               params={{ lang: post.locale === "EN" ? "en" : "zh", slug: post.slug }}
               className="hover:text-primary"

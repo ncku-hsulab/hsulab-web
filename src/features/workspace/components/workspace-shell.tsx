@@ -1,8 +1,9 @@
-import { Link, useLocation, useRouterState } from "@tanstack/react-router";
+import { Link, useLocation, useRouter, useRouterState } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { lockZoomWhenInstalled } from "@/features/workspace/lib/app-zoom-lock";
+import { watchForNewRelease, workspaceMessageUrl } from "@/features/workspace/lib/app-update";
 import { cn } from "@/lib/utils";
 import type { WebsiteLevel } from "@/features/auth/lib/website-level";
 import {
@@ -61,6 +62,18 @@ export function WorkspaceShell({
       .catch(() => undefined);
   }, []);
   useEffect(() => lockZoomWhenInstalled(), []);
+  const router = useRouter();
+  // A notification click (workspace-sw.js) takes this window to its page.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMessage = (event: MessageEvent<unknown>) => {
+      const url = workspaceMessageUrl(event.data);
+      if (url) void router.navigate({ href: url });
+    };
+    navigator.serviceWorker.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker.removeEventListener("message", onMessage);
+  }, [router]);
+  useEffect(() => watchForNewRelease(router), [router]);
   const reduced = useReducedMotion();
   const tour = useWorkspaceTour({ level: user?.level ?? null, due: Boolean(user?.tourDue) });
   const pageKey = useRouterState({ select: (state) => routeViewKey(state.matches.at(-1)) });

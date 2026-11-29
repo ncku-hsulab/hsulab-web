@@ -10,6 +10,7 @@ import {
   filtersFromSearch,
   parsePublicationSearch,
 } from "@/features/publications/lib/publication-list-params";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 export const Route = createFileRoute("/workspace/publications")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/publications", "member"),
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/workspace/publications")({
     const signedIn = listing.state === "ready" || (await getPublicAuthStatus()).signedIn;
     if (listing.state === "FORBIDDEN" && !signedIn)
       throw redirect({
-        href: `/auth/login?returnTo=${encodeURIComponent(location.href)}`,
+        href: workspaceSignInPath(location.href),
         reloadDocument: true,
         headers: { "Cache-Control": "private, no-store" },
       });

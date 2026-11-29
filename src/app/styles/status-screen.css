@@ -8,6 +8,8 @@
   grid-template-rows: auto 1fr auto;
   overflow-y: auto;
   padding: clamp(20px, 3.4vw, 44px) clamp(20px, 4.2vw, 60px);
+  /* Installed on an iPhone (the workspace's access page), clear of the home indicator. */
+  padding-bottom: max(clamp(20px, 3.4vw, 44px), calc(env(safe-area-inset-bottom) + 12px));
   background: #0b0d0b;
   color: #ecebe5;
   font-family: "DM Sans", "Noto Sans TC", sans-serif;

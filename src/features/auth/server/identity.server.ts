@@ -20,12 +20,20 @@ import { newId } from "@/server/ids.server";
 import { freeSlug } from "@/server/public-slugs.server";
 import { memberSlugBase } from "@/lib/public-slug";
 import { safeReturnPath } from "@/features/auth/lib/return-path";
+import {
+  isPopupNonce,
+  popupLandingPath,
+  SIGNED_OUT_STATE,
+  signedOutPath,
+} from "@/features/auth/lib/sign-in-path";
 
 type LoginTransaction = {
   verifier?: string;
   state?: string;
   nonce?: string;
   returnTo?: string;
+  /** Set when the sign-in runs in a popup from the installed workspace (see auth-popup.ts). */
+  popup?: string;
   createdAt?: number;
 };
 
@@ -219,7 +227,10 @@ async function renewSession(
 
 export { safeReturnPath };
 
-export async function beginLogin(returnPath: string | null): Promise<URL> {
+export async function beginLogin(
+  returnPath: string | null,
+  popup: string | null = null,
+): Promise<URL> {
   const config = settings();
   const client = await provider(config);
   const verifier = oidc.randomPKCECodeVerifier();
@@ -231,6 +242,7 @@ export async function beginLogin(returnPath: string | null): Promise<URL> {
     state,
     nonce,
     returnTo: safeReturnPath(returnPath),
+    popup: popup && isPopupNonce(popup) ? popup : undefined,
     createdAt: Date.now(),
   });
   return oidc.buildAuthorizationUrl(client, {
@@ -244,12 +256,16 @@ export async function beginLogin(returnPath: string | null): Promise<URL> {
   });
 }
 
+/**
+ * Where the browser goes after a successful sign-in: the validated return path, or for a
+ * popup the landing page that hands the result to the workspace window and closes.
+ */
 export async function completeLogin(callbackUrl: URL): Promise<string> {
   const config = settings();
   if (callbackUrl.origin !== config.origin.origin || callbackUrl.pathname !== "/auth/callback")
     throw new LoginCallbackError("invalid");
   const tx = await loginTransaction(config);
-  const { verifier, state, nonce, returnTo, createdAt } = tx.data;
+  const { verifier, state, nonce, returnTo, popup, createdAt } = tx.data;
   await tx.clear();
   if (!verifier || !state || !nonce || !createdAt || Date.now() - createdAt > 600_000)
     throw new LoginCallbackError("expired");
@@ -287,7 +303,8 @@ export async function completeLogin(callbackUrl: URL): Promise<string> {
     refreshToken: tokens.refresh_token,
     expiresAt: Math.min(claims.exp * 1000, Date.now() + VERIFIED_WINDOW_MS),
   });
-  return safeReturnPath(returnTo ?? null);
+  const path = safeReturnPath(returnTo ?? null);
+  return popup && isPopupNonce(popup) ? popupLandingPath(popup, path) : path;
 }
 
 /** Only explicitly assigned website roles grant permissions here. */
@@ -546,11 +563,12 @@ export async function hasWebsiteSession(): Promise<boolean> {
 /**
  * Ends this site's session and returns where the browser goes next: Portal's sign-out page,
  * which ends the central session and every app's sign-in ("log out everywhere"), then comes
- * back to the home page. Falls back to the home page when Portal is unreachable. The browser
+ * back to the workspace's sign-in page with 已登出 (also the fallback when Portal is
+ * unreachable). The browser
  * may name its push endpoint so that device is removed from this account.
  */
 export async function endSession(pushEndpoint: string | null = null): Promise<string> {
-  if (!isIdentityConfigured()) return "/";
+  if (!isIdentityConfigured()) return signedOutPath;
   const config = settings();
   const session = await websiteSession(config);
   if (session.data.accessToken) verifiedUsers.delete(session.data.accessToken);
@@ -573,12 +591,16 @@ export async function endSession(pushEndpoint: string | null = null): Promise<st
       await oidc
         .tokenRevocation(client, refreshToken, { token_type_hint: "refresh_token" })
         .catch(() => undefined);
+    // The registered return address is the home page; `state` (echoed back by Portal) sends
+    // the browser on to the workspace's own sign-in page, so an installed workspace ends on a
+    // page of its own instead of the public site.
     return oidc.buildEndSessionUrl(client, {
       client_id: config.clientId,
       post_logout_redirect_uri: `${config.origin.origin}/`,
+      state: SIGNED_OUT_STATE,
     }).href;
   } catch {
-    return "/";
+    return signedOutPath;
   }
 }
 

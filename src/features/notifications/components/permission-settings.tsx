@@ -1,3 +1,4 @@
+import { isStandalone } from "@/lib/display-mode";
 import { BellRing, ChevronDown, MonitorSmartphone, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -26,9 +27,7 @@ import {
 
 type Platform = "ios" | "android" | "other";
 
-const standalone = () =>
-  window.matchMedia("(display-mode: standalone)").matches ||
-  (navigator as Navigator & { standalone?: boolean }).standalone === true;
+const standalone = () => isStandalone();
 
 /**
  * 個人設定 › 權限授予: what this browser is allowed to do (push, the home-screen app), then

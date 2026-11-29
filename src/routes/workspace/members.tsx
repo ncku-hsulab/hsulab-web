@@ -4,6 +4,7 @@ import { getMemberDirectory } from "@/features/members/server/member-directory.f
 import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { MembersAdminPage } from "@/features/members/pages/members-admin-page";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 export const Route = createFileRoute("/workspace/members")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/members", "admin"),
@@ -26,7 +27,7 @@ export const Route = createFileRoute("/workspace/members")({
     const signedIn = listing.state === "ready" || (await getPublicAuthStatus()).signedIn;
     if (listing.state === "FORBIDDEN" && !signedIn)
       throw redirect({
-        href: "/auth/login?returnTo=%2Fworkspace%2Fmembers",
+        href: workspaceSignInPath("/workspace/members"),
         reloadDocument: true,
         headers: { "Cache-Control": "private, no-store" },
       });

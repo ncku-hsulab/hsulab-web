@@ -14,6 +14,7 @@ import {
 } from "@/features/publications/lib/publication-list-params";
 import { Button } from "@/components/ui/button";
 import { ViewTransition } from "@/features/workspace/components/view-transition";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 /** Outputs admin: the list, or the editor for one output. */
 export function PublicationsAdminPage({
@@ -77,7 +78,7 @@ export function PublicationsAdminPage({
           description="請重新登入後再管理研究與成果。"
           action={
             <Button asChild>
-              <a href="/auth/login?returnTo=%2Fworkspace%2Fpublications">前往登入</a>
+              <a href={workspaceSignInPath("/workspace/publications")}>前往登入</a>
             </Button>
           }
         />

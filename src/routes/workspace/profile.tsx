@@ -4,6 +4,7 @@ import { getPublicAuthStatus } from "@/features/auth/server/public-auth.function
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { ProfilePage } from "@/features/members/pages/profile-page";
 import { parseProfileSection, type ProfileSection } from "@/features/members/lib/profile-sections";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 export const Route = createFileRoute("/workspace/profile")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/profile", "member"),
@@ -18,7 +19,7 @@ export const Route = createFileRoute("/workspace/profile")({
     const signedIn = profile.state === "ready" || (await getPublicAuthStatus()).signedIn;
     if (profile.state === "FORBIDDEN" && !signedIn)
       throw redirect({
-        href: "/auth/login?returnTo=%2Fworkspace%2Fprofile",
+        href: workspaceSignInPath("/workspace/profile"),
         reloadDocument: true,
         headers: { "Cache-Control": "private, no-store" },
       });

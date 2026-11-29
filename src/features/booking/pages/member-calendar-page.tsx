@@ -2,6 +2,7 @@ import type { WorkspaceSummary } from "@/features/workspace/server/workspace-sum
 import { Button } from "@/components/ui/button";
 import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 import { MemberCalendar } from "@/features/booking/components/member-calendar";
+import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 /** 成員行事曆, once the member is signed in and linked. */
 export function MemberCalendarPage({
@@ -35,7 +36,7 @@ export function MemberCalendarPage({
         action={
           "login" in state && (
             <Button asChild>
-              <a href="/auth/login?returnTo=%2Fworkspace%2Fcalendar%2Fmembers">前往登入</a>
+              <a href={workspaceSignInPath("/workspace/calendar/members")}>前往登入</a>
             </Button>
           )
         }
