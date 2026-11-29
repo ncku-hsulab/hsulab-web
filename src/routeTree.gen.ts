@@ -53,6 +53,7 @@ import { Route as LangPagesSlugRouteImport } from './routes/$lang/pages/$slug'
 import { Route as LangPublicationsSlugRouteImport } from './routes/$lang/publications_.$slug'
 import { Route as ApiNotificationsActRouteImport } from './routes/api/notifications/act'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
+import { Route as ApiV1DocsRouteImport } from './routes/api/v1/docs'
 import { Route as MediaContentIdRouteImport } from './routes/media/content/$id'
 import { Route as MediaSiteShareImageRouteImport } from './routes/media/site/share-image'
 import { Route as WorkspaceCalendarMembersRouteImport } from './routes/workspace/calendar_.members'
@@ -60,6 +61,7 @@ import { Route as WorkspaceCliContentRouteImport } from './routes/workspace/cli_
 import { Route as WorkspaceCliPublicationsRouteImport } from './routes/workspace/cli_.publications'
 import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs/series/index'
 import { Route as LangBlogsSeriesSlugRouteImport } from './routes/$lang/blogs/series/$slug'
+import { Route as ApiV1DocsFileRouteImport } from './routes/api/v1/docs.$file'
 import { Route as MediaMembersIdKindRouteImport } from './routes/media/members/$id/$kind'
 
 const IndexRoute = IndexRouteImport.update({
@@ -282,6 +284,11 @@ const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
   path: '/api/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1DocsRoute = ApiV1DocsRouteImport.update({
+  id: '/api/v1/docs',
+  path: '/api/v1/docs',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MediaContentIdRoute = MediaContentIdRouteImport.update({
   id: '/media/content/$id',
   path: '/media/content/$id',
@@ -318,6 +325,11 @@ const LangBlogsSeriesSlugRoute = LangBlogsSeriesSlugRouteImport.update({
   id: '/series/$slug',
   path: '/series/$slug',
   getParentRoute: () => LangBlogsRouteRoute,
+} as any)
+const ApiV1DocsFileRoute = ApiV1DocsFileRouteImport.update({
+  id: '/$file',
+  path: '/$file',
+  getParentRoute: () => ApiV1DocsRoute,
 } as any)
 const MediaMembersIdKindRoute = MediaMembersIdKindRouteImport.update({
   id: '/media/members/$id/$kind',
@@ -367,6 +379,7 @@ export interface FileRoutesByFullPath {
   '/$lang/publications/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v1/docs': typeof ApiV1DocsRouteWithChildren
   '/media/content/$id': typeof MediaContentIdRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/workspace/calendar/members': typeof WorkspaceCalendarMembersRoute
@@ -376,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
+  '/api/v1/docs/$file': typeof ApiV1DocsFileRoute
   '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
   '/$lang/blogs/series/': typeof LangBlogsSeriesIndexRoute
 }
@@ -416,6 +430,7 @@ export interface FileRoutesByTo {
   '/$lang/publications/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v1/docs': typeof ApiV1DocsRouteWithChildren
   '/media/content/$id': typeof MediaContentIdRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/workspace/calendar/members': typeof WorkspaceCalendarMembersRoute
@@ -425,6 +440,7 @@ export interface FileRoutesByTo {
   '/$lang/members': typeof LangMembersIndexRoute
   '/$lang/news': typeof LangNewsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
+  '/api/v1/docs/$file': typeof ApiV1DocsFileRoute
   '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
   '/$lang/blogs/series': typeof LangBlogsSeriesIndexRoute
 }
@@ -471,6 +487,7 @@ export interface FileRoutesById {
   '/$lang/publications_/$slug': typeof LangPublicationsSlugRoute
   '/api/notifications/act': typeof ApiNotificationsActRoute
   '/api/v1/$': typeof ApiV1SplatRoute
+  '/api/v1/docs': typeof ApiV1DocsRouteWithChildren
   '/media/content/$id': typeof MediaContentIdRoute
   '/media/site/share-image': typeof MediaSiteShareImageRoute
   '/workspace/calendar_/members': typeof WorkspaceCalendarMembersRoute
@@ -480,6 +497,7 @@ export interface FileRoutesById {
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
+  '/api/v1/docs/$file': typeof ApiV1DocsFileRoute
   '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
   '/$lang/blogs/series/': typeof LangBlogsSeriesIndexRoute
 }
@@ -527,6 +545,7 @@ export interface FileRouteTypes {
     | '/$lang/publications/$slug'
     | '/api/notifications/act'
     | '/api/v1/$'
+    | '/api/v1/docs'
     | '/media/content/$id'
     | '/media/site/share-image'
     | '/workspace/calendar/members'
@@ -536,6 +555,7 @@ export interface FileRouteTypes {
     | '/$lang/members/'
     | '/$lang/news/'
     | '/$lang/blogs/series/$slug'
+    | '/api/v1/docs/$file'
     | '/media/members/$id/$kind'
     | '/$lang/blogs/series/'
   fileRoutesByTo: FileRoutesByTo
@@ -576,6 +596,7 @@ export interface FileRouteTypes {
     | '/$lang/publications/$slug'
     | '/api/notifications/act'
     | '/api/v1/$'
+    | '/api/v1/docs'
     | '/media/content/$id'
     | '/media/site/share-image'
     | '/workspace/calendar/members'
@@ -585,6 +606,7 @@ export interface FileRouteTypes {
     | '/$lang/members'
     | '/$lang/news'
     | '/$lang/blogs/series/$slug'
+    | '/api/v1/docs/$file'
     | '/media/members/$id/$kind'
     | '/$lang/blogs/series'
   id:
@@ -630,6 +652,7 @@ export interface FileRouteTypes {
     | '/$lang/publications_/$slug'
     | '/api/notifications/act'
     | '/api/v1/$'
+    | '/api/v1/docs'
     | '/media/content/$id'
     | '/media/site/share-image'
     | '/workspace/calendar_/members'
@@ -639,6 +662,7 @@ export interface FileRouteTypes {
     | '/$lang/members/'
     | '/$lang/news/'
     | '/$lang/blogs/series/$slug'
+    | '/api/v1/docs/$file'
     | '/media/members/$id/$kind'
     | '/$lang/blogs/series/'
   fileRoutesById: FileRoutesById
@@ -658,6 +682,7 @@ export interface RootRouteChildren {
   WorkspaceSignInRoute: typeof WorkspaceSignInRoute
   ApiNotificationsActRoute: typeof ApiNotificationsActRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
+  ApiV1DocsRoute: typeof ApiV1DocsRouteWithChildren
   MediaContentIdRoute: typeof MediaContentIdRoute
   MediaSiteShareImageRoute: typeof MediaSiteShareImageRoute
   MediaMembersIdKindRoute: typeof MediaMembersIdKindRoute
@@ -973,6 +998,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/docs': {
+      id: '/api/v1/docs'
+      path: '/api/v1/docs'
+      fullPath: '/api/v1/docs'
+      preLoaderRoute: typeof ApiV1DocsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/media/content/$id': {
       id: '/media/content/$id'
       path: '/media/content/$id'
@@ -1021,6 +1053,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$lang/blogs/series/$slug'
       preLoaderRoute: typeof LangBlogsSeriesSlugRouteImport
       parentRoute: typeof LangBlogsRouteRoute
+    }
+    '/api/v1/docs/$file': {
+      id: '/api/v1/docs/$file'
+      path: '/$file'
+      fullPath: '/api/v1/docs/$file'
+      preLoaderRoute: typeof ApiV1DocsFileRouteImport
+      parentRoute: typeof ApiV1DocsRoute
     }
     '/media/members/$id/$kind': {
       id: '/media/members/$id/$kind'
@@ -1151,6 +1190,18 @@ const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(
   WorkspaceRouteRouteChildren,
 )
 
+interface ApiV1DocsRouteChildren {
+  ApiV1DocsFileRoute: typeof ApiV1DocsFileRoute
+}
+
+const ApiV1DocsRouteChildren: ApiV1DocsRouteChildren = {
+  ApiV1DocsFileRoute: ApiV1DocsFileRoute,
+}
+
+const ApiV1DocsRouteWithChildren = ApiV1DocsRoute._addFileChildren(
+  ApiV1DocsRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   LangRouteRoute: LangRouteRouteWithChildren,
@@ -1166,6 +1217,7 @@ const rootRouteChildren: RootRouteChildren = {
   WorkspaceSignInRoute: WorkspaceSignInRoute,
   ApiNotificationsActRoute: ApiNotificationsActRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
+  ApiV1DocsRoute: ApiV1DocsRouteWithChildren,
   MediaContentIdRoute: MediaContentIdRoute,
   MediaSiteShareImageRoute: MediaSiteShareImageRoute,
   MediaMembersIdKindRoute: MediaMembersIdKindRoute,
