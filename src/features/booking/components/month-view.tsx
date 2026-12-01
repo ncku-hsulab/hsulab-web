@@ -11,8 +11,9 @@ import { categoryDot } from "./category-tag";
 import { tone, type GridItem } from "./time-grid";
 
 /**
- * A six-week month. Wide screens list up to three titles per day; phones show coloured
- * dots, like the iPhone month view. Tapping a day opens it.
+ * The weeks of a month. Wide screens list up to three titles per day; phones show coloured
+ * dots, like the iPhone month view. Tapping a day opens it. Days of the neighbouring months
+ * leave their cells empty (as on the iPhone), and a week wholly outside the month is left out.
  */
 export function MonthView({
   days,
@@ -34,6 +35,11 @@ export function MonthView({
 }) {
   const today = dayKey(now);
   const current = dayStart(month).getMonth();
+  const inMonth = (day: string) => dayStart(day).getMonth() === current;
+  const shown = days.filter((_, index) => {
+    const week = days.slice(index - (index % 7), index - (index % 7) + 7);
+    return week.some(inMonth);
+  });
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background lg:rounded-2xl lg:bg-card lg:shadow-soft">
       <div className="grid grid-cols-7 px-1 pt-2 pb-1 text-center text-[11px] text-muted-foreground">
@@ -44,8 +50,13 @@ export function MonthView({
           </span>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7 grid-rows-6 overflow-y-auto lg:gap-px lg:bg-border/50">
-        {days.map((day) => {
+      <div
+        className="grid min-h-0 flex-1 grid-cols-7 overflow-y-auto lg:gap-px lg:bg-border/50"
+        style={{ gridTemplateRows: `repeat(${shown.length / 7}, minmax(0, 1fr))` }}
+      >
+        {shown.map((day) => {
+          if (!inMonth(day))
+            return <div key={day} className="bg-background lg:bg-muted/40" aria-hidden />;
           const start = dayStart(day).getTime();
           const end = dayStart(addDays(day, 1)).getTime();
           const here = items
@@ -56,15 +67,11 @@ export function MonthView({
             .sort(
               (a, b) => Number(b.allDay) - Number(a.allDay) || a.startsAt.localeCompare(b.startsAt),
             );
-          const inMonth = dayStart(day).getMonth() === current;
           const isToday = day === today;
           return (
             <div
               key={day}
-              className={cn(
-                "flex min-h-16 flex-col gap-0.5 bg-background p-1 text-left sm:min-h-24 lg:bg-card",
-                !inMonth && "lg:bg-muted/40",
-              )}
+              className="flex min-h-16 flex-col gap-0.5 bg-background p-1 text-left sm:min-h-24 lg:bg-card"
             >
               <button
                 type="button"
@@ -72,7 +79,6 @@ export function MonthView({
                 aria-label={`${new Intl.DateTimeFormat("zh-TW", { dateStyle: "full" }).format(dayStart(day))}，${here.length} 個行程`}
                 className={cn(
                   "grid size-7 place-items-center self-center rounded-full text-[13px] tabular-nums transition-colors hover:bg-muted sm:self-start",
-                  !inMonth && "text-muted-foreground/50 lg:text-muted-foreground",
                   isToday && "bg-primary font-semibold text-primary-foreground hover:bg-primary",
                 )}
               >

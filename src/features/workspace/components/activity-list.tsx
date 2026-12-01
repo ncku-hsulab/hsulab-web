@@ -68,9 +68,7 @@ export function ActivityList({ events, limit }: { events: ActivityEvent[]; limit
               </span>
               <span className="block truncate text-[13px] text-muted-foreground">
                 {event.target ?? "已刪除的項目"}
-                {event.actor && event.actor !== event.target && (
-                  <span className="text-muted-foreground/70"> · {event.actor}</span>
-                )}
+                {event.actor && event.actor !== event.target && <span> · {event.actor}</span>}
               </span>
             </span>
             <time

@@ -69,7 +69,7 @@ export function PageLabel({
       </span>
       <LangTag lang={page.lang} />
       {showPath && (
-        <span className="hidden min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground/80 sm:block">
+        <span className="hidden min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground sm:block">
           {page.path}
         </span>
       )}

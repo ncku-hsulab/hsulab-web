@@ -46,7 +46,7 @@ const matches = (name: string, query: string) =>
  * under the next avatar.
  */
 function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string }) {
-  if (!authors.length) return <p className="text-[13px] text-muted-foreground/80">尚未加入作者</p>;
+  if (!authors.length) return <p className="text-[13px] text-muted-foreground">尚未加入作者</p>;
   return (
     <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted-foreground sm:text-sm">
       <span className="sr-only">作者：</span>
@@ -156,7 +156,7 @@ export function PublicationRow({
             <label htmlFor={`showcase-${entry.id}`} className="cursor-pointer select-none">
               收錄至公開成果
               {entry.showcased && entry.status === "DRAFT" && (
-                <span className="text-muted-foreground/80"> · 發布後顯示</span>
+                <span className="text-muted-foreground"> · 發布後顯示</span>
               )}
             </label>
             {switching.has(entry.id) && <Loader2 className="size-3.5 animate-spin" aria-hidden />}

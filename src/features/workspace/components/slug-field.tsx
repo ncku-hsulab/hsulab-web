@@ -85,7 +85,7 @@ export function SlugField({
         >
           <Wand2 className="size-3.5 shrink-0" aria-hidden />
           <span className="shrink-0">{suggestionLabel ?? "自動產生"}</span>
-          <span className="min-w-0 truncate font-mono text-[12px] text-muted-foreground/80">
+          <span className="min-w-0 truncate font-mono text-[12px] text-muted-foreground">
             {suggestion}
           </span>
         </button>

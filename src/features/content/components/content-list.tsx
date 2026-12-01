@@ -368,7 +368,7 @@ function LanguageStatus({
           ? "bg-success-soft text-success"
           : status
             ? "bg-muted text-muted-foreground"
-            : "border border-dashed border-border text-muted-foreground/80",
+            : "border border-dashed border-border text-muted-foreground",
       )}
     >
       <span className="font-semibold">{locale === "en" ? "EN" : "中"}</span>

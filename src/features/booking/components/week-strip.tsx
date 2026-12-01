@@ -56,14 +56,7 @@ export function WeekStrip({
                 aria-label={`${long.format(dayStart(day))}${isToday ? "（今天）" : ""}`}
                 className="group flex flex-col items-center gap-1 rounded-xl py-1.5"
               >
-                <span
-                  className={cn(
-                    "text-[11px]",
-                    index >= 5 ? "text-muted-foreground/70" : "text-muted-foreground",
-                  )}
-                >
-                  {weekdays[index]}
-                </span>
+                <span className="text-[11px] text-muted-foreground">{weekdays[index]}</span>
                 <span className="relative grid size-9 place-items-center text-[16px] tabular-nums">
                   {selected && (
                     <motion.span

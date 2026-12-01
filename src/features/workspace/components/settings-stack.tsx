@@ -1,7 +1,6 @@
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
 
 const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
 
@@ -184,13 +183,11 @@ export function SettingsRow({
   label,
   value,
   onOpen,
-  muted,
 }: {
   icon: typeof ChevronRight;
   label: string;
   value?: ReactNode;
   onOpen: () => void;
-  muted?: boolean;
 }) {
   return (
     <button
@@ -200,12 +197,7 @@ export function SettingsRow({
     >
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="shrink-0">{label}</span>
-      <span
-        className={cn(
-          "ml-auto min-w-0 truncate text-right text-[13px]",
-          muted ? "text-muted-foreground/70" : "text-muted-foreground",
-        )}
-      >
+      <span className="ml-auto min-w-0 truncate text-right text-[13px] text-muted-foreground">
         {value}
       </span>
       <ChevronRight

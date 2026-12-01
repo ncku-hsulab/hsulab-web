@@ -150,7 +150,6 @@ export function SettingsNavigator({
               {fields.slug || "尚未設定"}
             </span>
           }
-          muted={!fields.slug}
           onOpen={() => open("slug")}
         />
         {isPost && (
@@ -181,28 +180,24 @@ export function SettingsNavigator({
             icon={NotebookText}
             label="摘要"
             value={post.summary || "取正文開頭"}
-            muted={!post.summary}
             onOpen={() => open("summary")}
           />
           <Row
             icon={FolderTree}
             label="分類"
             value={category?.nameZh ?? "未分類"}
-            muted={!category}
             onOpen={() => open("category")}
           />
           <Row
             icon={Layers}
             label="系列"
             value={series ? `${series.titleZh} · 第 ${post.seriesPosition ?? 1} 篇` : "無"}
-            muted={!series}
             onOpen={() => open("series")}
           />
           <Row
             icon={Tags}
             label="標籤"
             value={post.tags.length ? post.tags.map((tag) => `#${tag}`).join(" ") : "無"}
-            muted={!post.tags.length}
             onOpen={() => open("tags")}
           />
           <Row
@@ -215,7 +210,6 @@ export function SettingsNavigator({
             icon={BookOpenText}
             label="相關成果"
             value={post.publicationIds.length ? `${post.publicationIds.length} 項` : "無"}
-            muted={!post.publicationIds.length}
             onOpen={() => open("publications")}
           />
         </Group>

@@ -96,14 +96,12 @@ export function PublicationSettings({
           icon={CalendarDays}
           label={isPaper ? "發表年份" : "年度"}
           value={fields.year || "未填"}
-          muted={!fields.year}
           onOpen={() => stack.open("year")}
         />
         <SettingsRow
           icon={Globe2}
           label="連結與進度"
           value={linkSummary || "未填"}
-          muted={!linkSummary}
           onOpen={() => stack.open("progress")}
         />
       </SettingsGroup>
@@ -113,7 +111,6 @@ export function PublicationSettings({
             icon={BookMarked}
             label="期刊與 DOI"
             value={fields.venue || "未填"}
-            muted={!fields.venue}
             onOpen={() => stack.open("source")}
           />
         </SettingsGroup>
@@ -123,7 +120,6 @@ export function PublicationSettings({
           icon={UsersRound}
           label={isPaper ? "作者" : "參與者"}
           value={authorCount ? `${authorCount} 位` : "尚未加入"}
-          muted={!authorCount}
           onOpen={() => stack.open("authors")}
         />
       </SettingsGroup>
