@@ -45,7 +45,6 @@ import { Route as WorkspaceAccessRouteImport } from './routes/workspace_.access'
 import { Route as WorkspaceSignInRouteImport } from './routes/workspace_.sign-in'
 import { Route as LangBlogsIndexRouteImport } from './routes/$lang/blogs/index'
 import { Route as LangBlogsSlugRouteImport } from './routes/$lang/blogs/$slug'
-import { Route as LangBrandExploreRouteImport } from './routes/$lang/brand_.explore'
 import { Route as LangMembersIndexRouteImport } from './routes/$lang/members/index'
 import { Route as LangMembersSlugRouteImport } from './routes/$lang/members/$slug'
 import { Route as LangNewsIndexRouteImport } from './routes/$lang/news/index'
@@ -243,11 +242,6 @@ const LangBlogsSlugRoute = LangBlogsSlugRouteImport.update({
   path: '/$slug',
   getParentRoute: () => LangBlogsRouteRoute,
 } as any)
-const LangBrandExploreRoute = LangBrandExploreRouteImport.update({
-  id: '/brand_/explore',
-  path: '/brand/explore',
-  getParentRoute: () => LangRouteRoute,
-} as any)
 const LangMembersIndexRoute = LangMembersIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -367,7 +361,6 @@ export interface FileRoutesByFullPath {
   '/$lang/': typeof LangIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
-  '/$lang/brand/explore': typeof LangBrandExploreRoute
   '/$lang/members/$slug': typeof LangMembersSlugRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
@@ -417,7 +410,6 @@ export interface FileRoutesByTo {
   '/$lang': typeof LangIndexRoute
   '/workspace': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
-  '/$lang/brand/explore': typeof LangBrandExploreRoute
   '/$lang/members/$slug': typeof LangMembersSlugRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
@@ -473,7 +465,6 @@ export interface FileRoutesById {
   '/$lang/': typeof LangIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
   '/$lang/blogs/$slug': typeof LangBlogsSlugRoute
-  '/$lang/brand_/explore': typeof LangBrandExploreRoute
   '/$lang/members/$slug': typeof LangMembersSlugRoute
   '/$lang/news/$slug': typeof LangNewsSlugRoute
   '/$lang/pages/$slug': typeof LangPagesSlugRoute
@@ -530,7 +521,6 @@ export interface FileRouteTypes {
     | '/$lang/'
     | '/workspace/'
     | '/$lang/blogs/$slug'
-    | '/$lang/brand/explore'
     | '/$lang/members/$slug'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
@@ -580,7 +570,6 @@ export interface FileRouteTypes {
     | '/$lang'
     | '/workspace'
     | '/$lang/blogs/$slug'
-    | '/$lang/brand/explore'
     | '/$lang/members/$slug'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
@@ -635,7 +624,6 @@ export interface FileRouteTypes {
     | '/$lang/'
     | '/workspace/'
     | '/$lang/blogs/$slug'
-    | '/$lang/brand_/explore'
     | '/$lang/members/$slug'
     | '/$lang/news/$slug'
     | '/$lang/pages/$slug'
@@ -929,13 +917,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LangBlogsSlugRouteImport
       parentRoute: typeof LangBlogsRouteRoute
     }
-    '/$lang/brand_/explore': {
-      id: '/$lang/brand_/explore'
-      path: '/brand/explore'
-      fullPath: '/$lang/brand/explore'
-      preLoaderRoute: typeof LangBrandExploreRouteImport
-      parentRoute: typeof LangRouteRoute
-    }
     '/$lang/members/': {
       id: '/$lang/members/'
       path: '/'
@@ -1106,7 +1087,6 @@ interface LangRouteRouteChildren {
   LangResearchRoute: typeof LangResearchRoute
   LangSearchRoute: typeof LangSearchRoute
   LangIndexRoute: typeof LangIndexRoute
-  LangBrandExploreRoute: typeof LangBrandExploreRoute
   LangPagesSlugRoute: typeof LangPagesSlugRoute
   LangPublicationsSlugRoute: typeof LangPublicationsSlugRoute
 }
@@ -1121,7 +1101,6 @@ const LangRouteRouteChildren: LangRouteRouteChildren = {
   LangResearchRoute: LangResearchRoute,
   LangSearchRoute: LangSearchRoute,
   LangIndexRoute: LangIndexRoute,
-  LangBrandExploreRoute: LangBrandExploreRoute,
   LangPagesSlugRoute: LangPagesSlugRoute,
   LangPublicationsSlugRoute: LangPublicationsSlugRoute,
 }
