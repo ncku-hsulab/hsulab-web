@@ -126,8 +126,9 @@ test("all content kinds require admin, version and confirmed impact, then delete
     assert.match(preview.impactKey, /^[a-f0-9]{64}$/);
     const confirmed = { ...row, action: "delete", impactKey: preview.impactKey };
     for (const identity of [null, denied, { ...actor, member: null }]) {
-      await assert.rejects(readDraftDeletion(identity, { kind, id: row.id }), code("FORBIDDEN"));
-      await assert.rejects(applyContentChange(identity, confirmed), code("FORBIDDEN"));
+      const refusal = identity ? "FORBIDDEN" : "SIGNED_OUT";
+      await assert.rejects(readDraftDeletion(identity, { kind, id: row.id }), code(refusal));
+      await assert.rejects(applyContentChange(identity, confirmed), code(refusal));
     }
     await assert.rejects(applyContentChange(actor, { ...row, action: "delete" }), code("INVALID"));
     await assert.rejects(

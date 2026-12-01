@@ -136,9 +136,12 @@ test("all five publication types delete drafts, published and formerly published
       for (const identity of [null, { ...actor, roles: [] }, { ...actor, member: null }]) {
         await assert.rejects(
           readPublicationDeletion(identity, { id: row.id }),
-          rejected("FORBIDDEN"),
+          rejected(identity ? "FORBIDDEN" : "SIGNED_OUT"),
         );
-        await assert.rejects(deletePublication(confirmed, identity), rejected("FORBIDDEN"));
+        await assert.rejects(
+          deletePublication(confirmed, identity),
+          rejected(identity ? "FORBIDDEN" : "SIGNED_OUT"),
+        );
       }
       await assert.rejects(
         deletePublication(confirmed, { state: "unavailable" }),

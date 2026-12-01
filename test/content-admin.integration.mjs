@@ -72,7 +72,7 @@ test("only a bound website role can change content; writes are versioned and aud
   await assert.rejects(listAdminContent({ state: "unavailable" }), rejected("UNAVAILABLE"));
   await assert.rejects(
     readAdminContent(null, { kind: "news", id: "missing-id" }),
-    rejected("FORBIDDEN"),
+    rejected("SIGNED_OUT"),
   );
   await assert.rejects(
     applyContentChange(actor, { ...input, status: "PUBLISHED" }),

@@ -82,7 +82,7 @@ test("a published byline accepts author links only, with versions and audit", as
       position: 1,
       memberId: seniorId,
     }),
-    rejected("FORBIDDEN"),
+    rejected("SIGNED_OUT"),
   );
   await assert.rejects(
     linkPublicationAuthor(self, {

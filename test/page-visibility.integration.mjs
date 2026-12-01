@@ -199,7 +199,8 @@ test("admin create/update persists visibility and navigation fields without weak
         action: "update",
         visibility: "PUBLIC",
       }),
-      (error) => error instanceof ContentError && error.code === "FORBIDDEN",
+      (error) =>
+        error instanceof ContentError && error.code === (identity ? "FORBIDDEN" : "SIGNED_OUT"),
     );
   }
   assert.equal((await stored()).visibility, "INTERNAL");

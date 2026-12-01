@@ -70,9 +70,9 @@ test("publication drafts preserve author order, permission, version, and audit",
     applyPublicationChange({ ...actor, roles: [] }, input),
     rejected("FORBIDDEN"),
   );
-  await assert.rejects(listAdminPublications(null), rejected("FORBIDDEN"));
+  await assert.rejects(listAdminPublications(null), rejected("SIGNED_OUT"));
   await assert.rejects(listAdminPublications({ state: "unavailable" }), rejected("UNAVAILABLE"));
-  await assert.rejects(readAdminPublication(null, { id: authorId }), rejected("FORBIDDEN"));
+  await assert.rejects(readAdminPublication(null, { id: authorId }), rejected("SIGNED_OUT"));
   await assert.rejects(
     applyPublicationChange(actor, { ...input, status: "PUBLISHED" }),
     rejected("INVALID"),
@@ -366,7 +366,10 @@ test("research and projects validate rich content, URLs, filters, and publicatio
     progress: "資料整理中",
     projectUrl: "https://example.org/research",
   };
-  await assert.rejects(renderPublicationPreview(null, { body: input.body }), rejected("FORBIDDEN"));
+  await assert.rejects(
+    renderPublicationPreview(null, { body: input.body }),
+    rejected("SIGNED_OUT"),
+  );
   await assert.rejects(
     renderPublicationPreview({ ...actor, roles: [] }, { body: input.body }),
     rejected("FORBIDDEN"),
@@ -379,7 +382,7 @@ test("research and projects validate rich content, URLs, filters, and publicatio
   assert.match(preview, /<strong>content<\/strong>/);
   assert.doesNotMatch(preview, /onclick|script|javascript:/i);
   assert.equal(await renderPublicationPreview(actor, { body: null }), "");
-  await assert.rejects(applyPublicationChange(null, input), rejected("FORBIDDEN"));
+  await assert.rejects(applyPublicationChange(null, input), rejected("SIGNED_OUT"));
   await assert.rejects(
     applyPublicationChange({ ...actor, member: null }, input),
     rejected("FORBIDDEN"),
