@@ -1,4 +1,5 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { LogIn } from "lucide-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   getAdminPublications,
@@ -14,7 +15,6 @@ import {
 } from "@/features/publications/lib/publication-list-params";
 import { Button } from "@/components/ui/button";
 import { ViewTransition } from "@/features/workspace/components/view-transition";
-import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 /** Outputs admin: the list, or the editor for one output. */
 export function PublicationsAdminPage({
@@ -70,15 +70,35 @@ export function PublicationsAdminPage({
     });
   }, [appliedKey, navigate, deepLinked]);
 
+  if (admin.listing.state === "SIGNED_OUT")
+    return (
+      <Page width="narrow">
+        <ErrorState
+          title="登入已逾時"
+          description="重新登入後會回到這份清單。"
+          action={
+            <Button
+              onClick={() => {
+                admin.signIn.require(() => void admin.actions.loadFirst(admin.filters.applied));
+                admin.signIn.signIn();
+              }}
+            >
+              <LogIn />
+              重新登入
+            </Button>
+          }
+        />
+      </Page>
+    );
   if (admin.listing.state === "FORBIDDEN")
     return (
       <Page width="narrow">
         <ErrorState
-          title="登入已失效"
-          description="請重新登入後再管理研究與成果。"
+          title="沒有研究與成果的管理權限"
+          description="你的帳號目前不能管理研究與成果。如果剛調整過角色，請聯絡網站管理員。"
           action={
-            <Button asChild>
-              <a href={workspaceSignInPath("/workspace/publications")}>前往登入</a>
+            <Button asChild variant="outline">
+              <Link to="/workspace">回到總覽</Link>
             </Button>
           }
         />

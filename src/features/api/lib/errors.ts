@@ -25,6 +25,7 @@ export const apiErrorCodes = Object.keys(errorStatus) as [ApiErrorCode, ...ApiEr
 
 /** Workspace error codes (server functions) as API errors. */
 export const workspaceErrors: Record<string, ApiErrorCode> = {
+  SIGNED_OUT: "unauthorized",
   FORBIDDEN: "forbidden",
   INVALID: "invalid_request",
   CONFLICT: "conflict",

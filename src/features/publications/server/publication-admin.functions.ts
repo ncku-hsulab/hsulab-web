@@ -22,7 +22,7 @@ import {
   keepsSelfAsAuthor,
   ownItemsOnly,
   requireEditor,
-  requireMember,
+  requireSessionMember,
   withSelfAsAuthor,
   type Actor,
 } from "@/features/auth/server/permissions.server";
@@ -62,6 +62,7 @@ function cleanBody(body: string | null, images: ImagePolicy = "stored"): string 
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
 type Code =
+  | "SIGNED_OUT"
   | "FORBIDDEN"
   | "INVALID"
   | "CONFLICT"
@@ -86,7 +87,7 @@ export class PublicationError extends Error {
 
 /** Any member works on outputs; members are limited to the ones they author. */
 const member = (identity: Identity): Actor =>
-  requireMember(identity, (code) => new PublicationError(code));
+  requireSessionMember(identity, (code) => new PublicationError(code));
 
 function validated<T>(schema: z.ZodType<T>, input: unknown): T {
   const result = schema.safeParse(input);

@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
+import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import { FilterDock, FilterTabs } from "@/features/workspace/components/list-toolbar";
 import { PagedCardGrid } from "@/features/workspace/components/paged-card-grid";
 import { Segmented } from "@/features/workspace/components/segmented";
@@ -323,6 +324,7 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           />
         </div>
       </div>
+      <SignInAgainNotice signIn={admin.signIn} then="會繼續剛才的操作" className="mb-4" />
       {notice && (
         <Notice tone={notice.tone} className="mb-4">
           {notice.text}

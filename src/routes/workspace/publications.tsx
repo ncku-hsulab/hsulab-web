@@ -1,5 +1,4 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
 import {
   getAdminPublications,
   getPublicationMembers,
@@ -32,14 +31,13 @@ export const Route = createFileRoute("/workspace/publications")({
       getAdminPublications({ data: { ...filters, cursor: null } }),
       getPublicationMembers(),
     ]);
-    const signedIn = listing.state === "ready" || (await getPublicAuthStatus()).signedIn;
-    if (listing.state === "FORBIDDEN" && !signedIn)
+    if (listing.state === "SIGNED_OUT")
       throw redirect({
         href: workspaceSignInPath(location.href),
         reloadDocument: true,
         headers: { "Cache-Control": "private, no-store" },
       });
-    return { listing, people, filters, signedIn };
+    return { listing, people, filters };
   },
   component: PublicationsRoute,
 });

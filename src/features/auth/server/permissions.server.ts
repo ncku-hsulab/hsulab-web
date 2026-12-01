@@ -16,6 +16,11 @@ export type Actor = {
   actorMemberId: string;
 };
 type Refusal = "UNAVAILABLE" | "FORBIDDEN";
+/**
+ * For editors that can sign in again in place: an ended session (SIGNED_OUT) is told apart
+ * from a signed-in account that lacks the level or a linked profile (FORBIDDEN).
+ */
+export type SessionRefusal = Refusal | "SIGNED_OUT";
 
 /** The caller's level when signed in with a linked profile, otherwise null. */
 export function identityLevel(identity: Identity): WebsiteLevel | null {
@@ -23,16 +28,16 @@ export function identityLevel(identity: Identity): WebsiteLevel | null {
   return websiteLevel(identity.roles);
 }
 
-/** The audit actor at `minimum` or above; `refuse` builds the caller module's own error. */
-export function requireLevel(
+/** Like `requireLevel`, but an ended session refuses with SIGNED_OUT. */
+export function requireSessionLevel(
   identity: Identity,
   minimum: WebsiteLevel,
-  refuse: (code: Refusal) => Error,
+  refuse: (code: SessionRefusal) => Error,
 ): Actor {
   if (identity?.state === "unavailable") throw refuse("UNAVAILABLE");
+  if (identity?.state !== "authenticated") throw refuse("SIGNED_OUT");
   const level = identityLevel(identity);
-  if (identity?.state !== "authenticated" || !identity.member || !hasLevel(level, minimum))
-    throw refuse("FORBIDDEN");
+  if (!identity.member || !hasLevel(level, minimum)) throw refuse("FORBIDDEN");
   return {
     level: level as WebsiteLevel,
     actorIssuer: identity.issuer,
@@ -41,12 +46,24 @@ export function requireLevel(
   };
 }
 
+/** The audit actor at `minimum` or above; `refuse` builds the caller module's own error. */
+export const requireLevel = (
+  identity: Identity,
+  minimum: WebsiteLevel,
+  refuse: (code: Refusal) => Error,
+): Actor =>
+  requireSessionLevel(identity, minimum, (code) =>
+    refuse(code === "SIGNED_OUT" ? "FORBIDDEN" : code),
+  );
+
 export const requireMember = (identity: Identity, refuse: (code: Refusal) => Error) =>
   requireLevel(identity, "member", refuse);
 export const requireEditor = (identity: Identity, refuse: (code: Refusal) => Error) =>
   requireLevel(identity, "editor", refuse);
 export const requireAdmin = (identity: Identity, refuse: (code: Refusal) => Error) =>
   requireLevel(identity, "admin", refuse);
+export const requireSessionMember = (identity: Identity, refuse: (code: SessionRefusal) => Error) =>
+  requireSessionLevel(identity, "member", refuse);
 
 /** Audit columns only, for writes that must not carry the level. */
 export function auditActor({ actorIssuer, actorSubject, actorMemberId }: Actor) {

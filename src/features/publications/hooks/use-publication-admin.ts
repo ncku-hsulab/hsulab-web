@@ -1,5 +1,5 @@
 import { useBlocker } from "@tanstack/react-router";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { missingAltMessage } from "@/features/rich-text/lib/content-images";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/features/publications/server/publication-admin.functions";
 import { changePublicationAuthorLink } from "@/features/publications/server/publication-author-link.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import { useSignInAgain } from "@/features/auth/hooks/use-sign-in-again";
 import { useNextPage } from "@/hooks/use-next-page";
 import type {
   PublicationFilters,
@@ -38,7 +39,9 @@ export type Showcase = PublicationFilters["showcase"];
 type DoiPaper = Extract<Awaited<ReturnType<typeof getDoiMetadata>>, { state: "ready" }>["paper"];
 
 export const messages: Record<string, string> = {
-  FORBIDDEN: "登入或管理權限已失效。請先保存未儲存的資料，再重新登入。",
+  SIGNED_OUT: "登入已逾時。你的編輯都還在這頁；重新登入後會繼續儲存。",
+  FORBIDDEN:
+    "你的帳號已沒有管理這筆成果的權限，所以變更無法儲存。如需繼續，請聯絡網站管理員調整角色。",
   INVALID:
     "請檢查必填欄位、正文長度、DOI 與作者資料；網址須為完整 HTTP(S) 網址，進度只接受純文字。",
   CONFLICT: "這筆資料已變更。請重新開啟後再操作。",
@@ -108,6 +111,13 @@ export function usePublicationAdmin(
   initialFilters: PublicationFilters,
 ) {
   const confirm = useConfirm();
+  const signIn = useSignInAgain();
+  /** True when `code` says the session ended; `retry` then runs after signing in again. */
+  const sessionEnded = (code: string, retry: () => void) => {
+    if (code !== "SIGNED_OUT") return false;
+    signIn.require(retry);
+    return true;
+  };
   const [listing, setListing] = useState(initial);
   const [item, setItem] = useState<Item | null>(null);
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
@@ -229,6 +239,7 @@ export function usePublicationAdmin(
     try {
       const result = await getAdminPublications({ data: { ...next, cursor: null } });
       if (request === requestNumber.current) {
+        if (sessionEnded(result.state, () => void loadFirst(next))) return;
         if (result.state === "UNAVAILABLE") fail("更新失敗，仍顯示上次取得的成果，請重試。");
         else {
           setApplied(next);
@@ -250,6 +261,7 @@ export function usePublicationAdmin(
       cursor,
       () => getAdminPublications({ data: { ...applied, cursor } }),
       (result) => {
+        if (sessionEnded(result.state, () => loadMore({ retry: true }))) return true;
         if (result.state === "FORBIDDEN") return (setListing(result), true);
         if (result.state !== "ready") return false;
         setListing((previous) =>
@@ -272,16 +284,18 @@ export function usePublicationAdmin(
     setListing(result);
   }
 
-  async function select(id: string): Promise<boolean> {
+  /** Opens `id` in the editor; the loaded item, or null when it could not be opened. */
+  async function select(id: string): Promise<Item | null> {
     setBusy(true);
     setNotice(null);
     try {
       const result = await getAdminPublication({ data: { id } });
+      if (sessionEnded(result.state, () => void select(id))) return null;
       if (result.state !== "ready") {
         fail(result.state === "not-found" ? "這筆發表物已不存在。" : messages[result.state]);
         if (result.state === "FORBIDDEN")
           setListing({ state: "FORBIDDEN", items: [], nextCursor: null });
-        return false;
+        return null;
       }
       const draft = draftFrom(result.item);
       setItem(result.item);
@@ -306,10 +320,10 @@ export function usePublicationAdmin(
       setAuthors(draft.authors);
       setShowPreview(false);
       setMode("edit");
-      return true;
+      return result.item;
     } catch {
       fail(messages.UNAVAILABLE);
-      return false;
+      return null;
     } finally {
       setBusy(false);
     }
@@ -354,6 +368,7 @@ export function usePublicationAdmin(
     setNotice(null);
     try {
       const result = await getDoiMetadata({ data: { doi: doi.trim() } });
+      if (sessionEnded(result.state, () => void latest.current.lookupDoi())) return;
       if (result.state !== "ready") return fail(messages[result.state]);
       setDoiPaper(result.paper);
     } catch {
@@ -369,6 +384,7 @@ export function usePublicationAdmin(
     setNotice(null);
     try {
       const result = await confirmPublicationDoi({ data: { id: item.id, version: item.version } });
+      if (!result.ok && sessionEnded(result.error, () => void latest.current.verifyDoi())) return;
       if (!result.ok) return fail(messages[result.error]);
       await refresh();
       if (await select(item.id)) succeed("DOI 已核對，公開頁現在可以顯示連結。");
@@ -379,9 +395,21 @@ export function usePublicationAdmin(
     }
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (sourceOpen) return fail("請先套用或取消 HTML 來源編輯。 ");
+  async function save(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const saved = await saveDraft(() => void latest.current.save());
+    if (saved) succeed(item ? "草稿已儲存。" : "草稿已建立。");
+  }
+
+  /**
+   * Saves the open draft (or creates it) and reopens it; the saved item, or null after a
+   * refusal, which is shown. `retry` runs when the save waits for signing in again.
+   */
+  async function saveDraft(retry: () => void): Promise<Item | null> {
+    if (sourceOpen) {
+      fail("請先套用或取消 HTML 來源編輯。");
+      return null;
+    }
     setBusy(true);
     setNotice(null);
     let committed = false;
@@ -418,56 +446,81 @@ export function usePublicationAdmin(
             },
           })
         : await changePublication({ data: { action: "create", ...fields } });
-      if (!result.ok) return fail(messages[result.error]);
+      if (!result.ok) {
+        if (!sessionEnded(result.error, retry)) fail(messages[result.error]);
+        return null;
+      }
       committed = true;
       await refresh();
-      if (await select(result.item.id)) succeed(item ? "草稿已儲存。" : "草稿已建立。");
+      return await select(result.item.id);
     } catch {
       fail(
-        committed
-          ? "已儲存，但清單更新失敗；請重新整理。"
-          : "無法確認儲存結果；請先重新整理再重試。",
+        committed ? "已儲存，但清單更新失敗；請重新整理。" : "無法確認儲存結果；請重新整理後再試。",
       );
+      return null;
     } finally {
       setBusy(false);
     }
   }
 
-  async function changeStatus(action: "publish" | "unpublish") {
-    if (!item || dirty) return;
+  /** Publishing with unsaved changes saves them first: one step, 「儲存並發布」. */
+  async function changeStatus(action: "publish" | "unpublish", confirmed = false) {
+    if (!item) return;
+    const saveFirst = action === "publish" && dirty;
     if (
+      !confirmed &&
       !(await confirm(
         action === "publish"
-          ? "公開成果頁會立即顯示這筆成果。"
+          ? saveFirst
+            ? "會先儲存目前的變更，公開成果頁接著立即顯示這筆成果。"
+            : "公開成果頁會立即顯示這筆成果。"
           : "公開成果頁會移除它，之後可以再發布。",
         action === "publish"
-          ? { title: "發布這筆成果？", confirmLabel: "發布" }
+          ? {
+              title: saveFirst ? "儲存並發布這筆成果？" : "發布這筆成果？",
+              confirmLabel: saveFirst ? "儲存並發布" : "發布",
+            }
           : { title: "下架這筆成果？", confirmLabel: "下架" },
       ))
     )
       return;
+    const retry = () => void latest.current.changeStatus(action, true);
+    let target: { id: string; version: number } = item;
+    if (saveFirst) {
+      const saved = await saveDraft(retry);
+      if (!saved) return;
+      target = saved;
+    }
     setBusy(true);
     setNotice(null);
     let committed = false;
     try {
       const result = await changePublication({
-        data: { action, id: item.id, version: item.version },
+        data: { action, id: target.id, version: target.version },
       });
-      if (!result.ok)
+      if (!result.ok) {
+        if (sessionEnded(result.error, retry)) return;
         return fail(
           result.error === "ALT_REQUIRED"
             ? missingAltMessage("missingAlt" in result ? result.missingAlt : undefined)
             : messages[result.error],
         );
+      }
       committed = true;
       await refresh();
-      if (await select(item.id))
-        succeed(action === "publish" ? "已發布，公開網站現在可見。" : "已下架。");
+      if (await select(target.id))
+        succeed(
+          action === "publish"
+            ? saveFirst
+              ? "已儲存並發布，公開網站現在可見。"
+              : "已發布，公開網站現在可見。"
+            : "已下架。",
+        );
     } catch {
       fail(
         committed
           ? "狀態已變更，但清單更新失敗；請重新整理。"
-          : "無法確認操作結果；請先重新整理再重試。",
+          : "無法確認操作結果；請重新整理後再試。",
       );
     } finally {
       setBusy(false);
@@ -480,7 +533,13 @@ export function usePublicationAdmin(
    */
   async function changeShowcase(target: { id: string; version: number }, showcased: boolean) {
     if (switching.has(target.id)) return;
-    if (item?.id === target.id && dirty) return fail("請先儲存或放棄目前的變更。");
+    const retry = () => void latest.current.changeShowcase(target, showcased);
+    // Unsaved edits of the open output are saved first, so the switch never discards them.
+    if (item?.id === target.id && dirty) {
+      const saved = await saveDraft(retry);
+      if (!saved) return;
+      target = saved;
+    }
     setSwitching((previous) => new Set(previous).add(target.id));
     setNotice(null);
     const patch = (version: number, value: boolean) =>
@@ -499,6 +558,7 @@ export function usePublicationAdmin(
         data: { action: "showcase", id: target.id, version: target.version, showcased },
       });
       if (!result.ok) {
+        if (sessionEnded(result.error, retry)) return;
         fail(messages[result.error]);
         if (result.error === "CONFLICT") await refresh().catch(() => undefined);
         return;
@@ -525,20 +585,31 @@ export function usePublicationAdmin(
    * one change a published output accepts. `position` is the entry's 1-based place.
    */
   async function linkAuthor(position: number, memberId: string | null) {
-    if (!item || dirty) return fail("請先儲存或放棄目前的變更。");
+    if (!item) return;
+    const retry = () => void latest.current.linkAuthor(position, memberId);
+    // Unsaved edits are saved first; the position then matches the saved author list.
+    let target: { id: string; version: number } = item;
+    if (dirty) {
+      const saved = await saveDraft(retry);
+      if (!saved) return;
+      target = saved;
+    }
     setBusy(true);
     setNotice(null);
     let committed = false;
     try {
       const result = await changePublicationAuthorLink({
         data: memberId
-          ? { action: "link", id: item.id, version: item.version, position, memberId }
-          : { action: "unlink", id: item.id, version: item.version, position },
+          ? { action: "link", id: target.id, version: target.version, position, memberId }
+          : { action: "unlink", id: target.id, version: target.version, position },
       });
-      if (!result.ok) return fail(linkMessages[result.error] ?? messages[result.error]);
+      if (!result.ok) {
+        if (sessionEnded(result.error, retry)) return;
+        return fail(linkMessages[result.error] ?? messages[result.error]);
+      }
       committed = true;
       await refresh();
-      if (await select(item.id)) succeed(memberId ? "已關聯成員。" : "已取消關聯。");
+      if (await select(target.id)) succeed(memberId ? "已關聯成員。" : "已取消關聯。");
     } catch {
       fail(
         committed ? "已更新，但清單更新失敗；請重新整理。" : "無法確認結果；請先重新整理再重試。",
@@ -554,6 +625,7 @@ export function usePublicationAdmin(
     setNotice(null);
     try {
       const result = await previewPublicationBody({ data: { body: body || null } });
+      if (!result.ok && sessionEnded(result.error, () => void latest.current.preview())) return;
       if (!result.ok) return fail(messages[result.error]);
       setPreviewHtml(result.html);
       setPreviewDraft(JSON.stringify(current));
@@ -612,10 +684,33 @@ export function usePublicationAdmin(
     }
   }
 
+  // Retries after signing in again run the newest closures, which see the newest edits.
+  const latest = useRef({
+    save,
+    changeStatus,
+    changeShowcase,
+    linkAuthor,
+    preview,
+    lookupDoi,
+    verifyDoi,
+  });
+  useEffect(() => {
+    latest.current = {
+      save,
+      changeStatus,
+      changeShowcase,
+      linkAuthor,
+      preview,
+      lookupDoi,
+      verifyDoi,
+    };
+  });
+
   return {
     listing,
     item,
     mode,
+    signIn,
     people,
     members,
     memberNames,

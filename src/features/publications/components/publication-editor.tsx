@@ -22,6 +22,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { PropertyButton, PropertyRow } from "@/features/content/components/content-editor-view";
 import { Notice } from "@/features/workspace/components/page-layout";
+import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import { useFocusMode } from "@/features/workspace/components/workspace-shell";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import {
@@ -89,6 +90,14 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
   const setEnglish = (key: keyof typeof fields.english, value: string) =>
     fields.setEnglish((previous) => ({ ...previous, [key]: value }));
 
+  /** Year and venue live in the settings panel, where the browser cannot point at them. */
+  const missingSetting = (): View | null =>
+    !/^\d{4}$/.test(fields.year.trim())
+      ? "year"
+      : isPaper && !fields.venue.trim()
+        ? "source"
+        : null;
+
   const settings = (onClose?: () => void, footer?: ReactNode) => (
     <PublicationSettings admin={admin} request={request} onClose={onClose} footer={footer} />
   );
@@ -96,12 +105,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
   return (
     <form
       onSubmit={(event) => {
-        // Year and venue live in the settings panel, where the browser cannot point at them.
-        const missing: View | null = !/^\d{4}$/.test(fields.year.trim())
-          ? "year"
-          : isPaper && !fields.venue.trim()
-            ? "source"
-            : null;
+        const missing = missingSetting();
         if (missing) {
           event.preventDefault();
           openSettings(missing);
@@ -182,12 +186,17 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
         {item?.status === "DRAFT" && (
           <Button
             type="button"
-            disabled={busy || dirty}
-            title={dirty ? "請先儲存變更再發布" : undefined}
-            onClick={() => void actions.changeStatus("publish")}
+            disabled={busy || fields.sourceOpen}
+            onClick={(event) => {
+              // Saving first needs the same fields a save does; the form checks the rest.
+              const missing = dirty ? missingSetting() : null;
+              if (missing) return openSettings(missing);
+              if (dirty && !event.currentTarget.form?.reportValidity()) return;
+              void actions.changeStatus("publish");
+            }}
           >
             <Send />
-            發布
+            {dirty ? "儲存並發布" : "發布"}
           </Button>
         )}
         {item?.status === "PUBLISHED" && (
@@ -236,6 +245,11 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
       >
         <div className="min-w-0">
           <div className="mx-auto w-full max-w-[760px] px-5 pt-6 pb-10 sm:px-16 sm:pt-12 lg:px-20 [--editor-min-height:calc(100dvh-30rem)] sm:[--editor-bleed:3.25rem]">
+            <SignInAgainNotice
+              signIn={admin.signIn}
+              then={item ? "會自動繼續儲存" : "會自動建立草稿"}
+              className="mb-5"
+            />
             {notice && (
               <Notice tone={notice.tone} className="mb-5">
                 {notice.text}

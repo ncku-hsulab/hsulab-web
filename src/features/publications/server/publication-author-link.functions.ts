@@ -6,7 +6,7 @@ import { currentIdentity } from "@/features/auth/server/identity.server";
 import {
   auditActor,
   ownItemsOnly,
-  requireMember,
+  requireSessionMember,
   type Identity,
 } from "@/features/auth/server/permissions.server";
 import {
@@ -26,7 +26,7 @@ const linkSchema = authorLinkSchema;
  */
 export const linkPublicationAuthor = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    const owner = requireMember(identity, (code) => new PublicationError(code));
+    const owner = requireSessionMember(identity, (code) => new PublicationError(code));
     const parsed = linkSchema.safeParse(input);
     if (!parsed.success) throw new PublicationError("INVALID");
     const change = parsed.data;

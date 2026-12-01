@@ -1,7 +1,6 @@
 import { defaultMine } from "@/features/workspace/components/mine-toggle";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { getAdminContent } from "@/features/content/server/content-admin.functions";
-import { getPublicAuthStatus } from "@/features/auth/server/public-auth.functions";
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { type ContentKind } from "@/features/content/hooks/use-content-studio";
 import { ContentStudioPage } from "@/features/content/pages/content-studio-page";
@@ -35,14 +34,13 @@ export const Route = createFileRoute("/workspace/content")({
     const result = await getAdminContent({
       data: { kind, status: "all", query: "", cursor: null, mine: defaultMine(kind) },
     });
-    const signedIn = result.state === "ready" || (await getPublicAuthStatus()).signedIn;
-    if (result.state === "FORBIDDEN" && !signedIn)
+    if (result.state === "SIGNED_OUT")
       throw redirect({
         href: workspaceSignInPath(`/workspace/content?kind=${kind}`),
         reloadDocument: true,
         headers: { "Cache-Control": "private, no-store" },
       });
-    return { result, signedIn, kind };
+    return { result, kind };
   },
   component: ContentRoute,
 });

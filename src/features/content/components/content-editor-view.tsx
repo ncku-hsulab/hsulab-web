@@ -27,6 +27,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Notice } from "@/features/workspace/components/page-layout";
+import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import { useFocusMode } from "@/features/workspace/components/workspace-shell";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import {
@@ -214,9 +215,27 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 {notice.text}
               </Notice>
             )}
+            <SignInAgainNotice
+              signIn={studio.signIn}
+              then={item ? "會自動儲存" : "會自動建立草稿"}
+              className="mb-5"
+            />
             {status.autoError && (
               <Notice tone="error" className="mb-5">
-                自動儲存已暫停：{status.autoError} 請先複製目前文字，再處理錯誤。
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <span className="min-w-0 flex-1 basis-60">
+                    自動儲存已暫停：{status.autoError}
+                  </span>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full"
+                    onClick={studio.retryAutosave}
+                  >
+                    再試一次
+                  </Button>
+                </span>
               </Notice>
             )}
             {item?.status === "PUBLISHED" && (

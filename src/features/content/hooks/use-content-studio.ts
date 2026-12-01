@@ -11,6 +11,7 @@ import {
 } from "@/features/content/server/content-admin.functions";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import { useSignInAgain } from "@/features/auth/hooks/use-sign-in-again";
 import { useNextPage } from "@/hooks/use-next-page";
 import type { MenuPlacement } from "@/features/site/lib/menu-pages";
 
@@ -79,7 +80,9 @@ export const createLabels: Record<ContentKind, string> = {
   page: "建立頁面",
 };
 export const contentErrors: Record<string, string> = {
-  FORBIDDEN: "登入或管理權限已失效。未儲存的文字仍在此頁；請先複製保存，再重新登入。",
+  SIGNED_OUT: "登入已逾時。你的編輯都還在這頁；重新登入後會繼續儲存。",
+  FORBIDDEN:
+    "你的帳號已沒有管理這項內容的權限，所以變更無法儲存。如需繼續，請聯絡網站管理員調整角色。",
   INVALID: "內容格式不符，請檢查網址代稱、標題和正文長度。",
   CONFLICT: "資料已被修改或狀態已變更。請重新選取後再操作。",
   DUPLICATE_SLUG: "同一語言已有相同網址代稱的內容，請換一個。",
@@ -143,6 +146,8 @@ function toPayload(kind: ContentKind, draft: DraftFields) {
  */
 export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const confirm = useConfirm();
+  const signIn = useSignInAgain();
+  const { require: requireSignIn } = signIn;
   const [listing, setListing] = useState(initial);
   const [item, setItem] = useState<ContentItem | null>(null);
   const [mode, setMode] = useState<"list" | "create" | "edit">("list");
@@ -251,6 +256,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       busy ||
       autoSaving ||
       autoError ||
+      signIn.needed ||
       !autoReady
     )
       return;
@@ -278,7 +284,9 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
           },
         });
         if (!result.ok) {
-          setAutoError(contentErrors[result.error]);
+          // Paused until signed in again; the draft then saves by itself.
+          if (result.error === "SIGNED_OUT") requireSignIn(() => undefined);
+          else setAutoError(contentErrors[result.error]);
           return;
         }
         setItem((current) =>
@@ -295,7 +303,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         );
         setSaved(draft);
       } catch {
-        setAutoError("無法確認自動儲存結果。請先複製內容並重新整理，避免覆寫較新版本。");
+        setAutoError("無法確認自動儲存結果，可能是網路中斷。");
       } finally {
         setAutoSaving(false);
       }
@@ -318,6 +326,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     autoSaving,
     autoError,
     autoReady,
+    signIn.needed,
+    requireSignIn,
   ]);
 
   async function loadFirst(next: ListFilters) {
@@ -328,7 +338,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     try {
       const result = await getAdminContent({ data: { ...next, cursor: null } });
       if (request === listRequest.current) {
-        if (result.state === "UNAVAILABLE")
+        if (result.state === "SIGNED_OUT") signIn.require(() => void loadFirst(next));
+        else if (result.state === "UNAVAILABLE")
           setListError("更新失敗，仍顯示上次取得的內容，請重試。");
         else {
           setApplied(next);
@@ -350,6 +361,10 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       cursor,
       () => getAdminContent({ data: { ...applied, cursor } }),
       (result) => {
+        if (result.state === "SIGNED_OUT") {
+          signIn.require(() => loadMore({ retry: true }));
+          return true;
+        }
         if (result.state === "FORBIDDEN") return (setListing(result), true);
         if (result.state !== "ready") return false;
         setListing((current) =>
@@ -378,6 +393,10 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     setNotice(null);
     try {
       const result = await getAdminContentItem({ data: { kind: nextKind, id } });
+      if (result.state === "SIGNED_OUT") {
+        signIn.require(() => void select(nextKind, id));
+        return false;
+      }
       if (result.state !== "ready") {
         fail(result.state === "not-found" ? "這筆內容已不存在。" : contentErrors[result.state]);
         if (result.state === "FORBIDDEN")
@@ -526,7 +545,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
             })(),
           });
       if (!result.ok) {
-        fail(contentErrors[result.error]);
+        if (result.error === "SIGNED_OUT") signIn.require(() => void latest.current.save());
+        else fail(contentErrors[result.error]);
         return;
       }
       notifyWorkspaceBadgesChanged();
@@ -545,9 +565,10 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     }
   }
 
-  async function changeStatus(action: "publish" | "unpublish") {
+  async function changeStatus(action: "publish" | "unpublish", confirmed = false) {
     if (!item || dirty || sourceOpen) return;
     if (
+      !confirmed &&
       !(await confirm(
         action === "publish"
           ? "公開網站會立即顯示這篇內容。"
@@ -566,6 +587,10 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         data: { action, kind: item.kind, id: item.id, version: item.version },
       });
       if (!result.ok) {
+        if (result.error === "SIGNED_OUT") {
+          signIn.require(() => void latest.current.changeStatus(action, true));
+          return;
+        }
         fail(
           result.error === "ALT_REQUIRED"
             ? missingAltMessage("missingAlt" in result ? result.missingAlt : undefined)
@@ -599,7 +624,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         data: { action: "translate", kind: item.kind, id: item.id, version: item.version },
       });
       if (!result.ok) {
-        fail(contentErrors[result.error]);
+        if (result.error === "SIGNED_OUT") signIn.require(() => void latest.current.translate());
+        else fail(contentErrors[result.error]);
         return;
       }
       notifyWorkspaceBadgesChanged();
@@ -619,6 +645,10 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     setNotice(null);
     try {
       const result = await previewAdminContent({ data: { body, bodyFormat: "RICH_HTML" } });
+      if (!result.ok && result.error === "SIGNED_OUT") {
+        signIn.require(() => void latest.current.preview());
+        return;
+      }
       if (!result.ok || !result.html) {
         fail(result.ok ? contentErrors.INVALID : contentErrors[result.error]);
         return;
@@ -633,12 +663,18 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     }
   }
 
+  // Retries after signing in again run the newest closures, which see the newest edits.
+  const latest = useRef({ save, changeStatus, translate, preview });
+  useEffect(() => {
+    latest.current = { save, changeStatus, translate, preview };
+  });
+
   const saveState: SaveState =
     mode === "create"
       ? "new"
       : item?.status === "PUBLISHED"
         ? "published"
-        : autoError
+        : autoError || signIn.needed
           ? "paused"
           : autoSaving
             ? "saving"
@@ -688,6 +724,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       editorRevision,
     },
     setSourceOpen,
+    signIn,
+    retryAutosave: () => setAutoError(""),
     notice,
     clearNotice: () => setNotice(null),
     previewState: {

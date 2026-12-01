@@ -14,7 +14,7 @@ import {
   canEditPost,
   keepsSelfAsAuthor,
   ownItemsOnly,
-  requireMember,
+  requireSessionMember,
   withSelfAsAuthor,
   type Actor,
 } from "@/features/auth/server/permissions.server";
@@ -53,6 +53,7 @@ type Kind = z.infer<typeof kindSchema>;
 type Change = z.infer<typeof changeSchema>;
 type ListInput = z.infer<typeof listSchema>;
 type Code =
+  | "SIGNED_OUT"
   | "FORBIDDEN"
   | "INVALID"
   | "CONFLICT"
@@ -87,7 +88,7 @@ export const requireImageAlt = createServerOnlyFn(
 
 /** Any website role signs in here; what it may reach is narrowed by `requireKind`. */
 const contentActor = (identity: Identity): Actor =>
-  requireMember(identity, (code) => new ContentError(code));
+  requireSessionMember(identity, (code) => new ContentError(code));
 
 /** Members reach blog posts only (and only their own); news and pages need an editor. */
 function requireKind(actor: Actor, kind: Kind | "all") {

@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { ArrowUpRight, FileText, FolderTree, Plus, Search } from "lucide-react";
+import { ArrowUpRight, FileText, FolderTree, LogIn, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,7 +32,7 @@ import { DeletionActions } from "@/features/workspace/components/deletion-wizard
 import { DraftDeletion } from "./draft-deletion";
 import { MineToggle } from "@/features/workspace/components/mine-toggle";
 import { hasLevel } from "@/features/auth/lib/website-level";
-import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
+import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "全部" },
@@ -105,13 +105,29 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
         }
       />
 
-      {listing.state === "FORBIDDEN" ? (
+      {listing.state === "SIGNED_OUT" ? (
         <ErrorState
-          title="登入已失效"
-          description="請重新登入後再管理內容。"
+          title="登入已逾時"
+          description="重新登入後會回到這份清單。"
           action={
-            <Button asChild>
-              <a href={workspaceSignInPath(`/workspace/content?kind=${kind}`)}>前往登入</a>
+            <Button
+              onClick={() => {
+                studio.signIn.require(() => void list.loadFirst(filters.applied));
+                studio.signIn.signIn();
+              }}
+            >
+              <LogIn />
+              重新登入
+            </Button>
+          }
+        />
+      ) : listing.state === "FORBIDDEN" ? (
+        <ErrorState
+          title="沒有這類內容的管理權限"
+          description="你的帳號目前不能管理這類內容。如果剛調整過角色，請聯絡網站管理員。"
+          action={
+            <Button asChild variant="outline">
+              <Link to="/workspace">回到總覽</Link>
             </Button>
           }
         />
@@ -162,6 +178,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               />
             </form>
           </div>
+          <SignInAgainNotice signIn={studio.signIn} then="會繼續剛才的操作" className="mb-4" />
           {notice && (
             <Notice tone={notice.tone} className="mb-4">
               {notice.text}
