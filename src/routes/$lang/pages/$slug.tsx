@@ -1,34 +1,42 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getPublicDetail } from "@/features/content/server/public-detail.functions";
-import { PublicLayout } from "@/features/site/components/public-layout";
+import { PublicContentError } from "@/features/content/components/public-content-error";
 import { messages } from "@/lib/i18n/messages";
-import { useI18n } from "@/lib/i18n/use-i18n";
 import { langOf } from "@/features/content/lib/post-route";
 import { CustomPage } from "@/features/content/pages/custom-page";
 import { shareMeta } from "@/features/site/lib/share-meta";
+import { cacheControl } from "@/lib/cache-control";
+
+/** A published page, or the redirect to sign in (members-only) or to its current slug. */
+async function loadPage(params: { lang: string; slug: string }) {
+  const result = await getPublicDetail({ data: { kind: "page", slug: params.slug } });
+  if (result.state === "login")
+    throw redirect({
+      href: `/auth/login?returnTo=${encodeURIComponent(`/${params.lang}/pages/${params.slug}`)}`,
+      reloadDocument: true,
+      headers: { "Cache-Control": cacheControl.privatePage },
+    });
+  if (result.state === "not-found") throw notFound();
+  if (result.state === "unavailable") throw new Error("Public detail unavailable");
+  if (result.item.slug !== params.slug)
+    throw redirect({
+      to: "/$lang/pages/$slug",
+      params: { lang: langOf(params.lang), slug: result.item.slug },
+      statusCode: 301,
+      headers: { "Cache-Control": cacheControl.privatePage },
+    });
+  return result.item;
+}
 
 export const Route = createFileRoute("/$lang/pages/$slug")({
   staleTime: 0,
   gcTime: 0,
-  headers: () => ({ "Cache-Control": "private, no-store" }),
-  loader: async ({ params }) => {
-    const result = await getPublicDetail({ data: { kind: "page", slug: params.slug } });
-    if (result.state === "login")
-      throw redirect({
-        href: `/auth/login?returnTo=${encodeURIComponent(`/${params.lang}/pages/${params.slug}`)}`,
-        reloadDocument: true,
-      });
-    if (result.state === "not-found") throw notFound();
-    if (result.state === "unavailable") throw new Error("Public detail unavailable");
-    if (result.item.slug !== params.slug)
-      throw redirect({
-        to: "/$lang/pages/$slug",
-        params: { lang: langOf(params.lang), slug: result.item.slug },
-        statusCode: 301,
-        headers: { "Cache-Control": "private, no-store" },
-      });
-    return result.item;
-  },
+  // Members-only pages stay private; public ones are the same for everyone.
+  headers: ({ loaderData }: { loaderData?: Awaited<ReturnType<typeof loadPage>> }) => ({
+    "Cache-Control":
+      loaderData?.visibility === "PUBLIC" ? cacheControl.publicPage : cacheControl.privatePage,
+  }),
+  loader: ({ params }) => loadPage(params),
   head: ({ loaderData, params }) => {
     const t = messages[langOf(params.lang)];
     const item = loaderData;
@@ -47,18 +55,9 @@ export const Route = createFileRoute("/$lang/pages/$slug")({
       links: item?.canonicalUrl ? [{ rel: "canonical", href: item.canonicalUrl }] : [],
     };
   },
-  errorComponent: PageError,
+  errorComponent: ({ reset }) => <PublicContentError reset={reset} kind="page" />,
   component: PageDetail,
 });
-
-function PageError() {
-  const { t } = useI18n();
-  return (
-    <PublicLayout>
-      <output>{t.pages.unavailable}</output>
-    </PublicLayout>
-  );
-}
 
 function PageDetail() {
   return <CustomPage item={Route.useLoaderData()} />;

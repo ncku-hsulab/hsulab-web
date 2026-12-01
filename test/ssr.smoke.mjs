@@ -7,6 +7,8 @@ import pg from "pg";
 
 config({ path: ".env.local" });
 
+const publicPageCache = "public, max-age=60, stale-while-revalidate=300";
+
 async function startPreview(env = {}) {
   const server = spawn(
     process.execPath,
@@ -347,6 +349,9 @@ try {
     const detailResponse = await fetch(origin + `/zh/news/${slug}`);
     const detailHtml = await detailResponse.text();
     assert.equal(detailResponse.status, 200);
+    // Public posts are the same for every visitor (the edit pencil comes after hydration).
+    assert.equal(detailResponse.headers.get("cache-control"), publicPageCache);
+    assert.doesNotMatch(detailHtml, /class="edit-pencil"/);
     assert.ok(
       detailHtml.includes(
         `rel="canonical" href="${process.env.WEBSITE_PUBLIC_ORIGIN}/zh/news/${slug}"`,
@@ -426,10 +431,17 @@ try {
       `/en/pages/${pageSlug}`,
     );
     await movedPage.body?.cancel();
+    const publicPage = await fetch(`${origin}/zh/pages/${pageSlug}`);
+    assert.equal(publicPage.status, 200);
+    assert.equal(publicPage.headers.get("cache-control"), publicPageCache);
+    await publicPage.body?.cancel();
     await db.query(
       `UPDATE "CustomPage" SET "visibility" = 'INTERNAL', "body" = $2 WHERE "id" = $1`,
       [pageId, `Private ${pageId}`],
     );
+    const internalPage = await fetch(`${origin}/zh/pages/${pageSlug}`, { redirect: "manual" });
+    assert.equal(internalPage.headers.get("cache-control"), "private, no-store");
+    await internalPage.body?.cancel();
     const privateHistory = await fetch(`${origin}/zh/pages/${pageSlug}-old`, {
       redirect: "manual",
     });
@@ -438,6 +450,7 @@ try {
     await db.query(`UPDATE "Post" SET "status" = 'DRAFT' WHERE "id" = $1`, [blogId]);
     const draftBlogResponse = await fetch(origin + `/zh/blogs/${blogSlug}`);
     assert.equal(draftBlogResponse.status, 404);
+    assert.equal(draftBlogResponse.headers.get("cache-control"), "private, no-store");
     assert.doesNotMatch(await draftBlogResponse.text(), /"@type":"BlogPosting"/);
     await db.query(
       `INSERT INTO "Publication" ("id", "slug", "title", "venue", "year", "type", "status", "showcased", "publishedAt", "updatedAt")

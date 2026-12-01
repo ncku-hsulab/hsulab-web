@@ -7,6 +7,7 @@ import { ContentStatus, Locale, PostKind } from "@/generated/prisma/enums.js";
 import { anchorHeadings, sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { bodyParagraphs, detailDescription } from "./public-detail.functions";
 import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
+import { cacheControl } from "@/lib/cache-control";
 
 const localeSchema = z.enum(siteLocales).catch("zh");
 const kindSchema = z.enum(["blog", "news"]);
@@ -341,9 +342,12 @@ export const getPublicPosts = createServerFn({ method: "GET" })
 export const getPublicPost = createServerFn({ method: "GET" })
   .validator(z.object({ kind: kindSchema, slug: z.string().min(1).max(512), locale: localeSchema }))
   .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control", "private, no-store");
+    // Published blog and news posts are public; during SSR this also sets the page's policy.
+    setResponseHeader("Cache-Control", cacheControl.privatePage);
     try {
       const post = await readPublicPost(data);
+      // An old slug answers with a redirect, which stays private.
+      if (post?.slug === data.slug) setResponseHeader("Cache-Control", cacheControl.publicPage);
       return post ? { state: "ready" as const, post } : { state: "not-found" as const };
     } catch {
       console.error("Website public post read failed");

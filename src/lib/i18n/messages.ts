@@ -206,6 +206,11 @@ const zh = {
     emptyNews: "消息尚未上架",
     noMatch: "沒有符合條件的內容",
     unavailable: "文章資料暫時無法讀取，請稍後再試。",
+    errorTitle: "文章暫時無法顯示",
+    errorDescription:
+      "載入時發生問題，可能是網路或伺服器暫時中斷。請重新載入，或先回到列表看看其他文章。",
+    retry: "重新載入",
+    backToList: "回到{section}",
     by: "作者",
     readMore: "閱讀全文",
     back: "← {section}",
@@ -265,6 +270,8 @@ const zh = {
   pages: {
     back: "← 首頁",
     unavailable: "頁面資料暫時無法讀取，請稍後再試。",
+    errorTitle: "頁面暫時無法顯示",
+    home: "返回首頁",
     fallbackTitle: "公開頁面",
   },
   search: {
@@ -510,6 +517,11 @@ const en: Widen<Messages> = {
     emptyNews: "No news yet",
     noMatch: "Nothing matches these filters",
     unavailable: "Articles are temporarily unavailable. Please try again later.",
+    errorTitle: "This post can't be shown right now",
+    errorDescription:
+      "Something went wrong while loading, possibly a brief network or server interruption. Try again, or go back to the list for other posts.",
+    retry: "Try again",
+    backToList: "Back to {section}",
     by: "By",
     readMore: "Read",
     back: "← {section}",
@@ -569,6 +581,8 @@ const en: Widen<Messages> = {
   pages: {
     back: "← Home",
     unavailable: "This page is temporarily unavailable. Please try again later.",
+    errorTitle: "This page can't be shown right now",
+    home: "Back to home",
     fallbackTitle: "Page",
   },
   search: {

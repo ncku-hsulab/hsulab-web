@@ -7,6 +7,7 @@ import { websiteDb } from "@/server/db.server";
 import { ContentStatus } from "@/generated/prisma/enums.js";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
+import { cacheControl } from "@/lib/cache-control";
 
 const detailInput = z.object({
   kind: z.literal("page"),
@@ -56,7 +57,8 @@ export const readPublishedPage = createServerOnlyFn(
 export const getPublicDetail = createServerFn({ method: "GET" })
   .validator(detailInput)
   .handler(async ({ data }) => {
-    setResponseHeader("Cache-Control", "private, no-store");
+    // Public pages are cacheable once read; members-only pages and failures stay private.
+    setResponseHeader("Cache-Control", cacheControl.privatePage);
     const where = { slug: data.slug, status: ContentStatus.PUBLISHED };
 
     try {
@@ -88,12 +90,16 @@ export const getPublicDetail = createServerFn({ method: "GET" })
       } catch {
         // Content remains readable when the optional public-origin setting is absent locally.
       }
+      const visibility = page?.state === "ready" ? page.item.visibility : ("PUBLIC" as const);
+      // An old slug answers with a redirect, which stays private.
+      if (visibility === "PUBLIC" && item.slug === data.slug)
+        setResponseHeader("Cache-Control", cacheControl.publicPage);
       return {
         state: "ready" as const,
         item: {
           slug: item.slug,
           title: item.title,
-          visibility: page?.state === "ready" ? page.item.visibility : ("PUBLIC" as const),
+          visibility,
           body: rich?.html ?? item.body,
           bodyFormat: item.bodyFormat,
           description: detailDescription(item.title, rich?.text ?? item.body),
