@@ -1,13 +1,12 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { addDays, alertLabel, dayKey, dayStart } from "@/features/booking/lib/calendar-view";
 import { createEventFn, updateEventFn } from "@/features/booking/server/booking.functions";
 import type { ActionResult, CalendarEvent } from "@/features/booking/hooks/use-calendar";
 import { Segmented } from "@/features/workspace/components/segmented";
 import { FieldRow, Group, Row, inputClass } from "./form-rows";
-import { PanelFooter } from "./panel";
+import { PanelNavActions, PanelNavButton } from "./panel";
 
 type Repeat = "none" | "daily" | "weekly" | "biweekly" | "monthly" | "yearly";
 const repeatChoices: { value: Repeat; label: string }[] = [
@@ -72,6 +71,13 @@ function fromRule(rule: string | null): Pick<Draft, "repeat" | "repeatEnd" | "un
   };
 }
 
+/** The draft's start and end; an all-day event ends at the start of the day after. */
+function draftRange(draft: Draft) {
+  return draft.allDay
+    ? { startsAt: dayStart(draft.startDate), endsAt: dayStart(addDays(draft.endDate, 1)) }
+    : { startsAt: at(draft.startDate, draft.startTime), endsAt: at(draft.endDate, draft.endTime) };
+}
+
 /** A new event's defaults, from 個人設定 › 行事曆偏好. */
 export type EventDefaults = { lengthMinutes: number; alertMinutes: number | null };
 
@@ -133,12 +139,14 @@ export function EventForm({
   defaults,
   run,
   onDone,
+  onCancel = onDone,
 }: {
   event: CalendarEvent | null;
   range: { startsAt: Date; endsAt: Date } | null;
   defaults?: EventDefaults;
   run: (action: () => Promise<ActionResult>, success: string) => Promise<boolean>;
   onDone: () => void;
+  onCancel?: () => void;
 }) {
   const id = useId();
   const reduced = useReducedMotion();
@@ -149,6 +157,9 @@ export function EventForm({
     setDraft((current) => ({ ...current, [key]: value }));
   const bookingOnly = Boolean(event?.booking);
   const alerts = draft.allDay ? allDayAlerts : timedAlerts;
+  const span = draftRange(draft);
+  // 新增 waits for what the server would refuse anyway: a title and an end after the start.
+  const valid = bookingOnly || (Boolean(draft.title.trim()) && span.endsAt > span.startsAt);
 
   // Moving the start keeps the duration, as the iPhone does.
   const moveStart = (date: string, time: string) =>
@@ -171,12 +182,7 @@ export function EventForm({
   async function submit(form: FormEvent) {
     form.preventDefault();
     setError("");
-    const startsAt = draft.allDay
-      ? dayStart(draft.startDate)
-      : at(draft.startDate, draft.startTime);
-    const endsAt = draft.allDay
-      ? dayStart(addDays(draft.endDate, 1))
-      : at(draft.endDate, draft.endTime);
+    const { startsAt, endsAt } = draftRange(draft);
     if (!bookingOnly && (!draft.title.trim() || endsAt <= startsAt))
       return setError(!draft.title.trim() ? "請輸入標題。" : "結束時間需晚於開始時間。");
     const recurrence =
@@ -488,16 +494,14 @@ export function EventForm({
           {error}
         </p>
       )}
-      <PanelFooter>
-        <div className="flex gap-2">
-          <Button type="button" variant="ghost" onClick={onDone}>
-            取消
-          </Button>
-          <Button type="submit" form={`${id}-form`} disabled={saving} className="flex-1">
-            {saving ? "儲存中…" : event ? "儲存" : "新增"}
-          </Button>
-        </div>
-      </PanelFooter>
+      <PanelNavActions
+        cancel={<PanelNavButton onClick={onCancel}>取消</PanelNavButton>}
+        confirm={
+          <PanelNavButton strong type="submit" form={`${id}-form`} disabled={!valid} busy={saving}>
+            {event ? "儲存" : "新增"}
+          </PanelNavButton>
+        }
+      />
     </form>
   );
 }

@@ -512,6 +512,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       return {
         key: `form:${editing?.id ?? "new"}`,
         title: editing ? (editing.booking ? "我的提醒" : "編輯行程") : "新增行程",
+        form: true,
         content: (
           <EventForm
             event={editing}
@@ -526,6 +527,8 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
             }
             run={state.run}
             onDone={close}
+            // Opened from an event, 取消 goes back to it.
+            onCancel={stack.length > 1 ? back : close}
           />
         ),
       };
@@ -569,7 +572,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
           key={title}
           initial={reduced ? false : { opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-[20px] font-semibold tabular-nums lg:text-[22px]"
+          className="text-[17px] font-semibold tabular-nums sm:text-[20px] lg:text-[22px]"
         >
           {arranging ? "約時間" : mode === "calendar" ? title : "預約"}
         </motion.h1>
@@ -580,6 +583,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               size="icon"
               aria-label={`上一${unit}`}
               aria-keyshortcuts="ArrowLeft"
+              className="max-sm:w-9!"
               title={`上一${unit}（←）`}
               onClick={() => state.step(-1)}
             >
@@ -590,6 +594,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               size="sm"
               aria-keyshortcuts="T"
               title="今天（T）"
+              className="max-sm:px-2"
               onClick={state.today}
             >
               今天
@@ -599,6 +604,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               size="icon"
               aria-label={`下一${unit}`}
               aria-keyshortcuts="ArrowRight"
+              className="max-sm:w-9!"
               title={`下一${unit}（→）`}
               onClick={() => state.step(1)}
             >
@@ -613,6 +619,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
               size="icon"
               aria-label="搜尋行程"
               aria-keyshortcuts="/"
+              className="max-sm:w-9!"
               title="搜尋行程（/）"
               onClick={() => open("search")}
             >
