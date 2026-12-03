@@ -1,7 +1,6 @@
 import { Check, ChevronRight, Search } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useId, useState } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   bookingCategories,
@@ -18,7 +17,7 @@ import type { ActionResult } from "@/features/booking/hooks/use-calendar";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { categoryDot, categoryFill } from "./category-tag";
 import { FieldRow, Group } from "./form-rows";
-import type { PanelPage } from "./panel";
+import { PanelNavActions, PanelNavButton, type PanelPage } from "./panel";
 
 type Options = Awaited<ReturnType<typeof getBookingOptions>>;
 export type Person = Options["recipients"][number];
@@ -51,12 +50,15 @@ export function useBookingComposer({
   run,
   onPeople,
   onDone,
+  onCancel,
   onFailed,
 }: {
   run: (action: () => Promise<ActionResult>, success: string) => Promise<boolean>;
   /** A new meeting: the people are chosen, go arrange a time on the calendar. */
   onPeople: (people: Person[]) => void;
   onDone: () => void;
+  /** 取消 on the title line: back to where the sheet was opened from. */
+  onCancel: () => void;
   /** Sending was refused: what is shown may be out of date. */
   onFailed: () => void;
 }) {
@@ -179,6 +181,7 @@ export function useBookingComposer({
   const peoplePage: PanelPage = {
     key: "people",
     title: inviteTo ? "邀請更多人" : "找誰約時間",
+    form: true,
     info: "點老師會直接到行事曆選時間，之後仍可加人。最多 8 人，選好後在行事曆上看大家的行程，直接拖曳選時間。",
     content: (
       <div className="grid gap-3 pt-1">
@@ -301,23 +304,33 @@ export function useBookingComposer({
             </section>
           ))
         )}
+        <PanelNavActions
+          cancel={<PanelNavButton onClick={onCancel}>取消</PanelNavButton>}
+          confirm={
+            inviteTo ? (
+              <PanelNavButton
+                strong
+                disabled={!selected.length}
+                busy={sending}
+                onClick={() => void invite()}
+              >
+                邀請
+              </PanelNavButton>
+            ) : (
+              <PanelNavButton strong disabled={!selected.length} onClick={() => pick(chosen)}>
+                選時間
+              </PanelNavButton>
+            )
+          }
+        />
       </div>
     ),
-    footer:
-      selected.length === 0 ? null : inviteTo ? (
-        <Button className="w-full" disabled={sending} onClick={() => void invite()}>
-          {sending ? "送出中…" : `邀請 ${selected.length} 人`}
-        </Button>
-      ) : (
-        <Button className="w-full" onClick={() => pick(chosen)}>
-          {`在行事曆上選時間（${selected.length} 人）`}
-        </Button>
-      ),
   };
 
   const detailsPage: PanelPage = {
     key: "details",
     title: "會議內容",
+    form: true,
     info: "每個人會各自收到邀請並回覆；有人接受就成立，有人婉拒不會取消，之後還能再邀請別人。",
     content: (
       <div className="grid gap-4 pt-1">
@@ -416,16 +429,20 @@ export function useBookingComposer({
             />
           </div>
         </Group>
+        <PanelNavActions
+          cancel={<PanelNavButton onClick={onCancel}>取消</PanelNavButton>}
+          confirm={
+            <PanelNavButton
+              strong
+              disabled={!category || !details.purpose.trim()}
+              busy={sending}
+              onClick={() => void send()}
+            >
+              送出
+            </PanelNavButton>
+          }
+        />
       </div>
-    ),
-    footer: category && (
-      <Button
-        className="w-full"
-        disabled={!details.purpose.trim() || sending}
-        onClick={() => void send()}
-      >
-        {sending ? "送出中…" : details.purpose.trim() ? "送出邀請" : "填寫主題後送出"}
-      </Button>
     ),
   };
 

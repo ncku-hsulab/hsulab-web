@@ -25,7 +25,6 @@ export type PanelPage = {
   key: string;
   title: string;
   content: ReactNode;
-  footer?: ReactNode;
   /** The page's explanation, behind an ⓘ beside the title. */
   info?: ReactNode;
   /**
@@ -99,11 +98,10 @@ function revealFocused(scroller: HTMLElement) {
   else if (box.top < view.top + margin) scroller.scrollTop -= view.top + margin - box.top;
 }
 
-/** A page's scrolling content above its footer, which slides in when there is something to do. */
+/** A page's scrolling content, above the footer a page may portal in (`PanelFooter`). */
 function PageBody({ page }: { page: PanelPage }) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const reduced = useReducedMotion();
   // The keyboard shrinks the sheet; the field being typed in stays in sight.
   useEffect(() => {
     const element = scroller.current;
@@ -130,19 +128,6 @@ function PageBody({ page }: { page: PanelPage }) {
       >
         {page.content}
       </div>
-      <AnimatePresence initial={false}>
-        {page.footer && (
-          <motion.div
-            initial={reduced ? false : { height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={reduced ? { duration: 0 } : spring}
-            className="shrink-0 overflow-hidden"
-          >
-            <div className={footerClass}>{page.footer}</div>
-          </motion.div>
-        )}
-      </AnimatePresence>
       <div ref={setSlot} className="shrink-0" />
     </FooterSlot>
   );

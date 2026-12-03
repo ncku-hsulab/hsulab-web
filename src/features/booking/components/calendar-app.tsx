@@ -116,6 +116,8 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       setTarget(null);
       setLoaded(null);
     },
+    // Inviting more from an event goes back to it; otherwise the sheet closes.
+    onCancel: () => (stack.length > 1 ? back() : close()),
     onFailed: () => setAttempt((current) => current + 1),
   });
   const chosenIds = composer.chosen.map((person) => person.id).join(",");
