@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
+  canSkipInstall,
   deniedGuide,
   installGuide,
   iosPushNote,
@@ -19,7 +20,8 @@ const stepTitles: Record<SetupStep, string> = { install: "加入主畫面", noti
  * 設定這台裝置: a full-screen focus screen over the workspace (no shell navigation). It walks
  * the steps still open on this device, one at a time: 加入主畫面, then 開啟通知. The step list
  * is fixed when the screen opens, so a finished step shows its done state instead of
- * vanishing. 稍後 (or Esc) closes it; the home card brings it back.
+ * vanishing. 稍後 (or Esc) closes it; the home card brings it back. 略過 leaves 加入主畫面 for
+ * 開啟通知 when this browser can receive push without it.
  */
 export function DeviceSetupScreen({
   setup,
@@ -82,6 +84,10 @@ function Flow({
     if (rest.length) go(steps.indexOf(rest[0]!));
     else onClose();
   };
+  /** 略過: on to 開啟通知 without counting 加入主畫面 as done (the card still offers it). */
+  const skip = canSkipInstall(steps, index, setup.notify ?? "unavailable")
+    ? () => go(index + 1)
+    : undefined;
 
   return (
     <DialogPrimitive.Content
@@ -150,6 +156,7 @@ function Flow({
                   headingRef={heading}
                   onDone={advance}
                   onLater={onClose}
+                  onSkip={skip}
                 />
               ) : (
                 <NotifyStep setup={setup} headingRef={heading} onDone={advance} onLater={onClose} />
@@ -201,19 +208,47 @@ function StepHead({
   );
 }
 
-/** The step's buttons, pinned to the bottom on phones; 稍後 is always there until done. */
-function Actions({ children, onLater }: { children: ReactNode; onLater?: () => void }) {
+/**
+ * The step's buttons, pinned to the bottom on phones; 稍後 is always there until done. 略過,
+ * when offered, sits beside it as the same quiet text.
+ */
+function Actions({
+  children,
+  onLater,
+  onSkip,
+  disabled,
+}: {
+  children: ReactNode;
+  onLater?: () => void;
+  onSkip?: () => void;
+  disabled?: boolean;
+}) {
+  const quiet = "h-11 rounded-full text-[15px] text-muted-foreground";
   return (
     <div className="sticky bottom-0 mt-auto grid gap-1.5 bg-background pt-8 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:static sm:mx-auto sm:mt-10 sm:w-full sm:max-w-[22rem] sm:pb-0">
       {children}
-      {onLater && (
-        <Button
-          variant="ghost"
-          className="h-11 w-full rounded-full text-[15px] text-muted-foreground"
-          onClick={onLater}
-        >
-          稍後
-        </Button>
+      {onSkip ? (
+        <div className="flex items-center justify-center gap-1">
+          {onLater && (
+            <Button variant="ghost" className={cn(quiet, "px-4")} onClick={onLater}>
+              稍後
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            className={cn(quiet, "px-4")}
+            disabled={disabled}
+            onClick={onSkip}
+          >
+            略過
+          </Button>
+        </div>
+      ) : (
+        onLater && (
+          <Button variant="ghost" className={cn(quiet, "w-full")} onClick={onLater}>
+            稍後
+          </Button>
+        )
       )}
     </div>
   );
@@ -253,11 +288,13 @@ function InstallStep({
   headingRef,
   onDone,
   onLater,
+  onSkip,
 }: {
   setup: DeviceSetup;
   headingRef: RefObject<HTMLHeadingElement | null>;
   onDone: () => void;
   onLater?: () => void;
+  onSkip?: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const context = setup.context;
@@ -287,7 +324,7 @@ function InstallStep({
       {!done && guide.length > 0 && (
         <GuideSteps steps={guide} className="mx-auto mt-9 w-full max-w-[22rem]" />
       )}
-      <Actions onLater={onLater}>
+      <Actions onLater={onLater} onSkip={done ? undefined : onSkip} disabled={busy}>
         {method === "prompt" ? (
           <Button className={primary} disabled={busy} onClick={() => void install()}>
             安裝

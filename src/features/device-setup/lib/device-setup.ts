@@ -138,6 +138,19 @@ export function pendingSteps(state: {
   return steps;
 }
 
+/**
+ * 略過 on 加入主畫面 (as in Portal): straight to 開啟通知 when that comes next and this browser
+ * can do it. Not on iOS outside the app, where push needs the home-screen app; the step's note
+ * already says so.
+ */
+export function canSkipInstall(steps: SetupStep[], index: number, push: PushStep) {
+  return (
+    steps[index] === "install" &&
+    steps[index + 1] === "notify" &&
+    (push === "ask" || push === "denied")
+  );
+}
+
 /** One line under 加入主畫面 on iOS: push needs the home-screen app there. */
 export const iosPushNote = "通知只能從主畫面的 App 收到。";
 

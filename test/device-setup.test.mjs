@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  canSkipInstall,
   cardSnooze,
   deniedGuide,
   deviceContext,
@@ -144,6 +145,18 @@ test("pending steps skip what is done; iOS hands notifications to the home-scree
     pendingSteps({ installConfirmed: true, install: "ios-share", push: "install-first" }),
     [],
   );
+});
+
+test("略過 leaves 加入主畫面 for 開啟通知 only when this browser can receive push", () => {
+  const both = ["install", "notify"];
+  assert.equal(canSkipInstall(both, 0, "ask"), true);
+  assert.equal(canSkipInstall(both, 0, "denied"), true);
+  // iOS in Safari: push needs the home-screen app, so there is nothing to skip to.
+  assert.equal(canSkipInstall(both, 0, "install-first"), false);
+  assert.equal(canSkipInstall(both, 0, "unavailable"), false);
+  assert.equal(canSkipInstall(both, 0, "done"), false);
+  assert.equal(canSkipInstall(["install"], 0, "ask"), false);
+  assert.equal(canSkipInstall(both, 1, "ask"), false);
 });
 
 test("the screen shows once per device; the card returns seven days after it is dismissed", () => {
