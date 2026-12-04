@@ -250,7 +250,7 @@ export function CliPage({ name }: { name?: string }) {
           hsulab-cli
         </h1>
         <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-pretty text-muted-foreground lg:text-[17px]">
-          在終端機寫文章、管理成果，也能交給 AI agent。
+          在終端機寫文章、管理成果與個人頁，也能交給 AI agent。
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
           <CopyPill text={chosen.command} label="複製安裝指令" />
@@ -407,6 +407,11 @@ export function CliPage({ name }: { name?: string }) {
             title="研究成果"
             note="以檔案新增成果、查詢 DOI"
             to="/workspace/cli/publications"
+          />
+          <MoreRow
+            title="我的公開頁"
+            note="自介、聯絡方式與照片"
+            href={`${repo}/blob/main/docs/CONTENT.md#your-public-profile`}
           />
           <MoreRow
             title="裝置"
