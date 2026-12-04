@@ -16,12 +16,14 @@ import { portalUrl } from "@/features/auth/lib/portal-link";
 import { Page } from "@/features/workspace/components/page-layout";
 import { cn } from "@/lib/utils";
 import { AgentPromptBlock } from "@/features/cli/components/agent-prompt-block";
+import { CapabilityGrid } from "@/features/cli/components/capability-grid";
 import { StepTerminal, TerminalSnippet } from "@/features/cli/components/step-terminal";
 import { useActiveStep } from "@/features/cli/hooks/use-active-step";
 import { agentPrompt } from "@/features/cli/lib/agent-prompt";
 import { install, sessionFor, type Platform } from "@/features/cli/lib/session";
 
 const repo = "https://github.com/ncku-hsulab/hsulab-cli";
+/** 完整說明: every command, its flags and formats (agents and the curious read it there). */
 const commandReference = `${repo}/blob/main/docs/commands/hsulab.md`;
 /** The CLI's own default Portal, for builds without a configured one. */
 const portal = portalUrl ?? "https://portal.hsulab.net";
@@ -260,6 +262,12 @@ export function CliPage({ name }: { name?: string }) {
         </div>
       </header>
 
+      <CapabilityGrid
+        portal={portal}
+        reference={commandReference}
+        onAgent={() => scrollToId("cli-agent")}
+      />
+
       <section aria-labelledby="cli-start">
         <h2 id="cli-start" className="sr-only">
           開始使用
@@ -383,8 +391,7 @@ export function CliPage({ name }: { name?: string }) {
             ))}
           </div>
           <p className="mt-4 text-[13.5px] leading-relaxed text-pretty text-muted-foreground">
-            或執行 <Code>hsulab agent skill install</Code>，之後不用再貼（Codex 加上{" "}
-            <Code>--target codex</Code>）。
+            或執行 <Code>hsulab agent skill install</Code>，之後不用再貼。
           </p>
         </div>
         <AgentPromptBlock />
@@ -409,16 +416,11 @@ export function CliPage({ name }: { name?: string }) {
             to="/workspace/cli/publications"
           />
           <MoreRow
-            title="我的公開頁"
-            note="自介、聯絡方式與照片"
-            href={`${repo}/blob/main/docs/CONTENT.md#your-public-profile`}
-          />
-          <MoreRow
             title="裝置"
             note="在單一入口輸入代碼、登出用過的電腦"
             href={`${portal}/cli/devices`}
           />
-          <MoreRow title="指令參考" note="完整的指令清單" href={commandReference} />
+          <MoreRow title="完整說明" note="每個指令的選項與格式（GitHub）" href={commandReference} />
         </ul>
       </nav>
     </Page>
