@@ -15,3 +15,8 @@
 - 同資料夾用 `./x`，其他用 `@/…`，不用 `../`。`*.functions.ts` 可被瀏覽器直接呼叫，必須在伺服器驗證輸入與權限；`*.server.ts` 只在伺服器執行。
 - 測試用 `node:module` hooks 以 import 路徑替換模組；搬移檔案時要同步更新 `test/` 中對應的路徑與 stub key。
 - 使用 Bun 1.4.4 與 `bun.lock`。提交前跑 `bun run check`；動到資料存取或公開輸出再跑 `bun run test:integration` 與 `bun run build && bun run test:ssr`。正式服務用 Bun；依賴 `node:module.registerHooks` 的現有測試仍由 Node 24 執行。
+
+## 與 CLI 同步
+
+- 成員在工作區能做的每個動作都走 `/api/v1`（`features/api/lib/contract.ts`），server function 與 API handler 呼叫同一個伺服器端服務，驗證、授權、稽核與通知只有一份，讓 `hsulab` CLI 能涵蓋。新增或改動這類 operation 時，CLI 要補上指令，或在 CLI 的涵蓋例外清單寫明理由（管理員、預約等）。
+- CLI 能做什麼以它發佈的 `docs/commands/manifest.json` 為準；本站 CLI 頁面只放範例與連結，不手寫功能清單或版本號。

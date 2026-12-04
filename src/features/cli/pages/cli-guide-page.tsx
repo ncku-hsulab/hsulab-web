@@ -62,7 +62,10 @@ export function CliGuidePage({ topic }: { topic: "content" | "publications" }) {
           <TextRows
             items={[
               "成員只能寫自己的部落格文章；編輯與管理員可管理所有內容。",
-              "目前還不能放圖片。",
+              <>
+                圖片放在內容檔旁，用 <Code>![說明](./fig.png)</Code> 引用；建立或更新時會自動上傳。
+                發布前每張圖都要有說明文字。
+              </>,
               <>
                 網站需要刪改才能接受的內容會整筆拒絕並列出問題；送出前可先跑{" "}
                 <Code>validate --remote</Code>。

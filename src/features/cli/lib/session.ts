@@ -4,9 +4,6 @@ export type TerminalLine =
   | { kind: "comment"; text: string }
   | { kind: "output"; text: string; tone: "ok" | "muted" };
 
-/** The release the page shows in its pill; update with each CLI release. */
-export const cliVersion = "v0.1.1";
-
 const repoRaw = "https://raw.githubusercontent.com/ncku-hsulab/hsulab-cli/main";
 
 export const install = {
@@ -28,7 +25,7 @@ export function sessionFor(name: string, platform: Platform): TerminalLine[][] {
   return [
     [
       { kind: "command", text: install[platform].command },
-      { kind: "output", tone: "ok", text: `已核對校驗碼與簽章，安裝 hsulab ${cliVersion}` },
+      { kind: "output", tone: "ok", text: "已核對校驗碼與簽章，安裝最新版 hsulab" },
     ],
     [
       { kind: "command", text: "hsulab auth login" },

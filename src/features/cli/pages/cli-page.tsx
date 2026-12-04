@@ -19,7 +19,7 @@ import { AgentPromptBlock } from "@/features/cli/components/agent-prompt-block";
 import { StepTerminal, TerminalSnippet } from "@/features/cli/components/step-terminal";
 import { useActiveStep } from "@/features/cli/hooks/use-active-step";
 import { agentPrompt } from "@/features/cli/lib/agent-prompt";
-import { cliVersion, install, sessionFor, type Platform } from "@/features/cli/lib/session";
+import { install, sessionFor, type Platform } from "@/features/cli/lib/session";
 
 const repo = "https://github.com/ncku-hsulab/hsulab-cli";
 const commandReference = `${repo}/blob/main/docs/commands/hsulab.md`;
@@ -255,7 +255,7 @@ export function CliPage({ name }: { name?: string }) {
         <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
           <CopyPill text={chosen.command} label="複製安裝指令" />
           <p className="font-mono text-[12.5px] text-muted-foreground">
-            hsulab {cliVersion} · {chosen.label}
+            hsulab 最新版 · {chosen.label}
           </p>
         </div>
       </header>
