@@ -121,7 +121,7 @@ export function openApiDocument() {
               (operation.quota === "write"
                 ? "Counts toward the per-account quota of 60 writes per minute."
                 : "Counts toward the per-account quota of 10 DOI lookups per minute.") +
-              (operation.upload
+              (operation.upload?.contentImage
                 ? ` Uploads are also limited to ${contentImageLimits.uploadsPerHour} per hour and ${contentImageLimits.pendingPerMember} not yet used by any item, per account.`
                 : ""),
           }

@@ -389,7 +389,7 @@ model ContentImage {
 model ContentImageUse {
   imageId     String
   image       ContentImage @relation(fields: [imageId], references: [id], onDelete: Cascade)
-  /// news | blog | page | publication
+  /// news | blog | page | publication | member
   subjectKind String       @db.VarChar(20)
   subjectId   String
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)

@@ -5,8 +5,14 @@ import { newId } from "@/server/ids.server";
 import { changeSlug, freeSlug } from "@/server/public-slugs.server";
 import { memberSlugBase } from "@/lib/public-slug";
 import { currentIdentity } from "@/features/auth/server/identity.server";
-import { identityLevel } from "@/features/auth/server/permissions.server";
+import {
+  auditActor,
+  identityLevel,
+  requireAdmin,
+  type Actor,
+} from "@/features/auth/server/permissions.server";
 import { hasLevel } from "@/features/auth/lib/website-level";
+import type { Prisma } from "@/generated/prisma/client.js";
 import {
   admin,
   failure,
@@ -14,54 +20,17 @@ import {
   linkedMember,
   MemberError,
   noStore,
+  type MissingAlt,
   validated,
   type Identity,
 } from "./member-guard.server";
-import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
-
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullable()
-    .optional()
-    .transform((value) => (value === undefined ? undefined : value || null));
-
-const contactFields = {
-  bioHtml: z.string().max(80_000).nullable().optional(),
-  publicEmail: z.string().trim().email().max(254).nullable().optional(),
-  secondaryEmail: z.string().trim().email().max(254).nullable().optional(),
-  websiteUrl: z
-    .string()
-    .trim()
-    .max(2048)
-    .refine((value) => {
-      try {
-        const url = new URL(value);
-        return (
-          /^https?:$/.test(url.protocol) &&
-          !url.username &&
-          !url.password &&
-          !Array.from(value).some(
-            (character) => character.charCodeAt(0) <= 32 || character === "\\",
-          )
-        );
-      } catch {
-        return false;
-      }
-    })
-    .nullable()
-    .optional(),
-  researchInterests: z.string().trim().max(2000).nullable().optional(),
-  office: z.string().trim().max(200).nullable().optional(),
-  // English versions; empty means "show the Chinese value".
-  displayNameEn: optionalText(180),
-  titleEn: optionalText(160),
-  bioHtmlEn: z.string().max(80_000).nullable().optional(),
-  researchInterestsEn: optionalText(2000),
-  officeEn: optionalText(200),
-};
+import { contactFields, fields, ownChangeSchema } from "@/features/members/lib/profile-schema";
+import {
+  imagesMissingAlt,
+  sanitizeRichHtml,
+  type KnownImage,
+} from "@/features/rich-text/server/rich-content.server";
+import { placeableImages, syncImageUses } from "@/features/rich-text/server/content-images.server";
 
 const profileSelect = {
   id: true,
@@ -86,34 +55,82 @@ const profileSelect = {
   version: true,
 } as const;
 
-// Omitted HTML leaves the stored biography unchanged.
-export const normalizeMemberProfile = createServerOnlyFn((input: unknown) => {
-  const change = validated(
-    z.object({
-      displayName: fields.displayName,
-      title: fields.title,
-      bio: fields.bio,
-      ...contactFields,
-    }),
-    input,
+/**
+ * Omitted fields (and omitted HTML) leave the stored value unchanged. `known` holds the
+ * uploaded images the actor may place in the biography; any other image is removed.
+ */
+export const normalizeMemberProfile = createServerOnlyFn(
+  (input: unknown, known: ReadonlyMap<string, KnownImage> = new Map()) => {
+    const change = validated(
+      z.object({
+        displayName: fields.displayName.optional(),
+        title: fields.title.optional(),
+        bio: fields.bio.optional(),
+        ...contactFields,
+      }),
+      input,
+    );
+    const { bioHtml, bioHtmlEn, ...rest } = change;
+    return {
+      ...rest,
+      ...(bioHtml === undefined ? {} : richBio(bioHtml, known, "bioHtml", "bio")),
+      ...(bioHtmlEn === undefined ? {} : richBio(bioHtmlEn, known, "bioHtmlEn", "bioEn")),
+    } as Omit<typeof rest, "bio"> & {
+      bio?: string | null;
+      bioHtml?: string | null;
+      bioEn?: string | null;
+      bioHtmlEn?: string | null;
+    };
+  },
+);
+
+type BioChange = { bioHtml?: string | null; bioHtmlEn?: string | null };
+
+/**
+ * The stored fields for a profile change. Biography images are the uploads `actor` may place
+ * on this profile (`memberId` null: not created yet); the profile is public as soon as it is
+ * saved, so every image needs alternative text, as a post does to be published.
+ */
+async function profileData(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  memberId: string | null,
+  change: BioChange,
+) {
+  const subject = memberId ? { kind: "member" as const, id: memberId } : null;
+  const known = await placeableImages(tx, actor, subject, [change.bioHtml, change.bioHtmlEn]);
+  const data = normalizeMemberProfile(change, known);
+  const missing: MissingAlt[] = (["bioHtml", "bioHtmlEn"] as const).flatMap((field) =>
+    imagesMissingAlt(data[field] ?? "").map((image) => ({ field, ...image })),
   );
-  const { bioHtml, bioHtmlEn, ...rest } = change;
-  return {
-    ...rest,
-    ...(bioHtml === undefined ? {} : richBio(bioHtml, "bioHtml", "bio")),
-    ...(bioHtmlEn === undefined ? {} : richBio(bioHtmlEn, "bioHtmlEn", "bioEn")),
-  };
-});
+  if (missing.length) throw new MemberError("ALT_REQUIRED", missing);
+  return data;
+}
+
+/** After a save that touched the biography: its image uses follow the stored HTML. */
+async function syncBioImages(tx: Prisma.TransactionClient, memberId: string, change: BioChange) {
+  if (change.bioHtml === undefined && change.bioHtmlEn === undefined) return;
+  const row = await tx.member.findUnique({
+    where: { id: memberId },
+    select: { bioHtml: true, bioHtmlEn: true },
+  });
+  await syncImageUses(tx, { kind: "member", id: memberId }, [row?.bioHtml, row?.bioHtmlEn]);
+}
 
 /** Sanitised biography HTML plus its plain-text copy for search and summaries. */
-function richBio<H extends string, T extends string>(html: string | null, htmlKey: H, textKey: T) {
+function richBio<H extends string, T extends string>(
+  html: string | null,
+  known: ReadonlyMap<string, KnownImage>,
+  htmlKey: H,
+  textKey: T,
+) {
   const empty = { [htmlKey]: null, [textKey]: null } as Record<H | T, string | null>;
   if (html === null || !html.trim()) return empty;
   try {
     // The marker lets the shared sanitizer validate an empty editor document too.
     const marker = "member-profile";
     const prefix = `<p>${marker}</p>`;
-    const content = sanitizeRichHtml(prefix + html);
+    const content = sanitizeRichHtml(prefix + html, { images: { known } });
     const text = content.text.slice(marker.length).trim();
     return {
       [htmlKey]: text ? content.html.slice(prefix.length) : null,
@@ -159,13 +176,6 @@ export const memberWorks = createServerOnlyFn(async (memberId: string, locale?: 
   };
 });
 
-const fields = {
-  displayName: z.string().trim().min(1).max(180),
-  title: z.string().trim().max(160).nullable(),
-  bio: z.string().trim().max(4_000).nullable(),
-  isListed: z.boolean(),
-  ...contactFields,
-};
 const changeSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), ...fields }),
   z.strictObject({
@@ -177,13 +187,6 @@ const changeSchema = z.discriminatedUnion("action", [
     slug: z.string().trim().toLowerCase().max(80).optional(),
   }),
 ]);
-const ownChangeSchema = z.strictObject({
-  version: z.number().int().min(1),
-  displayName: fields.displayName,
-  title: fields.title,
-  bio: fields.bio,
-  ...contactFields,
-});
 const listSchema = z.strictObject({
   query: z.string().trim().max(100).default(""),
   visibility: z.enum(["all", "listed", "hidden"]).default("all"),
@@ -326,12 +329,13 @@ export const readAdminMember = createServerOnlyFn(async (identity: Identity, inp
 });
 
 export const applyMemberChange = createServerOnlyFn(async (identity: Identity, input: unknown) => {
-  const actor = admin(identity);
+  const full = requireAdmin(identity, (code) => new MemberError(code));
+  const actor = auditActor(full);
   const change = validated(changeSchema, input);
   try {
     return await websiteDb().$transaction(async (tx) => {
       const data = {
-        ...normalizeMemberProfile(change),
+        ...(await profileData(tx, full, change.action === "update" ? change.id : null, change)),
         isListed: change.isListed,
       };
       if (change.action === "create") {
@@ -339,9 +343,13 @@ export const applyMemberChange = createServerOnlyFn(async (identity: Identity, i
         const slug = await freeSlug(
           tx,
           "member",
-          memberSlugBase(data.displayNameEn || data.displayName, id),
+          memberSlugBase(data.displayNameEn || change.displayName, id),
         );
-        const row = await tx.member.create({ data: { ...data, id, slug }, select: { id: true } });
+        const row = await tx.member.create({
+          data: { ...data, displayName: change.displayName, id, slug },
+          select: { id: true },
+        });
+        await syncBioImages(tx, row.id, change);
         await tx.contentAudit.create({
           data: { ...actor, kind: "member", contentId: row.id, action: "create", version: 1 },
         });
@@ -356,6 +364,7 @@ export const applyMemberChange = createServerOnlyFn(async (identity: Identity, i
         data: { ...data, version: { increment: 1 } },
       });
       if (result.count !== 1 || !current) throw new MemberError("CONFLICT");
+      await syncBioImages(tx, change.id, change);
       if (change.slug !== undefined)
         await changeSlug(tx, "member", change.id, current.slug, change.slug);
       await tx.contentAudit.create({
@@ -370,6 +379,7 @@ export const applyMemberChange = createServerOnlyFn(async (identity: Identity, i
       return { id: change.id, version: change.version + 1 };
     });
   } catch (error) {
+    if (error instanceof MemberError) throw error;
     throw new MemberError(failure(error));
   }
 });
@@ -403,6 +413,7 @@ export const applyMemberListed = createServerOnlyFn(async (identity: Identity, i
       return { id: change.id, version: change.version + 1, isListed: change.isListed };
     });
   } catch (error) {
+    if (error instanceof MemberError) throw error;
     throw new MemberError(failure(error));
   }
 });
@@ -418,18 +429,20 @@ export const readOwnProfile = createServerOnlyFn(async (identity: Identity) => {
 
 export const applyOwnProfileChange = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    const { memberId, ...actor } = linkedMember(identity);
+    const { memberId, level, ...actor } = linkedMember(identity);
     const change = validated(ownChangeSchema, input);
     try {
       return await websiteDb().$transaction(async (tx) => {
+        const { version, ...fieldsChange } = change;
         const result = await tx.member.updateMany({
-          where: { id: memberId, version: change.version },
+          where: { id: memberId, version },
           data: {
-            ...normalizeMemberProfile(change),
+            ...(await profileData(tx, { ...actor, level }, memberId, fieldsChange)),
             version: { increment: 1 },
           },
         });
         if (result.count !== 1) throw new MemberError("CONFLICT");
+        await syncBioImages(tx, memberId, change);
         await tx.contentAudit.create({
           data: {
             ...actor,
@@ -442,6 +455,7 @@ export const applyOwnProfileChange = createServerOnlyFn(
         return { id: memberId, version: change.version + 1 };
       });
     } catch (error) {
+      if (error instanceof MemberError) throw error;
       throw new MemberError(failure(error));
     }
   },
@@ -480,7 +494,13 @@ export const changeMember = createServerFn({ method: "POST" })
     try {
       return { ok: true as const, item: await applyMemberChange(await currentIdentity(), data) };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return {
+        ok: false as const,
+        error: failure(error),
+        ...(error instanceof MemberError && error.missingAlt
+          ? { missingAlt: error.missingAlt }
+          : {}),
+      };
     }
   });
 
@@ -522,6 +542,12 @@ export const changeOwnProfile = createServerFn({ method: "POST" })
         item: await applyOwnProfileChange(await currentIdentity(), data),
       };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return {
+        ok: false as const,
+        error: failure(error),
+        ...(error instanceof MemberError && error.missingAlt
+          ? { missingAlt: error.missingAlt }
+          : {}),
+      };
     }
   });

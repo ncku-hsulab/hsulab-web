@@ -291,6 +291,7 @@ export function BioSection({ item, onSaved, lang, onLang }: SectionProps) {
             setDraft((current) => ({ ...current, [english ? "bioHtmlEn" : "bioHtml"]: html }))
           }
           disabled={busy}
+          images
           onSourceModeChange={setSourceOpen}
         />
       </div>

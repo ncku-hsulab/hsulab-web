@@ -1,7 +1,7 @@
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type { currentIdentity } from "@/features/auth/server/identity.server";
-import { auditActor, requireAdmin } from "@/features/auth/server/permissions.server";
+import { auditActor, identityLevel, requireAdmin } from "@/features/auth/server/permissions.server";
 import { SlugError } from "@/server/public-slugs.server";
 
 /** Shared checks for the member admin and directory server functions (server only). */
@@ -13,10 +13,23 @@ export const idSchema = z
   .regex(/^[A-Za-z0-9_-]+$/);
 
 export type Identity = Awaited<ReturnType<typeof currentIdentity>>;
-export type Code = "FORBIDDEN" | "INVALID" | "CONFLICT" | "DUPLICATE_SLUG" | "UNAVAILABLE";
+export type Code =
+  | "FORBIDDEN"
+  | "INVALID"
+  | "CONFLICT"
+  | "DUPLICATE_SLUG"
+  | "ALT_REQUIRED"
+  | "UNAVAILABLE";
+
+/** An image in a biography without alternative text (1-based position in that field). */
+export type MissingAlt = { field: "bioHtml" | "bioHtmlEn"; id: string; position: number };
 
 export class MemberError extends Error {
-  constructor(public readonly code: Code) {
+  constructor(
+    public readonly code: Code,
+    /** ALT_REQUIRED: the images that need alternative text. */
+    public readonly missingAlt?: MissingAlt[],
+  ) {
     super(code);
   }
 }
@@ -26,6 +39,10 @@ export function admin(identity: Identity) {
   return auditActor(requireAdmin(identity, (code) => new MemberError(code)));
 }
 
+/**
+ * The signed-in member, for editing their own profile. `level` only decides which uploaded
+ * images they may place (a linked account without a website role places only its own).
+ */
 export function linkedMember(identity: Identity) {
   if (identity?.state === "unavailable") throw new MemberError("UNAVAILABLE");
   if (identity?.state !== "authenticated" || !identity.member) throw new MemberError("FORBIDDEN");
@@ -34,6 +51,7 @@ export function linkedMember(identity: Identity) {
     actorIssuer: identity.issuer,
     actorSubject: identity.subject,
     actorMemberId: identity.member.id,
+    level: identityLevel(identity) ?? ("member" as const),
   };
 }
 

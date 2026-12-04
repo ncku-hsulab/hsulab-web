@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { plainBioHtml } from "@/features/members/lib/member-links";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import type { EditLanguage } from "@/features/workspace/components/language-switch";
 
@@ -28,10 +29,8 @@ export function profileDraft(
   item?: { bio: string | null; bioHtml: string | null } & Record<ContactKey, string | null> &
     Partial<Record<EnglishKey | "bioHtmlEn", string | null>>,
 ): ProfileDraft {
-  const escape = (text: string) =>
-    text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
   return {
-    bioHtml: item?.bioHtml ?? (item?.bio ? `<p>${escape(item.bio)}</p>` : ""),
+    bioHtml: item?.bioHtml ?? (item?.bio ? plainBioHtml(item.bio) : ""),
     publicEmail: item?.publicEmail ?? "",
     secondaryEmail: item?.secondaryEmail ?? "",
     websiteUrl: item?.websiteUrl ?? "",

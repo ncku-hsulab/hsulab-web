@@ -46,10 +46,25 @@ import {
   type ImageSubject,
 } from "@/features/rich-text/server/content-images.server";
 import { websiteDb } from "@/server/db.server";
+import {
+  applyOwnProfileChange,
+  readOwnProfile,
+} from "@/features/members/server/member-admin.functions";
+import {
+  failure as memberFailure,
+  linkedMember,
+} from "@/features/members/server/member-guard.server";
+import {
+  cropSchema,
+  memberPhotoFailure,
+  removeStoredMemberPhoto,
+  storeMemberPhoto,
+} from "@/features/members/server/member-photo.functions";
+import { memberPagePath, memberPhotoPath, plainBioHtml } from "@/features/members/lib/member-links";
 import { richTextSchema } from "@/features/rich-text/server/rich-text-schema.server";
 import { richTextLimits } from "@/features/rich-text/lib/rich-html-policy";
 import { operations, type OperationId } from "@/features/api/lib/contract";
-import { workspaceErrors } from "@/features/api/lib/errors";
+import { workspaceErrors, type ApiErrorCode } from "@/features/api/lib/errors";
 import { openApiDocument } from "@/features/api/lib/openapi";
 import { ApiError, parsed } from "./http.server";
 
@@ -175,6 +190,40 @@ async function changePublication(identity: Identity, change: unknown) {
     await rejectStripped(identity, subject, "bodyEn", "RICH_HTML", valid.bodyEn);
   }
   return run(publicationFailure, () => applyPublicationChange(identity, valid));
+}
+
+/** The signed-in member's profile id; a token without a linked profile is refused. */
+const ownMemberId = (identity: Identity) =>
+  run(memberFailure, () => linkedMember(identity).memberId);
+
+const photoErrors: Record<string, ApiErrorCode> = {
+  TOO_LARGE: "payload_too_large",
+  UNSUPPORTED: "unsupported_media_type",
+  INVALID: "invalid_request",
+  NOT_FOUND: "not_found",
+  FORBIDDEN: "forbidden",
+};
+async function runPhoto<T>(task: () => Promise<T>) {
+  try {
+    return await task();
+  } catch (error) {
+    const code = memberPhotoFailure(error);
+    throw new ApiError(
+      photoErrors[code] ?? "unavailable",
+      code === "UNSUPPORTED" ? { message: "Send a JPEG, PNG, WebP, GIF or HEIC image." } : {},
+    );
+  }
+}
+
+function photoCrop(value: string | undefined) {
+  if (value === undefined) return null;
+  let crop: unknown;
+  try {
+    crop = JSON.parse(value);
+  } catch {
+    throw new ApiError("invalid_request", { message: "crop is not JSON." });
+  }
+  return parsed(cropSchema, crop);
 }
 
 export const handlers: Handlers = {
@@ -308,6 +357,69 @@ export const handlers: Handlers = {
               : {},
       );
     }
+  },
+  async readProfile({ identity }) {
+    const item = found(await run(memberFailure, () => readOwnProfile(identity)));
+    const photo = (kind: "avatar" | "portrait", updatedAt: Date | null) =>
+      updatedAt
+        ? { url: memberPhotoPath(item.id, kind, updatedAt), updatedAt: updatedAt.toISOString() }
+        : null;
+    return {
+      id: item.id,
+      slug: item.slug,
+      url: item.isListed ? `/zh${memberPagePath(item.slug)}` : null,
+      isListed: item.isListed,
+      version: item.version,
+      displayName: item.displayName,
+      title: item.title,
+      displayNameEn: item.displayNameEn,
+      titleEn: item.titleEn,
+      publicEmail: item.publicEmail,
+      secondaryEmail: item.secondaryEmail,
+      websiteUrl: item.websiteUrl,
+      office: item.office,
+      officeEn: item.officeEn,
+      researchInterests: item.researchInterests,
+      researchInterestsEn: item.researchInterestsEn,
+      bioHtml: item.bioHtml ?? (item.bio ? plainBioHtml(item.bio) : null),
+      bioHtmlEn: item.bioHtmlEn,
+      photos: {
+        avatar: photo("avatar", item.avatarUpdatedAt),
+        portrait: photo("portrait", item.portraitUpdatedAt),
+      },
+      works: {
+        publications: item.publications,
+        posts: item.posts.map((post) => ({
+          ...post,
+          publishedAt: post.publishedAt?.toISOString() ?? null,
+        })),
+      },
+    };
+  },
+  async updateProfile({ identity, body }) {
+    const memberId = await ownMemberId(identity);
+    const change = parsed(operations.updateProfile.body, withUrl(body, {}));
+    const subject = { kind: "member" as const, id: memberId };
+    await rejectStripped(identity, subject, "bioHtml", "RICH_HTML", change.bioHtml ?? null);
+    await rejectStripped(identity, subject, "bioHtmlEn", "RICH_HTML", change.bioHtmlEn ?? null);
+    return run(memberFailure, () => applyOwnProfileChange(identity, change));
+  },
+  async setProfilePhoto({ identity, params, body }) {
+    const memberId = await ownMemberId(identity);
+    const upload = body as { file: Buffer; crop?: string };
+    const crop = photoCrop(upload.crop);
+    const result = await runPhoto(() =>
+      storeMemberPhoto(identity, { memberId, kind: params.kind, crop, bytes: upload.file }),
+    );
+    return {
+      ...result,
+      url: memberPhotoPath(memberId, result.kind, new Date(result.updatedAt)),
+    };
+  },
+  async removeProfilePhoto({ identity, params, body }) {
+    const memberId = await ownMemberId(identity);
+    parsed(operations.removeProfilePhoto.body, body);
+    return runPhoto(() => removeStoredMemberPhoto(identity, { memberId, kind: params.kind }));
   },
   richTextSchema: async () => richTextSchema(),
   async validateRichText({ identity, body }) {

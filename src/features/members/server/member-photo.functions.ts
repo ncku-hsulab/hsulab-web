@@ -15,6 +15,7 @@ import {
 } from "./media.server";
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
+export type MemberPhotoCode = Code;
 type Code = "FORBIDDEN" | "INVALID" | "TOO_LARGE" | "UNSUPPORTED" | "NOT_FOUND" | "UNAVAILABLE";
 
 const idSchema = z
@@ -22,8 +23,9 @@ const idSchema = z
   .min(8)
   .max(128)
   .regex(/^[A-Za-z0-9_-]+$/);
-const kindSchema = z.enum(["avatar", "portrait"]);
-const cropSchema = z.strictObject({
+export const photoKindSchema = z.enum(["avatar", "portrait"]);
+const kindSchema = photoKindSchema;
+export const cropSchema = z.strictObject({
   x: z.number().min(0).max(1),
   y: z.number().min(0).max(1),
   width: z.number().gt(0).max(1),
@@ -51,7 +53,7 @@ function authorize(identity: Identity, memberId: string) {
   };
 }
 
-function failure(error: unknown): Code {
+export function memberPhotoFailure(error: unknown): Code {
   if (error instanceof MemberPhotoError || error instanceof PhotoError) return error.code;
   console.error("Website member photo operation failed");
   return "UNAVAILABLE";
@@ -60,7 +62,8 @@ function failure(error: unknown): Code {
 export const storeMemberPhoto = createServerOnlyFn(
   async (
     identity: Identity,
-    input: { memberId: string; kind: PhotoKind; crop: Crop; bytes: Buffer },
+    /** crop null: the centred area at the kind's aspect ratio. */
+    input: { memberId: string; kind: PhotoKind; crop: Crop | null; bytes: Buffer },
   ) => {
     const actor = authorize(identity, input.memberId);
     const db = websiteDb();
@@ -147,7 +150,7 @@ export const uploadMemberPhoto = createServerFn({ method: "POST" })
     } catch (error) {
       return {
         ok: false as const,
-        error: error instanceof SyntaxError ? "INVALID" : failure(error),
+        error: error instanceof SyntaxError ? "INVALID" : memberPhotoFailure(error),
       };
     }
   });
@@ -162,6 +165,6 @@ export const removeMemberPhoto = createServerFn({ method: "POST" })
         ...(await removeStoredMemberPhoto(await currentIdentity(), data)),
       };
     } catch (error) {
-      return { ok: false as const, error: failure(error) };
+      return { ok: false as const, error: memberPhotoFailure(error) };
     }
   });

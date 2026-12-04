@@ -1,4 +1,5 @@
 import type sharp from "sharp";
+import { maxPhotoBytes } from "@/features/members/lib/photo-limits";
 import {
   ImageBusyError,
   sniffImageFormat,
@@ -21,7 +22,7 @@ export const photoKinds = {
 } as const;
 export type PhotoKind = keyof typeof photoKinds;
 
-export const maxPhotoBytes = 8 * 1024 * 1024;
+export { maxPhotoBytes };
 // Raster formats only; SVG and other vector or document formats are refused before decoding.
 const acceptedFormats = new Set<ImageFormat>(["jpeg", "png", "webp", "gif", "heif"]);
 
@@ -39,11 +40,27 @@ const photoKey = (memberId: string, kind: PhotoKind) => `members/${memberId}/${k
 
 export type Crop = { x: number; y: number; width: number; height: number };
 
+/** The largest centred area of a `width`×`height` image with the kind's aspect ratio. */
+export function centredCrop(width: number, height: number, kind: PhotoKind): Crop {
+  const target = photoKinds[kind].width / photoKinds[kind].height;
+  if (width / height > target) {
+    const share = (height * target) / width;
+    return { x: (1 - share) / 2, y: 0, width: share, height: 1 };
+  }
+  const share = width / target / height;
+  return { x: 0, y: (1 - share) / 2, width: 1, height: share };
+}
+
 /**
  * Decodes the upload, applies EXIF orientation, crops the chosen area (fractions of the
- * image), resizes to the kind's size and re-encodes as WebP without any metadata.
+ * image; null: the centred area at the kind's aspect ratio), resizes to the kind's size and
+ * re-encodes as WebP without any metadata.
  */
-export async function processPhoto(input: Buffer, kind: PhotoKind, crop: Crop): Promise<Buffer> {
+export async function processPhoto(
+  input: Buffer,
+  kind: PhotoKind,
+  chosen: Crop | null,
+): Promise<Buffer> {
   if (input.byteLength > maxPhotoBytes) throw new PhotoError("TOO_LARGE");
   const format = sniffImageFormat(input);
   if (!format || !acceptedFormats.has(format)) throw new PhotoError("UNSUPPORTED");
@@ -65,6 +82,7 @@ export async function processPhoto(input: Buffer, kind: PhotoKind, crop: Crop): 
       if (error instanceof PhotoError) throw error;
       throw new PhotoError("INVALID");
     }
+    const crop = chosen ?? centredCrop(width, height, kind);
     const clamp = (value: number) => Math.min(1, Math.max(0, value));
     const left = Math.round(clamp(crop.x) * width);
     const top = Math.round(clamp(crop.y) * height);

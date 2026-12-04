@@ -27,7 +27,8 @@ import type { KnownImage } from "./rich-content.server";
  * the worker deletes images left without uses (content-image-gc.server.ts).
  */
 
-export type ImageSubjectKind = "news" | "blog" | "page" | "publication";
+/** `member`: a member's public-page biography (bioHtml / bioHtmlEn). */
+export type ImageSubjectKind = "news" | "blog" | "page" | "publication" | "member";
 export type ImageSubject = { kind: ImageSubjectKind; id: string };
 type Db = Prisma.TransactionClient;
 type Use = { subjectKind: string; subjectId: string };
@@ -142,7 +143,7 @@ async function useStates(db: Db, viewer: Viewer, uses: Use[]): Promise<UseState[
   const ids = (kinds: string[]) =>
     uses.filter((use) => kinds.includes(use.subjectKind)).map((use) => use.subjectId);
   const memberId = viewer?.memberId ?? "";
-  const [posts, pages, publications] = await Promise.all([
+  const [posts, pages, publications, members] = await Promise.all([
     db.post.findMany({
       where: { id: { in: ids(["news", "blog"]) } },
       select: {
@@ -164,6 +165,10 @@ async function useStates(db: Db, viewer: Viewer, uses: Use[]): Promise<UseState[
         authors: { where: { memberId }, select: { memberId: true } },
       },
     }),
+    db.member.findMany({
+      where: { id: { in: ids(["member"]) } },
+      select: { id: true, isListed: true },
+    }),
   ]);
   const editor = viewer !== null && hasLevel(viewer.level, "editor");
   const states: UseState[] = [];
@@ -183,6 +188,14 @@ async function useStates(db: Db, viewer: Viewer, uses: Use[]): Promise<UseState[
     const isPublic = publication.status === "PUBLISHED";
     states.push({ public: isPublic, editable: viewer !== null && editable, visible: isPublic });
   }
+  // A biography is public while its profile is listed; only the member edits it here
+  // (administrators are allowed separately).
+  for (const member of members)
+    states.push({
+      public: member.isListed,
+      editable: viewer !== null && viewer.memberId === member.id,
+      visible: member.isListed,
+    });
   return states;
 }
 

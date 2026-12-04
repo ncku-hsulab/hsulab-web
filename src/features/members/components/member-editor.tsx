@@ -199,6 +199,7 @@ export function MemberEditor({ admin }: { admin: MemberAdmin }) {
                 )
               }
               disabled={locked}
+              images
               onSourceModeChange={fields.setSourceOpen}
             />
           </div>

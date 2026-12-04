@@ -90,8 +90,14 @@ async function readBody(request: Request): Promise<unknown> {
 /** Room for the multipart boundaries and part headers around the one file. */
 const multipartOverhead = 64 * 1024;
 
-/** A multipart body with exactly one file in `file`; returns its bytes. */
-async function readUpload(request: Request, maxBytes: number): Promise<{ file: Buffer }> {
+/**
+ * A multipart body with exactly one file in `file` and at most one value for each of the
+ * named text `fields`; returns the file's bytes and those values.
+ */
+async function readUpload(
+  request: Request,
+  { maxBytes, fields = [] }: NonNullable<Operation["upload"]>,
+): Promise<{ file: Buffer } & Record<string, string | Buffer>> {
   const type = request.headers.get("content-type") ?? "";
   if (!/^multipart\/form-data\s*;\s*boundary=/i.test(type))
     throw new ApiError("unsupported_media_type", {
@@ -109,14 +115,21 @@ async function readUpload(request: Request, maxBytes: number): Promise<{ file: B
   }
   const files = form.getAll("file");
   const file = files[0];
-  if (
-    files.length !== 1 ||
-    !(file instanceof File) ||
-    [...form.keys()].some((key) => key !== "file")
-  )
+  if (files.length !== 1 || !(file instanceof File))
     throw new ApiError("invalid_request", { message: "Send exactly one file, in the field file." });
+  const values: Record<string, string> = {};
+  for (const [key, value] of form.entries()) {
+    if (key === "file") continue;
+    if (!fields.includes(key) || typeof value !== "string" || key in values)
+      throw new ApiError("invalid_request", {
+        message: fields.length
+          ? `Send one file in the field file, and only ${fields.join(", ")} besides it.`
+          : "Send exactly one file, in the field file.",
+      });
+    values[key] = value;
+  }
   if (file.size > maxBytes) throw new ApiError("payload_too_large");
-  return { file: Buffer.from(await file.arrayBuffer()) };
+  return { ...values, file: Buffer.from(await file.arrayBuffer()) };
 }
 
 function quota(operation: Operation, identity: Identity) {
@@ -151,7 +164,7 @@ export async function apiV1Response(request: Request, client: string | undefined
         ? parsed(operation.query, Object.fromEntries(new URL(request.url).searchParams))
         : {},
       body: operation.upload
-        ? await readUpload(request, operation.upload.maxBytes)
+        ? await readUpload(request, operation.upload)
         : operation.body
           ? await readBody(request)
           : undefined,

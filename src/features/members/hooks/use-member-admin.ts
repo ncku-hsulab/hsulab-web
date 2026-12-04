@@ -27,6 +27,7 @@ export const memberMessages: Record<string, string> = {
   INVALID: "請檢查姓名、聯絡資訊、網址、簡介長度與公開網址（小寫英數字與連字號，最多 60 字）。",
   CONFLICT: "這位成員剛被其他人修改過，請重新整理後再試。",
   DUPLICATE_SLUG: "這個公開網址已被其他成員使用（或曾經使用），請換一個。",
+  ALT_REQUIRED: "個人介紹的每張圖片都需要替代文字，補上後再儲存。",
   UNAVAILABLE: "目前無法完成操作，請稍後再試。",
   ALREADY_LINKED: "這個帳號已綁定在另一份成員檔案。請重新搜尋，從結果中選擇接手。",
 };

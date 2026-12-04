@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma/client.js";
+import { releaseImageUses } from "@/features/rich-text/server/content-images.server";
 import { deletePhoto, type PhotoKind } from "./media.server";
 
 /**
@@ -111,7 +112,10 @@ export async function purgeMember(
   await tx.publicationAuthor.updateMany({ where: { memberId: id }, data: byline });
   await tx.postAuthor.updateMany({ where: { memberId: id }, data: byline });
   const removed = await tx.member.deleteMany({ where: { id, version: member.version } });
-  return removed.count === 1;
+  if (removed.count !== 1) return false;
+  // Images their biography used start the cleanup countdown unless something else uses them.
+  await releaseImageUses(tx, { kind: "member", id });
+  return true;
 }
 
 /** Best effort: an orphaned object is unreachable once the member row is gone. */

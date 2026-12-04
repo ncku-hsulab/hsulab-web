@@ -227,7 +227,7 @@ export const readPublicMember = createServerOnlyFn(
     const englishBio = locale === "en" && Boolean(member.bioHtmlEn || member.bioEn);
     const bioHtml = englishBio ? member.bioHtmlEn : member.bioHtml;
     const bio = englishBio ? member.bioEn : member.bio;
-    const cleanBio = bioHtml ? sanitizeRichHtml(bioHtml) : null;
+    const cleanBio = bioHtml ? sanitizeRichHtml(bioHtml, { images: "published" }) : null;
     // Link previews show the portrait, else the square avatar; both are stored at fixed sizes.
     const photo = member.portraitUpdatedAt
       ? ({ kind: "portrait", updatedAt: member.portraitUpdatedAt } as const)

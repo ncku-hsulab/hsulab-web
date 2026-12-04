@@ -16,6 +16,7 @@ export const messages: Record<string, string> = {
   FORBIDDEN: "登入或成員關聯已失效。請先保存未儲存資料，再重新登入。",
   INVALID: "請檢查姓名、聯絡資訊、網址與簡介長度。",
   CONFLICT: "個人資料已在另一個視窗更新，請重新整理後再編輯。",
+  ALT_REQUIRED: "個人介紹的每張圖片都需要替代文字，補上後再儲存。",
   UNAVAILABLE: "暫時無法儲存，請稍後再試。",
 };
 

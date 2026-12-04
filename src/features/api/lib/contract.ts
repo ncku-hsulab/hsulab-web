@@ -14,6 +14,8 @@ import {
 } from "@/features/publications/lib/publication-admin-schema";
 import { publicationSorts } from "@/features/publications/lib/publication-list-params";
 import { contentImageLimits } from "@/features/rich-text/lib/content-images";
+import { ownChangeSchema } from "@/features/members/lib/profile-schema";
+import { maxPhotoBytes } from "@/features/members/lib/photo-limits";
 import { apiErrorCodes, type ApiErrorCode } from "./errors";
 
 /**
@@ -282,6 +284,66 @@ export const mediaUploadResponse = z.object({
   height: z.number().int(),
 });
 
+const photoKind = z.enum(["avatar", "portrait"]);
+const storedPhoto = z
+  .object({
+    /** Root-relative; changes whenever the photo does. */
+    url: z.string(),
+    updatedAt: timestamp,
+  })
+  .nullable();
+export const ownProfileResponse = z.object({
+  id: z.string(),
+  slug: z.string(),
+  /** The public page (`/zh/members/<slug>`), or null while the profile is not listed. */
+  url: z.string().nullable(),
+  /** Whether the profile is in the public directory; administrators decide. */
+  isListed: z.boolean(),
+  version: z.number().int(),
+  displayName: z.string(),
+  title: z.string().nullable(),
+  displayNameEn: z.string().nullable(),
+  titleEn: z.string().nullable(),
+  publicEmail: z.string().nullable(),
+  secondaryEmail: z.string().nullable(),
+  websiteUrl: z.string().nullable(),
+  office: z.string().nullable(),
+  officeEn: z.string().nullable(),
+  researchInterests: z.string().nullable(),
+  researchInterestsEn: z.string().nullable(),
+  /** Stored rich text; an old plain-text biography is returned as paragraphs. */
+  bioHtml: z.string().nullable(),
+  bioHtmlEn: z.string().nullable(),
+  photos: z.object({ avatar: storedPhoto, portrait: storedPhoto }),
+  /** Read-only: follows the authors set on each publication and blog post. */
+  works: z.object({
+    publications: z.array(
+      z.object({ id: z.string(), title: z.string(), year: z.number().int(), venue: z.string() }),
+    ),
+    posts: z.array(
+      z.object({
+        id: z.string(),
+        slug: z.string(),
+        title: z.string(),
+        locale: z.enum(["ZH", "EN"]),
+        publishedAt: timestamp.nullable(),
+      }),
+    ),
+  }),
+});
+/** The derived plain-text `bio` is the website's own; API callers write `bioHtml`. */
+export const ownProfileUpdate = ownChangeSchema.omit({ bio: true });
+export const photoUploadBody = z.object({
+  file: z.string().meta({
+    format: "binary",
+    description: `One JPEG, PNG, WebP, GIF or HEIC image of at most ${maxPhotoBytes} bytes.`,
+  }),
+  crop: z.string().optional().meta({
+    description:
+      'JSON {"x","y","width","height"}: the area to keep, as fractions (0–1) of the image after EXIF rotation. Omitted: the largest centred area at the kind\'s aspect ratio (avatar 1:1, portrait 3:4).',
+  }),
+});
+
 // Query strings: every value arrives as text.
 const flag = z.enum(["true", "false"]);
 const cursor = z.string().min(1).max(1024);
@@ -347,8 +409,11 @@ export type Operation = {
   params?: z.ZodObject;
   query?: z.ZodObject;
   body?: z.ZodType;
-  /** The body is multipart/form-data carrying one file (field `file`), not JSON. */
-  upload?: { maxBytes: number };
+  /**
+   * The body is multipart/form-data carrying one file (field `file`) and only the named text
+   * `fields`, not JSON. `contentImage`: counts toward the content-image upload limits.
+   */
+  upload?: { maxBytes: number; fields?: readonly string[]; contentImage?: boolean };
   status?: 200 | 201;
   response: z.ZodType;
   /** OpenAPI component names (`#/components/schemas/<name>`) for code generators. */
@@ -360,6 +425,7 @@ export type Operation = {
 
 const contentParams = z.strictObject({ kind: kindParam, id: idParam });
 const publicationParams = z.strictObject({ id: idParam });
+const photoParams = z.strictObject({ kind: photoKind });
 
 export const operations = {
   listContent: {
@@ -676,12 +742,60 @@ export const operations = {
     auth: true,
     quota: "write",
     body: mediaUploadBody,
-    upload: { maxBytes: contentImageLimits.maxBytes },
+    upload: { maxBytes: contentImageLimits.maxBytes, contentImage: true },
     status: 201,
     response: mediaUploadResponse,
     responseName: "MediaUpload",
     bodyName: "MediaUploadForm",
     errors: ["unsupported_media_type", "payload_too_large", "rate_limited"],
+  },
+  readProfile: {
+    method: "get",
+    path: "/profile",
+    summary: "Read your own public profile, its photos and the works listed on it.",
+    auth: true,
+    response: ownProfileResponse,
+    responseName: "OwnProfile",
+  },
+  updateProfile: {
+    method: "patch",
+    path: "/profile",
+    summary:
+      "Save fields of your own public profile (requires its current version); omitted fields stay as they are, null clears one. The page is public at once, so every biography image needs alt text (alt_required, details.images).",
+    auth: true,
+    quota: "write",
+    body: ownProfileUpdate,
+    response: z.object({ id: z.string(), version: z.number().int() }),
+    responseName: "OwnProfileChange",
+    bodyName: "OwnProfileUpdate",
+    errors: ["conflict", "content_rejected", "alt_required"],
+  },
+  setProfilePhoto: {
+    method: "post",
+    path: "/profile/photos/{kind}",
+    summary:
+      "Set your avatar (square, 512 px) or portrait (3:4, 900×1200). The crop is applied, the image re-encoded as WebP without metadata.",
+    auth: true,
+    quota: "write",
+    params: photoParams,
+    body: photoUploadBody,
+    upload: { maxBytes: maxPhotoBytes, fields: ["crop"] },
+    response: z.object({ kind: photoKind, updatedAt: timestamp, url: z.string() }),
+    responseName: "ProfilePhoto",
+    bodyName: "ProfilePhotoForm",
+    errors: ["unsupported_media_type", "payload_too_large"],
+  },
+  removeProfilePhoto: {
+    method: "post",
+    path: "/profile/photos/{kind}/remove",
+    summary: "Remove your avatar or portrait.",
+    auth: true,
+    quota: "write",
+    params: photoParams,
+    body: z.strictObject({}),
+    response: z.object({ kind: photoKind }),
+    responseName: "ProfilePhotoRemoval",
+    bodyName: "ProfilePhotoRemove",
   },
   richTextSchema: {
     method: "get",
