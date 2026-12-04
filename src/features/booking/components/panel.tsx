@@ -361,15 +361,32 @@ export function Panel({
   );
 }
 
-/** On phones the sheet follows its page's height with a spring; desktop panels are full height. */
+/**
+ * On phones the sheet follows its page's height with a spring; desktop panels are full height.
+ * Only the page's own changes spring: when the visible screen changes (the keyboard opening or
+ * closing), the sheet takes its new size at once instead of growing back up like it opened.
+ */
 function AutoHeight({ children, disabled }: { children: ReactNode; disabled: boolean }) {
+  const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | "auto">("auto");
+  const [size, setSize] = useState<{ height: number | "auto"; instant: boolean }>({
+    height: "auto",
+    instant: true,
+  });
   const reduced = useReducedMotion();
   useLayoutEffect(() => {
     const element = inner.current;
     if (!element || disabled) return;
-    const observer = new ResizeObserver(() => setHeight(element.offsetHeight));
+    let cap = getComputedStyle(element).maxHeight;
+    const observer = new ResizeObserver(() => {
+      const nextCap = getComputedStyle(element).maxHeight;
+      const instant = nextCap !== cap;
+      cap = nextCap;
+      const height = element.offsetHeight;
+      // Written before this frame paints, so the sheet never shows a frame at its old size.
+      if (instant && outer.current) outer.current.style.height = `${height}px`;
+      setSize({ height, instant });
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, [disabled]);
@@ -377,9 +394,10 @@ function AutoHeight({ children, disabled }: { children: ReactNode; disabled: boo
     return <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>;
   return (
     <motion.div
+      ref={outer}
       initial={false}
-      animate={{ height }}
-      transition={reduced ? { duration: 0 } : spring}
+      animate={{ height: size.height }}
+      transition={reduced || size.instant ? { duration: 0 } : spring}
       className="relative max-h-[calc(var(--sheet-max)-4.5rem-var(--sheet-pb))] overflow-hidden"
     >
       {/* Capped like the sheet (less its handle, header and inset), so a long page scrolls
