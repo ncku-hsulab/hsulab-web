@@ -53,11 +53,12 @@ function authorize(identity: Identity, memberId: string) {
   };
 }
 
-export function memberPhotoFailure(error: unknown): Code {
+/** Server-only: it reads `PhotoError` from `media.server`, which must stay out of the client build. */
+export const memberPhotoFailure = createServerOnlyFn((error: unknown): Code => {
   if (error instanceof MemberPhotoError || error instanceof PhotoError) return error.code;
   console.error("Website member photo operation failed");
   return "UNAVAILABLE";
-}
+});
 
 export const storeMemberPhoto = createServerOnlyFn(
   async (
