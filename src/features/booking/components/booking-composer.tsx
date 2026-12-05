@@ -1,6 +1,7 @@
 import { Check, ChevronRight, Search } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useId, useState } from "react";
+import { keyboardTransition } from "@/lib/keyboard-viewport";
 import { cn } from "@/lib/utils";
 import {
   bookingCategories,
@@ -191,10 +192,15 @@ export function useBookingComposer({
       </>
     ),
     content: (
-      <div className="grid gap-3 pt-1">
-        <div className="relative">
+      // On phones the page keeps the sheet's full height, so typing a search (fewer results)
+      // never shrinks the sheet and drags the field down; the field stays pinned on top.
+      <div
+        className="grid content-start gap-3 max-lg:min-h-[calc(var(--sheet-max)-5.5rem-var(--sheet-pb))]"
+        style={keyboardTransition("min-height")}
+      >
+        <div className="sticky top-0 z-10 -mx-1 bg-background px-1 pt-1">
           <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            className="pointer-events-none absolute top-[calc(50%+2px)] left-4 size-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden
           />
           <label htmlFor={`${id}-search`} className="sr-only">
@@ -351,8 +357,10 @@ export function useBookingComposer({
           <p className="font-medium">{chosen.map((person) => person.displayName).join("、")}</p>
           {slot && (
             <p className="text-muted-foreground tabular-nums">
-              {dayLabel(dayKey(slot.startsAt))} {timeLabel(slot.startsAt)}–{timeLabel(slot.endsAt)}
-              （{lengthLabel(slot)}）
+              <span className="whitespace-nowrap">{dayLabel(dayKey(slot.startsAt))}</span>{" "}
+              <span className="whitespace-nowrap">
+                {timeLabel(slot.startsAt)}–{timeLabel(slot.endsAt)}（{lengthLabel(slot)}）
+              </span>
             </p>
           )}
         </div>

@@ -1065,7 +1065,11 @@ function ArrangeBar({
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold tabular-nums">
-              {dayOf(draft.startsAt)} {time(draft.startsAt)}–{time(draft.endsAt)}
+              {/* Date and range each stay whole; a narrow screen breaks between them. */}
+              <span className="whitespace-nowrap">{dayOf(draft.startsAt)}</span>{" "}
+              <span className="whitespace-nowrap">
+                {time(draft.startsAt)}–{time(draft.endsAt)}
+              </span>
               <span className="ml-2 text-[13px] font-normal whitespace-nowrap text-muted-foreground">
                 {lengthLabel(draft)}
               </span>
