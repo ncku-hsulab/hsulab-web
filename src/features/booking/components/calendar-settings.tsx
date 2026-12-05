@@ -16,6 +16,7 @@ import {
 } from "@/features/settings/components/settings-sections";
 import type { PanelPage } from "./panel";
 import { syncDelayNote } from "./sync-timing";
+import { DocLink } from "@/features/docs/doc-link";
 
 export type SettingsStep = "settings" | `settings-${SettingsSection}`;
 
@@ -155,7 +156,12 @@ export function useCalendarSettings(options: {
     settings: {
       key: "settings",
       title: "行事曆設定",
-      info: "小技巧：在行事曆上拖曳空白處可直接新增行程；手機請先按住再拖曳。",
+      info: (
+        <>
+          在行事曆上拖曳空白處可直接新增行程；手機請先按住再拖曳。{" "}
+          <DocLink topic="booking" variant="info" />
+        </>
+      ),
       content: (
         <div className="grid gap-6 pt-1">
           <Section

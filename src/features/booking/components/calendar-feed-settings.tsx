@@ -10,6 +10,7 @@ import {
 } from "@/features/booking/server/notification.functions";
 import { messages } from "@/features/booking/hooks/use-calendar";
 import { useConfirm } from "@/features/workspace/components/confirm";
+import { DocLink } from "@/features/docs/doc-link";
 import { feedStatus } from "@/features/notifications/lib/sync-status";
 import { Group, SettingsBlock } from "./form-rows";
 import { SyncTiming } from "./sync-timing";
@@ -103,6 +104,7 @@ export function CalendarFeedSettings() {
           <p>{privacy}</p>
           <p>為了安全，建立後的連結只顯示一次；之後要再加入行事曆，請重新產生。</p>
           <SyncTiming />
+          <DocLink topic="booking" section="ics" variant="info" />
         </div>
       }
     >

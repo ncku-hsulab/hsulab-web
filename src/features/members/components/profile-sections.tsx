@@ -14,6 +14,7 @@ import {
   useProfileSave,
   type SectionProps,
 } from "./profile-section-page";
+import { DocLink } from "@/features/docs/doc-link";
 
 const same = (a: Partial<ProfileDraft>, b: Partial<ProfileDraft>) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -38,9 +39,14 @@ export function BasicSection({ item, onSaved, lang, onLang }: SectionProps) {
     <SectionPage
       title="基本資料"
       note={
-        english
-          ? "英文欄位留空時，英文網站會顯示中文。"
-          : "姓名、職稱與研究興趣會出現在公開頁頂端。"
+        english ? (
+          <>
+            英文欄位留空時，英文網站會顯示中文。{" "}
+            <DocLink topic="profile" section="languages" />
+          </>
+        ) : (
+          "姓名、職稱與研究興趣會出現在公開頁頂端。"
+        )
       }
       lang={lang}
       onLang={onLang}
@@ -243,7 +249,12 @@ export function PhotosSection({ item }: SectionProps) {
   return (
     <SectionPage
       title="照片"
-      note="大頭照用在名錄與作者；形象照放在公開頁頂端。上傳或裁切後立即生效。"
+      note={
+        <>
+          大頭照用在名錄與作者；形象照放在公開頁頂端。上傳或裁切後立即生效。{" "}
+          <DocLink topic="profile" section="photos" />
+        </>
+      }
     >
       <div className="rounded-3xl bg-muted/45 p-4 sm:p-6">
         <PhotoEditor
@@ -327,7 +338,12 @@ export function WorksSection({ item }: SectionProps) {
   return (
     <SectionPage
       title="公開成果"
-      note="依作者關聯自動彙整：你是作者的成果與文章，發布後就會出現在公開頁。要增減既有項目，請在該篇的作者欄加入或移除自己。"
+      note={
+        <>
+          你是作者的成果與文章，發布後會自動列在這裡。要增減，請在該篇的作者欄加入或移除自己。{" "}
+          <DocLink topic="profile" section="works" />
+        </>
+      }
     >
       <div className="rounded-3xl bg-muted/45 p-4 sm:p-6">
         <MemberWorks item={item} />

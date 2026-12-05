@@ -18,6 +18,7 @@ import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { categoryDot, categoryFill } from "./category-tag";
 import { FieldRow, Group } from "./form-rows";
 import { PanelNavActions, PanelNavButton, type PanelPage } from "./panel";
+import { DocLink } from "@/features/docs/doc-link";
 
 type Options = Awaited<ReturnType<typeof getBookingOptions>>;
 export type Person = Options["recipients"][number];
@@ -182,7 +183,12 @@ export function useBookingComposer({
     key: "people",
     title: inviteTo ? "邀請更多人" : "找誰約時間",
     form: true,
-    info: "點老師會直接到行事曆選時間，之後仍可加人。最多 8 人，選好後在行事曆上看大家的行程，直接拖曳選時間。",
+    info: (
+      <>
+        點老師會直接到行事曆選時間，之後仍可加人。最多 8 人，選好後在行事曆上看大家的行程，直接拖曳選時間。{" "}
+        <DocLink topic="booking" section="rules" variant="info" />
+      </>
+    ),
     content: (
       <div className="grid gap-3 pt-1">
         <div className="relative">
@@ -331,7 +337,12 @@ export function useBookingComposer({
     key: "details",
     title: "會議內容",
     form: true,
-    info: "每個人會各自收到邀請並回覆；有人接受就成立，有人婉拒不會取消，之後還能再邀請別人。",
+    info: (
+      <>
+        每個人會各自收到邀請並回覆；有人接受就成立，有人婉拒不會取消，之後還能再邀請別人。{" "}
+        <DocLink topic="booking" section="states" variant="info" />
+      </>
+    ),
     content: (
       <div className="grid gap-4 pt-1">
         <div className="rounded-2xl bg-primary/8 px-3.5 py-3 text-[13px] leading-relaxed">
