@@ -461,6 +461,10 @@
   border-radius: 28px;
   color: #171915;
   font-family: "DM Sans", "Noto Sans TC", sans-serif;
+  /* Rides on the software keyboard with its own curve (keyboard.css). */
+  transition-property: bottom, max-height;
+  transition-duration: var(--keyboard-duration, 0s);
+  transition-timing-function: var(--keyboard-ease, ease);
 }
 /* The morphing surface clips its content to its animated box in both directions. */
 .floating-filter__surface {

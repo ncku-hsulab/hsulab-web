@@ -25,6 +25,7 @@ import { SiteNavigation } from "@/app/components/site-navigation";
 import { markDataUri } from "@/features/brand/lib/mark";
 import { HOME_INTRO_SCRIPT } from "@/features/home/lib/intro-lifecycle";
 import { useState } from "react";
+import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 
 const favicon = markDataUri("light");
 
@@ -127,6 +128,8 @@ function Root() {
   const pathname = useLocation({ select: (location) => location.pathname });
   // Decided once per document, so client navigation never adds or removes the tag.
   const [trackDocument] = useState(() => !isUntrackedPath(pathname));
+  // Every sheet and dialog rides on the software keyboard (lib/keyboard-viewport).
+  useKeyboardViewport();
   return (
     // The head script adds classes to <html> before hydration.
     <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"} suppressHydrationWarning>

@@ -104,7 +104,7 @@ export function MobileTabBar({
               <SheetContent
                 side="bottom"
                 showCloseButton={false}
-                className="max-h-[85dvh] gap-0 overflow-y-auto overscroll-contain rounded-t-[28px] border-0 bg-background px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
+                className="gap-0 [--sheet-max:85dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-0 bg-background px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none"
               >
                 <span
                   aria-hidden

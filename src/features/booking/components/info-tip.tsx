@@ -54,7 +54,7 @@ export function InfoTip({
         <SheetContent
           side="bottom"
           showCloseButton={false}
-          className="surface-inverse max-h-[85dvh] gap-0 rounded-t-[28px] border-0 px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-16px_rgb(25_28_24/0.45)]"
+          className="surface-inverse gap-0 [--sheet-max:85dvh] rounded-t-[28px] border-0 px-5 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-12px_40px_-16px_rgb(25_28_24/0.45)]"
         >
           <span
             aria-hidden

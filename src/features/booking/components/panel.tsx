@@ -15,7 +15,7 @@ import {
 import { createPortal } from "react-dom";
 import { keepOpenForTour, usePanelModal } from "@/features/tour/hooks/use-tour-running";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useVisualViewport } from "@/hooks/use-visual-viewport";
+import { keyboardTransition } from "@/lib/keyboard-viewport";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "./info-tip";
 
@@ -167,12 +167,12 @@ export function Panel({
   const offset = reduced ? 0 : 36;
   const [leading, setLeading] = useState<HTMLElement | null>(null);
   const [trailing, setTrailing] = useState<HTMLElement | null>(null);
-  // On phones the sheet sits on the visible area: above the keyboard, never past the screen.
-  const viewport = useVisualViewport(open && !desktop);
+  // On phones the sheet sits on the visible area: above the keyboard, never past the screen,
+  // easing with it (lib/keyboard-viewport keeps the variables current).
   const sheetStyle = desktop
     ? undefined
     : ({
-        ...viewport,
+        ...keyboardTransition("bottom, max-height, padding-bottom"),
         "--sheet-max": "calc(var(--dialog-viewport-height, 100dvh) * 0.92)",
         // The home indicator's inset, unless the keyboard already covers it.
         "--sheet-pb":
@@ -366,6 +366,8 @@ export function Panel({
  * Only the page's own changes spring: when the visible screen changes (the keyboard opening or
  * closing), the sheet takes its new size at once instead of growing back up like it opened.
  */
+const capEase = keyboardTransition("max-height");
+
 function AutoHeight({ children, disabled }: { children: ReactNode; disabled: boolean }) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
@@ -399,12 +401,15 @@ function AutoHeight({ children, disabled }: { children: ReactNode; disabled: boo
       animate={{ height: size.height }}
       transition={reduced || size.instant ? { duration: 0 } : spring}
       className="relative max-h-[calc(var(--sheet-max)-4.5rem-var(--sheet-pb))] overflow-hidden"
+      // The caps ease with the keyboard like the sheet, so its top edge never jumps.
+      style={capEase}
     >
       {/* Capped like the sheet (less its handle, header and inset), so a long page scrolls
           inside instead of growing past the screen's edge. */}
       <div
         ref={inner}
         className="flex max-h-[calc(var(--sheet-max)-4.5rem-var(--sheet-pb))] min-h-0 flex-col"
+        style={capEase}
       >
         {children}
       </div>

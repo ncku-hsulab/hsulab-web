@@ -13,7 +13,7 @@ import {
 } from "motion/react";
 import { Dialog, Portal } from "radix-ui";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useVisualViewport } from "@/hooks/use-visual-viewport";
+import { keyboardTransition } from "@/lib/keyboard-viewport";
 import { cn } from "@/lib/utils";
 
 const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 };
@@ -162,8 +162,6 @@ export function FilterDock({
 }) {
   const surface = useId();
   const present = useIsPresent();
-  // The phone keyboard shrinks the visible area; the panel rides above it.
-  const viewport = useVisualViewport(open);
   const inputId = useId();
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -246,7 +244,8 @@ export function FilterDock({
                   layoutId={surface}
                   layoutCrossfade={false}
                   style={{
-                    ...viewport,
+                    // The phone keyboard shrinks the visible area; the panel rides above it.
+                    ...keyboardTransition("bottom"),
                     borderRadius: 28,
                     bottom:
                       "max(calc(5.25rem + env(safe-area-inset-bottom)), calc(var(--dialog-viewport-bottom, 0px) + 12px))",

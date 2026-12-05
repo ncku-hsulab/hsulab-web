@@ -14,7 +14,6 @@ import { getPublicPageLinks } from "@/features/site/server/page-navigation.funct
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { LanguageSwitch } from "./language-switch";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { ArrowRight, ArrowUpRight, Search } from "lucide-react";
 import { PublicMenuLinks, publicSections, type PublicSection } from "./public-menu-links";
 import "@/features/site/styles/public-menu.css";
@@ -29,7 +28,6 @@ export function PublicMenu({ current }: { current?: PublicSection }) {
   const surface = `${instance}-surface`;
   const title = `${instance}-title`;
   const toggle = `${instance}-toggle`;
-  const viewportStyle = useVisualViewport(open);
   // Radii are half of the rendered heights, so the morph starts from the true shape.
   // Home desktop: 50px capsule, 38px toggle. Inner header and phones: 44px capsule.
   const phone = useMediaQuery("(max-width: 640px)");
@@ -138,7 +136,7 @@ export function PublicMenu({ current }: { current?: PublicSection }) {
                   <motion.div
                     layoutRoot
                     className="public-menu__dialog"
-                    style={{ ...viewportStyle, borderRadius: 32 }}
+                    style={{ borderRadius: 32 }}
                   >
                     {/* Content belongs inside the projected surface, so overflow clips
                         to its current animated bounds rather than the final dialog box.

@@ -1,6 +1,7 @@
 /* Page-type styles ship with every public page so client navigation never lands unstyled. */
 @import "./public-detail.css";
 @import "./edit-pencil.css";
+@import "./keyboard.css";
 @import "../../content/styles/posts.css";
 @import "../../publications/styles/outputs.css";
 @import "../../members/styles/members.css";

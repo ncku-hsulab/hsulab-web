@@ -1160,7 +1160,7 @@ export default function BlockEditor({
 
       <Dialog open={Boolean(source)} onOpenChange={(open) => !open && closeSource()}>
         <DialogContent
-          className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
+          className="flex max-h-[min(92dvh,calc(var(--dialog-viewport-height,100dvh)-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-5xl"
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={restoreFocus}
           onInteractOutside={(event) => event.preventDefault()}

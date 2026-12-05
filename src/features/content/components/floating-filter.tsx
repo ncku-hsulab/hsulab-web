@@ -11,7 +11,6 @@ import { useRouter } from "@tanstack/react-router";
 import { Dialog } from "radix-ui";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useI18n } from "@/lib/i18n/use-i18n";
-import { useVisualViewport } from "@/hooks/use-visual-viewport";
 
 const morph = { type: "spring" as const, stiffness: 320, damping: 34, mass: 0.9 };
 
@@ -42,7 +41,6 @@ export function FloatingFilter({
   const setOpen = onOpenChange;
   const surface = `${useId()}-${base}-filter`;
   const input = useRef<HTMLInputElement>(null);
-  const viewportStyle = useVisualViewport(open);
   const [draft, setDraft] = useState(query);
   const [wasOpen, setWasOpen] = useState(open);
   // Each opening starts from the query in the URL, not a draft left from last time.
@@ -157,7 +155,7 @@ export function FloatingFilter({
                 <motion.div
                   layoutRoot
                   className="floating-filter__panel"
-                  style={{ ...viewportStyle, borderRadius: 28 }}
+                  style={{ borderRadius: 28 }}
                 >
                   {/* Content lives inside the projected surface, so overflow clips it to the
                       surface's animated bounds; the inner layer only undoes the scale and is

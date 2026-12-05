@@ -361,7 +361,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
         <SheetContent
           side="bottom"
           showCloseButton={false}
-          className="max-h-[88dvh] gap-0 overflow-y-auto overscroll-contain rounded-t-[28px] border-0 bg-background px-4 pb-[calc(1rem+env(safe-area-inset-bottom))]"
+          className="gap-0 [--sheet-max:88dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-0 bg-background px-4 pb-[calc(1rem+max(0px,env(safe-area-inset-bottom)-var(--dialog-viewport-bottom,0px)))]"
         >
           <div
             className="sticky top-0 z-20 -mx-4 flex justify-center bg-background pt-2"
@@ -407,7 +407,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       )}
 
       <Dialog open={previewState.open} onOpenChange={previewState.setOpen}>
-        <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
+        <DialogContent className="flex max-h-[min(90dvh,calc(var(--dialog-viewport-height,100dvh)-2rem))] flex-col gap-0 p-0 sm:max-w-3xl">
           <DialogHeader className="border-b border-border px-6 py-4 text-left">
             <DialogTitle className="flex items-center gap-2 text-sm font-medium">
               <Eye className="size-4 text-muted-foreground" />

@@ -159,6 +159,10 @@
     500 14px/1.5 "DM Sans",
     "Noto Sans TC",
     sans-serif;
+  /* Stays in the visible screen as a software keyboard comes and goes (keyboard.css). */
+  transition-property: inset, max-height;
+  transition-duration: var(--keyboard-duration, 0s);
+  transition-timing-function: var(--keyboard-ease, ease);
 }
 .public-menu__surface {
   position: relative;

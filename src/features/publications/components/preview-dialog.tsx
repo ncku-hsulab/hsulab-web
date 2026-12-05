@@ -15,7 +15,7 @@ export function PreviewDialog({ admin, open }: { admin: PublicationAdmin; open: 
   const { fields, memberNames, preview } = admin;
   return (
     <Dialog open={open} onOpenChange={(next) => !next && preview.close()}>
-      <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-3xl">
+      <DialogContent className="flex max-h-[min(90dvh,calc(var(--dialog-viewport-height,100dvh)-2rem))] flex-col gap-0 p-0 sm:max-w-3xl">
         <DialogHeader className="border-b border-border px-6 py-4 text-left">
           <DialogTitle className="flex items-center gap-2 text-sm font-medium">
             <Eye className="size-4 text-muted-foreground" />

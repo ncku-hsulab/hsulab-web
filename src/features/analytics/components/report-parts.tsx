@@ -140,7 +140,7 @@ export function SectionNotice({
               設定說明
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+          <DialogContent className="max-h-[min(85dvh,calc(var(--dialog-viewport-height,100dvh)-2rem))] overflow-y-auto sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>{title}</DialogTitle>
             </DialogHeader>
