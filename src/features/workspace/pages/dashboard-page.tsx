@@ -20,7 +20,7 @@ import { actionLabels, kindLabels } from "@/features/workspace/lib/audit-labels"
 import { taipeiParts } from "@/features/workspace/lib/format-date";
 import { HomeMasthead, Rise } from "@/features/workspace/components/home-masthead";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
-import { DeviceSetupCard } from "@/features/device-setup/components/device-setup-card";
+import { SetupCard } from "@/features/getting-started/components/setup-card";
 
 export function greeting(hour: number) {
   return hour < 5
@@ -118,7 +118,7 @@ export function DashboardPage({
         }
       />
 
-      <DeviceSetupCard className="mt-8 lg:mt-10" />
+      <SetupCard className="mt-8 lg:mt-10" />
 
       <div className="mt-10 grid gap-4 md:grid-cols-2 lg:mt-12">
         <Rise index={0} className="flex min-w-0">

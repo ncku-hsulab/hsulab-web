@@ -1,7 +1,7 @@
 /*
- * 設定這台裝置: which steps this browser still needs (加入主畫面, 開啟通知), how each one is
- * done here, and what this device remembers about the flow. Pure, so every platform and
- * state can be tested without a browser.
+ * This device, for 開始使用: what the browser is, whether it can add the workspace to the
+ * home screen and receive push, and how each is done here. Pure, so every platform and state
+ * can be tested without a browser.
  */
 
 export type Platform = "ios" | "android" | "desktop";
@@ -116,41 +116,6 @@ export function pushStep(state: {
   return state.subscribed ? "done" : "ask";
 }
 
-export type SetupStep = "install" | "notify";
-
-/**
- * The steps still open on this device, in order. Adding to the home screen counts as done
- * once the member says so (iOS and menu steps cannot be observed from the page). On iOS,
- * notifications only exist in the home-screen app, which keeps its own storage: once the
- * member added it, the browser's part is finished and the app asks for notifications.
- */
-export function pendingSteps(state: {
-  install: InstallMethod;
-  installConfirmed: boolean;
-  push: PushStep;
-}): SetupStep[] {
-  const steps: SetupStep[] = [];
-  const installed =
-    state.install === "done" || state.install === "unavailable" || state.installConfirmed;
-  if (!installed) steps.push("install");
-  if (state.push === "ask" || state.push === "denied") steps.push("notify");
-  if (state.push === "install-first" && !installed) steps.push("notify");
-  return steps;
-}
-
-/**
- * 略過 on 加入主畫面 (as in Portal): straight to 開啟通知 when that comes next and this browser
- * can do it. Not on iOS outside the app, where push needs the home-screen app; the step's note
- * already says so.
- */
-export function canSkipInstall(steps: SetupStep[], index: number, push: PushStep) {
-  return (
-    steps[index] === "install" &&
-    steps[index + 1] === "notify" &&
-    (push === "ask" || push === "denied")
-  );
-}
-
 /** One line under 加入主畫面 on iOS: push needs the home-screen app there. */
 export const iosPushNote = "通知只能從主畫面的 App 收到。";
 
@@ -234,77 +199,13 @@ export function inAppGuide(context: DeviceContext): GuideStep[] {
   ];
 }
 
-// What this device remembers. One record per browser (iOS home-screen apps have their own).
-
-export const setupMemoryKey = "hsulab.workspace.device-setup";
-export const cardSnooze = 7 * 24 * 60 * 60 * 1000;
-
-export type SetupMemory = {
-  /** The full screen appeared once on this device. */
-  shown: boolean;
-  /** The member said they added it to the home screen. */
-  installConfirmed: boolean;
-  /** When the home card was dismissed; it stays hidden for seven days. */
-  cardDismissedAt: number | null;
+const inAppNames: Record<InAppBrowser, string> = {
+  line: "LINE",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  messenger: "Messenger",
+  wechat: "WeChat",
 };
 
-export const emptySetupMemory: SetupMemory = {
-  shown: false,
-  installConfirmed: false,
-  cardDismissedAt: null,
-};
-
-export function parseSetupMemory(raw: unknown): SetupMemory {
-  if (!raw || typeof raw !== "object") return emptySetupMemory;
-  const value = raw as Record<string, unknown>;
-  return {
-    shown: value.shown === true,
-    installConfirmed: value.installConfirmed === true,
-    cardDismissedAt:
-      typeof value.cardDismissedAt === "number" && Number.isFinite(value.cardDismissedAt)
-        ? value.cardDismissedAt
-        : null,
-  };
-}
-
-/** Storage can be missing or blocked (private modes): that reads as a fresh device. */
-export function readSetupMemory(storage: Pick<Storage, "getItem"> | undefined): SetupMemory {
-  try {
-    return parseSetupMemory(JSON.parse(storage?.getItem(setupMemoryKey) ?? "null"));
-  } catch {
-    return emptySetupMemory;
-  }
-}
-
-export function writeSetupMemory(
-  storage: Pick<Storage, "setItem"> | undefined,
-  memory: SetupMemory,
-) {
-  try {
-    storage?.setItem(setupMemoryKey, JSON.stringify(memory));
-  } catch {
-    // Without storage the screen may come back next visit; nothing else breaks.
-  }
-}
-
-/** The full screen: once per device, when something is left and the browser can do it. */
-export function showSetupScreen(state: {
-  memory: SetupMemory;
-  pending: SetupStep[];
-  inApp: boolean;
-}) {
-  return !state.inApp && !state.memory.shown && state.pending.length > 0;
-}
-
-/** The home card: until setup is complete, except for seven days after it was dismissed. */
-export function showSetupCard(state: {
-  memory: SetupMemory;
-  pending: SetupStep[];
-  inApp: boolean;
-  now: number;
-}) {
-  // Before the screen first appeared, the screen itself is about to open instead.
-  if (state.inApp || state.pending.length === 0 || !state.memory.shown) return false;
-  const dismissed = state.memory.cardDismissedAt;
-  return dismissed === null || state.now - dismissed >= cardSnooze || dismissed > state.now;
-}
+/** The social app whose built-in browser this is, as people call it. */
+export const inAppName = (inApp: InAppBrowser) => inAppNames[inApp];

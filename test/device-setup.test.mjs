@@ -1,22 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  canSkipInstall,
-  cardSnooze,
   deniedGuide,
   deviceContext,
-  emptySetupMemory,
   inAppBrowser,
+  inAppName,
   inAppTitle,
   installGuide,
   installMethod,
-  pendingSteps,
   pushStep,
-  readSetupMemory,
-  setupMemoryKey,
-  showSetupCard,
-  showSetupScreen,
-  writeSetupMemory,
 } from "../src/features/device-setup/lib/device-setup.ts";
 
 const ua = {
@@ -124,97 +116,6 @@ test("notifications: skipped when on or impossible, re-enable steps when blocked
   assert.match(deniedGuide(deviceContext(ua.winFirefox, 0), false)[1].text, /已封鎖/);
 });
 
-test("pending steps skip what is done; iOS hands notifications to the home-screen app", () => {
-  const none = { installConfirmed: false };
-  assert.deepEqual(pendingSteps({ ...none, install: "prompt", push: "ask" }), [
-    "install",
-    "notify",
-  ]);
-  assert.deepEqual(pendingSteps({ ...none, install: "done", push: "ask" }), ["notify"]);
-  assert.deepEqual(pendingSteps({ ...none, install: "done", push: "done" }), []);
-  assert.deepEqual(pendingSteps({ ...none, install: "unavailable", push: "denied" }), ["notify"]);
-  assert.deepEqual(pendingSteps({ ...none, install: "desktop-button", push: "unavailable" }), [
-    "install",
-  ]);
-  // iOS Safari: both steps until the member added it; then the app takes over.
-  assert.deepEqual(pendingSteps({ ...none, install: "ios-share", push: "install-first" }), [
-    "install",
-    "notify",
-  ]);
-  assert.deepEqual(
-    pendingSteps({ installConfirmed: true, install: "ios-share", push: "install-first" }),
-    [],
-  );
-});
-
-test("略過 leaves 加入主畫面 for 開啟通知 only when this browser can receive push", () => {
-  const both = ["install", "notify"];
-  assert.equal(canSkipInstall(both, 0, "ask"), true);
-  assert.equal(canSkipInstall(both, 0, "denied"), true);
-  // iOS in Safari: push needs the home-screen app, so there is nothing to skip to.
-  assert.equal(canSkipInstall(both, 0, "install-first"), false);
-  assert.equal(canSkipInstall(both, 0, "unavailable"), false);
-  assert.equal(canSkipInstall(both, 0, "done"), false);
-  assert.equal(canSkipInstall(["install"], 0, "ask"), false);
-  assert.equal(canSkipInstall(both, 1, "ask"), false);
-});
-
-test("the screen shows once per device; the card returns seven days after it is dismissed", () => {
-  const pending = ["notify"];
-  assert.equal(showSetupScreen({ memory: emptySetupMemory, pending, inApp: false }), true);
-  assert.equal(
-    showSetupScreen({ memory: { ...emptySetupMemory, shown: true }, pending, inApp: false }),
-    false,
-  );
-  assert.equal(showSetupScreen({ memory: emptySetupMemory, pending: [], inApp: false }), false);
-  assert.equal(showSetupScreen({ memory: emptySetupMemory, pending, inApp: true }), false);
-
-  const now = Date.UTC(2026, 11, 3);
-  const card = (cardDismissedAt, extra = {}) =>
-    showSetupCard({
-      memory: { ...emptySetupMemory, shown: true, cardDismissedAt },
-      pending,
-      inApp: false,
-      now,
-      ...extra,
-    });
-  assert.equal(card(null), true);
-  assert.equal(card(now - 1000), false);
-  assert.equal(card(now - cardSnooze + 1), false);
-  assert.equal(card(now - cardSnooze), true);
-  // A clock that went backwards does not hide it for good.
-  assert.equal(card(now + 60_000), true);
-  assert.equal(card(null, { pending: [] }), false);
-  assert.equal(card(null, { inApp: true }), false);
-  // Not before the full screen appeared once: that screen opens instead.
-  assert.equal(showSetupCard({ memory: emptySetupMemory, pending, inApp: false, now }), false);
-});
-
-test("the device memory survives malformed or blocked storage", () => {
-  const values = new Map();
-  const storage = {
-    getItem: (key) => values.get(key) ?? null,
-    setItem: (key, value) => values.set(key, value),
-  };
-  assert.deepEqual(readSetupMemory(storage), emptySetupMemory);
-  writeSetupMemory(storage, { shown: true, installConfirmed: false, cardDismissedAt: 5 });
-  assert.deepEqual(readSetupMemory(storage), {
-    shown: true,
-    installConfirmed: false,
-    cardDismissedAt: 5,
-  });
-  values.set(setupMemoryKey, "{not json");
-  assert.deepEqual(readSetupMemory(storage), emptySetupMemory);
-  values.set(setupMemoryKey, JSON.stringify({ shown: "yes", cardDismissedAt: "soon" }));
-  assert.deepEqual(readSetupMemory(storage), emptySetupMemory);
-  const blocked = {
-    getItem: () => {
-      throw new Error("SecurityError");
-    },
-    setItem: () => {
-      throw new Error("SecurityError");
-    },
-  };
-  assert.deepEqual(readSetupMemory(blocked), emptySetupMemory);
-  assert.doesNotThrow(() => writeSetupMemory(blocked, emptySetupMemory));
+test("the social app behind a built-in browser is named", () => {
+  assert.equal(inAppName(deviceContext(ua.lineIos, 5).inApp), "LINE");
 });

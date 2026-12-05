@@ -202,6 +202,7 @@ export function useBookingComposer({
           <input
             id={`${id}-search`}
             data-autofocus=""
+            data-tour="booking-people"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="搜尋成員"
@@ -445,6 +446,7 @@ export function useBookingComposer({
           confirm={
             <PanelNavButton
               strong
+              data-tour="booking-send"
               disabled={!category || !details.purpose.trim()}
               busy={sending}
               onClick={() => void send()}

@@ -38,20 +38,19 @@ export const Route = createFileRoute("/workspace")({
 function WorkspaceLayout() {
   const { identity, summary } = Route.useLoaderData();
   const badges = useWorkspaceBadges(summary);
-  const displayName =
-    identity?.state === "authenticated" ? (identity.member?.displayName ?? "") : "";
+  const member = identity?.state === "authenticated" ? identity.member : null;
   return (
     <TooltipProvider delayDuration={200}>
       <ConfirmationProvider>
         <WorkspaceShell
           user={
-            summary
+            summary && member
               ? {
-                  displayName,
+                  id: member.id,
+                  displayName: member.displayName ?? "",
                   level: summary.level,
                   pending: badges?.pending ?? 0,
                   drafts: badges?.drafts ?? 0,
-                  tourDue: summary.tourDue,
                 }
               : null
           }

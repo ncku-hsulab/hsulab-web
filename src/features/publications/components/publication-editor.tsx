@@ -176,6 +176,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
         {(!item || item.status === "DRAFT") && (item ? dirty : true) && (
           <Button
             type="submit"
+            data-tour={item ? undefined : "publication-create"}
             variant={item ? "outline" : "default"}
             disabled={busy || fields.sourceOpen}
           >
@@ -186,6 +187,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
         {item?.status === "DRAFT" && (
           <Button
             type="button"
+            data-tour="publication-publish"
             disabled={busy || fields.sourceOpen}
             onClick={(event) => {
               // Saving first needs the same fields a save does; the form checks the rest.
@@ -407,7 +409,11 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                   </PropertyRow>
                   {(isPaper || fields.venue || fields.doi) && (
                     <PropertyRow label="出處">
-                      <PropertyButton onClick={() => openSettings("source")} muted={!fields.venue}>
+                      <PropertyButton
+                        onClick={() => openSettings("source")}
+                        muted={!fields.venue}
+                        tour="publication-source"
+                      >
                         {[fields.venue, fields.doi].filter(Boolean).join(" · ") ||
                           "期刊、會議或 DOI"}
                       </PropertyButton>

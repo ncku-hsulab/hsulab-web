@@ -221,6 +221,7 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
                     to="/workspace/profile"
                     search={{ section: key }}
                     aria-current={key === section ? "page" : undefined}
+                    data-tour={`profile-section-${key}`}
                     className={className}
                   >
                     {body}

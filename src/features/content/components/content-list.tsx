@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { TourLink } from "@/features/tour/components/tour-link";
 import { useState } from "react";
 import { ArrowUpRight, FileText, FolderTree, LogIn, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -208,10 +209,13 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
               }
               action={
                 !filtered && (
-                  <Button onClick={() => void actions.newDraft()}>
-                    <Plus />
-                    {createLabels[kind]}
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Button onClick={() => void actions.newDraft()}>
+                      <Plus />
+                      {createLabels[kind]}
+                    </Button>
+                    {kind === "blog" && <TourLink id="post.write" />}
+                  </div>
                 )
               }
             />

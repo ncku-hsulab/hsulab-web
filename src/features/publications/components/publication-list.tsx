@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
+import { TourLink } from "@/features/tour/components/tour-link";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import { FilterDock, FilterTabs } from "@/features/workspace/components/list-toolbar";
 import { PagedCardGrid } from "@/features/workspace/components/paged-card-grid";
@@ -360,10 +361,13 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
               </Button>
             ) : (
               !filtered && (
-                <Button onClick={() => void actions.create()}>
-                  <Plus />
-                  新增成果
-                </Button>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button onClick={() => void actions.create()}>
+                    <Plus />
+                    新增成果
+                  </Button>
+                  <TourLink id="publication.add" />
+                </div>
               )
             )
           }

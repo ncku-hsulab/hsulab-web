@@ -1,24 +1,32 @@
 import { useState, useSyncExternalStore } from "react";
 
+/** Set on <html> while a task tour runs. */
+export const TOUR_RUNNING = "data-tour-running";
+/** Marks the tour's own popover, so panels do not treat using it as a click outside. */
+export const TOUR_POPOVER = "data-tour-popover";
+
+export const tourRunningNow = () =>
+  typeof document !== "undefined" && document.documentElement.hasAttribute(TOUR_RUNNING);
+
 /**
- * Whether a guided tour is on screen. Panels it opens stay non-modal meanwhile, so the
- * tour's note outside them keeps its focus and clicks.
+ * Whether a task tour is on screen. Panels it opens stay non-modal meanwhile, so the tour's
+ * popover outside them keeps its clicks.
  */
 export function useTourRunning() {
   return useSyncExternalStore(
     (onChange) => {
       const observer = new MutationObserver(onChange);
-      observer.observe(document.documentElement, { attributeFilter: ["data-tour-running"] });
+      observer.observe(document.documentElement, { attributeFilter: [TOUR_RUNNING] });
       return () => observer.disconnect();
     },
-    () => document.documentElement.hasAttribute("data-tour-running"),
+    tourRunningNow,
     () => false,
   );
 }
 
-/** Radix panels: using the tour's note is not an interaction outside them. */
+/** Radix panels: using the tour's popover is not an interaction outside them. */
 export function keepOpenForTour(event: { target: EventTarget | null; preventDefault: () => void }) {
-  if (event.target instanceof Element && event.target.closest(".driver-popover"))
+  if (event.target instanceof Element && event.target.closest(`[${TOUR_POPOVER}]`))
     event.preventDefault();
 }
 

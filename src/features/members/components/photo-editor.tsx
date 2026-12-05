@@ -18,7 +18,8 @@ import {
 } from "@/features/members/server/member-photo.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
 
-type Kind = "avatar" | "portrait";
+export type PhotoKind = "avatar" | "portrait";
+type Kind = PhotoKind;
 type Stamp = string | Date | null | undefined;
 
 const kinds: Record<Kind, { label: string; hint: string; aspect: number }> = {
@@ -44,6 +45,8 @@ export function PhotoEditor({
   portraitUpdatedAt,
   disabled,
   compact = false,
+  only,
+  onUploaded,
 }: {
   memberId: string;
   avatarUpdatedAt: Stamp;
@@ -51,6 +54,10 @@ export function PhotoEditor({
   disabled?: boolean;
   /** Both photos side by side and small, beside the name (profile editor). */
   compact?: boolean;
+  /** Just one of the two photos (開始使用 offers the 大頭照 alone). */
+  only?: Kind;
+  /** After a photo was uploaded and cropped. */
+  onUploaded?: (kind: Kind) => void;
 }) {
   // Local copies so a change shows immediately, before the page reloads its data.
   const [stamps, setStamps] = useState<Record<Kind, number | null>>({
@@ -67,7 +74,7 @@ export function PhotoEditor({
 
   return (
     <div className={compact ? "flex items-end gap-4" : "grid gap-10"}>
-      {(Object.keys(kinds) as Kind[]).map((kind) => (
+      {(only ? [only] : (Object.keys(kinds) as Kind[])).map((kind) => (
         <PhotoTile
           key={kind}
           compact={compact}
@@ -86,6 +93,7 @@ export function PhotoEditor({
         onUploaded={(kind, updatedAt) => {
           setStamps((current) => ({ ...current, [kind]: new Date(updatedAt).getTime() }));
           setCrop(null);
+          onUploaded?.(kind);
         }}
       />
     </div>
@@ -224,6 +232,7 @@ function PhotoTile({
             type="button"
             variant="outline"
             size="sm"
+            data-tour={kind === "avatar" ? "profile-avatar-upload" : undefined}
             disabled={disabled || busy}
             onClick={() => input.current?.click()}
           >
@@ -497,7 +506,12 @@ function CropDialog({
           <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
             取消
           </Button>
-          <Button type="button" onClick={() => void upload()} disabled={busy || !natural}>
+          <Button
+            type="button"
+            data-tour="profile-photo-apply"
+            onClick={() => void upload()}
+            disabled={busy || !natural}
+          >
             {busy && <Loader2 className="animate-spin" />}
             套用並上傳
           </Button>

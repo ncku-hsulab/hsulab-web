@@ -260,6 +260,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                   document.querySelector<HTMLElement>(".tiptap")?.focus();
                 }}
                 placeholder={placeholder}
+                data-tour="post-title"
                 required
                 maxLength={180}
                 disabled={locked}
@@ -467,6 +468,7 @@ function PrimaryActions({ studio }: { studio: ContentStudio }) {
       )}
       <Button
         type="button"
+        data-tour="post-publish"
         disabled={blocked || status.dirty}
         onClick={() => void actions.changeStatus("publish")}
         title={status.dirty ? "請等待變更儲存後再發布" : undefined}
@@ -524,15 +526,19 @@ export function PropertyButton({
   children,
   mono,
   muted,
+  tour,
 }: {
   onClick: () => void;
   children: ReactNode;
   mono?: boolean;
   muted?: boolean;
+  /** A `data-tour` anchor for a task tour. */
+  tour?: string;
 }) {
   return (
     <button
       type="button"
+      data-tour={tour}
       onClick={onClick}
       className={cn(
         "-mx-1.5 block w-full truncate rounded px-1.5 py-0.5 text-left hover:bg-muted hover:text-foreground",

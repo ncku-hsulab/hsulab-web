@@ -9,13 +9,9 @@ import {
 import {
   deviceContext,
   installMethod,
-  pendingSteps,
   pushStep,
-  readSetupMemory,
-  writeSetupMemory,
   type DeviceContext,
   type PushCapability,
-  type SetupMemory,
 } from "@/features/device-setup/lib/device-setup";
 
 /** Chromium's install event; not in the DOM typings. */
@@ -65,28 +61,18 @@ function capability(context: DeviceContext, standalone: boolean): PushCapability
   return Notification.permission === "denied" ? "denied" : "supported";
 }
 
-function storage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 export type EnableResult = "sent" | "saved" | "denied" | "dismissed" | "failed";
 
 /**
- * This device's setup state: what the browser is and can do, what the member's account knows
- * about this browser's push subscription, and the flow's memory. Everything is read after
- * hydration (`ready`); the server is asked only when push could be on.
+ * This device's state: what the browser is and can do, and whether the member's account has
+ * this browser's push subscription. Everything is read after hydration (`ready`); the server
+ * is asked only when push could be on.
  */
 export function useDeviceSetup({ enabled }: { enabled: boolean }) {
   const [device, setDevice] = useState<Device | null>(null);
-  const [memory, setMemory] = useState<SetupMemory | null>(null);
   const [deferred, setDeferred] = useState<InstallEvent | null>(null);
   const [installed, setInstalled] = useState(false);
   const [push, setPush] = useState<{ key: string | null; subscribed: boolean } | null>(null);
-  const [now, setNow] = useState(0);
   const deviceIdRef = useRef<string | null>(null);
 
   const refreshPush = useCallback(async () => {
@@ -109,8 +95,6 @@ export function useDeviceSetup({ enabled }: { enabled: boolean }) {
     const next = readDevice();
     // oxlint-disable-next-line react/set-state-in-effect -- the device is only known after hydration
     setDevice(next);
-    setMemory(readSetupMemory(storage()));
-    setNow(Date.now());
     if (next.capability === "supported" || next.capability === "denied") void refreshPush();
     else setPush({ key: null, subscribed: false });
 
@@ -154,17 +138,8 @@ export function useDeviceSetup({ enabled }: { enabled: boolean }) {
     };
   }, [enabled, refreshPush]);
 
-  const remember = useCallback((change: Partial<SetupMemory>) => {
-    setNow(Date.now());
-    setMemory((current) => {
-      const next = { ...(current ?? readSetupMemory(storage())), ...change };
-      writeSetupMemory(storage(), next);
-      return next;
-    });
-  }, []);
-
   const derived = useMemo(() => {
-    if (!device || !memory || !push) return null;
+    if (!device || !push) return null;
     const install = installMethod(device.context, {
       standalone: device.standalone,
       canPrompt: deferred !== null,
@@ -175,12 +150,8 @@ export function useDeviceSetup({ enabled }: { enabled: boolean }) {
       hasKey: Boolean(push.key),
       subscribed: push.subscribed,
     });
-    return {
-      install,
-      notify,
-      pending: pendingSteps({ install, installConfirmed: memory.installConfirmed, push: notify }),
-    };
-  }, [device, memory, push, deferred, installed]);
+    return { install, notify };
+  }, [device, push, deferred, installed]);
 
   /** The browser's own install sheet; resolves true when the member installed. */
   const promptInstall = useCallback(async () => {
@@ -224,12 +195,8 @@ export function useDeviceSetup({ enabled }: { enabled: boolean }) {
     ready: derived !== null,
     context: device?.context ?? null,
     standalone: device?.standalone ?? false,
-    memory: memory ?? null,
-    now,
     install: derived?.install ?? null,
     notify: derived?.notify ?? null,
-    pending: derived?.pending ?? [],
-    remember,
     promptInstall,
     enableNotifications,
   };

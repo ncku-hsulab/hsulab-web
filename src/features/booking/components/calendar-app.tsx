@@ -668,7 +668,12 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
           )}
           {desktop && !arranging && (
             <>
-              <Button variant="outline" size="sm" data-tour="calendar-find-time" onClick={findTime}>
+              <Button
+                variant="outline"
+                size="sm"
+                data-tour="calendar-find-time booking-start"
+                onClick={findTime}
+              >
                 <Users />
                 找人約時間
               </Button>
@@ -965,7 +970,7 @@ function FloatingAdd({ onEvent, onBooking }: { onEvent: () => void; onBooking: (
       <motion.button
         type="button"
         aria-label={open ? "收合" : "新增"}
-        data-tour="calendar-add"
+        data-tour="calendar-add booking-start"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
         animate={{ rotate: open ? 45 : 0 }}
@@ -1028,6 +1033,7 @@ function ArrangeBar({
       initial={reduced ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring}
+      data-tour="booking-arrange"
       className="shrink-0 bg-background/95 px-4 py-2.5 backdrop-blur lg:mx-5 lg:mb-5 lg:rounded-2xl lg:bg-card lg:shadow-soft"
     >
       {!draft ? (
@@ -1098,7 +1104,12 @@ function ArrangeBar({
                 重試
               </Button>
             ) : (
-              <Button size="sm" disabled={check.state !== "ready"} onClick={onNext}>
+              <Button
+                size="sm"
+                data-tour="booking-next"
+                disabled={check.state !== "ready"}
+                onClick={onNext}
+              >
                 下一步
               </Button>
             )}

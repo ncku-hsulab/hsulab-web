@@ -17,6 +17,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { workspaceLinkProps, type NavItem } from "@/features/workspace/lib/nav";
 import { Logo } from "@/features/brand/components/logo";
 import { attachPushEndpointOnSubmit } from "@/features/notifications/lib/push-client";
+import { useGettingStarted } from "@/features/getting-started/components/getting-started-provider";
+import { menuLabel } from "@/features/getting-started/lib/plan";
 
 /** The lab's mark, the same component as on the public site. */
 export function BrandMark() {
@@ -175,6 +177,7 @@ export function AccountMenu({
 }) {
   const name = user?.displayName || "我的帳號";
   const initial = name.slice(0, 1).toUpperCase();
+  const gettingStarted = useGettingStarted();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -210,6 +213,12 @@ export function AccountMenu({
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {gettingStarted?.setup.ready && (
+          // After the menu has closed and handed focus back, so the screen keeps it.
+          <DropdownMenuItem onSelect={() => window.setTimeout(gettingStarted.open, 0)}>
+            {menuLabel(gettingStarted.setup.progress.left)}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem asChild>
           <Link to="/workspace/profile">我的公開頁</Link>
         </DropdownMenuItem>

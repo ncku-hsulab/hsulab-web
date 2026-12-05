@@ -127,6 +127,7 @@ export function SectionPage({
             to="/workspace/profile"
             search={{}}
             aria-label="回到我的公開頁"
+            data-tour="profile-back"
             className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
           >
             <ChevronLeft className="size-5" aria-hidden />
@@ -162,6 +163,7 @@ export function SectionPage({
             <Button
               type="submit"
               size="sm"
+              data-tour="profile-save"
               disabled={!dirty || busy || Boolean(blockedReason)}
               className="mr-1 lg:mr-0"
             >
