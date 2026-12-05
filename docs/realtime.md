@@ -49,7 +49,8 @@ the usual permissions.
 - **Too many tabs.** At most 10 streams per member per replica; the oldest gets `replaced` and
   waits 30 s before trying again.
 - **Idle cost.** No work per idle stream beyond the heartbeat; one indexed read per commit
-  burst per replica. `RealtimeEvent` rows are pruned after an hour (`pruneHistory`).
+  burst per replica. `RealtimeEvent` rows older than 15 minutes are deleted in batches by the hourly
+  `pruneHistory`, so the table never grows with time.
 
 ## Why not Redis
 

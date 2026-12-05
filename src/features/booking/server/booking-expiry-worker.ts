@@ -70,7 +70,9 @@ const jobs: WorkerJob[] = [
     affectsHealth: false,
     run: async () => {
       const pruned = await pruneHistory();
-      return pruned.notifications || pruned.audits ? { event: "history.pruned", ...pruned } : null;
+      return pruned.notifications || pruned.audits || pruned.realtimeEvents
+        ? { event: "history.pruned", ...pruned }
+        : null;
     },
   },
   {

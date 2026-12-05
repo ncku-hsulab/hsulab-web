@@ -2,7 +2,34 @@ import { websiteDb } from "@/server/db.server";
 
 /** Notifications and audit history are kept 30 days; content itself is never pruned here. */
 export const HISTORY_RETENTION_DAYS = 30;
-export const REALTIME_EVENT_MS = 60 * 60 * 1000;
+/** Realtime events only serve the 10-minute resume window (docs/realtime.md). */
+export const REALTIME_EVENT_MS = 15 * 60 * 1000;
+
+export type BatchLimits = { batchRows?: number; maxBatches?: number; pauseMs?: number };
+
+/**
+ * Deletes realtime events older than the window in batches, so a backlog never becomes one
+ * long statement holding locks; what is left goes in the next (hourly) run. Returns the count.
+ */
+export async function pruneRealtimeEvents(
+  now = new Date(),
+  { batchRows = 5_000, maxBatches = 20, pauseMs = 50 }: BatchLimits = {},
+) {
+  const db = websiteDb();
+  const before = new Date(now.getTime() - REALTIME_EVENT_MS);
+  let removed = 0;
+  for (let batch = 0; batch < maxBatches; batch++) {
+    const count = await db.$executeRaw`
+      DELETE FROM "RealtimeEvent" WHERE id IN (
+        SELECT id FROM "RealtimeEvent" WHERE "createdAt" < ${before}
+        ORDER BY id LIMIT ${batchRows}
+      )`;
+    removed += count;
+    if (count < batchRows) break;
+    if (pauseMs) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+  }
+  return removed;
+}
 // How a member profile came to exist; the member admin shows it, so these entries stay.
 const ACCOUNT_ORIGIN_ACTIONS = [
   "create",
@@ -32,12 +59,9 @@ export async function pruneHistory(now = new Date()) {
   await db.notificationActionToken.deleteMany({
     where: { OR: [{ usedAt: { lt: before } }, { expiresAt: { lt: now } }] },
   });
-  // Realtime events only serve Last-Event-ID resume (a 10-minute window); keep an hour.
-  await db.realtimeEvent.deleteMany({
-    where: { createdAt: { lt: new Date(now.getTime() - REALTIME_EVENT_MS) } },
-  });
+  const realtimeEvents = await pruneRealtimeEvents(now);
   const audits = await db.contentAudit.deleteMany({
     where: { createdAt: { lt: before }, action: { notIn: ACCOUNT_ORIGIN_ACTIONS } },
   });
-  return { notifications: notifications.count, audits: audits.count };
+  return { notifications: notifications.count, audits: audits.count, realtimeEvents };
 }
