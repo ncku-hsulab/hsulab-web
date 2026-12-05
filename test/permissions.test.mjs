@@ -148,6 +148,7 @@ test("workspace navigation follows the level", () => {
     "content",
     "analytics",
     "cli",
+    "docs",
   ]);
   assert.deepEqual(keys("editor"), keys("member"));
   assert.deepEqual(keys("admin"), [
@@ -159,10 +160,17 @@ test("workspace navigation follows the level", () => {
     "analytics",
     "system",
     "cli",
+    "docs",
   ]);
   assert.deepEqual(keys(null), []);
   const open = (level) => subPages.filter((item) => canOpen(item, level)).map((item) => item.key);
-  assert.deepEqual(open("member"), ["blog", "publications", "cli-content", "cli-publications"]);
+  assert.deepEqual(open("member"), [
+    "blog",
+    "publications",
+    "cli-content",
+    "cli-publications",
+    "docs-topic",
+  ]);
   assert.deepEqual(open("editor"), [
     "blog",
     "news",
@@ -170,6 +178,7 @@ test("workspace navigation follows the level", () => {
     "publications",
     "cli-content",
     "cli-publications",
+    "docs-topic",
   ]);
   assert.deepEqual(open("admin"), [
     "blog",
@@ -180,6 +189,7 @@ test("workspace navigation follows the level", () => {
     "activity",
     "cli-content",
     "cli-publications",
+    "docs-topic",
     "seo",
   ]);
 });
@@ -197,13 +207,13 @@ test("phones show four tabs and put the other first-level pages under 「更多�
     more: [
       ["個人", ["settings"]],
       ["管理", ["analytics"]],
-      ["工具", ["cli"]],
+      ["工具", ["cli", "docs"]],
     ],
   });
   assert.deepEqual(phone("admin").more, [
     ["個人", ["settings"]],
     ["管理", ["analytics", "system"]],
-    ["工具", ["cli"]],
+    ["工具", ["cli", "docs"]],
   ]);
   assert.deepEqual(phone(null), { tabs: [], more: [] });
 });

@@ -1,3 +1,4 @@
+import { DocLink } from "@/features/docs/doc-link";
 import { Link } from "@tanstack/react-router";
 import {
   CalendarClock,
@@ -267,6 +268,9 @@ export function MemberCalendar({
                         </p>
                         <p className="mt-2">
                           進度報告公開主題、地點與參加者；其他會議只顯示「會議」。備註與連結永遠不會給別人看。
+                        </p>
+                        <p className="mt-2">
+                          <DocLink topic="booking" section="availability" variant="info" />
                         </p>
                       </InfoTip>
                     )}

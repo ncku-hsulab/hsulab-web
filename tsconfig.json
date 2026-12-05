@@ -16,6 +16,7 @@
   },
   "include": [
     "src",
+    "docs-check.ts",
     "deploy/bootstrap-member.ts",
     "deploy/generate-brand-assets.ts",
     "deploy/generate-openapi.ts",

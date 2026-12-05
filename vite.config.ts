@@ -3,6 +3,7 @@ import { defineConfig, type Plugin } from "vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import { docsCheck } from "./docs-check";
 
 /**
  * Local dev runs on localhost (Passkeys refuse IP origins, and cookies are per host), so a
@@ -27,7 +28,7 @@ const localhostOnly: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [localhostOnly, tanstackStart(), react(), tailwindcss()],
+  plugins: [localhostOnly, docsCheck(), tanstackStart(), react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: { host: "127.0.0.1" },
   preview: { host: "127.0.0.1" },

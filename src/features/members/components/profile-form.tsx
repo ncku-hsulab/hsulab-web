@@ -1,3 +1,4 @@
+import { DocLink, DocRows } from "@/features/docs/doc-link";
 import { memberPagePath } from "@/features/members/lib/member-links";
 import { Link } from "@tanstack/react-router";
 import {
@@ -229,6 +230,11 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
             ))}
           </ul>
         </nav>
+        <DocRows>
+          <DocLink topic="profile" variant="row">
+            公開頁怎麼運作
+          </DocLink>
+        </DocRows>
       </aside>
 
       <motion.div

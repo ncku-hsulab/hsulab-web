@@ -1,3 +1,4 @@
+import { DocLink, DocRows } from "@/features/docs/doc-link";
 import type { getContentOverview } from "@/features/content/server/content-overview.functions";
 import { DrillList } from "@/features/workspace/components/drill-list";
 import { EmptyState, Page, PageHeader } from "@/features/workspace/components/page-layout";
@@ -68,6 +69,13 @@ export function ContentHubPage({ overview }: { overview: Overview }) {
           },
         ]}
       />
+      <div className="mt-7">
+        <DocRows>
+          <DocLink topic="posts" variant="row">
+            文章與研究成果怎麼運作
+          </DocLink>
+        </DocRows>
+      </div>
     </Page>
   );
 }

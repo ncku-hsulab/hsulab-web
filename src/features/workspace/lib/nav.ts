@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarDays,
   ChartColumn,
   CircleUserRound,
@@ -35,7 +36,9 @@ export type NavKey =
   | "seo"
   | "cli"
   | "cli-content"
-  | "cli-publications";
+  | "cli-publications"
+  | "docs"
+  | "docs-topic";
 
 export type NavItem = {
   key: NavKey;
@@ -126,6 +129,14 @@ export const navGroups: NavGroup[] = [
         href: "/workspace/cli",
         description: "在終端機寫內容",
       },
+      {
+        key: "docs",
+        label: "說明",
+        short: "說明",
+        icon: BookOpen,
+        href: "/workspace/docs",
+        description: "功能說明與操作方式",
+      },
     ],
   },
 ];
@@ -193,6 +204,14 @@ export const subPages: NavItem[] = [
     href: "/workspace/cli/publications",
   },
   {
+    // One 說明 topic; the phone's top bar shows the topic's own title.
+    key: "docs-topic",
+    label: "說明",
+    short: "說明",
+    icon: BookOpen,
+    href: "/workspace/docs",
+  },
+  {
     key: "seo",
     label: "搜尋與分享",
     short: "搜尋",
@@ -212,6 +231,7 @@ export const parentOf: Partial<Record<NavKey, NavKey>> = {
   seo: "system",
   "cli-content": "cli",
   "cli-publications": "cli",
+  "docs-topic": "docs",
 };
 
 const allItems = [...navGroups.flatMap((group) => group.items), ...subPages];
@@ -241,6 +261,7 @@ export function activeNavKey(pathname: string, search: string): NavKey {
   }
   const segment = path.split("/")[2];
   if (segment === "publish") return "content";
+  if (segment === "docs") return path.split("/")[3] ? "docs-topic" : "docs";
   if (segment === "cli") {
     const sub = path.split("/")[3];
     if (sub === "content") return "cli-content";
