@@ -11,7 +11,7 @@ import type {
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
-import { DETAILS, QUICK, type Block, type DocSection, type Inline } from "@/features/docs/model";
+import { DETAILS, QUICK, type Block, type DocSection, type Inline } from "../model";
 import { DocFormatError } from "./front-matter";
 
 /**
