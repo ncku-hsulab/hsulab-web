@@ -31,6 +31,11 @@ export type TourStep = {
   until: Until;
   /** Skipped when its anchor never appears (a control some people or screens do not have). */
   optional?: boolean;
+  /**
+   * The person fills in a form and the control is where it ends (送出, 建立草稿): the form
+   * stays undimmed, focus stays where it is, and the popover keeps off the fields.
+   */
+  form?: boolean;
 };
 
 /** Who is asking: tours a person cannot finish are not offered. */

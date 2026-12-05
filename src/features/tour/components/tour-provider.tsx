@@ -35,6 +35,13 @@ import {
 import { TOUR_RUNNING } from "@/features/tour/hooks/use-tour-running";
 import { TourOverlay, type TourPhase } from "./tour-overlay";
 
+/** The top edge of an open dialog that does not hold the control, such as a confirmation. */
+function dialogOver(element: HTMLElement): number | null {
+  const dialogs = document.querySelectorAll('[role="dialog"],[role="alertdialog"]');
+  const top = dialogs[dialogs.length - 1];
+  return top && !top.contains(element) ? Math.round(top.getBoundingClientRect().top) : null;
+}
+
 /** How long a step waits for its control: pages load; optional controls may never come. */
 const anchorWait = { required: 10_000, optional: 3_000 };
 const doneShown = 1_500;
@@ -79,6 +86,9 @@ export function TourProvider({ who, children }: { who: TourWho; children: ReactN
   const [state, setState] = useState<TourState | null>(null);
   const [rect, setRect] = useState<AnchorRect | null>(null);
   const [phase, setPhase] = useState<TourPhase>("step");
+  // A dialog opened over the step (a confirmation): where its top is, so the spotlight stops
+  // dimming it and the popover moves off it.
+  const [cover, setCover] = useState<number | null>(null);
   const stateRef = useRef<TourState | null>(null);
   const level = who.level;
 
@@ -171,20 +181,28 @@ export function TourProvider({ who, children }: { who: TourWho; children: ReactN
     let release: (() => void) | null = null;
     let frame = 0;
 
-    const tick = () => {
-      frame = requestAnimationFrame(tick);
+    const check = () => {
+      // Both checks can run before React moves on: only the step still on screen acts.
+      const live = stateRef.current;
+      if (!live || live.id !== current.id || live.index !== current.index) return;
+      const now = performance.now();
+      // Time away from the tab does not count as waiting for the control.
+      if (document.hidden) {
+        waitingSince = now;
+        return;
+      }
       const element = findAnchor(step.anchor);
       if (step.until.kind === "visible" && findAnchor(step.until.anchor))
         return dispatch({ type: "visible", anchor: step.until.anchor });
       if (step.until.kind === "gone" && seen && !element)
         return dispatch({ type: "gone", anchor: step.anchor });
-      const now = performance.now();
       if (element) {
         waitingSince = now;
         if (!seen) {
           seen = true;
           revealAnchor(element);
-          release = focusAnchor(element);
+          // A form step leaves focus in the form the person is filling in.
+          if (!step.form) release = focusAnchor(element);
         }
       } else {
         // An optional control gives way as soon as the next step's control is on screen.
@@ -196,8 +214,15 @@ export function TourProvider({ who, children }: { who: TourWho; children: ReactN
       if (nextState && nextState !== stateRef.current) commit(nextState);
       const nextRect = element ? anchorRect(element) : null;
       setRect((previous) => (sameRect(previous, nextRect) ? previous : nextRect));
+      setCover(element ? dialogOver(element) : null);
+    };
+    // Every frame while the page is painted; a slower check covers throttled frames.
+    const tick = () => {
+      frame = requestAnimationFrame(tick);
+      check();
     };
     frame = requestAnimationFrame(tick);
+    const backup = window.setInterval(check, 250);
 
     // The person's own click on the control.
     const onClick = (event: MouseEvent) => {
@@ -211,6 +236,7 @@ export function TourProvider({ who, children }: { who: TourWho; children: ReactN
     document.addEventListener("keydown", onKey);
     return () => {
       cancelAnimationFrame(frame);
+      window.clearInterval(backup);
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("keydown", onKey);
       release?.();
@@ -236,6 +262,7 @@ export function TourProvider({ who, children }: { who: TourWho; children: ReactN
           def={def}
           state={state}
           rect={running ? rect : null}
+          cover={cover}
           phase={running ? "step" : phase}
           onNext={() => dispatch({ type: "next" })}
           onEnd={end}

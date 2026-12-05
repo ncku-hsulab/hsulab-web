@@ -44,13 +44,14 @@ export const tours: TourDef[] = [
       },
       {
         anchor: "booking-next",
-        title: "下一步",
+        title: "按「下一步」",
         body: "確認時間，接著填寫會議內容。",
         until: { kind: "visible", anchor: "booking-send" },
       },
       {
         anchor: "booking-send",
         title: "送出邀請",
+        form: true,
         body: "選類別、寫主題後送出，行程會出現在行事曆上。",
         until: { kind: "gone" },
       },
@@ -97,6 +98,7 @@ export const tours: TourDef[] = [
       {
         anchor: "profile-save",
         title: "儲存",
+        form: true,
         body: "寫好後儲存，公開頁就會更新。",
         until: { kind: "click" },
       },
@@ -118,7 +120,8 @@ export const tours: TourDef[] = [
       {
         anchor: "post-title",
         title: "下標題",
-        body: "標題下方寫正文，寫好按「建立草稿」。",
+        form: true,
+        body: "填標題、網址代碼與正文，再按「建立草稿」。",
         until: { kind: "visible", anchor: "post-publish" },
       },
       {
@@ -153,7 +156,8 @@ export const tours: TourDef[] = [
       {
         anchor: "publication-create",
         title: "建立草稿",
-        body: "填好標題與年份後按這裡。",
+        form: true,
+        body: "填好標題、出處與作者後按這裡。",
         until: { kind: "visible", anchor: "publication-publish" },
       },
       {
