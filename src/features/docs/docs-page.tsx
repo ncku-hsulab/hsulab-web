@@ -199,7 +199,7 @@ function SideNav({ active, value }: { active?: string; value: string }) {
 export function DocsPage({ topicId, section }: { topicId?: string; section?: string }) {
   const value = useQuery();
   const launcher = useTourLauncher();
-  const tours: TourLauncher = { available: launcher.available, start: launcher.start };
+  const tours: TourLauncher = launcher;
   const topic = topicId ? docs.topic(topicId) : undefined;
   useBarTitle(topic?.title ?? null);
   const hits = value.trim() ? docsIndex.search(value) : null;

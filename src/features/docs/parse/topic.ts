@@ -1,4 +1,4 @@
-import { AUDIENCES, type Audience, type DocTopic } from "../model";
+import { AUDIENCES, type Audience, type DocTopic } from "@/features/docs/model";
 import { DocFormatError, splitFrontMatter, type FrontMatter } from "./front-matter";
 import { parseBody } from "./markdown";
 

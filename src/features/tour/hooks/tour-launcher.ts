@@ -7,11 +7,13 @@ import type { TopicId } from "@/features/tour/lib/tour-topics";
  */
 export type TourLauncher = {
   available: (id: TopicId) => boolean;
+  label: (id: TopicId) => string;
   start: (id: TopicId) => void;
 };
 
 export const TourLauncherContext = createContext<TourLauncher>({
   available: () => false,
+  label: (id) => id,
   start: () => undefined,
 });
 

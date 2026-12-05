@@ -1,11 +1,11 @@
 import { Play } from "lucide-react";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { audienceLabels } from "../config";
-import { DocLink, DocRows } from "../doc-link";
-import { DETAILS, QUICK, type DocTopic } from "../model";
-import type { DocsSource } from "../source";
-import { isTourId, type TourLauncher } from "../tours";
+import { audienceLabels } from "@/features/docs/config";
+import { DocLink, DocRows } from "@/features/docs/doc-link";
+import { DETAILS, QUICK, type DocTopic } from "@/features/docs/model";
+import type { DocsSource } from "@/features/docs/source";
+import { isTourId, type TourLauncher } from "@/features/docs/tours";
 import { DocBlocks, type EmbedRegistry } from "./doc-content";
 
 /**
@@ -58,14 +58,23 @@ export function TopicView({
         <div className="mt-2 space-y-3">
           <DocBlocks blocks={topic.quick} embeds={embeds} />
         </div>
-        {available.length > 0 && (
-          <div className="mt-5 flex flex-wrap gap-2">
-            {available.map((id) => (
-              <Button key={id} onClick={() => tours.start(id)}>
-                <Play className="size-4" aria-hidden />
-                帶我做一次
-              </Button>
-            ))}
+        {available.length === 1 && available[0] && (
+          <Button className="mt-5" onClick={() => tours.start(available[0]!)}>
+            <Play className="size-4" aria-hidden />
+            帶我做一次
+          </Button>
+        )}
+        {available.length > 1 && (
+          <div className="mt-5 grid gap-2">
+            <p className="text-[13px] text-muted-foreground">帶我做一次</p>
+            <div className="flex flex-wrap gap-2">
+              {available.map((id) => (
+                <Button key={id} variant="secondary" onClick={() => tours.start(id)}>
+                  <Play className="size-4" aria-hidden />
+                  {tours.label(id)}
+                </Button>
+              ))}
+            </div>
           </div>
         )}
       </section>

@@ -1,4 +1,4 @@
-import type { CategoryList } from "../source";
+import type { CategoryList } from "@/features/docs/source";
 
 /**
  * The 說明 categories, in order. A topic's `category` must be one of these ids (the checks fail

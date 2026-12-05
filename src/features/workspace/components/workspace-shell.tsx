@@ -91,6 +91,8 @@ export function WorkspaceShell({
   const tour = useWorkspaceTour({ level: user?.level ?? null, due: Boolean(user?.tourDue) });
   const launcher: TourLauncher = {
     available: (id) => topicsForLevel(user?.level ?? null).some((topic) => topic.id === id),
+    label: (id) =>
+      topicsForLevel(user?.level ?? null).find((topic) => topic.id === id)?.label ?? id,
     start: (id) => tour.start([id]),
   };
   const pageKey = useRouterState({ select: (state) => routeViewKey(state.matches.at(-1)) });

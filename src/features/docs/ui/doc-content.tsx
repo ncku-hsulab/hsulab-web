@@ -4,9 +4,9 @@ import { Fragment, useState, type ComponentType, type ReactNode } from "react";
 import { Command, FileExample } from "@/features/cli/components/guide-parts";
 import { workspaceLinkProps } from "@/features/workspace/lib/nav";
 import { cn } from "@/lib/utils";
-import { DocLink } from "../doc-link";
-import { parseDocHref } from "../links";
-import type { Block, Inline } from "../model";
+import { DocLink } from "@/features/docs/doc-link";
+import { parseDocHref } from "@/features/docs/links";
+import type { Block, Inline } from "@/features/docs/model";
 
 /** The components `::name` places; handed in, so the renderer knows no diagram. */
 export type EmbedRegistry = Readonly<Record<string, ComponentType>>;
