@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { EventShowAs, EventStatus } from "@/generated/prisma/client.js";
+import { calendarChanged } from "./calendar-changed.server";
 import { websiteDb } from "@/server/db.server";
 import { retireSubject } from "@/features/notifications/server/notify.server";
 import {
@@ -117,7 +118,11 @@ export async function createEvent(memberId: string, input: EventInput) {
     where: { memberId, status: EventStatus.CONFIRMED, bookingId: null },
   });
   if (count >= 2000) throw new BookingError("RATE_LIMIT");
-  return db.memberEvent.create({ data: { memberId, icsUid: randomUUID(), ...fields(input) } });
+  const created = await db.memberEvent.create({
+    data: { memberId, icsUid: randomUUID(), ...fields(input) },
+  });
+  await calendarChanged(db, [memberId]);
+  return created;
 }
 
 /** Personal events change in full; on a booking event only its own alerts are editable. */
@@ -134,10 +139,12 @@ export async function updateEvent(memberId: string, eventId: string, input: Even
       input.alerts.some((minutes) => !(timedAlerts as readonly number[]).includes(minutes))
     )
       throw new BookingError("INVALID");
-    return db.memberEvent.update({
+    const updated = await db.memberEvent.update({
       where: { id: event.id },
       data: { alerts: [...new Set(input.alerts)].sort((a, b) => a - b) },
     });
+    await calendarChanged(db, [memberId]);
+    return updated;
   }
   validate(input);
   const next = fields(input);
@@ -149,6 +156,7 @@ export async function updateEvent(memberId: string, eventId: string, input: Even
     data: { ...next, exdates: sameSeries ? event.exdates : [], sequence: { increment: 1 } },
   });
   if (changed.count !== 1) throw new BookingError("CONFLICT");
+  await calendarChanged(db, [memberId]);
   return db.memberEvent.findUniqueOrThrow({ where: { id: event.id } });
 }
 
@@ -179,6 +187,7 @@ export async function deleteEvent(memberId: string, eventId: string, occurrence?
         { type: "event", ids: [event.id] },
         { data: { path: ["startsAt"], equals: occurrence.toISOString() } },
       );
+      await calendarChanged(tx, [memberId]);
     });
     return;
   }
@@ -188,5 +197,6 @@ export async function deleteEvent(memberId: string, eventId: string, occurrence?
       data: { status: EventStatus.CANCELED, sequence: { increment: 1 } },
     });
     await retireSubject(tx, { type: "event", ids: [event.id] });
+    await calendarChanged(tx, [memberId]);
   });
 }

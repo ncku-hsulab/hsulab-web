@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useRealtimeRefresh } from "@/features/realtime/hooks/use-realtime";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 import { toast } from "sonner";
 import { getCalendar } from "@/features/booking/server/calendar.functions";
@@ -108,6 +109,11 @@ export function useCalendar(preloaded: CalendarPreload | null) {
       if (current === generation.current) setLoading(false);
     }
   }, [date, view, weekStart]);
+
+  // A booking answered elsewhere, a new invitation or reminder: reload what is shown.
+  useRealtimeRefresh(["calendar", "notifications"], () => {
+    if (ready) void load();
+  });
 
   useEffect(() => {
     if (!ready) return;

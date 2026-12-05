@@ -730,3 +730,16 @@ model AvailabilityException {
 
   @@index([memberId, startsAt, endsAt])
 }
+
+/// What open workspace pages hear about (docs/realtime.md): a kind and who may see it; pages
+/// refetch the details. Kept an hour for Last-Event-ID resume.
+model RealtimeEvent {
+  id        BigInt   @id @default(autoincrement())
+  kind      String   @db.VarChar(40)
+  memberIds String[]
+  everyone  Boolean  @default(false)
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

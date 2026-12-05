@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { getWorkspaceBadges } from "@/features/workspace/server/workspace-badges.functions";
 import { workspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
+import {
+  useEventStream,
+  useEventStreamConnected,
+  useRealtimeRefresh,
+} from "@/features/realtime/hooks/use-realtime";
 
 type Badges = NonNullable<Awaited<ReturnType<typeof getWorkspaceBadges>>>;
 
@@ -8,9 +13,17 @@ type Badges = NonNullable<Awaited<ReturnType<typeof getWorkspaceBadges>>>;
 export const WorkspaceBadgesContext = createContext<Badges | null>(null);
 export const useWorkspaceBadgeCounts = () => useContext(WorkspaceBadgesContext);
 
-/** Keep navigation counts fresh without invalidating the page or replaying transitions. */
+/**
+ * Keep navigation counts fresh without invalidating the page or replaying transitions:
+ * realtime events refresh them; every 15 s only while the event stream is down.
+ */
 export function useWorkspaceBadges(initial: Badges | null) {
   const [snapshot, setSnapshot] = useState<{ seed: Badges; badges: Badges } | null>(null);
+  useEventStream(Boolean(initial));
+  const live = useEventStreamConnected();
+  useRealtimeRefresh(["notifications", "calendar"], () =>
+    window.dispatchEvent(new Event(workspaceBadgesChanged)),
+  );
   useEffect(() => {
     if (!initial) return;
     const seed = initial;
@@ -41,19 +54,19 @@ export function useWorkspaceBadges(initial: Badges | null) {
         }
       }
     }
-    const timer = window.setInterval(refresh, 15_000);
+    const timer = live ? null : window.setInterval(refresh, 15_000);
     window.addEventListener(workspaceBadgesChanged, refresh);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       disposed = true;
-      window.clearInterval(timer);
+      if (timer !== null) window.clearInterval(timer);
       window.removeEventListener(workspaceBadgesChanged, refresh);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [initial]);
+  }, [initial, live]);
   return snapshot?.seed === initial ? snapshot.badges : initial;
 }

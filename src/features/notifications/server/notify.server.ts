@@ -1,4 +1,5 @@
 import { newId } from "@/server/ids.server";
+import { publish } from "@/server/realtime/events.server";
 import type { NotificationChannel, Prisma } from "@/generated/prisma/client.js";
 import {
   channelEnabled,
@@ -30,7 +31,7 @@ export type NotifyInput<Data> = {
 
 type Tx = Pick<
   Prisma.TransactionClient,
-  "notification" | "notificationDelivery" | "notificationPreference"
+  "notification" | "notificationDelivery" | "notificationPreference" | "realtimeEvent"
 >;
 
 const toChannel: Record<NotificationChannel, Channel> = {
@@ -103,6 +104,16 @@ export async function notify<Data>(
       })),
   );
   if (deliveries.length) await tx.notificationDelivery.createMany({ data: deliveries });
+  // Open pages refresh 動態 and the badges after commit.
+  const shown = created.filter(
+    (row) => planned.find((plan) => plan.recipientId === row.recipientId)?.inbox,
+  );
+  if (shown.length)
+    await publish(tx, {
+      kind: "notifications",
+      audience: { memberIds: shown.map((row) => row.recipientId) },
+      data: { type: "new" },
+    });
   return created.length;
 }
 
@@ -111,7 +122,7 @@ export async function notify<Data>(
  * stops their pending deliveries.
  */
 export async function retireSubject(
-  tx: Pick<Prisma.TransactionClient, "notification" | "notificationDelivery">,
+  tx: Pick<Prisma.TransactionClient, "notification" | "notificationDelivery" | "realtimeEvent">,
   subject: { type: string; ids: readonly string[] },
   where: Prisma.NotificationWhereInput = {},
 ) {
@@ -121,10 +132,21 @@ export async function retireSubject(
     subjectType: subject.type,
     subjectId: { in: [...subject.ids] },
   };
+  const retiring = await tx.notification.findMany({
+    where: { ...scope, archivedAt: null },
+    select: { recipientId: true },
+    distinct: ["recipientId"],
+  });
   await tx.notification.updateMany({
     where: { ...scope, archivedAt: null },
     data: { archivedAt: new Date() },
   });
+  if (retiring.length)
+    await publish(tx, {
+      kind: "notifications",
+      audience: { memberIds: retiring.map((row) => row.recipientId) },
+      data: { type: "read" },
+    });
   await tx.notificationDelivery.updateMany({
     where: { state: "PENDING", notification: scope },
     data: { state: "SKIPPED", errorCode: "retired" },

@@ -29,6 +29,9 @@ const server = Bun.serve({
     });
     const url = new URL(request.url);
     if (url.pathname === "/healthz") return new Response("ok");
+    // Bun closes a response idle for 10 s; the realtime stream sends a heartbeat every 25 s
+    // (src/server/realtime/hub.server.ts) and lives until the browser or the hub ends it.
+    if (url.pathname === "/api/events") server.timeout(request, 0);
     if (request.method === "GET" || request.method === "HEAD") {
       let path;
       try {

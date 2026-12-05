@@ -12,6 +12,7 @@ import type { TimeRange } from "@/features/booking/lib/booking-availability";
 import type { BookingCategory } from "@/features/booking/lib/booking-categories";
 import { isTimeZone } from "@/features/booking/lib/zoned-time";
 import { notify, retireSubject } from "@/features/notifications/server/notify.server";
+import { calendarChanged } from "./calendar-changed.server";
 import type { Topic } from "@/features/notifications/lib/topic";
 import { bookingTopics, type BookingNotificationData } from "./booking-topics";
 import { busyRanges } from "./calendar-time.server";
@@ -331,6 +332,15 @@ async function notifyBooking(
   key = topic.key.slice("booking.".length),
   response?: BookingNotificationData["response"],
 ) {
+  const involved = await tx.bookingParticipant.findMany({
+    where: { bookingId: booking.id },
+    select: { memberId: true },
+  });
+  await calendarChanged(
+    tx,
+    [booking.requesterId, actorId, ...involved.map((row) => row.memberId)],
+    booking.id,
+  );
   await notify(tx, topic, {
     recipients,
     subject: { type: "booking", id: booking.id },

@@ -24,6 +24,7 @@ import { Route as LangNewsRouteRouteImport } from './routes/$lang/news/route'
 import { Route as LangPublicationsRouteImport } from './routes/$lang/publications'
 import { Route as LangResearchRouteImport } from './routes/$lang/research'
 import { Route as LangSearchRouteImport } from './routes/$lang/search'
+import { Route as ApiEventsRouteImport } from './routes/api/events'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as AuthLoginRouteImport } from './routes/auth/login'
 import { Route as AuthLogoutRouteImport } from './routes/auth/logout'
@@ -140,6 +141,11 @@ const LangSearchRoute = LangSearchRouteImport.update({
   id: '/search',
   path: '/search',
   getParentRoute: () => LangRouteRoute,
+} as any)
+const ApiEventsRoute = ApiEventsRouteImport.update({
+  id: '/api/events',
+  path: '/api/events',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
@@ -364,6 +370,7 @@ export interface FileRoutesByFullPath {
   '/$lang/publications': typeof LangPublicationsRoute
   '/$lang/research': typeof LangResearchRoute
   '/$lang/search': typeof LangSearchRoute
+  '/api/events': typeof ApiEventsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
@@ -417,6 +424,7 @@ export interface FileRoutesByTo {
   '/$lang/publications': typeof LangPublicationsRoute
   '/$lang/research': typeof LangResearchRoute
   '/$lang/search': typeof LangSearchRoute
+  '/api/events': typeof ApiEventsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
@@ -476,6 +484,7 @@ export interface FileRoutesById {
   '/$lang/publications': typeof LangPublicationsRoute
   '/$lang/research': typeof LangResearchRoute
   '/$lang/search': typeof LangSearchRoute
+  '/api/events': typeof ApiEventsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/login': typeof AuthLoginRoute
   '/auth/logout': typeof AuthLogoutRoute
@@ -536,6 +545,7 @@ export interface FileRouteTypes {
     | '/$lang/publications'
     | '/$lang/research'
     | '/$lang/search'
+    | '/api/events'
     | '/auth/callback'
     | '/auth/login'
     | '/auth/logout'
@@ -589,6 +599,7 @@ export interface FileRouteTypes {
     | '/$lang/publications'
     | '/$lang/research'
     | '/$lang/search'
+    | '/api/events'
     | '/auth/callback'
     | '/auth/login'
     | '/auth/logout'
@@ -647,6 +658,7 @@ export interface FileRouteTypes {
     | '/$lang/publications'
     | '/$lang/research'
     | '/$lang/search'
+    | '/api/events'
     | '/auth/callback'
     | '/auth/login'
     | '/auth/logout'
@@ -698,6 +710,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiEventsRoute: typeof ApiEventsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthLogoutRoute: typeof AuthLogoutRoute
@@ -818,6 +831,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/$lang/search'
       preLoaderRoute: typeof LangSearchRouteImport
       parentRoute: typeof LangRouteRoute
+    }
+    '/api/events': {
+      id: '/api/events'
+      path: '/api/events'
+      fullPath: '/api/events'
+      preLoaderRoute: typeof ApiEventsRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
       id: '/auth/callback'
@@ -1251,6 +1271,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiEventsRoute: ApiEventsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthLogoutRoute: AuthLogoutRoute,

@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
+import { publish } from "@/server/realtime/events.server";
 import { isCategory } from "@/features/notifications/lib/topic";
 import { renderStored } from "./catalog.server";
 
@@ -110,10 +111,11 @@ export async function listInbox(
 /** Marks one read; returns the stored time (repeated reads and other tabs agree), or null. */
 export async function markRead(memberId: string, id: string) {
   const db = websiteDb();
-  await db.notification.updateMany({
+  const { count } = await db.notification.updateMany({
     where: { id, recipientId: memberId, readAt: null },
     data: { readAt: new Date() },
   });
+  if (count) await readElsewhere(memberId);
   const row = await db.notification.findFirst({
     where: { id, recipientId: memberId },
     select: { readAt: true },
@@ -121,8 +123,17 @@ export async function markRead(memberId: string, id: string) {
   return row ? (row.readAt?.toISOString() ?? null) : undefined;
 }
 
+/** The member's other tabs and devices refresh their badges. */
+function readElsewhere(memberId: string) {
+  return publish(websiteDb(), {
+    kind: "notifications",
+    audience: { memberIds: [memberId] },
+    data: { type: "read" },
+  });
+}
+
 export async function markAllRead(memberId: string, category?: string) {
-  await websiteDb().notification.updateMany({
+  const { count } = await websiteDb().notification.updateMany({
     where: {
       recipientId: memberId,
       readAt: null,
@@ -130,4 +141,5 @@ export async function markAllRead(memberId: string, category?: string) {
     },
     data: { readAt: new Date() },
   });
+  if (count) await readElsewhere(memberId);
 }

@@ -1,6 +1,7 @@
 import { BookingStatus, ParticipantResponse } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { notify } from "@/features/notifications/server/notify.server";
+import { calendarChanged } from "./calendar-changed.server";
 import { bookingTopics } from "./booking-topics";
 
 // Trusted maintenance worker only; never expire bookings as a side effect of GET.
@@ -47,6 +48,10 @@ export async function expireBookings() {
         activeUntil: booking.endsAt,
       });
     }
+    await calendarChanged(
+      tx,
+      expired.flatMap((row) => [row.memberId, row.requesterId]),
+    );
     for (const bookingId of bookingIds) {
       const participants = await tx.bookingParticipant.findMany({ where: { bookingId } });
       const open = participants.some(
