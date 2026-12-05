@@ -5,7 +5,7 @@ category: me
 summary: 找成員約時間、回覆邀請、排自己的行程，並把已確認的行程同步到手機行事曆。
 audience: [member]
 routes: [/workspace/calendar, /workspace/calendar/members, /workspace/settings]
-tours: [booking, calendar, sync]
+tours: [booking.create]
 related: [profile]
 keywords:
   [

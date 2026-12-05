@@ -8,6 +8,7 @@ import { parseBody } from "../src/features/docs/parse/markdown.ts";
 import { parseTopic } from "../src/features/docs/parse/topic.ts";
 import { createDocsIndex } from "../src/features/docs/search.ts";
 import { createDocsSource } from "../src/features/docs/source.ts";
+import { TOUR_IDS, tourHref } from "../src/features/docs/tours.ts";
 import { docsProblems } from "../src/features/docs/validate.ts";
 
 const topic = (
@@ -50,7 +51,7 @@ test("unknown categories, broken links, missing tours and embeds are problems", 
   );
   const problems = docsProblems(source, {
     embeds: EMBED_NAMES,
-    tours: ["booking"],
+    tours: ["booking.create"],
     uses: [{ file: "page.tsx", topic: "sample", section: "missing" }],
   }).join("\n");
   for (const expected of ["不認得的分類「me」", "nope", "ghost", "no-such", "missing"])
@@ -113,4 +114,14 @@ test("doc paths live under the workspace", () => {
     section: "ics",
   });
   assert.equal(readDocPath("/workspace/calendar"), null);
+});
+
+test("「帶我做一次」 uses the agreed tour ids and starts them with ?tour= on their first page", () => {
+  assert.deepEqual([...TOUR_IDS].sort(), [
+    "booking.create",
+    "post.write",
+    "profile.update",
+    "publication.add",
+  ]);
+  assert.equal(tourHref("post.write"), "/workspace/content?kind=blog&tour=post.write");
 });

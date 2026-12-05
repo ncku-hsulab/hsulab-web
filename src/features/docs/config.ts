@@ -14,14 +14,13 @@ export const audienceLabels: Record<(typeof AUDIENCES)[number], string> = {
   admin: "網站管理員",
 };
 
-/** The workspace tour's topics (features/tour) that 「帶我做一次」 may start. */
-export const TOUR_IDS = [
-  "booking",
-  "calendar",
-  "sync",
-  "profile",
-  "research",
-  "blog",
-  "editing",
-  "admin",
-] as const;
+/**
+ * The tours 「帶我做一次」 may start: each one's title and first page (features/tour/lib/tours.ts
+ * on the getting-started branch).
+ */
+export const TOURS = {
+  "booking.create": { title: "發起預約與看行事曆", start: "/workspace/calendar" },
+  "profile.update": { title: "更新大頭貼與公開頁", start: "/workspace/profile" },
+  "post.write": { title: "發一篇文章", start: "/workspace/content?kind=blog" },
+  "publication.add": { title: "新增發表物", start: "/workspace/publications" },
+} as const satisfies Record<string, { title: string; start: string }>;

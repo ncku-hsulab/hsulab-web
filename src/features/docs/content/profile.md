@@ -5,7 +5,7 @@ category: me
 summary: 你在網站成員頁上的個人頁面，由你自己維護；中英文分開填，各頁存了就更新。
 audience: [member]
 routes: [/workspace/profile]
-tours: [profile]
+tours: [profile.update]
 related: [posts, cli]
 keywords:
   [profile, member page, 成員頁, 個人頁, 大頭照, 形象照, avatar, portrait, bio, 自介, 聯絡方式]

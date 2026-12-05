@@ -5,7 +5,7 @@ category: content
 summary: 部落格、最新消息、自訂頁面與研究成果：先存成草稿，確認後再發布。
 audience: [member, editor, admin]
 routes: [/workspace/publish, /workspace/content, /workspace/publications]
-tours: [blog, research, editing]
+tours: [post.write, publication.add]
 related: [profile, cli]
 keywords:
   [

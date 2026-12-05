@@ -3,13 +3,11 @@ import { BookOpen, ChevronRight, Search, X } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { Page, PageHeader } from "@/features/workspace/components/page-layout";
 import { useBarTitle } from "@/features/workspace/components/workspace-shell";
-import { useTourLauncher } from "@/features/tour/hooks/tour-launcher";
 import { cn } from "@/lib/utils";
 import { DOCS_TITLE } from "./config";
 import { docs, docsIndex } from "./docs";
 import type { DocTopic } from "./model";
 import type { DocHit } from "./search";
-import type { TourLauncher } from "./tours";
 import { TopicView } from "./ui/topic-view";
 import type { EmbedRegistry } from "./ui/doc-content";
 
@@ -198,8 +196,6 @@ function SideNav({ active, value }: { active?: string; value: string }) {
  */
 export function DocsPage({ topicId, section }: { topicId?: string; section?: string }) {
   const value = useQuery();
-  const launcher = useTourLauncher();
-  const tours: TourLauncher = launcher;
   const topic = topicId ? docs.topic(topicId) : undefined;
   useBarTitle(topic?.title ?? null);
   const hits = value.trim() ? docsIndex.search(value) : null;
@@ -212,13 +208,7 @@ export function DocsPage({ topicId, section }: { topicId?: string; section?: str
           {topic ? (
             <>
               <PageHeader title={topic.title} description={topic.summary} />
-              <TopicView
-                topic={topic}
-                section={section}
-                source={docs}
-                embeds={embeds}
-                tours={tours}
-              />
+              <TopicView topic={topic} section={section} source={docs} embeds={embeds} />
             </>
           ) : (
             <>
