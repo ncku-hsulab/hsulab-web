@@ -1,7 +1,8 @@
 import { useNavigate } from "@tanstack/react-router";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence } from "motion/react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import { useRef, useState, type ReactNode } from "react";
+import { FocusScreen } from "@/components/focus-screen";
 import { Button } from "@/components/ui/button";
 import { progress as progressOf, type ItemGroup } from "@/features/getting-started/lib/plan";
 import type { SetupState } from "@/features/getting-started/hooks/use-setup-state";
@@ -63,7 +64,6 @@ function Screen({
   onTour: (id: TourId) => void;
   onTouched: () => void;
 }) {
-  const reduced = useReducedMotion();
   const navigate = useNavigate();
   const heading = useRef<HTMLHeadingElement>(null);
   const [returnTo] = useState(() =>
@@ -99,12 +99,8 @@ function Screen({
       onPointerDownCapture={onTouched}
       onKeyDownCapture={onTouched}
     >
-      <motion.div
+      <FocusScreen
         {...{ [SCREEN_ATTRIBUTE]: "" }}
-        initial={{ opacity: 0, scale: reduced ? 1 : 0.985 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, transition: { duration: reduced ? 0.05 : 0.16 } }}
-        transition={{ duration: reduced ? 0.05 : 0.28, ease: [0.22, 1, 0.36, 1] }}
         className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-background text-foreground outline-none"
       >
         <div className="sticky top-0 z-10 flex justify-end bg-background/90 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1 backdrop-blur-md sm:px-6 sm:pt-4">
@@ -151,7 +147,7 @@ function Screen({
             </InsetGroup>
           </div>
         </div>
-      </motion.div>
+      </FocusScreen>
     </DialogPrimitive.Content>
   );
 }
