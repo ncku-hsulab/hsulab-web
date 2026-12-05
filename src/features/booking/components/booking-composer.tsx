@@ -185,7 +185,8 @@ export function useBookingComposer({
     form: true,
     info: (
       <>
-        點老師會直接到行事曆選時間，之後仍可加人。最多 8 人，選好後在行事曆上看大家的行程，直接拖曳選時間。{" "}
+        點老師會直接到行事曆選時間，之後仍可加人。最多 8
+        人，選好後在行事曆上看大家的行程，直接拖曳選時間。{" "}
         <DocLink topic="booking" section="rules" variant="info" />
       </>
     ),

@@ -52,7 +52,7 @@ export const tours: TourDef[] = [
         anchor: "booking-send",
         title: "送出邀請",
         form: true,
-        body: "選類別、寫主題後送出，行程會出現在行事曆上。",
+        body: "選類別、寫主題後送出。對方接受後，會加進行事曆。",
         until: { kind: "gone" },
       },
     ],

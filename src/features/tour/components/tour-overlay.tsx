@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { AnchorRect } from "@/features/tour/lib/anchors";
 import type { TourDef, TourState } from "@/features/tour/lib/model";
@@ -15,6 +15,30 @@ const gap = 12;
 const edge = 12;
 const phoneWidth = 640;
 const cardWidth = 320;
+
+/** What a software keyboard covers at the bottom (lib/keyboard-viewport keeps it on <html>). */
+function keyboardInset() {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(
+    "--dialog-viewport-bottom",
+  );
+  return Number.parseFloat(value) || 0;
+}
+
+/** Re-reads when the keyboard tracker updates its variables on <html>. */
+function watchKeyboard(onChange: () => void) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  return () => observer.disconnect();
+}
+
+/** True while a software keyboard is up: the person is typing, so the popover steps aside. */
+function useKeyboardUp() {
+  return useSyncExternalStore(
+    watchKeyboard,
+    () => keyboardInset() > 0,
+    () => false,
+  );
+}
 
 /** The open panel (a sheet or dialog) holding the control, if any. */
 function panelAround(rect: AnchorRect) {
@@ -52,15 +76,19 @@ function placement(rect: AnchorRect | null, height: number, form = false): CSSPr
     const sheet = rect && panelAround(rect);
     if (sheet && sheet.top - gap - height >= edge)
       return { top: sheet.top - gap - height, left: edge, right: edge };
-    // Above the tab bar, which stays usable; a sheet over the page covers it anyway.
-    const bar = sheet
-      ? null
-      : document.querySelector('nav[aria-label="快速導覽"]')?.getBoundingClientRect();
+    // Above the keyboard while one is up; else above the tab bar, which stays usable (a sheet
+    // over the page covers it anyway).
+    const keyboard = keyboardInset();
+    const bar =
+      sheet || keyboard
+        ? null
+        : document.querySelector('nav[aria-label="快速導覽"]')?.getBoundingClientRect();
     const barHeight = bar && bar.height > 0 ? Math.max(0, viewport - bar.top) : 0;
-    const bottom = barHeight
-      ? { bottom: barHeight + gap }
+    const floor = keyboard || barHeight;
+    const bottom = floor
+      ? { bottom: floor + gap }
       : { bottom: "calc(env(safe-area-inset-bottom) + 0.75rem)" };
-    const covered = rect && rect.y + rect.height + pad > viewport - barHeight - gap - height - gap;
+    const covered = rect && rect.y + rect.height + pad > viewport - floor - gap - height - gap;
     return covered
       ? { top: "calc(env(safe-area-inset-top) + 0.75rem)", left: edge, right: edge }
       : rect
@@ -70,7 +98,10 @@ function placement(rect: AnchorRect | null, height: number, form = false): CSSPr
   const beside = besidePanel(rect, height);
   if (beside) return beside;
   // A form step: the popover waits in the bottom corner, off the fields being filled in.
-  const corner = { left: width - cardWidth - edge, top: viewport - height - edge };
+  const corner = {
+    left: width - cardWidth - edge,
+    top: viewport - keyboardInset() - height - edge,
+  };
   const clear = rect.x + rect.width + pad < corner.left || rect.y + rect.height + pad < corner.top;
   if (form && clear) return { ...corner, width: cardWidth };
   const below = rect.y + rect.height + pad + gap;
@@ -109,6 +140,7 @@ export function TourOverlay({
   const reduced = useReducedMotion();
   const card = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState(140);
+  const typing = useKeyboardUp();
   const step = def.steps[state.index];
   useLayoutEffect(() => {
     const element = card.current;
@@ -174,9 +206,13 @@ export function TourOverlay({
         ref={card}
         {...{ [TOUR_POPOVER]: "" }}
         initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
+        // While typing, the popover steps aside (the ring stays) and returns with the keyboard.
+        animate={typing ? { opacity: 0, y: 6 } : { opacity: 1, y: 0 }}
         transition={{ duration: reduced ? 0.01 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-        className="pointer-events-auto fixed z-[90] rounded-2xl bg-popover p-4 text-popover-foreground shadow-float"
+        className={cn(
+          "fixed z-[90] rounded-2xl bg-popover p-4 text-popover-foreground shadow-float",
+          typing ? "pointer-events-none" : "pointer-events-auto",
+        )}
         style={
           // Phones: a dialog over the page takes the width, so the popover goes above it.
           phase === "step" && cover !== null && window.innerWidth < phoneWidth

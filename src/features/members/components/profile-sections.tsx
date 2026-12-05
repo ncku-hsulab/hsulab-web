@@ -41,8 +41,7 @@ export function BasicSection({ item, onSaved, lang, onLang }: SectionProps) {
       note={
         english ? (
           <>
-            英文欄位留空時，英文網站會顯示中文。{" "}
-            <DocLink topic="profile" section="languages" />
+            英文欄位留空時，英文網站會顯示中文。 <DocLink topic="profile" section="languages" />
           </>
         ) : (
           "姓名、職稱與研究興趣會出現在公開頁頂端。"
