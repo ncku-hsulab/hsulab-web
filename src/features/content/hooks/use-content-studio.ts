@@ -1,4 +1,4 @@
-import { useBlocker, useLocation, useNavigate } from "@tanstack/react-router";
+import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { appBack, previousIs } from "@ncku-hsulab/ui/navigation/history";
@@ -155,17 +155,15 @@ export function useContentStudio(
   address: StudioAddress,
 ) {
   const confirm = useConfirm();
+  const router = useRouter();
   const navigate = useNavigate({ from: "/workspace/content" });
-  // The list's own address (this kind, without the open item), as history recorded it.
-  const listHref = useLocation({
-    select: (location) => {
-      const params = new URLSearchParams(location.searchStr);
-      params.delete("id");
-      params.delete("create");
-      const query = params.toString();
-      return location.pathname + (query ? `?${query}` : "");
-    },
-  });
+  /** The list's own address (this kind, without the open item), as history records it. */
+  const listHref = () =>
+    router.buildLocation({
+      from: "/workspace/content",
+      to: ".",
+      search: (current) => ({ kind: current.kind }),
+    }).href;
   /** Set while the studio moves the address itself (after saving or deleting): nothing to ask. */
   const moving = useRef(false);
   const signIn = useSignInAgain();
@@ -566,7 +564,7 @@ export function useContentStudio(
 
   /** The editor's ‹: back to the list (the leave guard asks about unsaved changes). */
   function backToList() {
-    if (previousIs(listHref)) appBack();
+    if (previousIs(listHref())) appBack();
     else void navigate({ search: (current) => ({ kind: current.kind }) });
   }
 
@@ -899,7 +897,7 @@ export function useContentStudio(
         setSourceOpen(false);
         // The draft is gone: back to the list without asking.
         moving.current = true;
-        if (previousIs(listHref)) appBack();
+        if (previousIs(listHref())) appBack();
         else moveTo({});
         try {
           await refresh();
