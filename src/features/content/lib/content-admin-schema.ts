@@ -57,19 +57,25 @@ export const contentTarget = {
   id: contentIdSchema,
   version: z.number().int().min(1).max(2_147_483_646),
 };
+/** What an edit carries; a published item's draft revision stores the complete set. */
+const editFields = {
+  slug: contentFields.slug,
+  title: contentFields.title,
+  body: contentFields.body,
+  bodyFormat: contentFields.bodyFormat,
+  ...pageFields,
+  ...postFields,
+};
+export const contentEditSchema = z.strictObject(editFields);
 export const contentChangeSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), ...contentFields }),
-  z.strictObject({
-    action: z.literal("update"),
-    ...contentTarget,
-    slug: contentFields.slug,
-    title: contentFields.title,
-    body: contentFields.body,
-    bodyFormat: contentFields.bodyFormat,
-    ...pageFields,
-    ...postFields,
-  }),
+  // A draft is changed in place; a published item keeps its public version and the edit
+  // becomes (or replaces) its draft revision.
+  z.strictObject({ action: z.literal("update"), ...contentTarget, ...editFields }),
   z.strictObject({ action: z.literal("publish"), ...contentTarget }),
+  // A published item's draft revision replaces the public version, or is dropped.
+  z.strictObject({ action: z.literal("publish-update"), ...contentTarget }),
+  z.strictObject({ action: z.literal("discard"), ...contentTarget }),
   // Starts a draft in the other language with the same slug and organisation.
   z.strictObject({ action: z.literal("translate"), ...contentTarget }),
   z.strictObject({ action: z.literal("unpublish"), ...contentTarget }),

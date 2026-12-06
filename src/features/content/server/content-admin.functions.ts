@@ -42,6 +42,20 @@ import {
   type kindSchema,
 } from "@/features/content/lib/content-admin-schema";
 import { memberAuthorIds, notifyCollaborators } from "./collaboration-notify.server";
+import {
+  bumpPublishedVersion,
+  dropRevision,
+  followRename,
+  liveReferences,
+  mergeEdit,
+  readRevision,
+  revisedIds,
+  revisionImageSubject,
+  saveRevision,
+  storedFields,
+  uniqueTags,
+  type EditFields,
+} from "./content-revisions.server";
 
 const changeSchema = contentChangeSchema;
 const readSchema = contentReadSchema;
@@ -177,16 +191,6 @@ type PostOrganisation = {
   authors?: { memberId: string | null; externalName: string | null }[];
   publicationIds?: string[];
 };
-
-function uniqueTags(tags: string[]) {
-  const seen = new Set<string>();
-  return tags.filter((tag) => {
-    const key = tag.toLocaleLowerCase();
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
 
 /** Scalar organisation fields, only those present in the change. */
 function postScalars(change: PostOrganisation) {
@@ -331,9 +335,23 @@ export const listAdminContent = createServerOnlyFn(
           select: { id: true, kind: true, slug: true, locale: true, title: true, status: true },
         })
       : [];
+    // Published items with unpublished changes (their updatedAt stays the public one).
+    const [revisedPosts, revisedPages] = await Promise.all([
+      revisedIds(
+        db,
+        "blog",
+        versions.map((entry) => entry.id),
+      ),
+      revisedIds(
+        db,
+        "page",
+        page.filter((item) => item.kind === "page").map((item) => item.id),
+      ),
+    ]);
     const items = page.map((item) => ({
       ...item,
       updatedAt: item.updatedAt.toISOString(),
+      revision: (item.kind === "page" ? revisedPages : revisedPosts).has(item.id),
       languages:
         item.kind === "page"
           ? []
@@ -344,6 +362,7 @@ export const listAdminContent = createServerOnlyFn(
                 locale: localeName(entry.locale),
                 title: entry.title,
                 status: entry.status,
+                revision: revisedPosts.has(entry.id),
               }))
               .sort((a, b) => (a.locale === b.locale ? 0 : a.locale === "zh" ? -1 : 1)),
     }));
@@ -426,36 +445,73 @@ export const readAdminContent = createServerOnlyFn(async (identity: Identity, in
     take: 20,
     select: { id: true, action: true, version: true, actorMemberId: true, createdAt: true },
   });
+  // A published item opens on its draft revision when it has one; the published row stays
+  // what visitors see (`published`).
+  const stored = item.status === "PUBLISHED" ? await readRevision(db, kind, id) : null;
+  const revision = stored ? (await liveReferences(db, stored.fields)).fields : null;
   const members = await db.member.findMany({
-    where: { id: { in: events.map((event) => event.actorMemberId) } },
+    where: {
+      id: {
+        in: [
+          ...events.map((event) => event.actorMemberId),
+          ...(stored ? [stored.editorMemberId] : []),
+          ...(revision?.authors ?? []).flatMap((author) =>
+            author.memberId ? [author.memberId] : [],
+          ),
+        ],
+      },
+    },
     select: { id: true, displayName: true },
   });
   const names = new Map(members.map((member) => [member.id, member.displayName]));
-  return {
-    id: item.id,
-    slug: item.slug,
-    title: item.title,
-    body: item.body,
-    bodyFormat: item.bodyFormat,
-    status: item.status,
-    version: item.version,
-    visibility: page?.visibility ?? "PUBLIC",
-    navigationLabel: page?.navigationLabel ?? null,
-    menuPlacement: page?.menuPlacement ?? "NONE",
-    menuPosition: page?.menuPosition ?? 0,
-    locale: post ? localeName(post.locale) : null,
-    summary: post?.summary ?? null,
-    categoryId: post?.categoryId ?? null,
-    seriesId: post?.seriesId ?? null,
-    seriesPosition: post?.seriesPosition ?? null,
-    tags: post?.tags.map((entry) => entry.tag) ?? [],
-    authors:
-      post?.authors.map((author) => ({
+  const authors = revision
+    ? (revision.authors ?? []).map((author) => ({
+        ...author,
+        displayName:
+          (author.memberId ? names.get(author.memberId) : author.externalName) ??
+          author.externalName ??
+          "",
+      }))
+    : (post?.authors.map((author) => ({
         memberId: author.memberId,
         externalName: author.externalName,
         displayName: author.member?.displayName ?? author.externalName ?? "",
-      })) ?? [],
-    publicationIds: post?.publications.map((entry) => entry.publicationId) ?? [],
+      })) ?? []);
+  return {
+    id: item.id,
+    slug: revision?.slug ?? item.slug,
+    title: revision?.title ?? item.title,
+    body: revision?.body ?? item.body,
+    bodyFormat: revision?.bodyFormat ?? item.bodyFormat,
+    status: item.status,
+    version: item.version,
+    visibility: revision?.visibility ?? page?.visibility ?? "PUBLIC",
+    navigationLabel: revision
+      ? (revision.navigationLabel ?? null)
+      : (page?.navigationLabel ?? null),
+    menuPlacement: revision?.menuPlacement ?? page?.menuPlacement ?? "NONE",
+    menuPosition: revision?.menuPosition ?? page?.menuPosition ?? 0,
+    locale: revision?.locale ?? (post ? localeName(post.locale) : null),
+    summary: revision ? (revision.summary ?? null) : (post?.summary ?? null),
+    categoryId: revision ? (revision.categoryId ?? null) : (post?.categoryId ?? null),
+    seriesId: revision ? (revision.seriesId ?? null) : (post?.seriesId ?? null),
+    seriesPosition: revision ? (revision.seriesPosition ?? null) : (post?.seriesPosition ?? null),
+    tags: revision?.tags ?? post?.tags.map((entry) => entry.tag) ?? [],
+    authors,
+    publicationIds:
+      revision?.publicationIds ?? post?.publications.map((entry) => entry.publicationId) ?? [],
+    // Where and in which language visitors read it now; null while it is a draft.
+    published:
+      item.status === "PUBLISHED"
+        ? { slug: item.slug, title: item.title, locale: post ? localeName(post.locale) : null }
+        : null,
+    // Unpublished changes of a published item: 發布更新 makes them public.
+    revision: stored
+      ? {
+          updatedAt: stored.updatedAt.toISOString(),
+          editor: names.get(stored.editorMemberId) ?? "成員資料已移除",
+        }
+      : null,
     translations: translations.map((entry) => ({
       id: entry.id,
       locale: localeName(entry.locale),
@@ -513,8 +569,12 @@ async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string)
         });
   if (!row) throw new ContentError("CONFLICT");
   const published = await tx.contentAudit.count({
-    where: { kind, contentId: id, action: { in: ["publish", "unpublish"] } },
+    where: { kind, contentId: id, action: { in: ["publish", "publish-update", "unpublish"] } },
   });
+  const [images, revision] = await Promise.all([
+    imageUseCounts(tx, { kind, id }, revisionImageSubject(kind, id)),
+    tx.contentRevision.count({ where: kind === "page" ? { pageId: id } : { postId: id } }),
+  ]);
   const translations =
     kind === "page"
       ? 0
@@ -533,7 +593,8 @@ async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string)
   ]).then((counts) => counts.reduce((sum, count) => sum + count, 0));
   const counts = {
     ...row._count,
-    ...(await imageUseCounts(tx, { kind, id })),
+    ...images,
+    revision,
     translations,
     incoming,
     navigation: "menuPlacement" in row && row.menuPlacement !== "NONE" ? 1 : 0,
@@ -575,6 +636,206 @@ export const getDraftDeletion = createServerFn({ method: "GET" })
     }
   });
 
+type Target = {
+  id: string;
+  slug: string;
+  status: "DRAFT" | "PUBLISHED";
+  version: number;
+  locale: "zh" | "en" | null;
+};
+
+/** The item at `version`; anything else (missing, changed meanwhile) is a conflict. */
+async function loadTarget(
+  tx: Prisma.TransactionClient,
+  kind: Kind,
+  id: string,
+  version: number,
+): Promise<Target> {
+  const select = { id: true, slug: true, status: true, version: true } as const;
+  const row =
+    kind === "page"
+      ? await tx.customPage
+          .findUnique({ where: { id }, select })
+          .then((page) => page && { ...page, locale: null })
+      : await tx.post
+          .findFirst({ where: { id, kind: postKinds[kind] }, select: { ...select, locale: true } })
+          .then((post) => post && { ...post, locale: localeName(post.locale) });
+  if (!row || row.version !== version) throw new ContentError("CONFLICT");
+  return row;
+}
+
+/**
+ * Address rules for giving `target` (null: a new item) the slug and language in `next`.
+ * Returns the translation siblings that move with a renamed slug. Writes nothing, so a draft
+ * revision is held to the same rules when it is saved and again when it is published.
+ */
+async function addressRules(
+  tx: Prisma.TransactionClient,
+  member: Actor,
+  kind: Kind,
+  target: Target | null,
+  next: { slug: string; locale?: "zh" | "en" | null },
+): Promise<{ id: string; version: number }[]> {
+  if (kind === "page") {
+    const history = await tx.pageSlugHistory.findUnique({ where: { slug: next.slug } });
+    if (history && history.pageId !== target?.id) throw new ContentError("DUPLICATE_SLUG");
+    if (
+      target &&
+      (await tx.customPage.count({ where: { slug: next.slug, id: { not: target.id } } }))
+    )
+      throw new ContentError("DUPLICATE_SLUG");
+    return [];
+  }
+  const group = await tx.post.findMany({
+    where: { kind: postKinds[kind], slug: target?.slug ?? next.slug },
+    select: { id: true, version: true },
+  });
+  // Creating with a group's slug makes the post that group's translation.
+  if (
+    !target &&
+    !(await canEditAnyPost(
+      tx,
+      member,
+      group.map((row) => row.id),
+    ))
+  )
+    throw new ContentError("FORBIDDEN");
+  const history = await tx.postSlugHistory.findMany({
+    where: { slug: next.slug, post: { kind: postKinds[kind] } },
+    select: { postId: true, post: { select: { slug: true } } },
+  });
+  if (
+    history.some((entry) =>
+      target ? !group.some((row) => row.id === entry.postId) : entry.post.slug !== next.slug,
+    )
+  )
+    throw new ContentError("DUPLICATE_SLUG");
+  if (!target) return [];
+  let renamed: { id: string; version: number }[] = [];
+  if (target.slug !== next.slug) {
+    if (
+      await tx.post.count({
+        where: {
+          kind: postKinds[kind],
+          slug: next.slug,
+          id: { notIn: group.map((row) => row.id) },
+        },
+      })
+    )
+      throw new ContentError("DUPLICATE_SLUG");
+    renamed = group.filter((row) => row.id !== target.id);
+    // Renaming moves every sibling's public address, so each must be the actor's to edit.
+    if (
+      !(await canEditEveryPost(
+        tx,
+        member,
+        renamed.map((row) => row.id),
+      ))
+    )
+      throw new ContentError("FORBIDDEN");
+  }
+  // One version per language at an address.
+  const locale = next.locale ?? target.locale;
+  if (
+    locale &&
+    (await tx.post.count({
+      where: {
+        kind: postKinds[kind],
+        locale: locales[locale],
+        id: { not: target.id },
+        OR: [{ slug: next.slug }, { id: { in: renamed.map((row) => row.id) } }],
+      },
+    }))
+  )
+    throw new ContentError("DUPLICATE_SLUG");
+  return renamed;
+}
+
+/**
+ * Writes `edit` onto the item's own row (a draft's edit, or a revision being published or
+ * folded back into a draft), moving renamed translation siblings along. The caller checked
+ * the address rules, and records slug history, notifications and the audit entry.
+ */
+async function writeItem(
+  tx: Prisma.TransactionClient,
+  member: Actor,
+  kind: Kind,
+  target: Target,
+  edit: EditFields,
+  renamed: { id: string; version: number }[],
+  status: "DRAFT" | "PUBLISHED" = target.status,
+) {
+  const { id, version } = target;
+  const savedBody = await bodyForSave(tx, member, { kind, id }, edit.bodyFormat, edit.body);
+  const data = {
+    slug: edit.slug,
+    title: edit.title,
+    body: savedBody,
+    bodyFormat: edit.bodyFormat,
+    version: { increment: 1 },
+    ...(status === target.status
+      ? {}
+      : { status, publishedAt: status === "DRAFT" ? null : new Date() }),
+  };
+  const where = { id, version, status: target.status };
+  const result =
+    kind === "page"
+      ? await tx.customPage.updateMany({
+          where,
+          data: {
+            ...data,
+            ...(edit.visibility === undefined ? {} : { visibility: edit.visibility }),
+            ...(edit.navigationLabel === undefined
+              ? {}
+              : { navigationLabel: edit.navigationLabel || null }),
+            ...(edit.menuPlacement === undefined ? {} : { menuPlacement: edit.menuPlacement }),
+            ...(edit.menuPosition === undefined ? {} : { menuPosition: edit.menuPosition }),
+          },
+        })
+      : await tx.post.updateMany({
+          where: { ...where, kind: postKinds[kind] },
+          data: {
+            ...data,
+            ...(edit.locale === undefined ? {} : { locale: locales[edit.locale] }),
+            ...postScalars(edit),
+          },
+        });
+  if (result.count !== 1) throw new ContentError("CONFLICT");
+  await syncBodyImages(tx, kind, id, edit.bodyFormat, savedBody);
+  if (kind !== "page" && renamed.length) {
+    // A translation group retains one slug. Bump sibling versions so stale editors conflict.
+    await tx.post.updateMany({
+      where: { id: { in: renamed.map((row) => row.id) } },
+      data: { slug: edit.slug, version: { increment: 1 } },
+    });
+    await followRename(
+      tx,
+      renamed.map((row) => row.id),
+      target.slug,
+      edit.slug,
+    );
+    await tx.contentAudit.createMany({
+      data: renamed.map((row) => ({
+        ...auditActor(member),
+        kind,
+        contentId: row.id,
+        action: "update",
+        version: row.version + 1,
+      })),
+    });
+  }
+  if (kind !== "page") await writePostRelations(tx, id, edit);
+}
+
+/** A published item's revision as it would be published (validated, references live). */
+async function publishableRevision(tx: Prisma.TransactionClient, kind: Kind, id: string) {
+  const stored = await readRevision(tx, kind, id);
+  if (!stored) return null;
+  const { fields } = await liveReferences(tx, stored.fields);
+  safeBody(fields.bodyFormat, fields.body);
+  return fields;
+}
+
 export const applyContentChange = createServerOnlyFn(async (identity: Identity, input: unknown) => {
   const member = contentActor(identity);
   const change: Change = validated(changeSchema, input);
@@ -587,6 +848,16 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
   // `/blogs/series` is the series index, so no blog post may take that address.
   if ("slug" in change && kind === "blog" && change.slug === "series")
     throw new ContentError("INVALID");
+  if (change.action === "update" || change.action === "create") {
+    postScalars(change);
+    // Each author is a member or an external name, never both or neither.
+    if (
+      change.authors?.some(
+        (author) => (author.memberId === null) === (author.externalName === null),
+      )
+    )
+      throw new ContentError("INVALID");
+  }
   try {
     const apply = async (tx: Prisma.TransactionClient) => {
       // ponytail: serialize CMS slug ownership per kind; finer locks if concurrent editing grows.
@@ -598,77 +869,33 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         !(await canEditPost(tx, member, change.id))
       )
         throw new ContentError("FORBIDDEN");
-      let renamed: { id: string; version: number }[] = [];
-      if ("slug" in change) {
-        if (kind === "page") {
-          const history = await tx.pageSlugHistory.findUnique({ where: { slug: change.slug } });
-          if (history && (change.action === "create" || history.pageId !== change.id))
-            throw new ContentError("DUPLICATE_SLUG");
-        } else {
-          const original =
-            change.action === "update"
-              ? await tx.post.findFirst({
-                  where: {
-                    id: change.id,
-                    kind: postKinds[kind],
-                    version: change.version,
-                    status: "DRAFT",
-                  },
-                  select: { slug: true },
-                })
-              : null;
-          if (change.action === "update" && !original) throw new ContentError("CONFLICT");
-          const group = await tx.post.findMany({
-            where: { kind: postKinds[kind], slug: original?.slug ?? change.slug },
-            select: { id: true, version: true },
-          });
-          // Creating with a group's slug makes the post that group's translation.
-          if (
-            change.action === "create" &&
-            !(await canEditAnyPost(
-              tx,
-              member,
-              group.map((row) => row.id),
-            ))
-          )
-            throw new ContentError("FORBIDDEN");
-          const history = await tx.postSlugHistory.findMany({
-            where: { slug: change.slug, post: { kind: postKinds[kind] } },
-            select: { postId: true, post: { select: { slug: true } } },
-          });
-          if (
-            history.some((entry) =>
-              change.action === "create"
-                ? entry.post.slug !== change.slug
-                : !group.some((row) => row.id === entry.postId),
-            )
-          )
-            throw new ContentError("DUPLICATE_SLUG");
-          if (change.action === "update" && original && original.slug !== change.slug) {
-            if (
-              await tx.post.count({
-                where: {
-                  kind: postKinds[kind],
-                  slug: change.slug,
-                  id: { notIn: group.map((row) => row.id) },
-                },
-              })
-            )
-              throw new ContentError("DUPLICATE_SLUG");
-            renamed = group.filter((row) => row.id !== change.id);
-            // Renaming moves every sibling's public address, so each must be the actor's to edit.
-            if (
-              !(await canEditEveryPost(
-                tx,
-                member,
-                renamed.map((row) => row.id),
-              ))
-            )
-              throw new ContentError("FORBIDDEN");
-          }
-        }
-      }
+      const subject = { type: "post" as const, id: change.action === "create" ? "" : change.id };
+      const authorsNow = async () => (kind === "page" ? [] : memberAuthorIds(tx, subject));
+      const announce = async (
+        what: "update" | "publish" | "publish-update" | "unpublish",
+        before: string[],
+        version: number,
+      ) => {
+        if (kind === "page") return;
+        const post = await tx.post.findUniqueOrThrow({
+          where: { id: subject.id },
+          select: { title: true },
+        });
+        await notifyCollaborators(tx, {
+          subject,
+          data: { title: post.title, kind },
+          actorId: actor.actorMemberId,
+          change: what,
+          before,
+          after: await authorsNow(),
+          version,
+        });
+      };
+      const audit = (action: string, id: string, version: number) =>
+        tx.contentAudit.create({ data: { ...actor, kind, contentId: id, action, version } });
+
       if (change.action === "create") {
+        await addressRules(tx, member, kind, null, change);
         const data = {
           slug: change.slug,
           title: change.title,
@@ -715,9 +942,7 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
           });
         }
         await syncBodyImages(tx, kind, row.id, data.bodyFormat, data.body);
-        await tx.contentAudit.create({
-          data: { ...actor, kind, contentId: row.id, action: "create", version: 1 },
-        });
+        await audit("create", row.id, 1);
         return { kind, id: row.id, version: 1 };
       }
 
@@ -730,22 +955,22 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         if (impact.version !== version || impact.impactKey !== change.impactKey)
           throw new ContentError("CONFLICT");
         const where = { id, version };
+        // The revision row goes with the item (foreign key); its images' uses are ours to drop.
+        await dropRevision(tx, kind, id);
         const result =
           kind === "page"
             ? await tx.customPage.deleteMany({ where })
             : await tx.post.deleteMany({ where: { ...where, kind: postKinds[kind] } });
         if (result.count !== 1) throw new ContentError("CONFLICT");
         await releaseImageUses(tx, { kind, id });
-        await tx.contentAudit.create({
-          data: { ...actor, kind, contentId: id, action: "delete", version: version + 1 },
-        });
+        await audit("delete", id, version + 1);
         return { kind, id, version: version + 1 };
       }
       if (change.action === "translate") {
         if (kind === "page") throw new ContentError("INVALID");
         const source = await tx.post.findFirst({
           where: { id, kind: postKinds[kind], version },
-          include: { authors: { orderBy: { position: "asc" } }, tags: true, publications: true },
+          select: { kind: true, slug: true, locale: true, status: true },
         });
         if (!source) throw new ContentError("CONFLICT");
         const locale = source.locale === Locale.ZH ? Locale.EN : Locale.ZH;
@@ -754,38 +979,106 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
           select: { id: true },
         });
         if (exists) throw new ContentError("TRANSLATION_EXISTS");
+        // The translation joins the group at its current address and starts from what the
+        // editor shows: a published post's unpublished changes included.
+        const revision = source.status === "PUBLISHED" ? await readRevision(tx, kind, id) : null;
+        const copy = revision
+          ? (await liveReferences(tx, revision.fields)).fields
+          : await storedFields(tx, kind, id);
         const row = await tx.post.create({
           data: {
             kind: source.kind,
             locale,
             slug: source.slug,
-            title: source.title,
-            summary: source.summary,
-            body: source.body,
-            bodyFormat: source.bodyFormat,
-            categoryId: source.categoryId,
-            seriesId: source.seriesId,
-            seriesPosition: source.seriesPosition,
+            title: copy.title,
+            summary: copy.summary ?? null,
+            body: copy.body,
+            bodyFormat: copy.bodyFormat,
+            categoryId: copy.categoryId ?? null,
+            seriesId: copy.seriesId ?? null,
+            seriesPosition: copy.seriesPosition ?? null,
           },
           select: { id: true },
         });
         // The copied body uses the same images as its source.
-        await syncBodyImages(tx, kind, row.id, source.bodyFormat, source.body);
+        await syncBodyImages(tx, kind, row.id, copy.bodyFormat, copy.body);
         await writePostRelations(tx, row.id, {
-          authors: source.authors.map(({ memberId, externalName }) => ({
-            memberId,
-            externalName,
-          })),
-          tags: source.tags.map((entry) => entry.tag),
-          publicationIds: source.publications.map((entry) => entry.publicationId),
+          authors: copy.authors ?? [],
+          tags: copy.tags ?? [],
+          publicationIds: copy.publicationIds ?? [],
         });
-        await tx.contentAudit.create({
-          data: { ...actor, kind, contentId: row.id, action: "create", version: 1 },
-        });
+        await audit("create", row.id, 1);
         return { kind, id: row.id, version: 1 };
       }
 
+      const target = await loadTarget(tx, kind, id, version);
+      const authorsBefore = await authorsNow();
+      if (change.action === "update") {
+        const { action: _action, kind: _kind, id: _id, version: _version, ...edit } = change;
+        if (target.status === "PUBLISHED") {
+          // The public row stays as it is; the edit becomes the item's draft revision.
+          const base =
+            (await readRevision(tx, kind, id))?.fields ?? (await storedFields(tx, kind, id));
+          const merged = mergeEdit(kind, base, edit);
+          await addressRules(tx, member, kind, target, merged);
+          const live = await liveReferences(tx, merged);
+          // Unknown category, series, member or output, as a draft's foreign keys would say.
+          if (live.dropped) throw new ContentError("INVALID");
+          merged.body = await bodyForSave(tx, member, { kind, id }, merged.bodyFormat, merged.body);
+          if (!(await bumpPublishedVersion(tx, kind, id, version)))
+            throw new ContentError("CONFLICT");
+          await saveRevision(tx, kind, id, merged, actor.actorMemberId);
+          await announce("update", authorsBefore, version + 1);
+          await audit("revise", id, version + 1);
+          return { kind, id, version: version + 1 };
+        }
+        const renamed = await addressRules(tx, member, kind, target, edit);
+        const historyIds = [id, ...renamed.map((row) => row.id)];
+        // Also preserve public rows created by the existing seed/import tooling after migration.
+        await rememberPublishedSlugs(tx, kind, historyIds);
+        await writeItem(tx, member, kind, target, edit, renamed);
+        // A revision left on a draft (only an older release unpublishing could leave one).
+        await dropRevision(tx, kind, id);
+        await rememberPublishedSlugs(tx, kind, historyIds);
+        await announce("update", authorsBefore, version + 1);
+        await audit("update", id, version + 1);
+        return { kind, id, version: version + 1 };
+      }
+
+      if (change.action === "publish-update" || change.action === "discard") {
+        if (target.status !== "PUBLISHED") throw new ContentError("CONFLICT");
+        if (change.action === "discard") {
+          if (!(await readRevision(tx, kind, id))) throw new ContentError("CONFLICT");
+          if (!(await bumpPublishedVersion(tx, kind, id, version)))
+            throw new ContentError("CONFLICT");
+          await dropRevision(tx, kind, id);
+          await audit("discard", id, version + 1);
+          return { kind, id, version: version + 1 };
+        }
+        const edit = await publishableRevision(tx, kind, id);
+        if (!edit) throw new ContentError("CONFLICT");
+        validated(z.strictObject({ slug: fields.slug, title: fields.title, body: fields.body }), {
+          slug: edit.slug,
+          title: edit.title,
+          body: edit.body,
+        });
+        requireImageAlt(edit.bodyFormat, edit.body);
+        if (edit.authors && !keepsSelfAsAuthor(member, edit.authors))
+          throw new ContentError("AUTHOR_REQUIRED");
+        const renamed = await addressRules(tx, member, kind, target, edit);
+        const historyIds = [id, ...renamed.map((row) => row.id)];
+        // The address being replaced keeps redirecting to the item.
+        await rememberPublishedSlugs(tx, kind, historyIds);
+        await writeItem(tx, member, kind, target, edit, renamed);
+        await dropRevision(tx, kind, id);
+        await rememberPublishedSlugs(tx, kind, historyIds);
+        await announce("publish-update", authorsBefore, version + 1);
+        await audit("publish-update", id, version + 1);
+        return { kind, id, version: version + 1 };
+      }
+
       if (change.action === "publish") {
+        if (target.status !== "DRAFT") throw new ContentError("CONFLICT");
         const select = { slug: true, title: true, body: true, bodyFormat: true } as const;
         const row =
           kind === "page"
@@ -803,106 +1096,46 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
         );
         safeBody(row.bodyFormat, row.body);
         requireImageAlt(row.bodyFormat, row.body);
+        // A revision left on a draft is not what the editor showed; it never goes public.
+        await dropRevision(tx, kind, id);
       }
 
-      const subject = { type: "post" as const, id };
-      const authorsBefore = kind === "page" ? [] : await memberAuthorIds(tx, subject);
-      const historyIds = [id, ...renamed.map((row) => row.id)];
-      // Also preserve public rows created by the existing seed/import tooling after migration.
+      // Publish a draft, or take a published item down. Its unpublished changes stay: they
+      // become the draft, as the editor already showed them.
+      const historyIds = [id];
       await rememberPublishedSlugs(tx, kind, historyIds);
-      const where = {
-        id,
-        version,
-        status: change.action === "unpublish" ? ("PUBLISHED" as const) : ("DRAFT" as const),
-      };
-      const savedBody =
-        change.action === "update"
-          ? await bodyForSave(tx, member, { kind, id }, change.bodyFormat, change.body)
-          : "";
-      const data =
-        change.action === "update"
-          ? {
-              slug: change.slug,
-              title: change.title,
-              body: savedBody,
-              bodyFormat: change.bodyFormat,
-              version: { increment: 1 },
-            }
-          : {
-              status: change.action === "publish" ? ("PUBLISHED" as const) : ("DRAFT" as const),
-              publishedAt: change.action === "publish" ? new Date() : null,
-              version: { increment: 1 },
-            };
-      const result =
-        kind === "page"
-          ? await tx.customPage.updateMany({
-              where,
-              data: {
-                ...data,
-                ...(change.action === "update"
-                  ? {
-                      ...(change.visibility === undefined ? {} : { visibility: change.visibility }),
-                      ...(change.navigationLabel === undefined
-                        ? {}
-                        : { navigationLabel: change.navigationLabel || null }),
-                      ...(change.menuPlacement === undefined
-                        ? {}
-                        : { menuPlacement: change.menuPlacement }),
-                      ...(change.menuPosition === undefined
-                        ? {}
-                        : { menuPosition: change.menuPosition }),
-                    }
-                  : {}),
-              },
-            })
-          : await tx.post.updateMany({
-              where: { ...where, kind: postKinds[kind] },
-              data: {
-                ...data,
-                ...(change.action === "update"
-                  ? {
-                      ...(change.locale === undefined ? {} : { locale: locales[change.locale] }),
-                      ...postScalars(change),
-                    }
-                  : {}),
-              },
-            });
-      if (result.count !== 1) throw new ContentError("CONFLICT");
-      if (change.action === "update")
-        await syncBodyImages(tx, kind, id, change.bodyFormat, savedBody);
-      if (change.action === "update" && kind !== "page" && renamed.length) {
-        // A translation group retains one slug. Bump sibling versions so stale editors conflict.
-        await tx.post.updateMany({
-          where: { id: { in: renamed.map((row) => row.id) } },
-          data: { slug: change.slug, version: { increment: 1 } },
-        });
-        await tx.contentAudit.createMany({
-          data: renamed.map((row) => ({
-            ...actor,
-            kind,
-            contentId: row.id,
-            action: "update",
-            version: row.version + 1,
-          })),
-        });
+      const pending =
+        change.action === "unpublish" && target.status === "PUBLISHED"
+          ? await publishableRevision(tx, kind, id)
+          : null;
+      if (pending) {
+        if (pending.authors && !keepsSelfAsAuthor(member, pending.authors))
+          throw new ContentError("AUTHOR_REQUIRED");
+        const renamed = await addressRules(tx, member, kind, target, pending);
+        historyIds.push(...renamed.map((row) => row.id));
+        await rememberPublishedSlugs(tx, kind, historyIds);
+        await writeItem(tx, member, kind, target, pending, renamed, "DRAFT");
+        await dropRevision(tx, kind, id);
+      } else {
+        const where = {
+          id,
+          version,
+          status: change.action === "unpublish" ? ("PUBLISHED" as const) : ("DRAFT" as const),
+        };
+        const data = {
+          status: change.action === "publish" ? ("PUBLISHED" as const) : ("DRAFT" as const),
+          publishedAt: change.action === "publish" ? new Date() : null,
+          version: { increment: 1 },
+        };
+        const result =
+          kind === "page"
+            ? await tx.customPage.updateMany({ where, data })
+            : await tx.post.updateMany({ where: { ...where, kind: postKinds[kind] }, data });
+        if (result.count !== 1) throw new ContentError("CONFLICT");
       }
-      if (change.action === "update" && kind !== "page") await writePostRelations(tx, id, change);
-      if (kind !== "page") {
-        const post = await tx.post.findUniqueOrThrow({ where: { id }, select: { title: true } });
-        await notifyCollaborators(tx, {
-          subject,
-          data: { title: post.title, kind },
-          actorId: actor.actorMemberId,
-          change: change.action,
-          before: authorsBefore,
-          after: await memberAuthorIds(tx, subject),
-          version: version + 1,
-        });
-      }
+      await announce(change.action, authorsBefore, version + 1);
       await rememberPublishedSlugs(tx, kind, historyIds);
-      await tx.contentAudit.create({
-        data: { ...actor, kind, contentId: id, action: change.action, version: version + 1 },
-      });
+      await audit(change.action, id, version + 1);
       return { kind, id, version: version + 1 };
     };
     return await db.$transaction(apply, {

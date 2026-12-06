@@ -27,8 +27,19 @@ import type { KnownImage } from "./rich-content.server";
  * the worker deletes images left without uses (content-image-gc.server.ts).
  */
 
-/** `member`: a member's public-page biography (bioHtml / bioHtmlEn). */
-export type ImageSubjectKind = "news" | "blog" | "page" | "publication" | "member";
+/**
+ * `member`: a member's public-page biography (bioHtml / bioHtmlEn). `<kind>-revision`: the
+ * unpublished draft revision of a published item (never public until it is published).
+ */
+export type ImageSubjectKind =
+  | "news"
+  | "blog"
+  | "page"
+  | "publication"
+  | "member"
+  | "news-revision"
+  | "blog-revision"
+  | "page-revision";
 export type ImageSubject = { kind: ImageSubjectKind; id: string };
 type Db = Prisma.TransactionClient;
 type Use = { subjectKind: string; subjectId: string };
@@ -140,8 +151,10 @@ type UseState = { public: boolean; editable: boolean; visible: boolean };
 
 /** For each use: whether its item is public, editable by the viewer, or readable by them. */
 async function useStates(db: Db, viewer: Viewer, uses: Use[]): Promise<UseState[]> {
+  // A draft revision belongs to its item but is never public or readable beyond its editors.
+  const itemKind = (use: Use) => use.subjectKind.replace(/-revision$/, "");
   const ids = (kinds: string[]) =>
-    uses.filter((use) => kinds.includes(use.subjectKind)).map((use) => use.subjectId);
+    uses.filter((use) => kinds.includes(itemKind(use))).map((use) => use.subjectId);
   const memberId = viewer?.memberId ?? "";
   const [posts, pages, publications, members] = await Promise.all([
     db.post.findMany({
@@ -170,32 +183,58 @@ async function useStates(db: Db, viewer: Viewer, uses: Use[]): Promise<UseState[
       select: { id: true, isListed: true },
     }),
   ]);
+  const byId = <T extends { id: string }>(rows: T[]) => new Map(rows.map((row) => [row.id, row]));
+  const [postById, pageById, publicationById, memberById] = [
+    byId(posts),
+    byId(pages),
+    byId(publications),
+    byId(members),
+  ];
   const editor = viewer !== null && hasLevel(viewer.level, "editor");
   const states: UseState[] = [];
-  for (const post of posts) {
-    const editable = editor || (post.kind === "BLOG" && post.authors.length > 0);
-    const isPublic = post.status === "PUBLISHED";
-    states.push({ public: isPublic, editable: viewer !== null && editable, visible: isPublic });
+  for (const use of uses) {
+    const revision = use.subjectKind !== itemKind(use);
+    const post = postById.get(use.subjectId);
+    const page = pageById.get(use.subjectId);
+    const publication = publicationById.get(use.subjectId);
+    const member = memberById.get(use.subjectId);
+    switch (itemKind(use)) {
+      case "news":
+      case "blog": {
+        if (!post) break;
+        const editable = editor || (post.kind === "BLOG" && post.authors.length > 0);
+        const isPublic = !revision && post.status === "PUBLISHED";
+        states.push({ public: isPublic, editable: viewer !== null && editable, visible: isPublic });
+        break;
+      }
+      case "page": {
+        if (!page) break;
+        const published = !revision && page.status === "PUBLISHED";
+        const isPublic = published && page.visibility === "PUBLIC";
+        // Internal pages are read by any signed-in website role.
+        const readable = published && viewer !== null;
+        states.push({ public: isPublic, editable: editor, visible: isPublic || readable });
+        break;
+      }
+      case "publication": {
+        if (!publication) break;
+        const editable = editor || publication.authors.length > 0;
+        const isPublic = publication.status === "PUBLISHED";
+        states.push({ public: isPublic, editable: viewer !== null && editable, visible: isPublic });
+        break;
+      }
+      case "member":
+        // A biography is public while its profile is listed; only the member edits it here
+        // (administrators are allowed separately).
+        if (member)
+          states.push({
+            public: member.isListed,
+            editable: viewer !== null && viewer.memberId === member.id,
+            visible: member.isListed,
+          });
+        break;
+    }
   }
-  for (const page of pages) {
-    const isPublic = page.status === "PUBLISHED" && page.visibility === "PUBLIC";
-    // Internal pages are read by any signed-in website role.
-    const readable = page.status === "PUBLISHED" && viewer !== null;
-    states.push({ public: isPublic, editable: editor, visible: isPublic || readable });
-  }
-  for (const publication of publications) {
-    const editable = editor || publication.authors.length > 0;
-    const isPublic = publication.status === "PUBLISHED";
-    states.push({ public: isPublic, editable: viewer !== null && editable, visible: isPublic });
-  }
-  // A biography is public while its profile is listed; only the member edits it here
-  // (administrators are allowed separately).
-  for (const member of members)
-    states.push({
-      public: member.isListed,
-      editable: viewer !== null && viewer.memberId === member.id,
-      visible: member.isListed,
-    });
   return states;
 }
 
@@ -318,12 +357,23 @@ export async function releaseImageUses(db: Db, subject: ImageSubject) {
   await syncImageUses(db, subject, []);
 }
 
-/** For the deletion review: images only this item uses (deleted with it) and shared ones. */
-export async function imageUseCounts(db: Db, subject: ImageSubject) {
-  const uses = await db.contentImageUse.findMany({
-    where: { subjectKind: subject.kind, subjectId: subject.id },
-    select: { image: { select: { _count: { select: { uses: true } } } } },
+/**
+ * For the deletion review: images only these subjects use (deleted with them) and shared
+ * ones. Pass an item together with its draft revision to count each image once.
+ */
+export async function imageUseCounts(db: Db, ...subjects: ImageSubject[]) {
+  const ours = (use: Use) =>
+    subjects.some((subject) => use.subjectKind === subject.kind && use.subjectId === subject.id);
+  const images = await db.contentImage.findMany({
+    where: {
+      uses: {
+        some: {
+          OR: subjects.map((subject) => ({ subjectKind: subject.kind, subjectId: subject.id })),
+        },
+      },
+    },
+    select: { uses: { select: { subjectKind: true, subjectId: true } } },
   });
-  const only = uses.filter((use) => use.image._count.uses === 1).length;
-  return { images: only, sharedImages: uses.length - only };
+  const only = images.filter((image) => image.uses.every(ours)).length;
+  return { images: only, sharedImages: images.length - only };
 }
