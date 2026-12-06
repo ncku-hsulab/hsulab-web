@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { NavigationRow, Row, Section } from "@ncku-hsulab/ui/list";
 import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
 import { PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { cn } from "@/lib/utils";
 import { crumbsFor } from "@/features/workspace/lib/nav";
 import { DOCS_TITLE } from "./config";
@@ -146,6 +147,8 @@ function SideNav({ active, value }: { active?: string; value: string }) {
   return (
     <nav
       aria-label={DOCS_TITLE}
+      // Each history entry keeps where this list was scrolled (Back returns there).
+      data-scroll-memory="docs-nav"
       className="sticky top-[calc(var(--sticky-top)+1rem)] hidden max-h-[calc(100dvh-var(--sticky-top)-6rem)] gap-4 overflow-y-auto pr-1 pb-6 lg:grid lg:content-start"
     >
       <SearchField value={value} />
@@ -215,7 +218,9 @@ export function DocsPage({ topicId, section }: { topicId?: string; section?: str
       )}
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-14">
         <SideNav active={topic?.id} value={value} />
-        <div className="min-w-0">
+        {/* The route keeps one view for every topic (the side list stays), so the topic is a
+            stage of its own: another topic rises in place. */}
+        <ViewTransition viewKey={topic?.id ?? "catalog"} depth={0}>
           {topic ? (
             <TopicView topic={topic} section={section} source={docs} embeds={embeds} />
           ) : hits ? (
@@ -230,7 +235,7 @@ export function DocsPage({ topicId, section }: { topicId?: string; section?: str
           ) : (
             <Catalog />
           )}
-        </div>
+        </ViewTransition>
       </div>
     </>
   );
