@@ -1,115 +1,132 @@
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { TourLink } from "@/features/tour/components/tour-link";
-import { useState } from "react";
-import { ArrowUpRight, FileText, FolderTree, LogIn, Plus, Search } from "lucide-react";
+import { FolderTree, LogIn, Plus } from "lucide-react";
+import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
+import { Button } from "@ncku-hsulab/ui/button";
+import { DropdownMenuItem } from "@ncku-hsulab/ui/dropdown-menu";
+import { useRowSizes } from "@ncku-hsulab/ui/hooks/use-row-sizes";
+import { contentScrollTop, scrollContentTo, SCROLL_ROOT_ID } from "@ncku-hsulab/ui/lib/scroll-root";
+import { NavigationRow, sectionSurface } from "@ncku-hsulab/ui/list";
+import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
+import { NavAddButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
+import { currentEntryKey } from "@ncku-hsulab/ui/navigation/history";
+import { DataState, EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
+import { VirtualList } from "@ncku-hsulab/ui/virtual-list";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
-  EmptyState,
-  ErrorState,
-  Notice,
-  Page,
-  PageHeader,
-} from "@/features/workspace/components/page-layout";
-import { cardClass, FilterDock, FilterTabs } from "@/features/workspace/components/list-toolbar";
-import { PagedCardGrid } from "@/features/workspace/components/paged-card-grid";
-import { StatusBadge } from "@/features/workspace/components/status-badge";
-import {
-  createLabels,
   kindNames,
   kindPaths,
   type ContentKind,
   type ContentStudio,
   type StatusFilter,
 } from "@/features/content/hooks/use-content-studio";
-import { formatTaipei } from "@/features/workspace/lib/format-date";
+import { hasLevel } from "@/features/auth/lib/website-level";
+import { TourLink } from "@/features/tour/components/tour-link";
+import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
+import { formatTaipei, taipeiParts } from "@/features/workspace/lib/format-date";
+import { crumbsFor } from "@/features/workspace/lib/nav";
 import { usePostOptions } from "./post-settings";
 import { TaxonomyManager } from "./taxonomy-manager";
-import { Trash2 } from "lucide-react";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { DeletionActions } from "@/features/workspace/components/deletion-wizard";
-import { DraftDeletion } from "./draft-deletion";
-import { MineToggle } from "@/features/workspace/components/mine-toggle";
-import { hasLevel } from "@/features/auth/lib/website-level";
-import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
+
+type Entry = ContentStudio["items"][number];
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: "all", label: "全部" },
   { value: "DRAFT", label: "草稿" },
   { value: "PUBLISHED", label: "已發布" },
 ];
+const scopeOptions = [
+  { value: "mine", label: "我的" },
+  { value: "all", label: "全部" },
+] as const;
 
 const descriptions: Record<ContentKind, string> = {
   blog: "文章與研究紀錄，發布後出現在公開部落格。",
   news: "實驗室公告與近期動態，依發布時間排列。",
   page: "規則、介紹等常設內容；可設為僅成員可見。",
 };
+const addLabels: Record<ContentKind, string> = {
+  blog: "新增文章",
+  news: "新增消息",
+  page: "新增頁面",
+};
 
+/** Blog, news or custom pages: a searchable, paged list; a row opens the editor. */
 export function ContentList({ studio }: { studio: ContentStudio }) {
   const { kind, listing, items, filters, list, status, actions, notice, viewer } = studio;
-  const filtered =
-    filters.applied.status !== "all" || Boolean(filters.applied.query) || filters.applied.mine;
   const isPost = kind !== "page";
   const editor = hasLevel(viewer?.level, "editor");
   const current = { kind, status: filters.statusFilter, query: filters.query, mine: filters.mine };
+  // 我的 is where the list starts, not a filter the reader set.
+  const filtered = filters.applied.status !== "all" || Boolean(filters.applied.query);
+  const onlyMine = filters.applied.mine && isPost && editor;
   const [taxonomyOpen, setTaxonomyOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const postOptions = usePostOptions(isPost && taxonomyOpen);
-  const setStatus = (next: StatusFilter) => {
-    filters.setStatusFilter(next);
-    void list.loadFirst({ ...current, status: next });
+  const restoreKey = `content:${JSON.stringify(filters.applied)}`;
+  const memory = useRowSizes(restoreKey);
+  const ready = listing.state === "ready";
+  const hasMore = ready && Boolean(listing.nextCursor);
+  useReturnPosition(restoreKey, {
+    count: items.length,
+    hasMore,
+    status: list.more,
+    loadMore: () => list.loadMore(),
+  });
+
+  // Search as you type; the list follows a moment after the last key.
+  const runSearch = useEffectEvent((query: string) => void list.loadFirst({ ...current, query }));
+  useEffect(() => {
+    if (filters.query === filters.applied.query) return;
+    const timer = window.setTimeout(() => runSearch(filters.query), 300);
+    return () => window.clearTimeout(timer);
+  }, [filters.query, filters.applied.query]);
+
+  const setStatus = (next: string) => {
+    const value = next as StatusFilter;
+    filters.setStatusFilter(value);
+    void list.loadFirst({ ...current, status: value });
   };
   const setMine = (next: boolean) => {
     filters.setMine(next);
     void list.loadFirst({ ...current, mine: next });
   };
-  // Pages have no authors, so only articles offer the filter; members only ever see their own.
-  const mineToggle = isPost && editor && (
-    <MineToggle checked={filters.mine} onCheckedChange={setMine} disabled={list.loading} />
-  );
-  const taxonomyButton = isPost && editor && (
-    <Button
-      variant="outline"
-      className="rounded-full max-lg:size-10 max-lg:px-0"
-      onClick={() => setTaxonomyOpen(true)}
-      aria-label="分類與系列"
-    >
-      <FolderTree />
-      <span className="max-lg:hidden">分類與系列</span>
-    </Button>
-  );
+  const create = () => void actions.newDraft();
+  const busy = status.busy || list.loading;
 
   return (
-    <Page className="max-lg:pt-0 max-lg:pb-40">
-      {editor && <KindTabs kind={kind} />}
+    <>
       <PageHeader
         title={kindNames[kind]}
-        description={descriptions[kind]}
-        className="max-lg:mb-0"
+        info={descriptions[kind]}
+        breadcrumbs={crumbsFor(kind)}
+        refreshing={ready && list.loading && items.length > 0}
         actions={
-          listing.state === "ready" && (
-            <div className="flex items-center gap-2 max-lg:hidden">
-              {taxonomyButton}
-              <Button
-                className="rounded-full"
-                data-tour="list-create"
-                onClick={() => void actions.newDraft()}
-                disabled={status.busy || list.loading}
-              >
-                <Plus />
-                {createLabels[kind]}
-              </Button>
-            </div>
+          ready && (
+            <>
+              <NavAddButton
+                label={addLabels[kind]}
+                tour="list-create"
+                onClick={create}
+                disabled={busy}
+              />
+              {isPost && editor && (
+                <NavMoreMenu label={`${kindNames[kind]}的選項`}>
+                  <DropdownMenuItem className="min-h-11" onSelect={() => setTaxonomyOpen(true)}>
+                    <FolderTree aria-hidden />
+                    分類與系列
+                  </DropdownMenuItem>
+                </NavMoreMenu>
+              )}
+            </>
           )
         }
       />
 
       {listing.state === "SIGNED_OUT" ? (
-        <ErrorState
+        <EmptyState
           title="登入已逾時"
-          description="重新登入後會回到這份清單。"
+          info="重新登入後會回到這份清單。"
           action={
             <Button
               onClick={() => {
@@ -123,9 +140,9 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           }
         />
       ) : listing.state === "FORBIDDEN" ? (
-        <ErrorState
-          title="沒有這類內容的管理權限"
-          description="你的帳號目前不能管理這類內容。如果剛調整過角色，請聯絡網站管理員。"
+        <EmptyState
+          title="沒有管理這類內容的權限"
+          info="如果剛調整過角色，請聯絡網站管理員。"
           action={
             <Button asChild variant="outline">
               <Link to="/workspace">回到總覽</Link>
@@ -133,217 +150,121 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           }
         />
       ) : listing.state !== "ready" ? (
-        <ErrorState
-          title="內容暫時無法讀取"
-          description="可能是網路或伺服器暫時中斷。"
+        <DataState
+          status={list.loading ? "loading" : "error"}
+          message="內容暫時無法讀取"
           onRetry={() => void list.loadFirst(filters.applied)}
-          retrying={list.loading}
         />
       ) : (
-        <section aria-labelledby="content-list-heading" aria-busy={list.loading}>
-          <h2 id="content-list-heading" className="sr-only">
-            {kindNames[kind]}清單
-          </h2>
-          <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 mb-4 flex items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:border-b lg:border-border/60 lg:px-10">
-            <FilterTabs
-              label="篩選發布狀態"
-              className="min-w-0 flex-1"
-              value={filters.statusFilter}
-              options={statusOptions}
-              onChange={setStatus}
-              onSearch={() => setSearchOpen(true)}
-              filtered={Boolean(filters.applied.query)}
-              trailing={
-                <>
-                  {mineToggle}
-                  <span className="lg:hidden">{taxonomyButton}</span>
-                </>
-              }
-            />
-            <form
-              className="relative w-64 min-w-0 max-lg:hidden"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void list.loadFirst(current);
-              }}
-            >
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                value={filters.query}
-                onChange={(event) => filters.setQuery(event.target.value)}
-                placeholder="搜尋標題或網址"
-                aria-label={`搜尋${kindNames[kind]}`}
-                maxLength={100}
-                className="h-10 rounded-full bg-card pl-9"
-              />
-            </form>
-          </div>
+        <>
+          <ListToolbar
+            search={{
+              value: filters.query,
+              onChange: filters.setQuery,
+              placeholder: "搜尋標題或網址",
+            }}
+            filters={[
+              {
+                label: "狀態",
+                options: statusOptions,
+                value: filters.statusFilter,
+                onChange: setStatus,
+              },
+            ]}
+            // Pages have no authors, so only articles offer the scope; members only ever see
+            // their own.
+            scopes={
+              isPost && editor
+                ? {
+                    label: "顯示範圍",
+                    value: filters.mine ? "mine" : "all",
+                    options: scopeOptions,
+                    onChange: (next) => {
+                      if (!list.loading) setMine(next === "mine");
+                    },
+                  }
+                : undefined
+            }
+          />
           <SignInAgainNotice signIn={studio.signIn} then="會繼續剛才的操作" className="mb-4" />
           {notice && (
             <Notice tone={notice.tone} className="mb-4">
               {notice.text}
             </Notice>
           )}
-          <output aria-live="polite" className="sr-only">
-            {list.loading ? "正在更新…" : list.error || `已載入 ${items.length} 筆`}
-          </output>
           {list.error && !list.loading && (
             <Notice tone="error" className="mb-4">
               {list.error}
             </Notice>
           )}
+          <output aria-live="polite" className="sr-only">
+            {list.loading ? "正在更新…" : list.error || `已載入 ${items.length} 筆`}
+          </output>
 
           {items.length === 0 && list.loading ? (
-            <ListSkeleton />
+            <DataState status="loading" onRetry={() => undefined} />
           ) : items.length === 0 ? (
             <EmptyState
-              icon={<FileText />}
-              title={filtered ? "沒有符合條件的內容" : `還沒有${kindNames[kind]}`}
-              description={
+              title={
                 filtered
-                  ? filters.applied.mine
-                    ? "試試其他關鍵字，或切到「全部」。"
-                    : "試試其他關鍵字，或切換到「全部」。"
-                  : "建立第一篇草稿，完成後再發布到公開網站。"
+                  ? "沒有符合條件的內容"
+                  : onlyMine
+                    ? `還沒有你寫的${kindNames[kind]}`
+                    : `還沒有${kindNames[kind]}`
+              }
+              info={
+                filtered
+                  ? "試試其他關鍵字或狀態。"
+                  : onlyMine
+                    ? "切到「全部」看其他人寫的。"
+                    : "先存成草稿，完成後再發布到公開網站。"
               }
               action={
-                !filtered && (
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <Button onClick={() => void actions.newDraft()}>
-                      <Plus />
-                      {createLabels[kind]}
-                    </Button>
-                    {kind === "blog" && <TourLink id="post.write" />}
-                  </div>
+                filtered ? undefined : kind === "blog" ? (
+                  <TourLink id="post.write" />
+                ) : (
+                  <Button variant="outline" onClick={create}>
+                    <Plus />
+                    {addLabels[kind]}
+                  </Button>
                 )
               }
             />
           ) : (
-            <PagedCardGrid
-              label={`${kindNames[kind]}清單`}
-              items={items}
-              getKey={(entry) => entry.id}
-              columns={{ base: 1, md: 2, xl: 3 }}
-              gridClassName="md:grid-cols-2 xl:grid-cols-3"
-              estimateRowHeight={150}
-              restoreKey={`content:${JSON.stringify(filters.applied)}`}
-              hasMore={Boolean(listing.nextCursor)}
-              status={list.more}
-              onLoadMore={() => list.loadMore()}
-              onRetry={() => list.loadMore({ retry: true })}
-              errorText="無法載入更多內容，請再試一次。"
+            <div
+              aria-busy={list.loading}
               className={cn("transition-opacity", list.loading && "opacity-60")}
-              renderItem={(entry) => (
-                <div className="relative h-full">
-                  <button
-                    type="button"
-                    disabled={status.busy || list.loading}
-                    onClick={() => void actions.openItem(entry.kind, entry.id)}
-                    className={cardClass}
-                  >
-                    <span className="flex min-h-6 items-center gap-2 pr-10 text-xs text-muted-foreground">
-                      <time dateTime={entry.updatedAt} className="font-mono tabular-nums">
-                        {formatTaipei(entry.updatedAt, "date")}
-                      </time>
-                      <span className="ml-auto flex items-center gap-1.5">
-                        {entry.kind === "page" ? (
-                          <StatusBadge status={entry.status} changes={entry.revision} />
-                        ) : (
-                          (["zh", "en"] as const).map((locale) => {
-                            const version = entry.languages.find(
-                              (language) => language.locale === locale,
-                            );
-                            return (
-                              <LanguageStatus
-                                key={locale}
-                                locale={locale}
-                                status={version?.status ?? null}
-                                changes={version?.revision ?? false}
-                              />
-                            );
-                          })
-                        )}
-                      </span>
-                    </span>
-                    <span className="line-clamp-2 text-[15px] leading-snug font-semibold text-pretty group-hover:text-primary sm:text-base">
-                      {entry.title}
-                    </span>
-                    {entry.languages
-                      .filter((version) => version.id !== entry.id)
-                      .map((version) => (
-                        <span
-                          key={version.id}
-                          lang={version.locale === "en" ? "en" : undefined}
-                          className="-mt-1.5 line-clamp-1 text-[13px] text-muted-foreground"
-                        >
-                          {version.title}
-                        </span>
-                      ))}
-                    <span className="mt-auto flex items-end gap-3">
-                      <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-                        /{entry.locale ?? "zh"}/{kindPaths[kind]}/{entry.slug}
-                      </span>
-                      <ArrowUpRight
-                        className="size-4 shrink-0 text-muted-foreground opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100 max-lg:hidden"
-                        aria-hidden
-                      />
-                    </span>
-                  </button>
-                  <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
-                    <DeletionActions label={`${entry.title}的選項`}>
-                      {(entry.kind === "page"
-                        ? [{ id: entry.id, locale: null }]
-                        : entry.languages
-                      ).map((language) => (
-                        <DraftDeletion
-                          key={language.id}
-                          kind={entry.kind}
-                          id={language.id}
-                          menu={false}
-                          trigger={
-                            <DropdownMenuItem
-                              variant="destructive"
-                              className="min-h-11"
-                              onSelect={(event) => event.preventDefault()}
-                            >
-                              <Trash2 aria-hidden />
-                              {entry.kind === "page"
-                                ? "刪除…"
-                                : `刪除${language.locale === "en" ? " English" : "中文"}…`}
-                            </DropdownMenuItem>
-                          }
-                          onComplete={actions.afterDeletion}
-                        />
-                      ))}
-                    </DeletionActions>
-                  </div>
-                </div>
-              )}
-            />
+            >
+              <VirtualList
+                items={items}
+                getKey={(entry) => `${entry.kind}:${entry.id}`}
+                estimateSize={kind === "news" ? 92 : 68}
+                label={`${kindNames[kind]}，已載入 ${items.length} 筆`}
+                complete={!hasMore}
+                handle={memory.handle}
+                initialSizes={memory.initialSizes}
+                className={sectionSurface}
+                itemClassName="min-w-0"
+                renderItem={(entry) => (
+                  <ContentRow
+                    entry={entry}
+                    disabled={busy}
+                    onOpen={() => void actions.openItem(entry.kind, entry.id)}
+                  />
+                )}
+              />
+              <AutoLoadRow
+                className="mt-3"
+                hasMore={hasMore}
+                status={list.more}
+                count={items.length}
+                onLoad={() => list.loadMore()}
+                onRetry={() => list.loadMore({ retry: true })}
+                errorText="無法載入更多內容，請再試一次。"
+              />
+            </div>
           )}
-          <FilterDock
-            open={searchOpen}
-            onOpenChange={setSearchOpen}
-            title={`搜尋${kindNames[kind]}`}
-            summary={list.loading ? "更新中…" : `${items.length} 筆`}
-            query={filters.query}
-            onQueryChange={filters.setQuery}
-            onSubmit={() => void list.loadFirst(current)}
-            placeholder="標題或網址"
-            searchLabel={`搜尋${kindNames[kind]}`}
-            filtered={Boolean(filters.applied.query)}
-            onClear={() => {
-              filters.setQuery("");
-              void list.loadFirst({ ...current, query: "" });
-            }}
-            create={{
-              label: createLabels[kind],
-              onClick: () => void actions.newDraft(),
-              disabled: status.busy || list.loading,
-            }}
-          />
-        </section>
+        </>
       )}
       {isPost && editor && (
         <TaxonomyManager
@@ -353,71 +274,141 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           onChanged={postOptions.reload}
         />
       )}
-    </Page>
+    </>
   );
 }
 
-/** One language of an article: 已發布 (with or without unpublished changes), 草稿, or not written yet. */
-function LanguageStatus({
-  locale,
-  status,
-  changes,
+/**
+ * One item, read like an announcement (DESIGN.md §3): the title, then a line or two of its text
+ * (news) or one muted line (blog: its text; pages: the address), the date on the right. Who
+ * wrote it, the category and the rest are in the editor. Off-normal states only: 草稿, changes
+ * not yet published, per language when there are two.
+ */
+function ContentRow({
+  entry,
+  disabled,
+  onOpen,
 }: {
-  locale: "zh" | "en";
-  status: "DRAFT" | "PUBLISHED" | (string & {}) | null;
-  changes: boolean;
+  entry: Entry;
+  disabled: boolean;
+  onOpen: () => void;
 }) {
-  const label = status === "PUBLISHED" ? "已發布" : status ? "草稿" : "未建立";
-  const published = status === "PUBLISHED";
+  const subtitle =
+    entry.kind === "page" ? (
+      <span className="block truncate font-mono text-[12px]">
+        /{entry.locale ?? "zh"}/{kindPaths[entry.kind]}/{entry.slug}
+      </span>
+    ) : entry.excerpt ? (
+      <span className={entry.kind === "news" ? "line-clamp-2" : "line-clamp-1"}>
+        {entry.excerpt}
+      </span>
+    ) : undefined;
   return (
-    <span
-      title={`${locale === "en" ? "English" : "中文"}：${label}${published && changes ? "，有未發布的變更" : ""}`}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
-        status === "PUBLISHED"
-          ? "bg-success-soft text-success"
-          : status
-            ? "bg-muted text-muted-foreground"
-            : "border border-dashed border-border text-muted-foreground",
-      )}
-    >
-      <span className="font-semibold">{locale === "en" ? "EN" : "中"}</span>
-      {label}
-      {published && changes && (
-        <span className="size-1.5 rounded-full bg-warning" aria-label="有未發布的變更" />
-      )}
-    </span>
+    <NavigationRow
+      as="div"
+      onClick={onOpen}
+      disabled={disabled}
+      title={entry.title}
+      badges={<States entry={entry} />}
+      subtitle={subtitle}
+      value={
+        <time dateTime={entry.updatedAt} className="text-[13px] tabular-nums">
+          {shortDate(entry.updatedAt)}
+        </time>
+      }
+    />
   );
 }
 
-/** Kind switcher for small screens, where the sidebar is collapsed into the tab bar. */
-function KindTabs({ kind }: { kind: ContentKind }) {
+/** 12/6 this year, 2025/12/6 before it (Taipei time). */
+function shortDate(iso: string) {
+  const day = taipeiParts(iso);
+  return day.year === taipeiParts(new Date()).year
+    ? `${day.month}/${day.day}`
+    : formatTaipei(iso, "date");
+}
+
+function States({ entry }: { entry: Entry }) {
+  const versions: { locale: "zh" | "en" | null; status: string; revision: boolean }[] =
+    entry.kind === "page"
+      ? [{ locale: null, status: entry.status, revision: entry.revision }]
+      : entry.languages;
+  const both = versions.length > 1;
+  type Badge = { key: string; label: string; tone: "neutral" | "warn" };
+  const badges = versions.flatMap((version): Badge[] => {
+    const prefix = both && version.locale ? (version.locale === "en" ? "EN " : "中 ") : "";
+    if (version.status !== "PUBLISHED")
+      return [{ key: `${version.locale}-draft`, label: `${prefix}草稿`, tone: "neutral" }];
+    if (version.revision)
+      return [{ key: `${version.locale}-rev`, label: `${prefix}未發布變更`, tone: "warn" }];
+    return [];
+  });
+  if (badges.length === 0) return null;
   return (
-    <nav
-      aria-label="內容類別"
-      className="-mx-4 flex gap-1 overflow-x-auto no-scrollbar overflow-y-hidden border-b border-border px-4 lg:hidden"
-    >
-      {(["blog", "news", "page"] as const).map((entry) => (
-        <Link
-          key={entry}
-          to="/workspace/content"
-          search={{ kind: entry }}
-          aria-current={kind === entry ? "page" : undefined}
-          className="relative -mb-px shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm text-muted-foreground aria-[current=page]:border-primary aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-        >
-          {kindNames[entry]}
-        </Link>
+    <>
+      {badges.map((badge) => (
+        <StatusBadge key={badge.key} label={badge.label} tone={badge.tone} />
       ))}
-    </nav>
+    </>
   );
 }
 
-function ListSkeleton() {
-  return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: 4 }, (_, index) => (
-        <Skeleton key={index} className="h-32 rounded-2xl" />
-      ))}
-    </div>
+/** In memory only, per list and history entry: a reload starts at the top. */
+const savedPositions = new Map<string, { count: number; top: number }>();
+/** Coming back fills at most this many items again before returning to the spot. */
+const RESTORE_LIMIT = 400;
+
+/**
+ * Closing the editor (or Back) brings the reader to the same place in the list: the items shown
+ * before are loaded again, then the content area returns to where it was.
+ */
+function useReturnPosition(
+  name: string,
+  {
+    count,
+    hasMore,
+    status,
+    loadMore,
+  }: { count: number; hasMore: boolean; status: string; loadMore: () => void },
+) {
+  const [key] = useState(() => `${name}@${currentEntryKey()}`);
+  const [pending, setPending] = useState(() => savedPositions.get(key) ?? null);
+  const top = useRef(0);
+  const shown = useRef(count);
+  useEffect(() => {
+    shown.current = count;
+  }, [count]);
+
+  // Where the reader is while the list is on screen.
+  useEffect(() => {
+    const scroller = document.getElementById(SCROLL_ROOT_ID);
+    if (!scroller) return;
+    const track = () => {
+      top.current = contentScrollTop();
+    };
+    track();
+    scroller.addEventListener("scroll", track, { passive: true });
+    return () => scroller.removeEventListener("scroll", track);
+  }, []);
+  useLayoutEffect(
+    () => () => {
+      savedPositions.delete(key);
+      savedPositions.set(key, { count: shown.current, top: top.current });
+      while (savedPositions.size > 20) savedPositions.delete(savedPositions.keys().next().value!);
+    },
+    [key],
   );
+
+  const more = useEffectEvent(loadMore);
+  useEffect(() => {
+    if (!pending) return;
+    const wanted = Math.min(pending.count, RESTORE_LIMIT);
+    if (count < wanted && hasMore && status === "idle") return more();
+    if (count < wanted && hasMore && status === "loading") return;
+    const frame = requestAnimationFrame(() => {
+      scrollContentTo(pending.top);
+      setPending(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [pending, count, hasMore, status]);
 }

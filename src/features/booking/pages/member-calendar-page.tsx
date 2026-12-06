@@ -1,6 +1,6 @@
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
-import { Button } from "@/components/ui/button";
-import { EmptyState, Page } from "@/features/workspace/components/page-layout";
+import { Button } from "@ncku-hsulab/ui/button";
+import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { MemberCalendar } from "@/features/booking/components/member-calendar";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
@@ -29,10 +29,11 @@ export function MemberCalendarPage({
           : null;
   if (!state) return <MemberCalendar member={member} onPick={onPick} />;
   return (
-    <Page width="wide">
+    <>
+      <PageHeader title="成員行事曆" />
       <EmptyState
         title={state.title}
-        description={state.description}
+        info={state.description}
         action={
           "login" in state && (
             <Button asChild>
@@ -41,6 +42,6 @@ export function MemberCalendarPage({
           )
         }
       />
-    </Page>
+    </>
   );
 }

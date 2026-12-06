@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 
@@ -55,7 +55,7 @@ export function LanguageSwitch({
               className="sr-only"
             />
             {active && (
-              <motion.span
+              <m.span
                 layoutId={`language-${id}`}
                 transition={
                   reduced ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40 }

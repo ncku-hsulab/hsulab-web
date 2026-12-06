@@ -1,5 +1,5 @@
 import { Check, type LucideIcon } from "lucide-react";
-import { motion } from "motion/react";
+import { m } from "motion/react";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
@@ -75,7 +75,7 @@ export function InsertMenu({
       ?.scrollIntoView?.({ block: "nearest" });
   }, [activeIndex]);
   return (
-    <motion.div
+    <m.div
       ref={list}
       role="menu"
       tabIndex={-1}
@@ -155,6 +155,6 @@ export function InsertMenu({
       >
         取消
       </button>
-    </motion.div>
+    </m.div>
   );
 }

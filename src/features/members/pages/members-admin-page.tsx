@@ -1,64 +1,137 @@
-import { useEffect, useRef } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { LogIn } from "lucide-react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { getAdminMembers } from "@/features/members/server/member-admin.functions";
 import type { getMemberDirectory } from "@/features/members/server/member-directory.functions";
-import { ErrorState, Page } from "@/features/workspace/components/page-layout";
 import { useMemberAdmin } from "@/features/members/hooks/use-member-admin";
-import { Button } from "@/components/ui/button";
-import { MemberEditor } from "@/features/members/components/member-editor";
+import { MemberEditor, type MemberSection } from "@/features/members/components/member-editor";
 import { MemberList, type MemberTab } from "@/features/members/components/member-list";
-import { ViewTransition } from "@/features/workspace/components/view-transition";
+import { crumbsFor } from "@/features/workspace/lib/nav";
+import { Button } from "@ncku-hsulab/ui/button";
+import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 
-/** Members admin: account management or the public directory, or one member's editor. */
+export type MembersSearch = {
+  tab?: "public";
+  id?: string;
+  section?: MemberSection;
+  create?: true;
+};
+
+/** What the page shows, as one comparable key: the list, a new member or one member. */
+const viewOf = (search: MembersSearch) =>
+  search.id ? `edit:${search.id}` : search.create ? "create" : "list";
+
+/**
+ * 成員與帳號: the account list or the public directory, a new member, or one member's editor.
+ * The address leads: a row, ＋, a sub-page and Back all change the URL, and the page follows
+ * it (asking first when a draft would be lost). When the page itself moves on (a new member
+ * saved, a member deleted), the address follows the page.
+ */
 export function MembersAdminPage({
   listing,
   directory,
   selfId,
-  tab,
-  openId,
+  search,
 }: {
   listing: Awaited<ReturnType<typeof getAdminMembers>>;
   directory: Awaited<ReturnType<typeof getMemberDirectory>> | null;
   selfId: string | null;
-  tab: MemberTab;
-  /** Opens this member's editor once. */
-  openId?: string;
+  search: MembersSearch;
 }) {
   const admin = useMemberAdmin(listing, selfId);
-  const opened = useRef(false);
+  const navigate = useNavigate();
+  const tab: MemberTab = search.tab === "public" ? "public" : "accounts";
+  const wanted = viewOf(search);
+  const shown = admin.mode === "edit" ? `edit:${admin.item?.id ?? ""}` : admin.mode;
+  const shownRef = useRef(shown);
+  useLayoutEffect(() => {
+    shownRef.current = shown;
+  });
+
+  /** Puts the address back in line with what is shown (a declined or failed change). */
+  const follow = useEffectEvent((view: string) => {
+    if (view === viewOf(search)) return;
+    const base = search.tab ? { tab: search.tab } : {};
+    void navigate({
+      to: "/workspace/members",
+      search:
+        view === "list"
+          ? base
+          : view === "create"
+            ? { ...base, create: true as const, ...(search.section && { section: search.section }) }
+            : {
+                ...base,
+                id: view.slice("edit:".length),
+                ...(search.section && { section: search.section }),
+              },
+      replace: true,
+      resetScroll: false,
+    });
+  });
+
+  // One change at a time per address, so a repeated effect never opens the same view twice.
+  const opening = useRef<string | null>(null);
+  const open = useEffectEvent(async (view: string) => {
+    opening.current = view;
+    try {
+      const done = search.id
+        ? await admin.actions.openMember(search.id)
+        : search.create
+          ? await admin.actions.create()
+          : await admin.actions.backToList();
+      if (!done) follow(shownRef.current);
+    } finally {
+      if (opening.current === view) opening.current = null;
+    }
+  });
   useEffect(() => {
-    if (!openId || opened.current) return;
-    opened.current = true;
-    void admin.actions.openMember(openId);
-  }, [openId, admin.actions]);
+    if (wanted !== shownRef.current && wanted !== opening.current) void open(wanted);
+  }, [wanted]);
+
+  // The page moved on by itself (a new member saved, a member deleted): the address follows.
+  const previous = useRef(shown);
+  useEffect(() => {
+    if (previous.current === shown) return;
+    previous.current = shown;
+    follow(shown);
+  }, [shown]);
+
+  const listHref = tab === "public" ? "/workspace/members?tab=public" : "/workspace/members";
   if (admin.listing.state === "FORBIDDEN")
     return (
-      <Page width="narrow">
-        <ErrorState
+      <>
+        <PageHeader title="成員與帳號" breadcrumbs={crumbsFor("members")} />
+        <EmptyState
           title="需要網站管理權限"
-          description="請先以已授權的網站管理員帳號登入。"
+          info="請以已授權的網站管理員帳號登入。"
           action={
-            <Button asChild>
-              <a href="/auth/login?returnTo=%2Fworkspace%2Fmembers">前往登入</a>
+            <Button asChild className="rounded-full">
+              <a href="/auth/login?returnTo=%2Fworkspace%2Fmembers">
+                <LogIn aria-hidden />
+                登入
+              </a>
             </Button>
           }
         />
-      </Page>
+      </>
     );
   if (admin.listing.state !== "ready")
     return (
-      <Page width="narrow">
-        <ErrorState
-          title="成員資料暫時無法讀取"
+      <>
+        <PageHeader title="成員與帳號" breadcrumbs={crumbsFor("members")} />
+        <DataState
+          status={admin.loading ? "loading" : "error"}
+          message="成員資料暫時無法讀取。"
           onRetry={() => void admin.actions.loadFirst(admin.filters.applied)}
-          retrying={admin.loading}
         />
-      </Page>
+      </>
     );
   const editing = admin.mode !== "list";
   return (
     <ViewTransition viewKey={editing ? "editor" : "list"} depth={editing ? 1 : 0}>
       {editing ? (
-        <MemberEditor admin={admin} />
+        <MemberEditor admin={admin} section={search.section} listHref={listHref} />
       ) : (
         <MemberList admin={admin} tab={tab} directory={directory} />
       )}

@@ -1,16 +1,14 @@
-import { Link2, Link2Off, Loader2, Search, TriangleAlert } from "lucide-react";
-import { Notice } from "@/features/workspace/components/page-layout";
+import { Link2, Link2Off, Loader2, Search } from "lucide-react";
+import { Button } from "@ncku-hsulab/ui/button";
+import { ChoiceRows } from "@ncku-hsulab/ui/choice-rows";
+import { ActionRow, FieldRow, Section, ValueRow, insetControl } from "@ncku-hsulab/ui/list";
+import { Notice } from "@ncku-hsulab/ui/page-layout";
 import { memberMessages, type MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import {
   useAccountDetails,
   type AccountDetails,
 } from "@/features/members/hooks/use-member-account";
 import { AccountTakeover } from "@/features/members/components/account-takeover";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const originLabels = {
   auto: "登入時自動建立",
@@ -20,75 +18,65 @@ const originLabels = {
 
 const dateFormat = new Intl.DateTimeFormat("zh-TW", { dateStyle: "medium" });
 
+/** 帳號綁定: the linked Portal account, or a search to link one. */
 export function AccountBinding({ admin }: { admin: MemberAdmin }) {
   const { item, busy, dirty, account } = admin;
   if (!item) return null;
   const locked = busy || account.busy;
   return (
-    <div className="grid gap-4">
-      {item.accountLinked ? (
-        <LinkedAccount memberId={item.id} version={item.version} />
-      ) : (
-        <div className="flex items-center gap-3 rounded-2xl bg-muted/60 p-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-muted-foreground">
-            <Link2Off className="size-4" />
-          </span>
-          <span>
-            <span className="block text-sm font-medium">尚未綁定帳號</span>
-            <span className="block text-xs text-muted-foreground">
-              綁定單一入口帳號後，這位成員才能登入工作區。
-            </span>
-          </span>
-        </div>
+    <>
+      {dirty && (
+        <Notice tone="warning" className="mb-4">
+          請先儲存成員資料，再變更帳號綁定。
+        </Notice>
       )}
-      {dirty && <Notice tone="warning">請先儲存成員資料，再變更帳號綁定。</Notice>}
       {item.accountLinked ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="w-full text-destructive hover:text-destructive"
+        <LinkedAccount
+          memberId={item.id}
+          version={item.version}
           disabled={locked || dirty}
-          onClick={() => void account.bind(null)}
-        >
-          <Link2Off />
-          解除綁定
-        </Button>
+          onUnlink={() => void account.bind(null)}
+        />
       ) : (
         <AccountSearch admin={admin} locked={locked} />
       )}
-    </div>
+    </>
   );
 }
 
-function LinkedAccount({ memberId, version }: { memberId: string; version: number }) {
+function LinkedAccount({
+  memberId,
+  version,
+  disabled,
+  onUnlink,
+}: {
+  memberId: string;
+  version: number;
+  disabled: boolean;
+  onUnlink: () => void;
+}) {
   const details = useAccountDetails(memberId, version);
+  const missing = details?.state === "linked" && details.lookup === "missing";
   return (
-    <div className="grid gap-3 rounded-2xl bg-success-soft/60 p-4">
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-success">
-          <Link2 className="size-4" />
-        </span>
-        <span className="min-w-0 flex-1" aria-live="polite">
-          <AccountSummary details={details} />
-        </span>
-      </div>
-      {details?.state === "linked" && details.lookup === "missing" && (
-        <p className="text-sm text-warning">單一入口找不到這個帳號，可能已被停用或刪除。</p>
-      )}
-    </div>
+    <Section
+      caption="已綁定"
+      footer={missing ? "單一入口找不到這個帳號，可能已被停用或刪除。" : undefined}
+    >
+      <AccountSummary details={details} />
+      <ActionRow
+        icon={Link2Off}
+        label="解除綁定"
+        destructive
+        disabled={disabled}
+        onClick={onUnlink}
+      />
+    </Section>
   );
 }
 
 function AccountSummary({ details }: { details: AccountDetails | null }) {
-  if (!details)
-    return (
-      <span className="flex h-10 items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="size-4 animate-spin" />
-        讀取綁定的帳號…
-      </span>
-    );
-  if (details.state !== "linked")
-    return <span className="block text-sm font-medium">已綁定單一入口帳號</span>;
+  if (!details) return <ValueRow icon={Link2} label="讀取綁定的帳號…" busy />;
+  if (details.state !== "linked") return <ValueRow icon={Link2} label="單一入口帳號" />;
   const { account } = details;
   const when = details.at ? dateFormat.format(new Date(details.at)) : null;
   const how =
@@ -99,24 +87,21 @@ function AccountSummary({ details }: { details: AccountDetails | null }) {
         : null;
   return (
     <>
-      <span className="block truncate text-sm font-medium">
-        {account ? account.displayName || account.username : "單一入口帳號"}
-      </span>
-      {account ? (
-        <span className="block truncate text-xs text-muted-foreground">
-          <span className="font-mono">{account.username}</span> · {account.email}
-        </span>
-      ) : (
-        details.lookup === "unavailable" && (
-          <span className="block text-xs text-muted-foreground">
-            暫時無法向單一入口讀取帳號資料。
-          </span>
-        )
-      )}
+      <ValueRow
+        icon={Link2}
+        label={account ? account.displayName || account.username : "單一入口帳號"}
+        detail={
+          account ? (
+            <>
+              <span className="font-mono">{account.username}</span> · {account.email}
+            </>
+          ) : details.lookup === "unavailable" ? (
+            "暫時讀不到帳號資料"
+          ) : undefined
+        }
+      />
       {(how || when) && (
-        <span className="mt-1 block text-xs text-muted-foreground">
-          {[how, when].filter(Boolean).join(" · ")}
-        </span>
+        <ValueRow label="綁定方式" value={[how, when].filter(Boolean).join(" · ")} />
       )}
     </>
   );
@@ -128,85 +113,79 @@ function AccountSearch({ admin, locked }: { admin: MemberAdmin; locked: boolean 
   const results = account.results?.state === "ready" ? account.results.items : null;
   const selected = results?.find((candidate) => candidate.subject === account.selected);
   return (
-    <div className="grid gap-3">
-      {/* Inputs belong to the separate search form via the form attribute. */}
-      <div className="grid gap-1.5">
-        <Label htmlFor="member-account-query">搜尋單一入口帳號</Label>
-        <div className="flex gap-2">
-          <Input
-            id="member-account-query"
-            type="search"
-            form="member-account-search"
-            value={account.query}
-            maxLength={100}
-            minLength={2}
-            required
-            disabled={locked}
-            placeholder="帳號、姓名或 Email"
-            onChange={(event) => account.setQuery(event.target.value)}
-          />
-          <Button
-            type="submit"
-            form="member-account-search"
-            variant="outline"
-            disabled={locked || account.query.trim().length < 2}
-          >
-            {account.busy ? <Loader2 className="animate-spin" /> : <Search />}
-            <span className="sr-only sm:not-sr-only">搜尋</span>
-          </Button>
-        </div>
-      </div>
+    <>
+      <Section caption="綁定帳號" footer="綁定單一入口帳號後，這位成員才能登入工作區。">
+        {/* The field belongs to the separate search form via the form attribute. */}
+        <FieldRow id="member-account-query" label="搜尋">
+          <div className="flex items-center gap-2">
+            <input
+              id="member-account-query"
+              type="search"
+              form="member-account-search"
+              value={account.query}
+              maxLength={100}
+              minLength={2}
+              required
+              disabled={locked}
+              placeholder="帳號、姓名或 Email"
+              onChange={(event) => account.setQuery(event.target.value)}
+              className={insetControl}
+            />
+            <Button
+              type="submit"
+              form="member-account-search"
+              variant="ghost"
+              size="sm"
+              className="shrink-0 rounded-full"
+              disabled={locked || account.query.trim().length < 2}
+              aria-label="搜尋帳號"
+            >
+              {account.busy ? <Loader2 className="animate-spin" /> : <Search />}
+            </Button>
+          </div>
+        </FieldRow>
+      </Section>
       {results ? (
         results.length ? (
-          <fieldset disabled={locked} className="grid gap-2">
-            <legend className="mb-2 text-xs text-muted-foreground">選擇要綁定的帳號</legend>
-            <RadioGroup value={account.selected} onValueChange={account.setSelected}>
-              {results.map((candidate) => (
-                <label
-                  key={candidate.subject}
-                  htmlFor={`member-account-${candidate.subject}`}
-                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-muted/60 has-data-[state=checked]:bg-accent"
-                >
-                  <RadioGroupItem
-                    id={`member-account-${candidate.subject}`}
-                    value={candidate.subject}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">
-                      {candidate.displayName || candidate.username}
-                    </span>
-                    <small className="block truncate text-xs text-muted-foreground">
-                      <span className="font-mono">{candidate.username}</span> · {candidate.email}
-                    </small>
+          <Section caption="選擇要綁定的帳號">
+            <ChoiceRows
+              name="member-account"
+              value={account.selected}
+              onChange={account.setSelected}
+              options={results.map((candidate) => ({
+                value: candidate.subject,
+                disabled: locked,
+                label: candidate.displayName || candidate.username,
+                hint: (
+                  <>
+                    <span className="font-mono">{candidate.username}</span> · {candidate.email}
                     {candidate.holder && (
-                      <small
-                        className={cn(
-                          "mt-1 flex items-center gap-1 text-xs",
-                          candidate.holder.id === item.id ? "text-success" : "text-warning",
-                        )}
+                      <span
+                        className={
+                          candidate.holder.id === item.id
+                            ? "block text-success"
+                            : "block text-warning"
+                        }
                       >
-                        <TriangleAlert className="size-3 shrink-0" aria-hidden />
-                        <span className="truncate">
-                          已綁定在「{candidate.holder.displayName}」
-                          {candidate.holder.isListed ? "（公開）" : "（不公開）"}
-                        </span>
-                      </small>
+                        已綁定在「{candidate.holder.displayName}」
+                        {candidate.holder.isListed ? "（公開）" : "（不公開）"}
+                      </span>
                     )}
-                  </span>
-                </label>
-              ))}
-            </RadioGroup>
-          </fieldset>
+                  </>
+                ),
+              }))}
+            />
+          </Section>
         ) : (
-          <p className="text-sm text-muted-foreground">找不到符合的帳號。</p>
+          <Notice className="mt-4">找不到符合的帳號。</Notice>
         )
       ) : (
         account.results && (
-          <p role="alert" className="text-sm text-destructive">
+          <Notice tone="error" className="mt-4">
             {account.results.state === "FORBIDDEN"
               ? memberMessages.FORBIDDEN
               : "帳號搜尋暫時無法使用，請稍後再試。"}
-          </p>
+          </Notice>
         )
       )}
       {selected?.holder ? (
@@ -217,15 +196,18 @@ function AccountSearch({ admin, locked }: { admin: MemberAdmin; locked: boolean 
           disabled={locked || dirty}
         />
       ) : (
-        <Button
-          type="button"
-          disabled={locked || dirty || !account.selected}
-          onClick={() => void account.bind(account.selected)}
-        >
-          <Link2 />
-          綁定所選帳號
-        </Button>
+        results &&
+        results.length > 0 && (
+          <Section label="綁定">
+            <ActionRow
+              icon={Link2}
+              label="綁定所選帳號"
+              disabled={locked || dirty || !account.selected}
+              onClick={() => void account.bind(account.selected)}
+            />
+          </Section>
+        )
       )}
-    </div>
+    </>
   );
 }

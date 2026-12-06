@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { Segmented } from "@/features/workspace/components/segmented";
+import { PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
 import {
   rangeOptions,
   type AnalyticsTab,
@@ -64,38 +64,43 @@ export function AnalyticsPage({
       resetScroll: true,
     });
   return (
-    <Page>
+    <>
       <PageHeader
         title="網站分析"
-        description="公開網站的瀏覽與 Google 搜尋表現；工作區與登入頁不列入統計。"
-        actions={
-          <Segmented
-            label="期間"
-            value={String(days)}
-            options={ranges}
-            onChange={(value) => go({ days: Number(value) as RangeDays })}
-          />
-        }
+        phoneTitle="large"
+        info="公開網站的瀏覽與 Google 搜尋表現；工作區與登入頁不列入統計。期間同時套用到流量與搜尋。"
+      />
+      {/* The range applies to everything below, so it leads the page (one row, never sideways). */}
+      <Segmented
+        label="期間"
+        className="mb-5"
+        value={String(days)}
+        options={ranges}
+        onChange={(value) => go({ days: Number(value) as RangeDays })}
       />
       <KeyNumbers days={days} traffic={traffic} search={search} />
       <Segmented
         label="資料來源"
+        kind="tabs"
+        id="analytics-source"
         className="mt-10 mb-7 lg:mt-12"
         value={tab}
         options={tabs}
         onChange={(value) => go({ tab: value })}
       />
-      {tab === "traffic" ? (
-        <TrafficSection
-          result={traffic}
-          detail={detail}
-          view={view}
-          onView={(next) => go({ view: next, page: undefined })}
-          onPage={openPage}
-        />
-      ) : (
-        <SearchSection result={search} />
-      )}
-    </Page>
+      <div role="tabpanel" id={segmentedPanelId("analytics-source", tab)}>
+        {tab === "traffic" ? (
+          <TrafficSection
+            result={traffic}
+            detail={detail}
+            view={view}
+            onView={(next) => go({ view: next, page: undefined })}
+            onPage={openPage}
+          />
+        ) : (
+          <SearchSection result={search} />
+        )}
+      </div>
+    </>
   );
 }

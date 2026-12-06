@@ -3,7 +3,11 @@ import {
   changePublication,
   getPublicationDeletion,
 } from "@/features/publications/server/publication-admin.functions";
-import { DeletionWizard, type DeletionPlan } from "@/features/workspace/components/deletion-wizard";
+import {
+  DeletionWizard,
+  useDeletion,
+  type DeletionPlan,
+} from "@/features/workspace/components/deletion-wizard";
 
 type Impact = Extract<Awaited<ReturnType<typeof getPublicationDeletion>>, { ok: true }>["impact"];
 
@@ -30,6 +34,21 @@ function plan(impact: Impact): DeletionPlan {
   };
 }
 
+/** Reads and deletes one publication (the review decides how much friction). */
+const publicationFlow = (id: string, onComplete: () => void | Promise<void>) => ({
+  load: async () => {
+    const result = await getPublicationDeletion({ data: { id } });
+    return result.ok ? { ok: true as const, plan: plan(result.impact) } : { ok: false as const };
+  },
+  execute: (_: unknown, { version, impactKey }: DeletionPlan) =>
+    changePublication({ data: { action: "delete", id, version, impactKey: impactKey ?? "" } }),
+  onComplete,
+});
+
+/** For a control that starts it itself (a row's swipe): `start()` and the `dialogs` to render. */
+export const usePublicationDeletion = (id: string, onComplete: () => void | Promise<void>) =>
+  useDeletion(publicationFlow(id, onComplete));
+
 export function PublicationDeletion({
   id,
   menu = true,
@@ -48,14 +67,7 @@ export function PublicationDeletion({
       menu={menu}
       trigger={trigger}
       label={label}
-      load={async () => {
-        const result = await getPublicationDeletion({ data: { id } });
-        return result.ok ? { ok: true, plan: plan(result.impact) } : { ok: false };
-      }}
-      execute={(_, { version, impactKey }) =>
-        changePublication({ data: { action: "delete", id, version, impactKey: impactKey ?? "" } })
-      }
-      onComplete={onComplete}
+      {...publicationFlow(id, onComplete)}
     />
   );
 }

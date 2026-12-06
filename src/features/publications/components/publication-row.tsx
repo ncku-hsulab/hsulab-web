@@ -1,16 +1,15 @@
-import { ArrowUpRight, Link2, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn } from "@/lib/utils";
-import { Switch } from "@/components/ui/switch";
+import { NavigationRow } from "@ncku-hsulab/ui/list";
+import { Chip } from "@ncku-hsulab/ui/resource-list";
+import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
+import { SwipeRow, type SwipeAction } from "@ncku-hsulab/ui/swipe-row";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
-import { StatusBadge } from "@/features/workspace/components/status-badge";
 import {
   typeLabels,
   type PublicationAdmin,
 } from "@/features/publications/hooks/use-publication-admin";
-import { outputPagePath } from "@/features/publications/lib/output-links";
 import { hasLevel } from "@/features/auth/lib/website-level";
-import { PublicationDeletion } from "./publication-deletion";
+import { usePublicationDeletion } from "./publication-deletion";
 
 type Listing = Extract<PublicationAdmin["listing"], { state: "ready" }>;
 export type ListedPublication = Listing["items"][number];
@@ -40,15 +39,13 @@ const matches = (name: string, query: string) =>
   Boolean(query.trim()) && name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
 
 /**
- * The whole byline in order, as the public pages print it: lab members linked to a website
- * profile carry their avatar (their photo when they have one); external names stay plain. Each name is its own
- * flex item centred on one line, and its comma stays with it, so wrapping never strands a comma
- * under the next avatar.
+ * The byline in order, as the public pages print it: lab members carry their avatar; external
+ * names stay plain. Each name keeps its comma, so wrapping never strands one.
  */
 function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string }) {
-  if (!authors.length) return <p className="text-[13px] text-muted-foreground">尚未加入作者</p>;
+  if (!authors.length) return <span>尚未加入作者</span>;
   return (
-    <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[13px] leading-5 text-muted-foreground sm:text-sm">
+    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
       <span className="sr-only">作者：</span>
       {authors.map((author, index) => {
         const comma = index < authors.length - 1 && <span aria-hidden>,</span>;
@@ -57,7 +54,6 @@ function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string
             key={`${author.memberId}-${index}`}
             className="inline-flex h-5 max-w-full min-w-0 items-center gap-1.5"
           >
-            {/* Same height as the line, so the circle and the name share one centre. */}
             <MemberAvatar
               memberId={author.memberId}
               name={author.name}
@@ -65,7 +61,7 @@ function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string
               className="size-5 text-[10px] leading-none"
             />
             <span className="min-w-0 truncate leading-5">
-              <span className="font-medium text-foreground">
+              <span className="text-foreground">
                 <Highlight text={author.name} query={query} />
               </span>
               <span className="sr-only">（已關聯成員）</span>
@@ -79,13 +75,15 @@ function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string
           </span>
         );
       })}
-    </p>
+    </span>
   );
 }
 
 /**
- * One output in the workspace list: what it is, its title and full byline, then its state
- * and quick actions. The title opens the editor; the author chip opens it at the author list.
+ * One output in the workspace list (DESIGN.md §3): its title, then year · type · venue and the
+ * byline. The row opens the editor; a search that names an author not linked yet opens it at
+ * the author list. Swiping (or the trash button on hover) deletes after the impact review;
+ * editors also swipe to 收錄 / 取消收錄.
  */
 export function PublicationRow({
   entry,
@@ -98,107 +96,64 @@ export function PublicationRow({
   const editor = hasLevel(viewer?.level, "editor");
   const query = filters.applied.query;
   const unlinked = entry.authors.filter((author) => !author.memberId);
-  // Searching a name that is not linked yet is the usual reason to be here; name that author.
+  // Searching a name that is not linked yet is the usual reason to be here.
   const sought = unlinked.find((author) => matches(author.name, query));
-  const disabled = busy || loading;
-  return (
-    // Each output is its own card, always on the card surface; spacing separates them, and
-    // hover only lifts the shadow a little. No borders or rules.
-    <article className="group relative rounded-2xl bg-card px-4 py-4 shadow-soft transition-shadow duration-200 hover:shadow-[0_6px_18px_-8px_rgb(25_28_24/0.16),0_1px_2px_rgb(25_28_24/0.05)] max-sm:-mx-1.5 sm:px-5">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="mb-1 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-            <span className="font-mono tabular-nums">{entry.year}</span>
-            <span aria-hidden>·</span>
-            <span className="shrink-0">{typeLabels[entry.type]}</span>
-            {entry.venue && (
-              <>
-                <span aria-hidden>·</span>
-                <span className="min-w-0 truncate" title={entry.venue}>
-                  <Highlight text={entry.venue} query={query} />
-                </span>
-              </>
-            )}
-          </p>
-          <h3 className="mb-1.5 text-[15px] leading-snug font-semibold text-pretty sm:text-base">
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => void actions.openItem(entry.id)}
-              // The whole row opens the editor; controls below sit above this layer.
-              className="text-left outline-none after:absolute after:inset-0 after:rounded-[inherit] group-hover:text-primary focus-visible:after:ring-2 focus-visible:after:ring-ring disabled:cursor-wait"
-            >
-              <Highlight text={entry.title} query={query} />
-            </button>
-          </h3>
-          <AuthorLine authors={entry.authors} query={query} />
-        </div>
-        <div className="relative z-10 -mt-1 -mr-2 flex shrink-0 items-center gap-1">
-          <StatusBadge status={entry.status} className="max-sm:hidden" />
-          <PublicationDeletion
-            label={entry.title}
-            id={entry.id}
-            onComplete={actions.afterDeletion}
-          />
-        </div>
-      </div>
+  const deletion = usePublicationDeletion(entry.id, actions.afterDeletion);
+  const swipeActions: SwipeAction[] = [];
+  if (editor && !switching.has(entry.id))
+    swipeActions.push({
+      label: entry.showcased ? "取消收錄" : "收錄",
+      onAction: () => void actions.changeShowcase(entry, !entry.showcased),
+      className: "bg-(--link)",
+    });
+  if (unlinked.length > 0)
+    swipeActions.push({
+      label: "關聯作者",
+      onAction: () => void actions.openItem(entry.id, "authors"),
+    });
 
-      <div className="relative z-10 mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-muted-foreground">
-        <StatusBadge status={entry.status} className="sm:hidden" />
-        {editor ? (
-          <span className="flex items-center gap-2">
-            <Switch
-              id={`showcase-${entry.id}`}
-              checked={entry.showcased}
-              disabled={switching.has(entry.id) || loading}
-              onCheckedChange={(next) => void actions.changeShowcase(entry, next)}
-            />
-            <label htmlFor={`showcase-${entry.id}`} className="cursor-pointer select-none">
-              收錄至公開成果
-              {entry.showcased && entry.status === "DRAFT" && (
-                <span className="text-muted-foreground"> · 發布後顯示</span>
+  return (
+    <SwipeRow
+      name={`成果：${entry.title}`}
+      actions={swipeActions}
+      inset={16}
+      // Deleting reviews what goes with it first; a cancelled review keeps the row.
+      onDelete={deletion.start}
+    >
+      <NavigationRow
+        as="div"
+        href={`/workspace/publications?edit=${encodeURIComponent(entry.id)}`}
+        onNavigate={() => void actions.openItem(entry.id, sought ? "authors" : null)}
+        disabled={busy || loading}
+        busy={switching.has(entry.id)}
+        title={<Highlight text={entry.title} query={query} />}
+        badges={
+          <>
+            {entry.status === "DRAFT" && <StatusBadge label="草稿" tone="neutral" />}
+            {entry.showcased && <Chip label="已收錄" tone="info" />}
+          </>
+        }
+        subtitle={
+          <span className="grid gap-1">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="tabular-nums">{entry.year}</span>
+              <span aria-hidden>·</span>
+              <span className="shrink-0">{typeLabels[entry.type]}</span>
+              {entry.venue && (
+                <>
+                  <span aria-hidden>·</span>
+                  <span className="min-w-0 truncate">
+                    <Highlight text={entry.venue} query={query} />
+                  </span>
+                </>
               )}
-            </label>
-            {switching.has(entry.id) && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+            </span>
+            <AuthorLine authors={entry.authors} query={query} />
+            {sought && <span className="text-(--link)">「{sought.name}」尚未關聯成員</span>}
           </span>
-        ) : (
-          <span>{entry.showcased ? "已收錄至公開成果" : "只在作者的成員頁"}</span>
-        )}
-        {unlinked.length > 0 && (
-          // External coauthors are normal, so the plain action stays quiet; it only stands
-          // out when the search names an author who is not linked yet.
-          <button
-            type="button"
-            disabled={disabled}
-            onClick={() => void actions.openItem(entry.id, "authors")}
-            className={cn(
-              "inline-flex min-h-8 items-center gap-1.5 rounded-full text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-wait pointer-coarse:min-h-10",
-              sought
-                ? "bg-marker px-3 font-medium text-foreground hover:bg-primary hover:text-primary-foreground"
-                : "px-1 hover:text-foreground",
-            )}
-          >
-            <Link2 className="size-3.5" aria-hidden />
-            {sought ? (
-              <span className="max-w-[14rem] truncate">把「{sought.name}」關聯到成員</span>
-            ) : (
-              <span>關聯作者到成員</span>
-            )}
-          </button>
-        )}
-        {entry.status === "PUBLISHED" && (
-          <a
-            href={`/zh${outputPagePath(entry.slug)}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-8 items-center gap-1 rounded-full px-1 underline-offset-4 hover:text-foreground hover:underline max-sm:ml-auto"
-          >
-            公開頁
-            <ArrowUpRight className="size-3.5" aria-hidden />
-            <span className="sr-only">（新分頁）</span>
-          </a>
-        )}
-      </div>
-    </article>
+        }
+      />
+      {deletion.dialogs}
+    </SwipeRow>
   );
 }

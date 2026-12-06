@@ -1,7 +1,11 @@
-import { CalendarPlus, ChevronRight, Inbox, Loader2 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { CalendarPlus, ChevronRight, Inbox } from "lucide-react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Row, RowButton, Section } from "@ncku-hsulab/ui/list";
+import { DataState, EmptyState } from "@ncku-hsulab/ui/page-layout";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
+import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { CategoryTag } from "./category-tag";
 import { cn } from "@/lib/utils";
 import { rangeLabel } from "@/features/booking/lib/calendar-view";
@@ -9,7 +13,6 @@ import { acceptBookingFn, declineBookingFn } from "@/features/booking/server/boo
 import { getBookingHistory } from "@/features/booking/server/calendar.functions";
 import type { ActionResult, Calendar } from "@/features/booking/hooks/use-calendar";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
-import { Segmented } from "@/features/workspace/components/segmented";
 import type { Detail } from "./event-details";
 import type { Subject, SubjectRecord } from "@/features/booking/lib/calendar-subject";
 import { useWorkspaceBadgeCounts } from "@/features/workspace/hooks/use-workspace-badges";
@@ -19,26 +22,49 @@ type Tab = "invitations" | "organizing" | "activity" | "history";
 type History = Awaited<ReturnType<typeof getBookingHistory>>;
 
 /** A quiet empty state; where there is a next step, it offers it. */
-function Empty({
-  text,
-  action,
+function Empty({ text, onCompose }: { text: string; onCompose?: () => void }) {
+  return (
+    <EmptyState
+      icon={<Inbox />}
+      title={text}
+      action={
+        onCompose && (
+          <Button size="sm" onClick={onCompose}>
+            <CalendarPlus />
+            找人約時間
+          </Button>
+        )
+      }
+    />
+  );
+}
+
+/** Up to `max` faces, the ones still to answer dimmed. */
+function Faces({
+  people,
+  max,
+  dim = false,
 }: {
-  text: string;
-  action?: { label: string; onClick: () => void };
+  people: { id: string; name: string; hasPhoto: boolean; response?: string | null }[];
+  max: number;
+  /** Dim the ones who have not accepted. */
+  dim?: boolean;
 }) {
   return (
-    <div className="grid place-items-center gap-3 px-6 py-14 text-center">
-      <span className="grid size-12 place-items-center rounded-full bg-muted/70">
-        <Inbox className="size-5 text-muted-foreground" aria-hidden />
-      </span>
-      <p className="text-[13px] text-muted-foreground">{text}</p>
-      {action && (
-        <Button size="sm" onClick={action.onClick}>
-          <CalendarPlus />
-          {action.label}
-        </Button>
-      )}
-    </div>
+    <span className="mt-1.5 flex -space-x-1.5">
+      {people.slice(0, max).map((person) => (
+        <MemberAvatar
+          key={person.id}
+          memberId={person.id}
+          name={person.name}
+          hasPhoto={person.hasPhoto}
+          className={cn(
+            "size-6 text-[10px] ring-2 ring-card",
+            dim && person.response !== "ACCEPTED" && "opacity-45",
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -66,6 +92,10 @@ export function BookingCenter({
     direction: 1,
   });
   const [history, setHistory] = useState<{ for: Calendar; rows: History } | null>(null);
+  const [historyFailed, setHistoryFailed] = useState<{ for: Calendar; attempt: number } | null>(
+    null,
+  );
+  const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState("");
   // The feed's own count once it is open (it changes as items are read).
   const [unreadSeen, setUnreadSeen] = useState<{ for: Calendar; count: number } | null>(null);
@@ -80,11 +110,12 @@ export function BookingCenter({
     let live = true;
     void getBookingHistory()
       .then((rows) => live && setHistory({ for: calendar, rows }))
-      .catch(() => undefined);
+      .catch(() => live && setHistoryFailed({ for: calendar, attempt }));
     return () => {
       live = false;
     };
-  }, [tab.value, history, calendar]);
+  }, [tab.value, history, calendar, attempt]);
+  const historyError = historyFailed?.for === calendar && historyFailed.attempt === attempt;
 
   const answer = async (bookingId: string, accept: boolean) => {
     setBusy(bookingId);
@@ -99,13 +130,12 @@ export function BookingCenter({
   const polled = useWorkspaceBadgeCounts()?.unread;
   const unread = unreadSeen?.for === calendar ? unreadSeen.count : (polled ?? calendar.unreadCount);
   return (
-    // Same side gutter as the page header (16px on phones, 24px with the wide frame's 20px).
-    <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 lg:px-1">
-      <div className="flex items-center">
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div data-tour="booking-tabs" className="px-4 sm:px-6 lg:max-w-xl lg:px-1">
         <Segmented
-          variant="plain"
+          kind="tabs"
+          stretch
           label="預約分類"
-          tour="booking-tabs"
           value={tab.value}
           options={[
             {
@@ -123,137 +153,124 @@ export function BookingCenter({
           }
         />
       </div>
-      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 sm:px-6 lg:px-1">
         <AnimatePresence mode="popLayout" initial={false} custom={tab.direction}>
-          <motion.div
+          <m.div
             key={tab.value}
             custom={tab.direction}
             initial={reduced ? false : { opacity: 0, x: tab.direction * 32 }}
             animate={{ opacity: 1, x: 0 }}
             exit={reduced ? { opacity: 0 } : { opacity: 0, x: -tab.direction * 32 }}
             transition={{ type: "spring", stiffness: 420, damping: 40 }}
-            className="grid gap-2 pb-6"
+            className="pb-6"
           >
             {tab.value === "invitations" &&
               (calendar.invitations.length === 0 ? (
-                <Empty
-                  text="目前沒有等你回覆的邀請。"
-                  action={{ label: "找人約時間", onClick: onCompose }}
-                />
+                <Empty text="沒有待回覆的邀請" onCompose={onCompose} />
               ) : (
-                calendar.invitations.map((invitation, index) => (
-                  <motion.article
-                    key={invitation.bookingId}
-                    initial={reduced ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: reduced ? 0 : index * 0.04 }}
-                    className="rounded-2xl bg-card p-4 shadow-soft"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onOpen({ kind: "invitation", invitation })}
-                      className="block w-full text-left"
+                <Section label="待回覆的邀請">
+                  {calendar.invitations.map((invitation, index) => (
+                    <m.li
+                      key={invitation.bookingId}
+                      initial={reduced ? false : { opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: reduced ? 0 : Math.min(index, 8) * 0.035 }}
+                      className="pl-4"
                     >
-                      <p className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted-foreground">
-                        <CategoryTag category={invitation.category} className="text-foreground" />
-                        {invitation.from} 邀請你
-                      </p>
-                      <h3 className="mt-0.5 text-[16px] font-semibold">{invitation.purpose}</h3>
-                      <p className="mt-0.5 text-[13px] text-muted-foreground">
-                        {rangeLabel(invitation.startsAt, invitation.endsAt, false)}
-                        {invitation.location ? ` · ${invitation.location}` : ""}
-                      </p>
-                      {invitation.participants.length > 1 && (
-                        <span className="mt-2 flex -space-x-1.5">
-                          {invitation.participants.slice(0, 6).map((person) => (
-                            <MemberAvatar
-                              key={person.id}
-                              memberId={person.id}
-                              name={person.name}
-                              hasPhoto={person.hasPhoto}
-                              className="size-6 text-[10px] ring-2 ring-card"
-                            />
-                          ))}
-                        </span>
-                      )}
-                    </button>
-                    <div className="mt-3 flex gap-2">
-                      <Button
-                        size="sm"
-                        disabled={busy === invitation.bookingId}
-                        onClick={() => void answer(invitation.bookingId, true)}
-                      >
-                        接受
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy === invitation.bookingId}
-                        onClick={() => void answer(invitation.bookingId, false)}
-                      >
-                        婉拒
-                      </Button>
-                    </div>
-                  </motion.article>
-                ))
+                      <div className="pr-4 [li+li_&]:border-t [li+li_&]:border-border/80">
+                        <button
+                          type="button"
+                          onClick={() => onOpen({ kind: "invitation", invitation })}
+                          className="flex w-full items-center gap-3 pt-3 text-left"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-x-2.5 text-[13px] text-muted-foreground">
+                              <CategoryTag
+                                category={invitation.category}
+                                className="text-foreground"
+                              />
+                              {invitation.from} 邀請你
+                            </span>
+                            <span className="mt-0.5 block text-[16px] font-semibold">
+                              {invitation.purpose}
+                            </span>
+                            <span className="mt-0.5 block text-[13px] text-muted-foreground tabular-nums">
+                              {rangeLabel(invitation.startsAt, invitation.endsAt, false)}
+                              {invitation.location ? ` · ${invitation.location}` : ""}
+                            </span>
+                            {invitation.participants.length > 1 && (
+                              <Faces people={invitation.participants} max={6} />
+                            )}
+                          </span>
+                          <ChevronRight
+                            className="size-4 shrink-0 text-muted-foreground/70"
+                            aria-hidden
+                          />
+                        </button>
+                        <div className="flex justify-end gap-1 pb-1.5">
+                          <RowButton
+                            destructive
+                            disabled={busy === invitation.bookingId}
+                            label={`婉拒「${invitation.purpose}」`}
+                            onClick={() => void answer(invitation.bookingId, false)}
+                          >
+                            婉拒
+                          </RowButton>
+                          <RowButton
+                            busy={busy === invitation.bookingId}
+                            label={`接受「${invitation.purpose}」`}
+                            onClick={() => void answer(invitation.bookingId, true)}
+                          >
+                            接受
+                          </RowButton>
+                        </div>
+                      </div>
+                    </m.li>
+                  ))}
+                </Section>
               ))}
             {tab.value === "organizing" &&
               (calendar.organizing.length === 0 ? (
-                <Empty
-                  text="還沒有你發起的會議。"
-                  action={{ label: "找人約時間", onClick: onCompose }}
-                />
+                <Empty text="還沒有你發起的會議" onCompose={onCompose} />
               ) : (
-                calendar.organizing.map((booking, index) => {
-                  const accepted = booking.participants.filter(
-                    (p) => p.response === "ACCEPTED",
-                  ).length;
-                  return (
-                    <motion.button
-                      type="button"
-                      key={booking.bookingId}
-                      initial={reduced ? false : { opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: reduced ? 0 : index * 0.04 }}
-                      onClick={() => onOpen({ kind: "organizing", booking })}
-                      className="rounded-2xl bg-card p-4 text-left shadow-soft transition-transform hover:-translate-y-0.5"
-                    >
-                      <CategoryTag category={booking.category} />
-                      <div className="mt-0.5 flex items-start justify-between gap-2">
-                        <h3 className="text-[16px] font-semibold">{booking.purpose}</h3>
-                        <span
-                          className={cn(
-                            "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                            booking.status === "CONFIRMED"
-                              ? "bg-success-soft text-success"
-                              : "bg-warning-soft text-warning",
-                          )}
-                        >
-                          {booking.status === "CONFIRMED"
-                            ? `已成立 · ${accepted}/${booking.participants.length}`
-                            : "等待回覆"}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[13px] text-muted-foreground">
-                        {rangeLabel(booking.startsAt, booking.endsAt, false)}
-                      </p>
-                      <span className="mt-2 flex -space-x-1.5">
-                        {booking.participants.slice(0, 8).map((person) => (
-                          <MemberAvatar
-                            key={person.id}
-                            memberId={person.id}
-                            name={person.name}
-                            hasPhoto={person.hasPhoto}
-                            className={cn(
-                              "size-6 text-[10px] ring-2 ring-card",
-                              person.response !== "ACCEPTED" && "opacity-45",
-                            )}
+                <Section label="我發起的會議">
+                  {calendar.organizing.map((booking, index) => {
+                    const accepted = booking.participants.filter(
+                      (p) => p.response === "ACCEPTED",
+                    ).length;
+                    const confirmed = booking.status === "CONFIRMED";
+                    return (
+                      <Row
+                        key={booking.bookingId}
+                        appear
+                        index={index}
+                        label={booking.purpose}
+                        badges={<CategoryTag category={booking.category} />}
+                        detail={
+                          <>
+                            <span className="tabular-nums">
+                              {rangeLabel(booking.startsAt, booking.endsAt, false)}
+                            </span>
+                            <Faces people={booking.participants} max={8} dim />
+                          </>
+                        }
+                        value={
+                          <StatusText
+                            tone={confirmed ? "good" : "pending"}
+                            label={
+                              confirmed
+                                ? `已成立 · ${accepted}/${booking.participants.length}`
+                                : "等待回覆"
+                            }
                           />
-                        ))}
-                      </span>
-                    </motion.button>
-                  );
-                })
+                        }
+                        stack={false}
+                        chevron
+                        onClick={() => onOpen({ kind: "organizing", booking })}
+                      />
+                    );
+                  })}
+                </Section>
               ))}
             {tab.value === "activity" && (
               <ActivityFeed
@@ -264,64 +281,63 @@ export function BookingCenter({
               />
             )}
             {tab.value === "history" &&
-              (!history ? (
-                <p className="py-6 text-center text-[13px] text-muted-foreground">讀取中…</p>
+              (!history && historyError ? (
+                <DataState
+                  status="error"
+                  message="無法載入預約紀錄。"
+                  onRetry={() => setAttempt((n) => n + 1)}
+                />
+              ) : !history ? (
+                <DataState status="loading" rows={4} onRetry={() => undefined} />
               ) : history.rows.length === 0 ? (
-                <Empty text="還沒有預約紀錄。結束、取消或婉拒的會議會留在這裡。" />
+                <EmptyState
+                  icon={<Inbox />}
+                  title="還沒有預約紀錄"
+                  info="結束、取消或婉拒的會議會留在這裡。"
+                />
               ) : (
-                history.rows.map((entry) => {
-                  const key = `history:${entry.id}`;
-                  const status = closedNames[entry.status] ?? entry.status;
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      disabled={opening === key}
-                      onClick={() =>
-                        onOpenSubject(
-                          key,
-                          { bookingId: entry.id, startsAt: entry.startsAt, endsAt: entry.endsAt },
-                          {
-                            title: entry.purpose,
-                            category: entry.category,
-                            startsAt: entry.startsAt,
-                            endsAt: entry.endsAt,
-                            allDay: false,
-                            location: entry.location,
-                            people: entry.otherMember,
-                            status,
-                          },
-                        )
-                      }
-                      className="flex items-center gap-3 rounded-2xl bg-card p-3.5 text-left shadow-soft transition-transform active:scale-[0.99] motion-reduce:transition-none"
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
-                          <CategoryTag category={entry.category} className="text-foreground" />
-                        </span>
-                        <span className="block truncate text-[14px] font-medium">
-                          {entry.purpose}
-                        </span>
-                        <span className="block truncate text-[12px] text-muted-foreground tabular-nums">
-                          {entry.otherMember} · {rangeLabel(entry.startsAt, entry.endsAt, false)}
-                        </span>
-                      </span>
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
-                        {status}
-                      </span>
-                      {opening === key ? (
-                        <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
-                      ) : (
-                        <ChevronRight
-                          className="size-4 shrink-0 text-muted-foreground"
-                          aria-hidden
-                        />
-                      )}
-                    </button>
-                  );
-                })
+                <Section label="預約紀錄">
+                  {history.rows.map((entry, index) => {
+                    const key = `history:${entry.id}`;
+                    const status = closedNames[entry.status] ?? entry.status;
+                    return (
+                      <Row
+                        key={entry.id}
+                        appear
+                        index={index}
+                        label={entry.purpose}
+                        badges={<CategoryTag category={entry.category} />}
+                        detail={
+                          <span className="tabular-nums">
+                            {entry.otherMember} · {rangeLabel(entry.startsAt, entry.endsAt, false)}
+                          </span>
+                        }
+                        value={<StatusText tone="quiet" label={status} />}
+                        stack={false}
+                        busy={opening === key}
+                        chevron={opening !== key}
+                        onClick={() =>
+                          onOpenSubject(
+                            key,
+                            { bookingId: entry.id, startsAt: entry.startsAt, endsAt: entry.endsAt },
+                            {
+                              title: entry.purpose,
+                              category: entry.category,
+                              startsAt: entry.startsAt,
+                              endsAt: entry.endsAt,
+                              allDay: false,
+                              location: entry.location,
+                              people: entry.otherMember,
+                              status,
+                            },
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </Section>
               ))}
-          </motion.div>
+          </m.div>
         </AnimatePresence>
       </div>
     </div>

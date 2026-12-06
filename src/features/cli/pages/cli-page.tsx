@@ -1,19 +1,21 @@
 import { Link } from "@tanstack/react-router";
 import {
   ArrowDown,
-  ArrowUpRight,
+  BookOpen,
   Bot,
   Check,
-  ChevronRight,
   Copy,
   FileText,
+  FlaskConical,
+  MonitorSmartphone,
   SquareTerminal,
 } from "lucide-react";
+import { NavigationRow, Section } from "@ncku-hsulab/ui/list";
+import { PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Code, Command, ExternalLink } from "@/features/cli/components/guide-parts";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { CopyButton } from "@/components/copy-button";
 import { portalUrl } from "@/features/auth/lib/portal-link";
-import { Page } from "@/features/workspace/components/page-layout";
 import { cn } from "@/lib/utils";
 import { AgentPromptBlock } from "@/features/cli/components/agent-prompt-block";
 import { CapabilityGrid } from "@/features/cli/components/capability-grid";
@@ -167,52 +169,6 @@ function Step({
 }
 
 /** How website editors install the hsulab CLI, sign in and write content from files. */
-/** A row to a second-level page or an outside document. */
-function MoreRow({
-  title,
-  note,
-  to,
-  href,
-}: {
-  title: string;
-  note: string;
-  to?: "/workspace/cli/content" | "/workspace/cli/publications";
-  href?: string;
-}) {
-  const row =
-    "group flex min-h-16 w-full items-center gap-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none sm:px-2";
-  const body = (
-    <>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium">{title}</span>
-        <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">{note}</span>
-      </span>
-      {to ? (
-        <ChevronRight
-          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
-          aria-hidden
-        />
-      ) : (
-        <ArrowUpRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-      )}
-    </>
-  );
-  return (
-    <li>
-      {to ? (
-        <Link to={to} className={row}>
-          {body}
-        </Link>
-      ) : (
-        <a href={href} target="_blank" rel="noopener noreferrer" className={row}>
-          {body}
-          <span className="sr-only">（新分頁）</span>
-        </a>
-      )}
-    </li>
-  );
-}
-
 export function CliPage({ name }: { name?: string }) {
   const [chosenPlatform, setPlatform] = useState<Platform | null>(null);
   // The visitor's system once hydrated; the server renders macOS／Linux.
@@ -226,10 +182,17 @@ export function CliPage({ name }: { name?: string }) {
   const session = useMemo(() => sessionFor(name || "你的帳號", platform), [name, platform]);
 
   const chosen = install[platform];
+  // 總覽's 「讓 AI agent 加入」 opens this page at the agent section (#agent or #cli-agent).
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (hash === "agent" || hash === "cli-agent")
+      document.getElementById("cli-agent")?.scrollIntoView({ block: "start" });
+  }, []);
 
   return (
-    <Page className="max-w-6xl overflow-x-clip">
-      <header className="pt-4 pb-20 lg:pt-12 lg:pb-28">
+    <>
+      <PageHeader title="hsulab-cli" phoneTitle="large" />
+      <header className="overflow-x-clip pb-20 lg:pb-28">
         <button
           type="button"
           onClick={() => scrollToId("cli-agent")}
@@ -248,10 +211,7 @@ export function CliPage({ name }: { name?: string }) {
           <span className="truncate">讓你的 AI agent 加入 HsuLab</span>
           <ArrowDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
         </button>
-        <h1 className="mt-8 text-[38px] leading-[1.08] font-semibold tracking-[-0.02em] text-balance sm:text-[48px] lg:text-[60px]">
-          hsulab-cli
-        </h1>
-        <p className="mt-5 max-w-xl text-[16px] leading-relaxed text-pretty text-muted-foreground lg:text-[17px]">
+        <p className="mt-6 max-w-xl text-[16px] leading-relaxed text-pretty text-muted-foreground lg:text-[17px]">
           在終端機寫文章、管理成果與個人頁，也能交給 AI agent。
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -397,32 +357,36 @@ export function CliPage({ name }: { name?: string }) {
         <AgentPromptBlock />
       </section>
 
-      <nav aria-labelledby="cli-more" className="mt-28 lg:mt-36">
-        <h2
-          id="cli-more"
-          className="mb-3 text-[13px] font-medium tracking-wide text-muted-foreground"
-        >
-          更多
-        </h2>
-        <ul className="divide-y divide-border border-y border-border">
-          <MoreRow
+      <div className="mt-28 lg:mt-36">
+        <Section caption="更多">
+          <NavigationRow
+            icon={FileText}
             title="撰寫文章與頁面"
-            note="內容檔怎麼寫、建立、發布與更新"
-            to="/workspace/cli/content"
+            subtitle="內容檔怎麼寫、建立、發布與更新"
+            href="/workspace/cli/content"
           />
-          <MoreRow
+          <NavigationRow
+            icon={FlaskConical}
             title="研究成果"
-            note="以檔案新增成果、查詢 DOI"
-            to="/workspace/cli/publications"
+            subtitle="以檔案新增成果、查詢 DOI"
+            href="/workspace/cli/publications"
           />
-          <MoreRow
+          <NavigationRow
+            icon={MonitorSmartphone}
             title="裝置"
-            note="在單一入口輸入代碼、登出用過的電腦"
+            subtitle="在單一入口輸入代碼、登出用過的電腦"
             href={`${portal}/cli/devices`}
+            external
           />
-          <MoreRow title="完整說明" note="每個指令的選項與格式（GitHub）" href={commandReference} />
-        </ul>
-      </nav>
-    </Page>
+          <NavigationRow
+            icon={BookOpen}
+            title="完整說明"
+            subtitle="每個指令的選項與格式（GitHub）"
+            href={commandReference}
+            external
+          />
+        </Section>
+      </div>
+    </>
   );
 }

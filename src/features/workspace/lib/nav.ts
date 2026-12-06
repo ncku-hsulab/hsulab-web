@@ -17,6 +17,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import type { Crumb } from "@ncku-hsulab/ui/breadcrumbs";
 import { hasLevel, type WebsiteLevel } from "@/features/auth/lib/website-level";
 
 export type NavKey =
@@ -316,4 +317,19 @@ export function visibleGroups(level: WebsiteLevel | null) {
   return navGroups
     .map((group) => ({ ...group, items: group.items.filter((item) => canOpen(item, level)) }))
     .filter((group) => group.items.length > 0);
+}
+
+/**
+ * A page's breadcrumbs for `PageHeader` (wide screens show them; phones take the parent as the
+ * nav bar's back link): its first-level page, then itself. First-level pages have none.
+ */
+export function crumbsFor(key: NavKey, title?: string): Crumb[] | undefined {
+  const parent = parentOf[key];
+  if (!parent) return undefined;
+  const { label, href } = navItem(parent);
+  const self = navItem(key);
+  return [
+    { label, href },
+    { label: title ?? self.label, href: self.href },
+  ];
 }

@@ -6,6 +6,7 @@ import { CliGuidePage } from "@/features/cli/pages/cli-guide-page";
 export const Route = createFileRoute("/workspace/cli_/content")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/cli/content", "member"),
   headers: () => ({ "Cache-Control": "private, no-store" }),
+  staticData: { pageWidth: "narrow" },
   head: () => ({ meta: [{ title: "撰寫文章與頁面 — hsulab-cli" }] }),
   component: () => <CliGuidePage topic="content" />,
 });

@@ -1,4 +1,5 @@
-import { Button } from "@/components/ui/button";
+import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { CalendarPreferences } from "@/features/booking/components/calendar-preferences";
 import { NotificationSettingsPanel } from "@/features/notifications/components/notification-settings";
 import { PermissionSettings } from "@/features/notifications/components/permission-settings";
@@ -28,12 +29,11 @@ function NotificationSection({ section }: { section: "notifications" | "permissi
   const notifications = useNotificationSettings();
   if (!notifications.settings && notifications.failed)
     return (
-      <div className="grid place-items-center gap-3 py-12 text-center">
-        <p className="text-[13px] text-muted-foreground">暫時讀不到通知設定。</p>
-        <Button size="sm" variant="outline" onClick={() => void notifications.reload()}>
-          重試
-        </Button>
-      </div>
+      <DataState
+        status="error"
+        message="暫時讀不到通知設定。"
+        onRetry={() => void notifications.reload()}
+      />
     );
   if (section === "permissions")
     // Shown while loading too: the device's own state does not wait for the server.
@@ -45,26 +45,14 @@ function NotificationSection({ section }: { section: "notifications" | "permissi
       />
     );
   if (!notifications.settings)
-    return (
-      <div className="grid gap-3" aria-busy="true" aria-label="讀取中">
-        {[0, 1, 2].map((index) => (
-          <div key={index} className="h-28 animate-pulse rounded-2xl bg-muted/60" />
-        ))}
-      </div>
-    );
+    return <DataState status="loading" rows={4} onRetry={() => void notifications.reload()} />;
   const status = notificationStatus(notifications.settings);
   return (
     <>
-      {status && (
-        <p
-          aria-live="polite"
-          className={
-            status.on
-              ? "mb-4 px-1 text-[13px] text-success"
-              : "mb-4 px-1 text-[13px] text-muted-foreground"
-          }
-        >
-          {status.text}
+      {/* Only off-normal states speak (DESIGN.md §6): everything off. */}
+      {status && !status.on && (
+        <p aria-live="polite" className="mb-4 px-4">
+          <StatusText label={status.text} tone="quiet" wrap />
         </p>
       )}
       <NotificationSettingsPanel

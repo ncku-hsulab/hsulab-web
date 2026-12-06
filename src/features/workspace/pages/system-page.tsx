@@ -1,6 +1,7 @@
+import { History, Search, Users } from "lucide-react";
+import { NavigationRow, Section } from "@ncku-hsulab/ui/list";
+import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
-import { EmptyState, Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { DrillList } from "@/features/workspace/components/drill-list";
 import { navItem } from "@/features/workspace/lib/nav";
 import { hasLevel } from "@/features/auth/lib/website-level";
 import { actionLabels } from "@/features/workspace/lib/audit-labels";
@@ -11,36 +12,48 @@ import { BookingPolicySettings } from "@/features/booking/components/booking-pol
 export function SystemPage({ summary }: { summary: WorkspaceSummary["summary"] }) {
   if (!summary || !hasLevel(summary.level, "admin"))
     return (
-      <Page width="narrow">
-        <EmptyState title="需要網站管理員權限" description="請以網站管理員帳號登入後再查看。" />
-      </Page>
+      <>
+        <PageHeader title="系統" />
+        <EmptyState title="需要網站管理員權限" info="請以網站管理員帳號登入後再查看。" />
+      </>
     );
   const latest = summary.history[0];
   return (
-    <Page width="narrow">
-      <PageHeader title="系統" description="成員、操作紀錄與搜尋分享設定。" />
-      <DrillList
-        label="系統管理"
-        rows={
-          summary.canManage
-            ? [
-                { item: navItem("members"), summary: `${summary.members} 位成員` },
-                {
-                  item: navItem("activity"),
-                  summary: latest
-                    ? `最近：${actionLabels[latest.action] ?? latest.action}${latest.target ? `「${latest.target}」` : ""} · ${formatTaipei(latest.createdAt, "short")}`
-                    : "尚無操作紀錄",
-                },
-                { item: navItem("seo"), summary: "首頁標題、描述、關鍵字與分享圖片" },
-              ]
-            : []
-        }
+    <>
+      <PageHeader
+        title="系統"
+        phoneTitle="large"
+        info="成員、操作紀錄、搜尋與分享設定，以及預約規則。"
       />
-      {summary.level === "admin" && (
-        <div className="mt-8">
-          <BookingPolicySettings />
-        </div>
+      {summary.canManage && (
+        <Section label="系統管理">
+          <NavigationRow
+            icon={Users}
+            title={navItem("members").label}
+            value={`${summary.members} 位`}
+            href={navItem("members").href}
+            tour="drill-members"
+          />
+          <NavigationRow
+            icon={History}
+            title={navItem("activity").label}
+            subtitle={
+              latest
+                ? `${actionLabels[latest.action] ?? latest.action}${latest.target ? `「${latest.target}」` : ""} · ${formatTaipei(latest.createdAt, "short")}`
+                : undefined
+            }
+            href={navItem("activity").href}
+            tour="drill-activity"
+          />
+          <NavigationRow
+            icon={Search}
+            title={navItem("seo").label}
+            href={navItem("seo").href}
+            tour="drill-seo"
+          />
+        </Section>
       )}
-    </Page>
+      {summary.level === "admin" && <BookingPolicySettings />}
+    </>
   );
 }

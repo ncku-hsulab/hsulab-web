@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { CircleAlert, CircleCheck, CircleX } from "lucide-react";
 import {
   vitalRating,
@@ -89,7 +89,7 @@ export function VitalGauge({ name, value }: { name: VitalName; value: Percentile
       ))}
       {tick(at(good), formatVital(name, good).replace(" ", ""))}
       {tick(at(poor), formatVital(name, poor).replace(" ", ""))}
-      <motion.line
+      <m.line
         x1="60"
         y1="60"
         stroke="var(--foreground)"
@@ -142,7 +142,7 @@ export function VitalTrack({
           />
           <span className="flex-1" style={{ background: status.poor.fill }} />
         </span>
-        <motion.span
+        <m.span
           aria-hidden
           className="absolute inset-y-[3px] rounded-full bg-foreground/20"
           style={{ left: at(value.p50) }}
@@ -150,7 +150,7 @@ export function VitalTrack({
           animate={{ width: `calc(${at(value.p95)} - ${at(value.p50)})` }}
           transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
         />
-        <motion.span
+        <m.span
           aria-hidden
           className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-background"
           style={{ background: status[vitalRating(name, value.p75)].ink }}

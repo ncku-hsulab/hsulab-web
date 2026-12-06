@@ -77,8 +77,8 @@ import { HtmlCodeEditor } from "./html-code-editor";
 import { EditorToolbar } from "./editor-toolbar";
 import { CodeBlockView } from "./editor-code-block";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Textarea } from "@ncku-hsulab/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -86,7 +86,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@ncku-hsulab/ui/dialog";
 import { LinkEditor, LinkDraft, normalizeHref } from "./link-editor";
 import { LinkCard } from "./link-card";
 import { InsertMenu, BlockAction } from "./insert-menu";

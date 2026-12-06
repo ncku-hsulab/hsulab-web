@@ -1,8 +1,10 @@
 import { Check, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { PeopleOrderEditor } from "@/features/workspace/components/people-order-editor";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Row, Section, sectionSurface } from "@ncku-hsulab/ui/list";
+import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
+import { cn } from "@/lib/utils";
 import {
   Command,
   CommandEmpty,
@@ -70,7 +72,12 @@ export function TagInput({
     }
   };
   return (
-    <div className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-md border border-input bg-background px-2 py-1.5 focus-within:ring-2 focus-within:ring-ring/40">
+    <div
+      className={cn(
+        sectionSurface,
+        "flex min-h-12 flex-wrap items-center gap-1.5 px-3 py-2 focus-within:ring-2 focus-within:ring-ring/40",
+      )}
+    >
       {tags.map((tag) => (
         <span
           key={tag}
@@ -155,43 +162,41 @@ export function PublicationPicker({
   return (
     <div className="grid gap-2">
       {selected.length > 0 && (
-        <ul className="grid gap-1.5">
+        <Section label="相關成果">
           {selected.map((id) => {
             const publication = byId.get(id);
             return (
-              <li
+              <Row
                 key={id}
-                className="flex items-start gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm"
-              >
-                <span className="min-w-0 flex-1">
-                  <span className="block leading-snug">{publication?.title ?? "已刪除的成果"}</span>
-                  {publication && (
-                    <span className="text-xs text-muted-foreground">
-                      {publication.year} · {publicationTypes[publication.type] ?? publication.type}
-                    </span>
-                  )}
-                </span>
-                {!disabled && (
-                  <button
-                    type="button"
-                    aria-label="移除關聯"
-                    className="grid size-6 shrink-0 place-items-center rounded-full hover:bg-foreground/10"
-                    onClick={() => toggle(id)}
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                )}
-              </li>
+                label={publication?.title ?? "已刪除的成果"}
+                detail={
+                  publication &&
+                  `${publication.year} · ${publicationTypes[publication.type] ?? publication.type}`
+                }
+                trailing={
+                  !disabled && (
+                    <button
+                      type="button"
+                      aria-label={`移除關聯：${publication?.title ?? "已刪除的成果"}`}
+                      className="-my-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted active:bg-muted"
+                      onClick={() => toggle(id)}
+                    >
+                      <X className="size-4" aria-hidden />
+                    </button>
+                  )
+                }
+              />
             );
           })}
-        </ul>
+        </Section>
       )}
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
+            className="justify-self-start rounded-full text-(--link)"
             disabled={disabled || selected.length >= 20}
           >
             <Plus />

@@ -1,6 +1,6 @@
 import { Compass } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import type { TourId } from "@/features/tour/lib/model";
 import { useStartTour, useTourAvailable } from "./tour-provider";
 

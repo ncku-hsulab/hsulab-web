@@ -1,5 +1,5 @@
 import { Trash2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { alertLabel, rangeLabel, recurrenceLabel } from "@/features/booking/lib/calendar-view";
 import { deleteEventFn } from "@/features/booking/server/booking.functions";
 import type { ActionResult, CalendarEvent } from "@/features/booking/hooks/use-calendar";

@@ -1,8 +1,12 @@
 # syntax=docker/dockerfile:1
 FROM oven/bun:1.4.4 AS dependencies
 WORKDIR /app
-COPY package.json bun.lock ./
-RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile --ignore-scripts
+COPY package.json bun.lock .npmrc ./
+# @ncku-hsulab/ui is on GitHub Packages: the token is a BuildKit secret (never an ARG or ENV),
+# so it is in no layer: `docker build --secret id=node_auth_token,env=NODE_AUTH_TOKEN .`
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    --mount=type=secret,id=node_auth_token,env=NODE_AUTH_TOKEN \
+    bun install --frozen-lockfile --ignore-scripts
 
 FROM dependencies AS build
 COPY . .

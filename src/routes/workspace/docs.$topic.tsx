@@ -15,7 +15,7 @@ export const Route = createFileRoute("/workspace/docs/$topic")({
     meta: [{ title: `${loaderData?.title ?? "說明"} — HsuLab 網站管理` }],
   }),
   // Going from one topic to another keeps the side list in place.
-  staticData: { stableView: true },
+  staticData: { stableView: true, pageWidth: "wide" },
   component: Topic,
 });
 

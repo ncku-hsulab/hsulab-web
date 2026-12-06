@@ -1,4 +1,5 @@
-import { Page, PageHeader } from "@/features/workspace/components/page-layout";
+import { PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { crumbsFor } from "@/features/workspace/lib/nav";
 import {
   Code,
   ExternalLink,
@@ -24,10 +25,11 @@ function Heading({ children }: { children: string }) {
 export function CliGuidePage({ topic }: { topic: "content" | "publications" }) {
   const content = topic === "content";
   return (
-    <Page className="max-w-4xl">
+    <>
       <PageHeader
         title={content ? "撰寫文章與頁面" : "研究成果"}
-        description={
+        breadcrumbs={crumbsFor(content ? "cli-content" : "cli-publications")}
+        info={
           content ? (
             <>
               一篇內容是一個檔案：開頭寫標題與作者，下面是 Markdown。成員 ID 用{" "}
@@ -83,6 +85,6 @@ export function CliGuidePage({ topic }: { topic: "content" | "publications" }) {
           完整說明
         </ExternalLink>
       </footer>
-    </Page>
+    </>
   );
 }

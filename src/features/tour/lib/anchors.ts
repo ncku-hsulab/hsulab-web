@@ -35,14 +35,38 @@ export function focusAnchor(element: HTMLElement): () => void {
   };
 }
 
-/** Brings a control that is off screen to the middle of the view. */
+/**
+ * The box a control must be inside to be seen: the signed-in shell's content scroller
+ * (`#app-scroll`, between the top bar and the tab bar) when the control is in it, else the
+ * window (the sidebar, a sheet, the tab bar).
+ */
+function viewFor(element: HTMLElement) {
+  const scroller = element.closest<HTMLElement>("#app-scroll");
+  if (scroller) {
+    const box = scroller.getBoundingClientRect();
+    // Sticky bars pin at --sticky-top inside it (the desktop compact title).
+    const raw = getComputedStyle(scroller).getPropertyValue("--sticky-top").trim();
+    const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+    const sticky = (Number.parseFloat(raw) || 0) * (raw.endsWith("rem") ? rem : 1);
+    return {
+      top: box.top + sticky,
+      bottom: box.bottom,
+      left: box.left,
+      right: box.right,
+    };
+  }
+  return { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth };
+}
+
+/** Brings a control that is off screen to the middle of its scroller's view. */
 export function revealAnchor(element: HTMLElement) {
   const box = element.getBoundingClientRect();
+  const view = viewFor(element);
   if (
-    box.top < 0 ||
-    box.bottom > window.innerHeight ||
-    box.left < 0 ||
-    box.right > window.innerWidth
+    box.top < view.top ||
+    box.bottom > view.bottom ||
+    box.left < view.left ||
+    box.right > view.right
   )
     element.scrollIntoView({ block: "center", inline: "nearest" });
 }

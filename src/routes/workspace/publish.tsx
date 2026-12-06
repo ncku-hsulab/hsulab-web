@@ -5,6 +5,7 @@ import { getContentOverview } from "@/features/content/server/content-overview.f
 
 export const Route = createFileRoute("/workspace/publish")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/publish", "member"),
+  staticData: { pageWidth: "narrow" },
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "內容 — HsuLab 網站管理" }] }),
   loader: () => getContentOverview(),

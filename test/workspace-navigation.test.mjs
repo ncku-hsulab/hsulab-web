@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { workspaceLinkProps } from "../src/features/workspace/lib/nav.ts";
-import { workspaceTransitionTypes } from "../src/features/workspace/lib/route-motion.ts";
+import { phoneTabs, storedTabs, validTabChoice } from "../src/features/workspace/lib/tab-bar.ts";
 
 test("workspace navigation keeps content filters in router search params", () => {
   assert.deepEqual(workspaceLinkProps("/workspace/calendar"), {
@@ -15,46 +15,32 @@ test("workspace navigation keeps content filters in router search params", () =>
   });
 });
 
-test("route snapshots follow hierarchy and skip current-page updates and public navigation", () => {
-  const previousWindow = globalThis.window;
-  globalThis.window = { matchMedia: () => ({ matches: false }) };
-  const location = (href) => {
-    const url = new URL(href, "http://localhost");
-    return { pathname: url.pathname, searchStr: url.search };
-  };
-  const types = (from, to) => {
-    const fromLocation = location(from);
-    const toLocation = location(to);
-    return workspaceTransitionTypes({
-      fromLocation,
-      toLocation,
-      pathChanged: fromLocation.pathname !== toLocation.pathname,
-    });
-  };
-  try {
-    assert.deepEqual(types("/workspace/publish", "/workspace/content?kind=blog"), [
-      "workspace",
-      "forward",
-    ]);
-    assert.deepEqual(types("/workspace/content?kind=blog", "/workspace/publish"), [
-      "workspace",
-      "back",
-    ]);
-    assert.deepEqual(types("/workspace/content?kind=blog", "/workspace/content?kind=news"), [
-      "workspace",
-      "sibling",
-    ]);
-    assert.equal(
-      types("/workspace/content?kind=blog", "/workspace/content?kind=blog&q=abc"),
-      false,
-    );
-    assert.equal(types("/workspace/profile", "/workspace/profile#bio"), false);
-    assert.equal(types("/workspace", "/zh"), false);
-    assert.equal(types("/zh", "/workspace"), false);
-    globalThis.window = { matchMedia: () => ({ matches: true }) };
-    assert.equal(types("/workspace/publish", "/workspace/content?kind=blog"), false);
-  } finally {
-    if (previousWindow === undefined) delete globalThis.window;
-    else globalThis.window = previousWindow;
-  }
+test("the phone tab bar keeps four pages the member may open, or the default", () => {
+  assert.deepEqual(
+    phoneTabs([], "member").tabs.map((tab) => tab.id),
+    ["home", "content", "calendar", "profile"],
+  );
+  const chosen = ["settings", "home", "docs", "calendar"];
+  assert.deepEqual(validTabChoice(chosen, "member"), chosen);
+  assert.deepEqual(
+    phoneTabs(chosen, "member").tabs.map((tab) => tab.id),
+    chosen,
+  );
+  assert.deepEqual(validTabChoice([], "member"), []);
+  // Exactly four, all different, all pages this member can open.
+  assert.equal(validTabChoice(["home", "content", "calendar"], "member"), null);
+  assert.equal(validTabChoice(["home", "home", "calendar", "profile"], "member"), null);
+  assert.equal(validTabChoice(["home", "system", "calendar", "profile"], "member"), null);
+  assert.deepEqual(validTabChoice(["home", "system", "calendar", "profile"], "admin"), [
+    "home",
+    "system",
+    "calendar",
+    "profile",
+  ]);
+  assert.equal(validTabChoice(["home", "blog", "calendar", "profile"], "admin"), null);
+  assert.equal(validTabChoice("home", "admin"), null);
+  // A stored choice that no longer fits (a lost role) falls back to the default.
+  assert.deepEqual(storedTabs(["home", "system", "calendar", "profile"], "member"), []);
+  // 更多 lists the rest.
+  assert.ok(!phoneTabs([], "member").others.some((item) => item.key === "home"));
 });

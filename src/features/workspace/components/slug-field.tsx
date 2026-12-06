@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Wand2 } from "lucide-react";
-import { InfoTip } from "@/features/booking/components/info-tip";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { SLUG_MAX, slugProblem } from "@/lib/public-slug";
 
 const problems = {
@@ -35,16 +35,14 @@ export function SlugField({
   const problem = value ? slugProblem(value) : "INVALID";
   return (
     <div className="grid gap-1.5">
-      <div className="flex min-h-7 items-center gap-0.5 px-1">
-        <label htmlFor={id} className="text-[13px] font-medium text-muted-foreground">
-          {label}
-        </label>
-        <InfoTip label={`${label}說明`} className="-my-1">
-          <p>
+      <p className="flex min-h-7 items-end px-1 text-[13px] font-medium text-muted-foreground">
+        <span>
+          <label htmlFor={id}>{label}</label>
+          <InfoTip label={`${label}說明`}>
             公開頁的網址。改了之後，舊網址仍會自動轉到新網址，已分享的連結不會失效；但搜尋結果需要一段時間才會更新，請不要經常更改。
-          </p>
-        </InfoTip>
-      </div>
+          </InfoTip>
+        </span>
+      </p>
       {/* The fixed part sits on its own line and the slug wraps, so a narrow panel never
           clips the address. Spaces and line breaks become hyphens, so it stays one line. */}
       <div className="grid min-w-0 gap-0.5 rounded-xl bg-muted/45 px-3.5 py-2 focus-within:bg-muted/60 focus-within:ring-2 focus-within:ring-ring/40">

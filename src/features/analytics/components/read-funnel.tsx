@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import type { ReadFunnel } from "@/features/analytics/lib/insights";
 import { Hint } from "./charts/hint";
 import { ChartTitle } from "./charts/ranked-bars";
@@ -95,7 +95,7 @@ export function ReadFunnelChart({
                 <Hint
                   content={`${stepNames[step.depth]}：${step.count.toLocaleString("zh-TW")} 次（開始閱讀的 ${Math.round(share * 100)}%）`}
                 >
-                  <motion.rect
+                  <m.rect
                     x={x}
                     y={y}
                     width={w}

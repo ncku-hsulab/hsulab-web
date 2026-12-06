@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { InfoTip } from "@/features/booking/components/info-tip";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { cn } from "@/lib/utils";
 import { Hint } from "./hint";
 
@@ -17,10 +17,12 @@ export type RankedRow = {
 /** Section heading of a chart or list, with an optional longer explanation behind ⓘ. */
 export function ChartTitle({ title, info }: { title: string; info?: ReactNode }) {
   return (
-    <div className="mb-3 flex min-h-7 items-center gap-1">
-      <h3 className="text-[13px] font-medium text-muted-foreground">{title}</h3>
-      {info && <InfoTip label={title}>{info}</InfoTip>}
-    </div>
+    <h3 className="mb-3 flex min-h-7 items-center text-[13px] font-medium text-muted-foreground">
+      <span>
+        {title}
+        {info && <InfoTip label={title}>{info}</InfoTip>}
+      </span>
+    </h3>
   );
 }
 

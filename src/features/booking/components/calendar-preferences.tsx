@@ -1,8 +1,10 @@
-import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Row as ListRow, ToggleRow } from "@ncku-hsulab/ui/list";
+import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
+import { SwipeRow } from "@ncku-hsulab/ui/swipe-row";
 import { cn } from "@/lib/utils";
 import type { WeeklyRule } from "@/features/booking/lib/booking-availability";
 import {
@@ -23,8 +25,7 @@ import {
   saveWeeklyRulesFn,
 } from "@/features/booking/server/availability.functions";
 import { messages, type ActionResult } from "@/features/booking/hooks/use-calendar";
-import { Segmented } from "@/features/workspace/components/segmented";
-import { Group, Row, SettingsBlock, inputClass } from "./form-rows";
+import { Group, ItemRow, Row, inputClass } from "./form-rows";
 import { HoursPainter } from "./hours-painter";
 import { DocLink } from "@/features/docs/doc-link";
 
@@ -87,19 +88,13 @@ export function CalendarPreferences() {
   }, []);
 
   if (!availability)
-    return failed ? (
-      <div className="grid place-items-center gap-3 py-12 text-center">
-        <p className="text-[13px] text-muted-foreground">暫時讀不到行事曆設定。</p>
-        <Button size="sm" variant="outline" onClick={() => void load()}>
-          重試
-        </Button>
-      </div>
-    ) : (
-      <div className="grid gap-3" aria-busy="true" aria-label="讀取中">
-        {[0, 1].map((index) => (
-          <div key={index} className="h-32 animate-pulse rounded-2xl bg-muted/60" />
-        ))}
-      </div>
+    return (
+      <DataState
+        status={failed ? "error" : "loading"}
+        message="暫時讀不到行事曆設定。"
+        rows={4}
+        onRetry={() => void load()}
+      />
     );
 
   const { policy, preferences } = availability;
@@ -121,133 +116,115 @@ export function CalendarPreferences() {
   };
 
   return (
-    <div className="grid gap-9">
-      <SettingsBlock title="顯示與預設" summary="行事曆的時區，以及新行程預先選好的值。">
-        <Group>
-          <Row label="時區" htmlFor={`${id}-zone`} info="行事曆、提醒與工作時間都以這個時區顯示。">
-            <select
-              id={`${id}-zone`}
-              value={policy.timeZone}
-              onChange={(event) => void savePolicy({ timeZone: event.target.value })}
-              className={cn(inputClass, "max-w-48")}
-            >
-              {zonesFor(policy.timeZone).map((zone) => (
-                <option key={zone} value={zone}>
-                  {zone}
-                </option>
-              ))}
-            </select>
-          </Row>
-          <Row label="一週起始日">
-            <Segmented
-              label="一週起始日"
-              value={String(preferences.weekStart)}
-              options={[
-                { value: "1", label: "週一" },
-                { value: "0", label: "週日" },
-              ]}
-              onChange={(value) => void savePreferences({ weekStart: value === "0" ? 0 : 1 })}
-            />
-          </Row>
-          <Row label="預設會議長度" htmlFor={`${id}-length`}>
-            <select
-              id={`${id}-length`}
-              value={preferences.defaultMeetingMinutes}
-              onChange={(event) =>
-                void savePreferences({ defaultMeetingMinutes: Number(event.target.value) })
-              }
-              className={inputClass}
-            >
-              {[...new Set([...lengths, preferences.defaultMeetingMinutes])]
-                .sort((a, b) => a - b)
-                .map((minutes) => (
-                  <option key={minutes} value={minutes}>
-                    {lengthLabel(minutes)}
-                  </option>
-                ))}
-            </select>
-          </Row>
-          <Row
-            label="預設提醒"
-            htmlFor={`${id}-alert`}
-            info="新增非全天行程時預先選好的提醒；每個行程仍可各自調整。"
+    <>
+      <Group title="顯示與預設" hint="行事曆的時區，以及新行程預先選好的值。">
+        <Row label="時區" htmlFor={`${id}-zone`} info="行事曆、提醒與工作時間都以這個時區顯示。">
+          <select
+            id={`${id}-zone`}
+            value={policy.timeZone}
+            onChange={(event) => void savePolicy({ timeZone: event.target.value })}
+            className={cn(inputClass, "max-w-48")}
           >
-            <select
-              id={`${id}-alert`}
-              value={preferences.defaultAlertMinutes ?? "none"}
-              onChange={(event) =>
-                void savePreferences({
-                  defaultAlertMinutes:
-                    event.target.value === "none" ? null : Number(event.target.value),
-                })
-              }
-              className={inputClass}
-            >
-              <option value="none">無</option>
-              {timedAlerts.map((minutes) => (
+            {zonesFor(policy.timeZone).map((zone) => (
+              <option key={zone} value={zone}>
+                {zone}
+              </option>
+            ))}
+          </select>
+        </Row>
+        <Row label="一週起始日">
+          <Segmented
+            label="一週起始日"
+            size="sm"
+            value={String(preferences.weekStart)}
+            options={[
+              { value: "1", label: "週一" },
+              { value: "0", label: "週日" },
+            ]}
+            onChange={(value) => void savePreferences({ weekStart: value === "0" ? 0 : 1 })}
+          />
+        </Row>
+        <Row label="預設會議長度" htmlFor={`${id}-length`}>
+          <select
+            id={`${id}-length`}
+            value={preferences.defaultMeetingMinutes}
+            onChange={(event) =>
+              void savePreferences({ defaultMeetingMinutes: Number(event.target.value) })
+            }
+            className={inputClass}
+          >
+            {[...new Set([...lengths, preferences.defaultMeetingMinutes])]
+              .sort((a, b) => a - b)
+              .map((minutes) => (
                 <option key={minutes} value={minutes}>
-                  {alertLabel(minutes, false)}
+                  {lengthLabel(minutes)}
                 </option>
               ))}
-            </select>
-          </Row>
-        </Group>
-      </SettingsBlock>
+          </select>
+        </Row>
+        <Row
+          label="預設提醒"
+          htmlFor={`${id}-alert`}
+          info="新增非全天行程時預先選好的提醒；每個行程仍可各自調整。"
+        >
+          <select
+            id={`${id}-alert`}
+            value={preferences.defaultAlertMinutes ?? "none"}
+            onChange={(event) =>
+              void savePreferences({
+                defaultAlertMinutes:
+                  event.target.value === "none" ? null : Number(event.target.value),
+              })
+            }
+            className={inputClass}
+          >
+            <option value="none">無</option>
+            {timedAlerts.map((minutes) => (
+              <option key={minutes} value={minutes}>
+                {alertLabel(minutes, false)}
+              </option>
+            ))}
+          </select>
+        </Row>
+      </Group>
 
-      <SettingsBlock
+      <Group
         title="成員行事曆"
-        summary={
+        footer={
           availability.shareCalendar
-            ? "實驗室成員看得到你公開的行程；不公開的只顯示為「忙碌」。"
+            ? "不公開的行程只顯示為「忙碌」。"
             : "成員行事曆不會顯示你的行程。"
         }
       >
-        <Group>
-          <Row
-            label="讓實驗室成員查看我的行事曆"
-            htmlFor={`${id}-share`}
-            info={
-              <>
-                公開的行程顯示標題、時間與地點；不公開的只顯示為「忙碌」；標為「空閒」的不顯示。備註與連結永遠不給別人看。關閉後，別人找你約時間時仍會看到你哪些時段忙碌。{" "}
-                <DocLink topic="booking" section="availability" variant="info" />
-              </>
-            }
-          >
-            <Switch
-              id={`${id}-share`}
-              checked={availability.shareCalendar}
-              onCheckedChange={(shareCalendar) => void saveSharing(shareCalendar)}
-            />
-          </Row>
-        </Group>
-      </SettingsBlock>
+        <ToggleRow
+          label="讓成員查看我的行事曆"
+          info={
+            <>
+              公開的行程顯示標題、時間與地點；不公開的只顯示為「忙碌」；標為「空閒」的不顯示。備註與連結永遠不給別人看。關閉後，別人找你約時間時仍會看到你哪些時段忙碌。{" "}
+              <DocLink topic="booking" section="availability" variant="info" />
+            </>
+          }
+          checked={availability.shareCalendar}
+          onChange={(shareCalendar) => void saveSharing(shareCalendar)}
+        />
+      </Group>
 
-      <SettingsBlock
+      <Group
         title="可被預約的時段"
         tour="settings-hours"
-        summary={
-          policy.accepting
-            ? "別人找你約時間時，工作時間以外和休假會反灰提醒；對方仍可約，由你決定接不接受。"
-            : "目前不開放別人約你；已成立的會議不受影響。"
-        }
+        hint="別人找你約時間時，工作時間以外和休假會反灰提醒；對方仍可約，由你決定接不接受。"
+        footer={policy.accepting ? undefined : "目前不開放別人約你；已成立的會議不受影響。"}
       >
-        <Group>
-          <Row
-            label="開放別人約我"
-            htmlFor={`${id}-accepting`}
-            info="關閉後，別人無法向你送出邀請；已成立的會議不受影響。"
-          >
-            <Switch
-              id={`${id}-accepting`}
-              checked={policy.accepting}
-              onCheckedChange={(accepting) => void savePolicy({ accepting })}
-            />
-          </Row>
-        </Group>
-        <WorkingHours rules={availability.rules} onSaved={load} />
-        <TimeOff timeOff={availability.timeOff} onChanged={load} />
-      </SettingsBlock>
-    </div>
+        <ToggleRow
+          label="開放別人約我"
+          info="關閉後，別人無法向你送出邀請；已成立的會議不受影響。"
+          checked={policy.accepting}
+          onChange={(accepting) => void savePolicy({ accepting })}
+        />
+      </Group>
+      <WorkingHours rules={availability.rules} onSaved={load} />
+      <TimeOff timeOff={availability.timeOff} onChanged={load} />
+    </>
   );
 }
 
@@ -279,7 +256,7 @@ function WorkingHours({
       title="工作時間"
       hint="拖曳塗抹工作的時段；在已塗的時段內拖曳或點一下會清除，拖到空白處則是延伸。沒有設定時視為全天。"
     >
-      <div className="grid gap-3 p-3">
+      <ItemRow className="grid gap-3 py-3">
         <div className="flex flex-wrap gap-1.5">
           {[
             {
@@ -314,14 +291,14 @@ function WorkingHours({
           </Button>
         </div>
         <HoursPainter rules={rules} fullDay={fullDay} onChange={change} />
-      </div>
+      </ItemRow>
       {[1, 2, 3, 4, 5, 6, 0].map((weekday) => {
         const mine = rules.filter((rule) => rule.weekday === weekday);
         const name = `週${"日一二三四五六"[weekday]}`;
         return (
-          <div
+          <ItemRow
             key={weekday}
-            className="flex min-h-12 flex-wrap items-center gap-2 px-3.5 py-2 text-[14px]"
+            className="flex min-h-12 flex-wrap items-center gap-2 py-2 text-[15px]"
           >
             <span className="w-10 shrink-0">{name}</span>
             {mine.length === 0 && <span className="text-[13px] text-muted-foreground">不開放</span>}
@@ -372,11 +349,11 @@ function WorkingHours({
             >
               ＋ 時段
             </button>
-          </div>
+          </ItemRow>
         );
       })}
       {(dirty || busy) && (
-        <div className="p-3">
+        <ItemRow>
           <Button
             className="w-full"
             disabled={busy}
@@ -395,7 +372,7 @@ function WorkingHours({
           >
             {busy ? "儲存中…" : "儲存每週時段"}
           </Button>
-        </div>
+        </ItemRow>
       )}
     </Group>
   );
@@ -443,7 +420,7 @@ function TimeOff({
         title="休假"
         hint="別人約時間時會看到你休假，仍可提出邀請，由你決定接不接受；不影響你自己的行程。"
       >
-        <div className="flex flex-wrap gap-1.5 p-3">
+        <ItemRow className="flex flex-wrap gap-1.5 py-3">
           {presets.map((preset) => (
             <Button
               key={preset.label}
@@ -455,7 +432,7 @@ function TimeOff({
               {preset.label}
             </Button>
           ))}
-        </div>
+        </ItemRow>
         <Row label="開始" htmlFor={`${id}-from`}>
           <input
             id={`${id}-from`}
@@ -491,7 +468,7 @@ function TimeOff({
             className={cn(inputClass, "w-44")}
           />
         </Row>
-        <div className="flex justify-end p-2">
+        <ItemRow className="flex justify-end py-2">
           <Button
             size="sm"
             disabled={busy}
@@ -499,34 +476,25 @@ function TimeOff({
           >
             加入
           </Button>
-        </div>
+        </ItemRow>
       </Group>
       {timeOff.length > 0 && (
         <Group title="已設定的休假">
-          {timeOff.map((item) => (
-            <div key={item.id} className="flex min-h-12 items-center gap-3 px-3.5 text-[14px]">
-              <span className="min-w-0 flex-1">
-                <span className="block">
-                  {day(item.startsAt)} –{" "}
-                  {day(new Date(new Date(item.endsAt).getTime() - 1).toISOString())}
-                </span>
-                {item.note && (
-                  <span className="block text-[12px] text-muted-foreground">{item.note}</span>
-                )}
-              </span>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="移除這段休假"
-                onClick={async () => {
+          {timeOff.map((item) => {
+            const range = `${day(item.startsAt)} – ${day(new Date(new Date(item.endsAt).getTime() - 1).toISOString())}`;
+            return (
+              <SwipeRow
+                key={item.id}
+                name={`休假 ${range}`}
+                onDelete={async () => {
                   if (await report(await removeTimeOffFn({ data: { id: item.id } }), "已移除休假"))
                     await onChanged();
                 }}
               >
-                <Trash2 />
-              </Button>
-            </div>
-          ))}
+                <ListRow as="div" label={range} detail={item.note ?? undefined} />
+              </SwipeRow>
+            );
+          })}
         </Group>
       )}
     </>

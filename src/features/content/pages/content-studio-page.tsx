@@ -1,9 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { scrollContentTo } from "@ncku-hsulab/ui/lib/scroll-root";
 import { ContentEditorView } from "@/features/content/components/content-editor-view";
 import { ContentList } from "@/features/content/components/content-list";
 import { useContentStudio, type ContentKind } from "@/features/content/hooks/use-content-studio";
-import { ViewTransition } from "@/features/workspace/components/view-transition";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 
 /** Blog, news or custom pages: the list, or the editor for one item. */
 export function ContentStudioPage({
@@ -37,6 +38,10 @@ export function ContentStudioPage({
     }
   }, [openId, create, kind, result.state, studio.actions, navigate]);
   const editing = studio.mode !== "list";
+  // The editor opens at its top; the list puts itself back where it was (content-list.tsx).
+  useLayoutEffect(() => {
+    if (editing) scrollContentTo(0);
+  }, [editing]);
   return (
     <ViewTransition viewKey={editing ? "editor" : "list"} depth={editing ? 1 : 0}>
       {editing ? <ContentEditorView studio={studio} /> : <ContentList studio={studio} />}

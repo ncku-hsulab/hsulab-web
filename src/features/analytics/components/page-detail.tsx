@@ -1,7 +1,7 @@
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import type { PageDetailReport } from "@/features/analytics/lib/insights";
 import type { ReportResult } from "@/features/analytics/server/analytics.functions";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { glossary } from "@/features/analytics/lib/glossary";
 import { formatCount, formatDuration, formatPercent, MetricRow, ViewGroup } from "./report-parts";
 import { RankedBars } from "./charts/ranked-bars";

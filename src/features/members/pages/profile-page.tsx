@@ -1,6 +1,6 @@
 import { UserRoundX } from "lucide-react";
 import { getOwnProfile } from "@/features/members/server/member-admin.functions";
-import { EmptyState, ErrorState, Page } from "@/features/workspace/components/page-layout";
+import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { ProfileForm } from "@/features/members/components/profile-form";
 import type { ProfileSection } from "@/features/members/lib/profile-sections";
 
@@ -14,19 +14,25 @@ export function ProfilePage({
 }) {
   if (profile.state === "FORBIDDEN")
     return (
-      <Page width="narrow">
+      <>
+        <PageHeader title="我的公開頁" phoneTitle="large" />
         <EmptyState
           icon={<UserRoundX />}
           title="帳號尚未關聯成員資料"
-          description="目前帳號尚未關聯實驗室成員資料，請洽網站管理員。"
+          info="目前帳號尚未關聯實驗室成員資料，請洽網站管理員。"
         />
-      </Page>
+      </>
     );
   if (profile.state !== "ready")
     return (
-      <Page width="narrow">
-        <ErrorState title="個人資料暫時無法讀取" onRetry={() => window.location.reload()} />
-      </Page>
+      <>
+        <PageHeader title="我的公開頁" phoneTitle="large" />
+        <DataState
+          status="error"
+          message="個人資料暫時無法讀取。"
+          onRetry={() => window.location.reload()}
+        />
+      </>
     );
   return <ProfileForm initial={profile.item} section={section} />;
 }

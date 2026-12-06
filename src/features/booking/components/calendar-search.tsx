@@ -1,5 +1,5 @@
 import { Loader2, Repeat, Search } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { rangeLabel } from "@/features/booking/lib/calendar-view";
@@ -92,7 +92,7 @@ export function CalendarSearch({
         <ul className="grid gap-0.5">
           {current.results.map((item, index) => {
             return (
-              <motion.li
+              <m.li
                 key={item.key}
                 initial={reduced ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -156,7 +156,7 @@ export function CalendarSearch({
                     <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
                   )}
                 </button>
-              </motion.li>
+              </m.li>
             );
           })}
         </ul>

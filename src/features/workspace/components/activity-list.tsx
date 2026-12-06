@@ -9,8 +9,7 @@ import {
   ShieldCheck,
   type LucideIcon,
 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import { cn } from "@/lib/utils";
+import { Row } from "@ncku-hsulab/ui/list";
 import { actionLabels, kindLabels } from "@/features/workspace/lib/audit-labels";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 
@@ -23,64 +22,45 @@ export type ActivityEvent = {
   actor: string | null;
 };
 
-function iconFor(action: string): { icon: LucideIcon; tone: string } {
-  if (action === "publish" || action === "publish-update")
-    return { icon: Send, tone: "bg-success-soft text-success" };
-  if (action === "unpublish") return { icon: FileX2, tone: "bg-warning-soft text-warning" };
-  if (action === "create") return { icon: FilePlus2, tone: "bg-accent text-accent-foreground" };
-  if (action === "translate") return { icon: Languages, tone: "bg-accent text-accent-foreground" };
-  if (action === "verify-doi") return { icon: ShieldCheck, tone: "bg-success-soft text-success" };
-  if (action === "link" || action === "unlink")
-    return { icon: Link2, tone: "bg-muted text-muted-foreground" };
-  if (action.includes("avatar") || action.includes("portrait"))
-    return { icon: Camera, tone: "bg-muted text-muted-foreground" };
-  return { icon: FilePen, tone: "bg-muted text-muted-foreground" };
+function iconFor(action: string): LucideIcon {
+  if (action === "publish" || action === "publish-update") return Send;
+  if (action === "unpublish") return FileX2;
+  if (action === "create") return FilePlus2;
+  if (action === "translate") return Languages;
+  if (action === "verify-doi") return ShieldCheck;
+  if (action === "link" || action === "unlink") return Link2;
+  if (action.includes("avatar") || action.includes("portrait")) return Camera;
+  return FilePen;
 }
 
-/** Who did what to which item, newest first, as a light timeline. */
+/**
+ * Who did what to which item, newest first: rows for a `Section` (icon · action and kind ·
+ * the item and who · the time).
+ */
 export function ActivityList({ events, limit }: { events: ActivityEvent[]; limit?: number }) {
-  const reduced = useReducedMotion();
   const shown = limit ? events.slice(0, limit) : events;
   return (
-    <ol className="relative grid">
-      {shown.map((event, index) => {
-        const { icon: Icon, tone } = iconFor(event.action);
-        return (
-          <motion.li
-            key={event.id}
-            initial={reduced ? false : { opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: Math.min(index, 8) * 0.03, duration: 0.25 }}
-            className="relative grid grid-cols-[2rem_minmax(0,1fr)_auto] items-start gap-3 py-2.5"
-          >
-            {index < shown.length - 1 && (
-              <span className="absolute top-10 bottom-[-6px] left-4 w-px bg-border" aria-hidden />
-            )}
-            <span className={cn("grid size-8 place-items-center rounded-full", tone)}>
-              <Icon className="size-3.5" aria-hidden />
-            </span>
-            <span className="min-w-0 pt-0.5 text-sm">
-              <span className="block truncate">
-                <span className="font-medium">{actionLabels[event.action] ?? event.action}</span>
-                <span className="text-muted-foreground">
-                  {" · "}
-                  {kindLabels[event.kind] ?? event.kind}
-                </span>
-              </span>
-              <span className="block truncate text-[13px] text-muted-foreground">
-                {event.target ?? "已刪除的項目"}
-                {event.actor && event.actor !== event.target && <span> · {event.actor}</span>}
-              </span>
-            </span>
-            <time
-              dateTime={event.createdAt}
-              className="pt-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums"
-            >
+    <>
+      {shown.map((event, index) => (
+        <Row
+          key={event.id}
+          appear
+          index={index}
+          icon={iconFor(event.action)}
+          label={`${actionLabels[event.action] ?? event.action} · ${kindLabels[event.kind] ?? event.kind}`}
+          detail={
+            <>
+              {event.target ?? "已刪除的項目"}
+              {event.actor && event.actor !== event.target && ` · ${event.actor}`}
+            </>
+          }
+          value={
+            <time dateTime={event.createdAt} className="tabular-nums">
               {formatTaipei(event.createdAt, "short")}
             </time>
-          </motion.li>
-        );
-      })}
-    </ol>
+          }
+        />
+      ))}
+    </>
   );
 }

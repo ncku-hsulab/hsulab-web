@@ -1,18 +1,20 @@
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@ncku-hsulab/ui/button";
+import { useSheetSide } from "@ncku-hsulab/ui/edit-sheet";
+import { Input } from "@ncku-hsulab/ui/input";
+import { FieldRow, insetControl, Row, Section } from "@ncku-hsulab/ui/list";
+import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+} from "@ncku-hsulab/ui/sheet";
+import { Textarea } from "@ncku-hsulab/ui/textarea";
 import {
   changePostTaxonomy,
   getPostOptions,
@@ -30,6 +32,7 @@ const errors: Record<string, string> = {
 
 type Category = PostOptions["categories"][number];
 type Series = PostOptions["series"][number];
+type Tab = "categories" | "series";
 
 /** Admin-maintained categories and series shared by blog and news. */
 export function TaxonomyManager({
@@ -43,45 +46,60 @@ export function TaxonomyManager({
   options: PostOptions | null;
   onChanged: () => Promise<void>;
 }) {
+  const side = useSheetSide();
+  const [tab, setTab] = useState<Tab>("categories");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className="w-[min(28rem,100vw)] gap-0 overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>分類與系列</SheetTitle>
-          <SheetDescription>
+      <SheetContent side={side} className="gap-0">
+        <SheetHeader className="gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
+          <SheetTitle className="pr-10 text-[19px] leading-snug">分類與系列</SheetTitle>
+          <SheetDescription className="sr-only">
             部落格與消息共用。中文名稱必填；英文名稱留空時，英文網站顯示中文。
           </SheetDescription>
+          <Segmented
+            label="分類與系列"
+            kind="tabs"
+            id="taxonomy"
+            stretch
+            value={tab}
+            options={[
+              { value: "categories", label: "分類" },
+              { value: "series", label: "系列" },
+            ]}
+            onChange={setTab}
+          />
         </SheetHeader>
-        <Tabs defaultValue="categories" className="px-4 pb-8">
-          <TabsList className="w-full">
-            <TabsTrigger value="categories">分類</TabsTrigger>
-            <TabsTrigger value="series">系列</TabsTrigger>
-          </TabsList>
-          <TabsContent value="categories" className="mt-4 grid gap-3">
-            {!options ? (
-              <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />
-            ) : (
-              <>
-                {options.categories.map((category) => (
-                  <CategoryRow key={category.id} category={category} onChanged={onChanged} />
-                ))}
-                <CategoryForm onChanged={onChanged} />
-              </>
-            )}
-          </TabsContent>
-          <TabsContent value="series" className="mt-4 grid gap-3">
-            {!options ? (
-              <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />
-            ) : (
-              <>
-                {options.series.map((series) => (
-                  <SeriesRow key={series.id} series={series} onChanged={onChanged} />
-                ))}
-                <SeriesForm onChanged={onChanged} />
-              </>
-            )}
-          </TabsContent>
-        </Tabs>
+        <div
+          id={segmentedPanelId("taxonomy", tab)}
+          role="tabpanel"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-6 sm:px-6"
+        >
+          {!options ? (
+            <DataState status="loading" onRetry={() => void onChanged()} rows={3} />
+          ) : tab === "categories" ? (
+            <>
+              {options.categories.length > 0 && (
+                <Section label="分類" footer="英文名稱留空時，英文網站顯示中文。">
+                  {options.categories.map((category) => (
+                    <CategoryRow key={category.id} category={category} onChanged={onChanged} />
+                  ))}
+                </Section>
+              )}
+              <CategoryForm onChanged={onChanged} />
+            </>
+          ) : (
+            <>
+              {options.series.length > 0 && (
+                <Section label="系列">
+                  {options.series.map((series) => (
+                    <SeriesRow key={series.id} series={series} onChanged={onChanged} />
+                  ))}
+                </Section>
+              )}
+              <SeriesForm onChanged={onChanged} />
+            </>
+          )}
+        </div>
       </SheetContent>
     </Sheet>
   );
@@ -116,24 +134,26 @@ function RowShell({
   deletion: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2.5">
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium">{title}</p>
-        <p className="truncate font-mono text-xs text-muted-foreground">{subtitle}</p>
-      </div>
-      <span className="text-xs text-muted-foreground tabular-nums">{count} 篇</span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="size-8"
-        aria-label={`編輯 ${title}`}
-        onClick={onEdit}
-      >
-        <Pencil />
-      </Button>
-      {deletion}
-    </div>
+    <Row
+      label={title}
+      detail={<span className="font-mono text-[12px]">{subtitle}</span>}
+      value={<span className="tabular-nums">{count} 篇</span>}
+      trailing={
+        <span className="-my-1 flex items-center">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="rounded-full text-muted-foreground"
+            aria-label={`編輯 ${title}`}
+            onClick={onEdit}
+          >
+            <Pencil />
+          </Button>
+          {deletion}
+        </span>
+      }
+    />
   );
 }
 
@@ -147,14 +167,16 @@ function CategoryRow({
   const [editing, setEditing] = useState(false);
   if (editing)
     return (
-      <CategoryForm
-        category={category}
-        onChanged={async () => {
-          setEditing(false);
-          await onChanged();
-        }}
-        onCancel={() => setEditing(false)}
-      />
+      <li>
+        <CategoryForm
+          category={category}
+          onChanged={async () => {
+            setEditing(false);
+            await onChanged();
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
     );
   return (
     <RowShell
@@ -178,14 +200,16 @@ function SeriesRow({ series, onChanged }: { series: Series; onChanged: () => Pro
   const [editing, setEditing] = useState(false);
   if (editing)
     return (
-      <SeriesForm
-        series={series}
-        onChanged={async () => {
-          setEditing(false);
-          await onChanged();
-        }}
-        onCancel={() => setEditing(false)}
-      />
+      <li>
+        <SeriesForm
+          series={series}
+          onChanged={async () => {
+            setEditing(false);
+            await onChanged();
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      </li>
     );
   return (
     <RowShell
@@ -205,32 +229,52 @@ function SeriesRow({ series, onChanged }: { series: Series; onChanged: () => Pro
   );
 }
 
+/**
+ * A new item: its own group under the list. Editing one: the fields in place of its row (inside
+ * the list's group already).
+ */
 function FormShell({
   onSubmit,
   busy,
   editing,
+  caption,
   onCancel,
   children,
 }: {
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   busy: boolean;
   editing: boolean;
+  caption: string;
   onCancel?: () => void;
-  children: React.ReactNode;
+  children: ReactNode;
 }) {
   return (
     <form
-      onSubmit={onSubmit}
-      className="grid gap-3 rounded-lg border border-dashed border-border bg-muted/40 p-3"
+      onSubmit={(event) => {
+        // The sheet sits inside the editor's form in React's tree: keep the submit here.
+        event.stopPropagation();
+        onSubmit(event);
+      }}
+      className={editing ? "bg-muted/40" : undefined}
     >
-      {children}
-      <div className="flex justify-end gap-2">
+      {editing ? (
+        <ul aria-label={caption}>{children}</ul>
+      ) : (
+        <Section caption={caption}>{children}</Section>
+      )}
+      <div className="flex justify-end gap-2 px-4 py-2">
         {onCancel && (
-          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="rounded-full"
+            onClick={onCancel}
+          >
             取消
           </Button>
         )}
-        <Button type="submit" size="sm" disabled={busy}>
+        <Button type="submit" size="sm" className="rounded-full" disabled={busy}>
           {busy ? <Loader2 className="animate-spin" /> : editing ? null : <Plus />}
           {editing ? "儲存" : "新增"}
         </Button>
@@ -259,10 +303,7 @@ function TextField({
   placeholder?: string;
 }) {
   return (
-    <div className="grid gap-1">
-      <Label htmlFor={id} className="text-xs">
-        {label}
-      </Label>
+    <FieldRow id={id} label={label}>
       <Input
         id={id}
         value={value}
@@ -270,10 +311,37 @@ function TextField({
         maxLength={maxLength}
         placeholder={placeholder}
         onChange={(event) => onChange(event.target.value)}
-        className={mono ? "h-9 font-mono text-sm" : "h-9"}
+        className={mono ? `${insetControl} font-mono text-[14px]` : insetControl}
         {...(mono ? { pattern: "[a-z0-9]+(-[a-z0-9]+)*" } : {})}
       />
-    </div>
+    </FieldRow>
+  );
+}
+
+function TextAreaField({
+  id,
+  label,
+  value,
+  onChange,
+  maxLength,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  maxLength: number;
+}) {
+  return (
+    <FieldRow id={id} label={label} stacked>
+      <Textarea
+        id={id}
+        rows={2}
+        maxLength={maxLength}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="min-h-16 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+      />
+    </FieldRow>
   );
 }
 
@@ -296,6 +364,7 @@ function CategoryForm({
     <FormShell
       busy={busy}
       editing={Boolean(category)}
+      caption={category ? `編輯分類` : "新增分類"}
       onCancel={onCancel}
       onSubmit={async (event) => {
         event.preventDefault();
@@ -323,44 +392,40 @@ function CategoryForm({
         await onChanged();
       }}
     >
-      <div className="grid grid-cols-2 gap-2">
-        <TextField
-          id={`${prefix}-zh`}
-          label="中文名稱"
-          value={nameZh}
-          onChange={setNameZh}
-          required
-          maxLength={40}
-          placeholder="研究札記"
-        />
-        <TextField
-          id={`${prefix}-en`}
-          label="英文名稱"
-          value={nameEn}
-          onChange={setNameEn}
-          maxLength={60}
-          placeholder="Research notes"
-        />
-      </div>
-      <div className="grid grid-cols-[1fr_5rem] gap-2">
-        <TextField
-          id={`${prefix}-slug`}
-          label="網址代稱"
-          value={slug}
-          onChange={setSlug}
-          required
-          mono
-          maxLength={60}
-          placeholder="research-notes"
-        />
-        <TextField
-          id={`${prefix}-position`}
-          label="排序"
-          value={position}
-          onChange={setPosition}
-          maxLength={3}
-        />
-      </div>
+      <TextField
+        id={`${prefix}-zh`}
+        label="中文名稱"
+        value={nameZh}
+        onChange={setNameZh}
+        required
+        maxLength={40}
+        placeholder="研究札記"
+      />
+      <TextField
+        id={`${prefix}-en`}
+        label="英文名稱"
+        value={nameEn}
+        onChange={setNameEn}
+        maxLength={60}
+        placeholder="Research notes"
+      />
+      <TextField
+        id={`${prefix}-slug`}
+        label="網址代稱"
+        value={slug}
+        onChange={setSlug}
+        required
+        mono
+        maxLength={60}
+        placeholder="research-notes"
+      />
+      <TextField
+        id={`${prefix}-position`}
+        label="排序"
+        value={position}
+        onChange={setPosition}
+        maxLength={3}
+      />
     </FormShell>
   );
 }
@@ -385,6 +450,7 @@ function SeriesForm({
     <FormShell
       busy={busy}
       editing={Boolean(series)}
+      caption={series ? `編輯系列` : "新增系列"}
       onCancel={onCancel}
       onSubmit={async (event) => {
         event.preventDefault();
@@ -438,30 +504,20 @@ function SeriesForm({
         mono
         maxLength={60}
       />
-      <div className="grid gap-1">
-        <Label htmlFor={`${prefix}-desc-zh`} className="text-xs">
-          中文簡介
-        </Label>
-        <Textarea
-          id={`${prefix}-desc-zh`}
-          rows={2}
-          maxLength={400}
-          value={descriptionZh}
-          onChange={(event) => setDescriptionZh(event.target.value)}
-        />
-      </div>
-      <div className="grid gap-1">
-        <Label htmlFor={`${prefix}-desc-en`} className="text-xs">
-          英文簡介
-        </Label>
-        <Textarea
-          id={`${prefix}-desc-en`}
-          rows={2}
-          maxLength={600}
-          value={descriptionEn}
-          onChange={(event) => setDescriptionEn(event.target.value)}
-        />
-      </div>
+      <TextAreaField
+        id={`${prefix}-desc-zh`}
+        label="中文簡介"
+        maxLength={400}
+        value={descriptionZh}
+        onChange={setDescriptionZh}
+      />
+      <TextAreaField
+        id={`${prefix}-desc-en`}
+        label="英文簡介"
+        maxLength={600}
+        value={descriptionEn}
+        onChange={setDescriptionEn}
+      />
     </FormShell>
   );
 }
@@ -527,8 +583,8 @@ function TaxonomyDeletion({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
-          className="size-8"
+          size="icon-sm"
+          className="rounded-full text-muted-foreground"
           aria-label={`刪除${noun} ${name}`}
         >
           <Trash2 />

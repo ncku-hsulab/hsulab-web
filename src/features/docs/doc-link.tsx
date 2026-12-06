@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { BookOpen, ChevronRight } from "lucide-react";
+import { BookOpen } from "lucide-react";
+import { NavigationRow, Section } from "@ncku-hsulab/ui/list";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { DocTarget } from "./model";
@@ -26,20 +27,11 @@ export function DocLink({
   const target = { to: "/workspace/docs/$topic", params: { topic }, hash: section } as const;
   if (variant === "row")
     return (
-      <Link
-        {...target}
-        className={cn(
-          "group flex min-h-12 items-center gap-3 px-4 py-2.5 text-[15px] transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none",
-          className,
-        )}
-      >
-        <BookOpen className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="min-w-0 flex-1">{children}</span>
-        <ChevronRight
-          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-          aria-hidden
-        />
-      </Link>
+      <NavigationRow
+        icon={BookOpen}
+        title={children}
+        href={`/workspace/docs/${encodeURIComponent(topic)}${section ? `#${section}` : ""}`}
+      />
     );
   return (
     <Link
@@ -59,12 +51,5 @@ export function DocLink({
 
 /** A captioned group of `row` DocLinks. */
 export function DocRows({ caption = "說明", children }: { caption?: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-1.5">
-      <h2 className="px-1 text-[12px] font-medium text-muted-foreground">{caption}</h2>
-      <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
-        {children}
-      </div>
-    </section>
-  );
+  return <Section caption={caption}>{children}</Section>;
 }

@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import {
@@ -336,7 +336,7 @@ export function TimeGrid({
                   );
                 })}
                 {placed.map(({ item, top, height, column, columns }) => (
-                  <motion.button
+                  <m.button
                     key={item.key}
                     type="button"
                     disabled={item.readOnly}
@@ -363,11 +363,11 @@ export function TimeGrid({
                       {timeLabel(item.startsAt)}
                       {item.location ? ` · ${item.location}` : ""}
                     </span>
-                  </motion.button>
+                  </m.button>
                 ))}
                 {pressing !== null && (
                   // The finger is resting: the hour it will select fades in until the hold lands.
-                  <motion.div
+                  <m.div
                     aria-hidden
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
@@ -393,7 +393,7 @@ export function TimeGrid({
                   >
                     {dragging?.pointer === "touch" && !reduced && (
                       // Lands like a tap on glass when the hold is recognised.
-                      <motion.span
+                      <m.span
                         key={dragging.drag.anchor}
                         aria-hidden
                         initial={{ opacity: 0.55, scale: 1 }}

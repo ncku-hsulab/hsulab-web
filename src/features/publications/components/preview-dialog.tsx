@@ -1,11 +1,11 @@
-import { Eye } from "lucide-react";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@ncku-hsulab/ui/dialog";
+import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
 import {
   typeLabels,
   type PublicationAdmin,
@@ -15,20 +15,20 @@ export function PreviewDialog({ admin, open }: { admin: PublicationAdmin; open: 
   const { fields, memberNames, preview } = admin;
   return (
     <Dialog open={open} onOpenChange={(next) => !next && preview.close()}>
-      <DialogContent className="flex max-h-[min(90dvh,calc(var(--dialog-viewport-height,100dvh)-2rem))] flex-col gap-0 p-0 sm:max-w-3xl">
-        <DialogHeader className="border-b border-border px-6 py-4 text-left">
-          <DialogTitle className="flex items-center gap-2 text-sm font-medium">
-            <Eye className="size-4 text-muted-foreground" />
-            成果預覽
-            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning">
-              不代表已發布
-            </span>
+      <DialogContent
+        surface="classic"
+        className="flex max-h-[min(90dvh,calc(var(--dialog-viewport-height,100dvh)-2rem))] flex-col gap-0 p-0 sm:max-w-3xl"
+      >
+        <DialogHeader className="px-6 py-4 text-left">
+          <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold">
+            預覽
+            {admin.item?.status !== "PUBLISHED" && <StatusBadge label="尚未發布" tone="warn" />}
           </DialogTitle>
           <DialogDescription className="sr-only">
             以公開頁面的排版檢視目前的成果內容。
           </DialogDescription>
         </DialogHeader>
-        <article className="overflow-y-auto px-6 py-8 sm:px-10">
+        <article className="overflow-y-auto px-6 pb-8 sm:px-12">
           <p className="text-xs text-muted-foreground">
             {typeLabels[fields.type]} · {fields.year}
             {fields.venue ? ` · ${fields.venue}` : ""}

@@ -1,8 +1,8 @@
 import { Camera, ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +10,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
+} from "@ncku-hsulab/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
   removeMemberPhoto,
@@ -176,7 +176,7 @@ function PhotoTile({
           )}
         >
           {src ? (
-            <motion.img
+            <m.img
               key={src}
               src={src}
               alt=""
@@ -206,7 +206,7 @@ function PhotoTile({
       </div>
     );
   return (
-    <section className="grid gap-4 border-b border-border pb-10 last:border-b-0">
+    <section className="grid gap-4 pb-8 last:pb-0">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-semibold">{config.label}</h3>
@@ -281,12 +281,12 @@ function PhotoTile({
             ? kind === "avatar"
               ? "aspect-square max-w-md"
               : "aspect-[3/4] max-w-lg"
-            : "h-56 max-w-xl border border-dashed border-border",
+            : "h-56 max-w-xl",
         )}
       >
         <AnimatePresence mode="popLayout" initial={false}>
           {src ? (
-            <motion.img
+            <m.img
               key={src}
               src={src}
               alt={`目前的${config.label}`}
@@ -296,12 +296,12 @@ function PhotoTile({
               className="size-full object-cover"
             />
           ) : (
-            <motion.span key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            <m.span key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               <span className="flex flex-col items-center gap-2 text-sm">
                 <Camera className="size-8" aria-hidden />
                 尚未上傳{config.label}
               </span>
-            </motion.span>
+            </m.span>
           )}
         </AnimatePresence>
       </div>

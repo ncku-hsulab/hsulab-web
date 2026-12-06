@@ -86,7 +86,13 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
           JSON.stringify(draft) !== JSON.stringify(profileDraft(item)) ||
           isListed !== item.isListed);
 
-  useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: dirty });
+  // Moving within this page (a member, a sub-page, 新增) goes through the URL; the page asks
+  // itself before it drops the draft, so only leaving the page is blocked here.
+  useBlocker({
+    shouldBlockFn: async ({ current, next }) =>
+      current.pathname !== next.pathname && !(await confirmLeave()),
+    enableBeforeUnload: dirty,
+  });
 
   async function confirmLeave() {
     return !dirty || (await confirm("還沒儲存的資料會遺失。", leaveOptions));
@@ -215,12 +221,14 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
     }
   }
 
+  /** True when the member is open. */
   async function openMember(id: string) {
-    if (await confirmLeave()) await select(id);
+    return (await confirmLeave()) && (await select(id));
   }
 
+  /** True when a new member's form is open. */
   async function create() {
-    if (!(await confirmLeave())) return;
+    if (!(await confirmLeave())) return false;
     setItem(null);
     setDisplayName("");
     setTitle("");
@@ -229,15 +237,17 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
     setIsListed(false);
     setError("");
     setMode("create");
+    return true;
   }
 
+  /** True when the list is shown again. */
   async function backToList() {
-    if (await confirmLeave()) {
-      setMode("list");
-      setItem(null);
-      setSourceOpen(false);
-      setError("");
-    }
+    if (!(await confirmLeave())) return false;
+    setMode("list");
+    setItem(null);
+    setSourceOpen(false);
+    setError("");
+    return true;
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {

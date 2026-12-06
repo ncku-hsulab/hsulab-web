@@ -1,62 +1,29 @@
-import { Link } from "@tanstack/react-router";
-import { ChevronRight, Link2, Link2Off, Plus, Search, Users } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import { useState, type ReactNode } from "react";
-import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { cardClass, FilterDock } from "@/features/workspace/components/list-toolbar";
-import { PagedCardGrid } from "@/features/workspace/components/paged-card-grid";
+import { useNavigate } from "@tanstack/react-router";
+import { Users } from "lucide-react";
+import { useEffect, useEffectEvent } from "react";
+import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
+import { useRowSizes } from "@ncku-hsulab/ui/hooks/use-row-sizes";
+import { Footnote, ProfileRow, sectionSurface } from "@ncku-hsulab/ui/list";
+import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
+import { NavAddButton } from "@ncku-hsulab/ui/nav-actions";
+import { DataState, EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { Chip } from "@ncku-hsulab/ui/resource-list";
+import { VirtualList } from "@ncku-hsulab/ui/virtual-list";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
+import { crumbsFor } from "@/features/workspace/lib/nav";
 import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { DirectoryBoard, type Directory } from "@/features/members/components/directory-board";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 
 export type MemberTab = "accounts" | "public";
 
-const tabs: { value: MemberTab; label: string }[] = [
-  { value: "accounts", label: "帳號管理" },
-  { value: "public", label: "公開頁面" },
+const tabs = [
+  { value: "accounts" as const, label: "帳號管理" },
+  { value: "public" as const, label: "公開頁面" },
 ];
+/** Typing waits this long before asking the server. */
+const SEARCH_DELAY = 280;
 
-/** Two pages under 成員與帳號: who has an account, and who appears on the public site. */
-function PageTabs({ current }: { current: MemberTab }) {
-  const reduced = useReducedMotion();
-  return (
-    <nav aria-label="成員與帳號" className="flex gap-1 rounded-full bg-muted p-1">
-      {tabs.map((tab) => {
-        const active = tab.value === current;
-        return (
-          <Link
-            key={tab.value}
-            to="/workspace/members"
-            search={tab.value === "public" ? { tab: "public" } : {}}
-            replace
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative flex h-9 flex-1 items-center justify-center rounded-full px-4 text-sm font-medium transition-colors sm:flex-none",
-              active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {active && (
-              <motion.span
-                layoutId="member-tab"
-                transition={
-                  reduced ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40 }
-                }
-                className="absolute inset-0 rounded-full bg-card shadow-soft"
-                aria-hidden
-              />
-            )}
-            <span className="relative">{tab.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
-  );
-}
-
+/** 成員與帳號: who has an account (帳號管理), and who appears on the public site (公開頁面). */
 export function MemberList({
   admin,
   tab,
@@ -66,205 +33,148 @@ export function MemberList({
   tab: MemberTab;
   directory: Directory | null;
 }) {
-  const { listing, filters, actions, loading, busy, error } = admin;
-  const [searchOpen, setSearchOpen] = useState(false);
-  const items = listing.state === "ready" ? listing.items : [];
-  const searching = Boolean(filters.applied.query);
-  const search = (query = filters.query) => void actions.loadFirst({ query, visibility: "all" });
+  const { filters, actions, error } = admin;
+  const navigate = useNavigate();
 
-  let body: ReactNode;
-  if (tab === "public")
-    body = <DirectoryBoard initial={directory} onEdit={(id) => void actions.openMember(id)} />;
-  else if (items.length === 0 && loading)
-    body = (
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {[0, 1, 2].map((key) => (
-          <Skeleton key={key} className="h-24 rounded-2xl" />
-        ))}
-      </div>
-    );
-  else if (items.length === 0)
-    body = (
-      <EmptyState
-        icon={<Users />}
-        title={searching ? "找不到符合的成員" : "還沒有成員"}
-        description={searching ? "換個關鍵字試試。" : "新增成員後，可以再綁定帳號與設定公開頁。"}
-      />
-    );
-  else body = <AccountList admin={admin} />;
+  // Results follow the search box as the reader types.
+  const typed = filters.query.trim();
+  const search = useEffectEvent((query: string) => actions.loadFirst({ query, visibility: "all" }));
+  useEffect(() => {
+    if (tab !== "accounts" || typed === filters.applied.query) return;
+    const timer = window.setTimeout(() => void search(typed), SEARCH_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [tab, typed, filters.applied.query]);
 
   return (
-    <Page className="max-lg:pt-0 max-lg:pb-40">
+    <>
       <PageHeader
         title="成員與帳號"
-        description="管理成員的登入帳號，以及誰出現在公開網站。"
-        className="max-lg:mb-0"
+        phoneTitle="bar"
+        breadcrumbs={crumbsFor("members")}
+        info="管理成員的登入帳號，以及誰出現在公開網站的成員頁。"
         actions={
-          <Button
-            className="rounded-full max-lg:hidden"
-            onClick={() => void actions.create()}
-            disabled={busy}
-          >
-            <Plus />
-            新增成員
-          </Button>
+          <NavAddButton
+            label="新增成員"
+            onClick={() => void navigate({ to: "/workspace/members", search: { create: true } })}
+          />
         }
       />
-      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-20 -mx-4 mb-4 flex items-center gap-3 bg-background/90 px-4 py-2.5 backdrop-blur-md sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:border-b lg:border-border/60 lg:px-10">
-        <div className="min-w-0 flex-1 sm:flex-none">
-          <PageTabs current={tab} />
-        </div>
-        {tab === "accounts" && (
-          <button
-            type="button"
-            onClick={() => setSearchOpen(true)}
-            aria-label="搜尋成員"
-            className={cn(
-              "grid size-10 shrink-0 place-items-center rounded-full border border-border bg-card lg:hidden",
-              searching && "border-primary/40 text-primary",
-            )}
-          >
-            <Search className="size-4" />
-          </button>
-        )}
-        {tab === "accounts" && (
-          <form
-            className="relative ml-auto w-64 min-w-0 max-lg:hidden"
-            onSubmit={(event) => {
-              event.preventDefault();
-              search();
-            }}
-          >
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              placeholder="搜尋姓名或職稱"
-              aria-label="搜尋姓名或職稱"
-              value={filters.query}
-              maxLength={100}
-              onChange={(event) => filters.setQuery(event.target.value)}
-              className="h-10 rounded-full bg-card pl-9"
-            />
-          </form>
-        )}
-      </div>
+      <ListToolbar
+        search={
+          tab === "accounts"
+            ? { value: filters.query, onChange: filters.setQuery, placeholder: "搜尋姓名或職稱" }
+            : undefined
+        }
+        scopes={{
+          label: "成員與帳號頁面",
+          value: tab,
+          options: tabs,
+          onChange: (next) =>
+            void navigate({
+              to: "/workspace/members",
+              search: next === "public" ? { tab: "public" } : {},
+              replace: true,
+            }),
+        }}
+      />
       {error && (
         <Notice tone="error" className="mb-4">
           {error}
         </Notice>
       )}
-      <output aria-live="polite" className="sr-only">
-        {loading ? "正在更新…" : `已載入 ${items.length} 位`}
-      </output>
-      <div className={cn("transition-opacity", loading && "opacity-60")} aria-busy={loading}>
-        {body}
-      </div>
-      {tab === "accounts" && (
-        <FilterDock
-          open={searchOpen}
-          onOpenChange={setSearchOpen}
-          title="搜尋成員"
-          summary={loading ? "更新中…" : `${items.length} 位`}
-          query={filters.query}
-          onQueryChange={filters.setQuery}
-          onSubmit={() => search()}
-          placeholder="姓名或職稱"
-          searchLabel="搜尋姓名或職稱"
-          filtered={searching}
-          onClear={() => {
-            filters.setQuery("");
-            search("");
-          }}
-          create={{ label: "新增成員", onClick: () => void actions.create(), disabled: busy }}
+      {tab === "public" ? (
+        <DirectoryBoard
+          initial={directory}
+          onEdit={(id) =>
+            void navigate({ to: "/workspace/members", search: { tab: "public", id } })
+          }
         />
+      ) : (
+        <AccountList admin={admin} />
       )}
-    </Page>
+    </>
   );
 }
 
-/** Everyone, with whether they can sign in; opening a card edits the member. */
+/** Everyone, with whether they can sign in; a row opens the member. */
 function AccountList({ admin }: { admin: MemberAdmin }) {
-  const { listing, actions, loading, moreStatus, busy } = admin;
+  const { listing, actions, loading, moreStatus, busy, filters } = admin;
   const items = listing.state === "ready" ? listing.items : [];
+  const memory = useRowSizes(`members:${JSON.stringify(filters.applied)}`);
+  const searching = Boolean(filters.applied.query);
+  const hasMore = listing.state === "ready" && Boolean(listing.nextCursor);
+  if (items.length === 0 && loading)
+    return <DataState status="loading" onRetry={() => actions.loadFirst(filters.applied)} />;
+  if (items.length === 0)
+    return (
+      <EmptyState
+        icon={<Users />}
+        title={searching ? "找不到符合的成員" : "還沒有成員"}
+        info={searching ? "換個姓名或職稱試試。" : "新增成員後，可以綁定帳號與設定公開頁。"}
+      />
+    );
   const linked = items.filter((entry) => entry.accountLinked).length;
   return (
-    <>
-      <p className="mb-3 px-1 text-[13px] text-muted-foreground">
-        {linked} 位已綁定帳號，可以登入編輯自己的個人頁；{items.length - linked} 位尚未綁定。
-      </p>
+    <div aria-busy={loading} className={loading ? "opacity-60 transition-opacity" : undefined}>
       {items.some((entry) => entry.sameName) && (
-        <Notice tone="warning" className="mb-3">
-          有成員同名，可能是重複的檔案。打開要保留的那份，在「帳號」搜尋對方帳號並選擇接手，另一份會合併後刪除。
+        <Notice tone="warning" className="mb-4">
+          有成員同名，可能是重複的檔案。打開要保留的那份，在「帳號」搜尋對方帳號並選擇接手。
         </Notice>
       )}
-      <PagedCardGrid
-        label="成員"
+      <VirtualList
         items={items}
         getKey={(entry) => entry.id}
-        columns={{ base: 1, sm: 2, xl: 3 }}
-        gridClassName="sm:grid-cols-2 xl:grid-cols-3"
-        estimateRowHeight={104}
-        restoreKey={`members:${JSON.stringify(admin.filters.applied)}`}
-        hasMore={listing.state === "ready" && Boolean(listing.nextCursor)}
-        status={moreStatus}
-        onLoadMore={() => actions.loadMore()}
-        onRetry={() => actions.loadMore({ retry: true })}
-        errorText="無法載入更多成員，請再試一次。"
+        estimateSize={64}
+        label={`成員，已載入 ${items.length} 位`}
+        complete={!hasMore}
+        handle={memory.handle}
+        initialSizes={memory.initialSizes}
+        className={sectionSurface}
+        itemClassName="min-w-0"
         renderItem={(entry) => (
-          <button
-            type="button"
-            disabled={busy || loading}
-            onClick={() => void actions.openMember(entry.id)}
-            className={cn(cardClass, "flex-row items-center gap-3.5")}
-          >
-            <MemberAvatar
-              memberId={entry.id}
-              name={entry.displayName}
-              hasPhoto={Boolean(entry.avatarUpdatedAt)}
-              className="size-12 text-base ring-2 ring-card transition-transform duration-300 group-hover:scale-105"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-semibold group-hover:text-primary">
-                {entry.displayName}
-              </span>
-              <span className="block truncate text-[13px] text-muted-foreground">
-                {entry.title || "未填職稱"}
-              </span>
-              <span className="mt-1.5 flex flex-wrap gap-1.5">
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    entry.accountLinked
-                      ? "bg-success-soft text-success"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {entry.accountLinked ? (
-                    <Link2 className="size-3" aria-hidden />
-                  ) : (
-                    <Link2Off className="size-3" aria-hidden />
-                  )}
-                  {entry.accountLinked ? "已綁定帳號" : "未綁定帳號"}
-                </span>
-                {entry.createdAtLogin && (
-                  <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                    登入時建立
-                  </span>
-                )}
-                {entry.sameName && (
-                  <span className="inline-flex rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning">
-                    同名
-                  </span>
-                )}
-              </span>
-            </span>
-            <ChevronRight
-              className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-              aria-hidden
-            />
-          </button>
+          <ProfileRow
+            as="div"
+            href={`/workspace/members?id=${entry.id}`}
+            disabled={busy}
+            avatar={
+              <MemberAvatar
+                memberId={entry.id}
+                name={entry.displayName}
+                hasPhoto={Boolean(entry.avatarUpdatedAt)}
+                className="size-10"
+              />
+            }
+            name={entry.displayName}
+            subtitle={entry.title || "未填職稱"}
+            badges={
+              (!entry.accountLinked || entry.createdAtLogin || entry.sameName) && (
+                <>
+                  {!entry.accountLinked && <Chip label="未綁定帳號" />}
+                  {entry.createdAtLogin && <Chip label="登入時建立" />}
+                  {entry.sameName && <Chip label="同名" tone="warn" />}
+                </>
+              )
+            }
+          />
         )}
       />
-    </>
+      <AutoLoadRow
+        className="mt-3"
+        hasMore={hasMore}
+        status={moreStatus}
+        count={items.length}
+        onLoad={() => actions.loadMore()}
+        onRetry={() => actions.loadMore({ retry: true })}
+        errorText="無法載入更多成員，請再試一次。"
+      />
+      {!hasMore && (
+        <Footnote info="綁定帳號後，成員可以登入編輯自己的公開頁。" infoLabel="帳號綁定">
+          {linked} 位已綁定帳號，{items.length - linked} 位尚未綁定。
+        </Footnote>
+      )}
+      <output aria-live="polite" className="sr-only">
+        {loading ? "正在更新…" : `已載入 ${items.length} 位`}
+      </output>
+    </div>
   );
 }

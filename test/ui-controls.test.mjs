@@ -98,9 +98,9 @@ const { ConfirmationProvider, useConfirm } =
 const { DraftDeletion } = await import("../src/features/content/components/draft-deletion.tsx");
 const { contentDeletionCalls } =
   await import("../src/features/content/server/content-admin.functions.ts");
-const { DropdownMenuItem } = await import("../src/components/ui/dropdown-menu.tsx");
-const { DeletionWizard, DeletionActions } =
-  await import("../src/features/workspace/components/deletion-wizard.tsx");
+const { DropdownMenuItem } = await import("@ncku-hsulab/ui/dropdown-menu");
+const { NavMoreMenu } = await import("@ncku-hsulab/ui/nav-actions");
+const { DeletionWizard } = await import("../src/features/workspace/components/deletion-wizard.tsx");
 const { PublicationDeletion } =
   await import("../src/features/publications/components/publication-deletion.tsx");
 const { deletionCalls } =
@@ -174,7 +174,8 @@ test("publication deletion lists its consequences and executes only after a full
     { action: "delete", id: "local-publication-id", version: 9, impactKey: "preview-key" },
   ]);
   await waitFor(() => completed, "completion");
-  assert.equal(document.querySelector("[role=alertdialog]"), null);
+  // The review shows that it is done for a moment, then closes.
+  await waitFor(() => !document.querySelector("[role=alertdialog]"), "the review to close");
 });
 
 test("a listed member can be hidden instead, and a changed impact is reviewed again", async (t) => {
@@ -199,7 +200,7 @@ test("a listed member can be hidden instead, and a changed impact is reviewed ag
     }),
   );
   await click(buttonIn(document, "刪除成員…"));
-  await waitFor(() => /跟著變更/.test(dialogText()), "impact");
+  await waitFor(() => /會一起更新/.test(dialogText()), "impact");
   assert.match(dialogText(), /作者改為純文字/);
   await click(dialogButton("改為不公開"));
   await waitFor(() => /改為不公開？/.test(dialogText()), "hide confirm");
@@ -209,7 +210,7 @@ test("a listed member can be hidden instead, and a changed impact is reviewed ag
   await click(dialogButton("改為不公開"));
   await waitFor(() => /改為不公開？/.test(dialogText()), "hide confirm");
   await click(dialogButton("改為不公開"));
-  await waitFor(() => /已隱藏/.test(dialogText()), "done");
+  await waitFor(() => calls.length === 2 && !document.querySelector("[role=alertdialog]"), "done");
   assert.deepEqual(calls, [
     ["hide", 7],
     ["hide", 7],
@@ -243,7 +244,7 @@ test("one card menu selects a language and content deletion keeps the preview st
   await mount(
     t,
     h(
-      DeletionActions,
+      NavMoreMenu,
       { label: "文章的選項" },
       ...["中文", "English"].map((language) =>
         h(DraftDeletion, {
@@ -281,7 +282,7 @@ test("one card menu selects a language and content deletion keeps the preview st
   ]);
 });
 
-test("cancelling while the preview loads ignores its late response", async (t) => {
+test("an impact that cannot be read opens nothing and deletes nothing", async (t) => {
   let resolve;
   await mount(
     t,
@@ -290,14 +291,15 @@ test("cancelling while the preview loads ignores its late response", async (t) =
         new Promise((done) => {
           resolve = done;
         }),
-      execute: async () => assert.fail("cancelled preview must not execute"),
+      execute: async () => assert.fail("an unread impact must not execute"),
       onComplete() {},
     }),
   );
   await click(buttonIn(document, "刪除…"));
-  await click(await waitFor(() => dialogButton("關閉"), "close"));
-  await act(async () => resolve({ ok: true, plan: plan() }));
-  await waitFor(() => !document.querySelector("[role=alertdialog]"), "closed dialog");
+  assert.equal(document.querySelector("[role=alertdialog]"), null, "nothing opens while reading");
+  await act(async () => resolve({ ok: false }));
+  await act(async () => new Promise((done) => setTimeout(done, 50)));
+  assert.equal(document.querySelector("[role=alertdialog]"), null);
 });
 
 async function openMenu() {

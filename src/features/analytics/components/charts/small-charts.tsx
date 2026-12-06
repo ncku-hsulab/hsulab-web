@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useId, type ReactNode } from "react";
 import { Hint } from "./hint";
 import { ChartTitle } from "./ranked-bars";
@@ -12,7 +12,7 @@ export function Sparkline({ values, className }: { values: number[]; className?:
   const width = Math.max(1, values.length - 1);
   const points = values.map((value, index) => `${index},${28 - (value / max) * 24}`).join(" ");
   return (
-    <motion.svg
+    <m.svg
       viewBox={`0 0 ${width} 30`}
       preserveAspectRatio="none"
       className={className}
@@ -36,7 +36,7 @@ export function Sparkline({ values, className }: { values: number[]; className?:
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"
       />
-    </motion.svg>
+    </m.svg>
   );
 }
 
@@ -78,7 +78,7 @@ export function ColumnChart({
                 <span className="text-xs font-medium tabular-nums">
                   {Math.round((column.value / total) * 100)}%
                 </span>
-                <motion.span
+                <m.span
                   aria-hidden
                   className="w-full origin-bottom rounded-t-lg bg-[#2b7a52]/35 transition-colors group-hover:bg-[#2b7a52]/60"
                   style={{

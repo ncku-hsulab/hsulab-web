@@ -1,6 +1,6 @@
 import { Play } from "lucide-react";
 import { useEffect } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@ncku-hsulab/ui/button";
 import { Link } from "@tanstack/react-router";
 import { workspaceLinkProps } from "@/features/workspace/lib/nav";
 import { audienceLabels } from "@/features/docs/config";

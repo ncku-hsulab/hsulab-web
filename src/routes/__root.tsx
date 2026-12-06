@@ -128,8 +128,9 @@ function Root() {
   const pathname = useLocation({ select: (location) => location.pathname });
   // Decided once per document, so client navigation never adds or removes the tag.
   const [trackDocument] = useState(() => !isUntrackedPath(pathname));
-  // Every sheet and dialog rides on the software keyboard (lib/keyboard-viewport).
-  useKeyboardViewport();
+  // Every sheet and dialog rides on the software keyboard (lib/keyboard-viewport). The
+  // workspace's shell keeps the shared package's own copy on instead.
+  useKeyboardViewport(!/^\/workspace(?:\/|$)/.test(pathname));
   return (
     // The head script adds classes to <html> before hydration.
     <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"} suppressHydrationWarning>

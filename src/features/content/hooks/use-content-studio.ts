@@ -1,4 +1,3 @@
-import { defaultMine } from "@/features/workspace/components/mine-toggle";
 import { useBlocker } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
@@ -64,6 +63,9 @@ const samePost = (a: PostFields, b: PostFields) =>
     JSON.stringify([b.tags, b.authors, b.publicationIds]);
 export type Notice = { text: string; tone: "error" | "info" } | null;
 
+/** Lists open on the viewer's own items; pages have no authors, so they always show all. */
+export const defaultMine = (kind: string) => kind === "blog" || kind === "news";
+
 export const kindNames: Record<ContentKind, string> = {
   news: "最新消息",
   blog: "部落格",
@@ -73,11 +75,6 @@ export const kindPaths: Record<ContentKind, string> = {
   news: "news",
   blog: "blogs",
   page: "pages",
-};
-export const createLabels: Record<ContentKind, string> = {
-  blog: "撰寫文章",
-  news: "新增消息",
-  page: "建立頁面",
 };
 export const contentErrors: Record<string, string> = {
   SIGNED_OUT: "登入已逾時。你的編輯都還在這頁；重新登入後會繼續儲存。",

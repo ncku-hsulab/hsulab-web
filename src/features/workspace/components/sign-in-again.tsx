@@ -1,6 +1,6 @@
 import { Loader2, LogIn } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import type { SignInAgain } from "@/features/auth/hooks/use-sign-in-again";
 
 /**
