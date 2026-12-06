@@ -574,6 +574,8 @@ model NotificationDelivery {
   errorCode      String?         @db.VarChar(40)
 
   @@unique([notificationId, channel])
+  // Partial in the database (WHERE state = 'PENDING', migration 202612060002): only pending
+  // rows are claimed or looked at for the next due time. Prisma cannot express the predicate.
   @@index([state, nextAt])
 }
 
@@ -732,7 +734,9 @@ model AvailabilityException {
 }
 
 /// What open workspace pages hear about (docs/realtime.md): a kind and who may see it; pages
-/// refetch the details. Kept an hour for Last-Event-ID resume.
+/// refetch the details. Kept 15 minutes for Last-Event-ID resume. UNLOGGED in the database
+/// (migration 202612060002): a crash empties it and streams get one `resync`; its id sequence
+/// stays logged so ids never repeat.
 model RealtimeEvent {
   id        BigInt   @id @default(autoincrement())
   kind      String   @db.VarChar(40)
@@ -742,4 +746,12 @@ model RealtimeEvent {
   createdAt DateTime @default(now())
 
   @@index([createdAt])
+}
+
+/// Which worker runs a background job right now (booking-expiry-worker, worker-lease.server.ts).
+/// UNLOGGED in the database: a crash empties it, and the next worker simply takes the lease.
+model WorkerLease {
+  name   String   @id @db.VarChar(40)
+  holder String   @db.VarChar(200)
+  until  DateTime @db.Timestamptz(3)
 }
