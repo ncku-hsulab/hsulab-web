@@ -1,5 +1,4 @@
 import { Link, useLocation, useRouter, useRouterState } from "@tanstack/react-router";
-import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { AppShell, topBarClass } from "@ncku-hsulab/ui/app-shell";
@@ -11,6 +10,7 @@ import { appBack, previousIs } from "@ncku-hsulab/ui/navigation/history";
 import { NavigateProvider, type NavigateOptions } from "@ncku-hsulab/ui/navigation/link";
 import { installRouterNavigation } from "@ncku-hsulab/ui/navigation/router-driver";
 import { PhoneNavBar } from "@ncku-hsulab/ui/phone-nav-bar";
+import { setPrefetch } from "@ncku-hsulab/ui/prefetch";
 import { MoreSheet, TabBar } from "@ncku-hsulab/ui/tab-bar";
 import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { useKeyboardViewport } from "@ncku-hsulab/ui/hooks/use-keyboard-viewport";
@@ -94,6 +94,15 @@ export function WorkspaceShell({
   useKeyboardViewport();
 
   installRouterNavigation(router);
+  // Rows, tabs and AppLinks load a page ahead through the router (its loader cache dedupes).
+  useEffect(() => {
+    // `href` is read by the router at run time (buildLocation); its types only list `to`.
+    type PreloadOptions = Parameters<typeof router.preloadRoute>[0];
+    setPrefetch(
+      (url) => void router.preloadRoute({ href: url } as PreloadOptions).catch(() => undefined),
+    );
+    return () => setPrefetch(undefined);
+  }, [router]);
   // The workspace service worker makes the app installable and carries push notifications.
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -114,7 +123,6 @@ export function WorkspaceShell({
   }, [router]);
   useEffect(() => watchForNewRelease(router), [router]);
 
-  const reduced = useReducedMotion();
   const pageKey = useRouterState({ select: (state) => routeViewKey(state.matches.at(-1)) });
   const pagePath = useRouterState({
     select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
@@ -136,7 +144,6 @@ export function WorkspaceShell({
   const pageWidth = useRouterState({
     select: (state) => state.matches.at(-1)?.staticData?.pageWidth,
   });
-  const navigating = useRouterState({ select: (state) => state.isLoading });
 
   /** Any workspace href; toward a parent (‹) it pops back when that is the previous entry. */
   function navigate(href: string, options: NavigateOptions = {}) {
@@ -247,24 +254,6 @@ export function WorkspaceShell({
                   )
                 }
               >
-                {/* A page that takes long to load: a thin line along the top (DESIGN.md §6, 1). */}
-                <AnimatePresence>
-                  {navigating && (
-                    <m.div
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0, transition: { duration: reduced ? 0 : 0.12, delay: 0 } }}
-                      transition={{ duration: reduced ? 0 : 0.12, delay: reduced ? 0 : 0.3 }}
-                      className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-accent"
-                    >
-                      <progress aria-label="正在載入頁面" className="sr-only" />
-                      <div
-                        aria-hidden
-                        className="h-full w-1/3 bg-primary motion-safe:animate-[calendar-progress_1s_ease-in-out_infinite]"
-                      />
-                    </m.div>
-                  )}
-                </AnimatePresence>
                 <ViewTransition
                   viewKey={pageKey ?? pagePath}
                   depth={pageDepth}
