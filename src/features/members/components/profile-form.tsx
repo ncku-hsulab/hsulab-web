@@ -9,17 +9,12 @@ import {
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { m, useReducedMotion } from "motion/react";
-import {
-  useState,
-  useSyncExternalStore,
-  type CSSProperties,
-  type ComponentType,
-  type ReactNode,
-} from "react";
+import { useState, type CSSProperties, type ComponentType } from "react";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { SPLIT_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { cn } from "@/lib/utils";
 import { DocLink, DocRows } from "@/features/docs/doc-link";
 import { memberPagePath } from "@/features/members/lib/member-links";
@@ -47,9 +42,6 @@ const pages: Record<ProfileSection, { icon: LucideIcon; component: ComponentType
     bio: { icon: NotebookPen, component: BioSection },
     works: { icon: BookOpenText, component: WorksSection },
   };
-
-const ease = [0.22, 1, 0.36, 1] as const;
-const noSubscription = () => () => {};
 
 /** Each category's state in a few words, under its name. */
 function summaries(item: Item): Record<ProfileSection, string> {
@@ -177,13 +169,13 @@ function CategoryLink({
         data-tour={`profile-section-${section}`}
         className={cn(
           "group flex min-h-16 items-center gap-3.5 rounded-2xl px-3 py-2.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
-          active && "lg:bg-muted",
+          active && "md:bg-muted",
         )}
       >
         <span
           className={cn(
             "grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground/80 transition-colors",
-            active && "lg:bg-primary lg:text-primary-foreground",
+            active && "md:bg-primary md:text-primary-foreground",
           )}
         >
           <Icon className="size-[18px]" aria-hidden />
@@ -195,7 +187,7 @@ function CategoryLink({
           </span>
         </span>
         <ChevronRight
-          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 lg:hidden"
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 md:hidden"
           aria-hidden
         />
       </Link>
@@ -208,19 +200,15 @@ function CategoryLink({
  * card says at once whose page this is, the categories under it, and the open category beside
  * them. Phones show the card and categories, then one category per page (‹ 我的公開頁 goes
  * back). Each category saves on its own.
+ *
+ * Two stages (DESIGN.md §7): on phones the whole page is a drill-in level (the overview, or a
+ * category below it); from the split breakpoint the overview stays and only the category beside
+ * it changes, each one rising in place.
  */
 export function ProfileForm({ initial, section }: { initial: Item; section?: ProfileSection }) {
-  const reduced = useReducedMotion();
-  // The open category eases in when it changes, not on the server-rendered first paint (Motion
-  // would keep it hidden until hydration).
-  const hydrated = useSyncExternalStore(
-    noSubscription,
-    () => true,
-    () => false,
-  );
-  // Phones and tablets show a category only on its own page: mounting it under the overview
-  // would also put its 儲存 in the nav bar.
-  const wide = useMediaQuery("(min-width: 1024px)");
+  // Phones show a category only on its own page: mounting it under the overview would also put
+  // its 儲存 in the nav bar.
+  const wide = useMediaQuery(SPLIT_QUERY);
   const [item, setItem] = useState<Item>(initial);
   const [lang, setLang] = useState<EditLanguage>("zh");
   // Wide screens always show a category; phones show the overview until one is chosen.
@@ -229,7 +217,10 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
   const text = summaries(item);
 
   return (
-    <>
+    <ViewTransition
+      viewKey={wide ? "split" : section ? `section/${section}` : "overview"}
+      depth={!wide && section ? 1 : 0}
+    >
       <PageHeader
         title={section ? sectionLabels[section] : "我的公開頁"}
         phoneTitle={section ? "bar" : "large"}
@@ -245,11 +236,11 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
           section ? undefined : "公開網站上你的個人頁：姓名、聯絡方式、照片與介紹。每一頁各自儲存。"
         }
       />
-      <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10">
+      <div className="md:grid md:grid-cols-[16rem_minmax(0,1fr)] md:gap-8 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10">
         <aside
           className={cn(
-            "grid content-start gap-4 lg:sticky lg:top-[calc(var(--sticky-top)+1rem)] lg:self-start",
-            section && "max-lg:hidden",
+            "grid content-start gap-4 md:sticky md:top-[calc(var(--sticky-top)+1rem)] md:self-start",
+            section && "max-md:hidden",
           )}
         >
           <IdentityCard item={item} lang={lang} />
@@ -274,7 +265,8 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
         </aside>
 
         {(section || wide) && (
-          <Shown still={Boolean(reduced) || !hydrated} keyName={shown}>
+          // Every category is a sibling: one rises in place of another.
+          <ViewTransition viewKey={`section/${shown}`} depth={1}>
             <Current
               key={`${shown}:${item.version}`}
               item={item}
@@ -282,32 +274,9 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
               lang={lang}
               onLang={setLang}
             />
-          </Shown>
+          </ViewTransition>
         )}
       </div>
-    </>
-  );
-}
-
-/** The open category, easing in when it changes. */
-function Shown({
-  still,
-  keyName,
-  children,
-}: {
-  still: boolean;
-  keyName: string;
-  children: ReactNode;
-}) {
-  return (
-    <m.div
-      key={keyName}
-      initial={still ? false : { opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease }}
-      className="min-w-0"
-    >
-      {children}
-    </m.div>
+    </ViewTransition>
   );
 }
