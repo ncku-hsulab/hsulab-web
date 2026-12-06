@@ -4,7 +4,11 @@ import {
   changeAdminContent,
 } from "@/features/content/server/content-admin.functions";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
-import { DeletionWizard, type DeletionPlan } from "@/features/workspace/components/deletion-wizard";
+import {
+  DeletionWizard,
+  useDeletion,
+  type DeletionPlan,
+} from "@/features/workspace/components/deletion-wizard";
 
 type Impact = Extract<Awaited<ReturnType<typeof getDraftDeletion>>, { ok: true }>["impact"];
 
@@ -38,6 +42,35 @@ function plan(kind: keyof typeof kinds, impact: Impact): DeletionPlan {
   };
 }
 
+/** Reads and deletes one article, news item or page (the review decides how much friction). */
+const draftFlow = (
+  kind: keyof typeof kinds,
+  id: string,
+  onComplete: () => void | Promise<void>,
+) => ({
+  load: async () => {
+    const result = await getDraftDeletion({ data: { kind, id } });
+    return result.ok
+      ? { ok: true as const, plan: plan(kind, result.impact) }
+      : { ok: false as const };
+  },
+  execute: async (_: unknown, { version, impactKey }: DeletionPlan) => {
+    const result = await changeAdminContent({
+      data: { action: "delete", kind, id, version, impactKey: impactKey ?? "" },
+    });
+    if (result.ok) notifyWorkspaceBadgesChanged();
+    return result;
+  },
+  onComplete,
+});
+
+/** For a control that starts it itself (a row's swipe): `start()` and the `dialogs` to render. */
+export const useDraftDeletion = (
+  kind: keyof typeof kinds,
+  id: string,
+  onComplete: () => void | Promise<void>,
+) => useDeletion(draftFlow(kind, id, onComplete));
+
 export function DraftDeletion({
   kind,
   id,
@@ -58,18 +91,7 @@ export function DraftDeletion({
       menu={menu}
       trigger={trigger}
       label={label}
-      load={async () => {
-        const result = await getDraftDeletion({ data: { kind, id } });
-        return result.ok ? { ok: true, plan: plan(kind, result.impact) } : { ok: false };
-      }}
-      execute={async (_, { version, impactKey }) => {
-        const result = await changeAdminContent({
-          data: { action: "delete", kind, id, version, impactKey: impactKey ?? "" },
-        });
-        if (result.ok) notifyWorkspaceBadgesChanged();
-        return result;
-      }}
-      onComplete={onComplete}
+      {...draftFlow(kind, id, onComplete)}
     />
   );
 }

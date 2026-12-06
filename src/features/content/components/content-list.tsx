@@ -1,4 +1,11 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 import { Link } from "@tanstack/react-router";
 import { FolderTree, LogIn, Plus } from "lucide-react";
 import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
@@ -12,6 +19,7 @@ import { NavAddButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import { currentEntryKey } from "@ncku-hsulab/ui/navigation/history";
 import { DataState, EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
+import { SwipeRow } from "@ncku-hsulab/ui/swipe-row";
 import { VirtualList } from "@ncku-hsulab/ui/virtual-list";
 import { cn } from "@/lib/utils";
 import {
@@ -26,6 +34,7 @@ import { TourLink } from "@/features/tour/components/tour-link";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import { formatTaipei, taipeiParts } from "@/features/workspace/lib/format-date";
 import { crumbsFor } from "@/features/workspace/lib/nav";
+import { useDraftDeletion } from "./draft-deletion";
 import { usePostOptions } from "./post-settings";
 import { TaxonomyManager } from "./taxonomy-manager";
 
@@ -250,6 +259,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                     entry={entry}
                     disabled={busy}
                     onOpen={() => void actions.openItem(entry.kind, entry.id)}
+                    onDeleted={() => actions.afterListDeletion(entry)}
                   />
                 )}
               />
@@ -278,21 +288,30 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
   );
 }
 
+const rowNames = { blog: "文章", news: "消息", page: "頁面" } as const;
+
 /**
  * One item, read like an announcement (DESIGN.md §3): the title, then a line or two of its text
  * (news) or one muted line (blog: its text; pages: the address), the date on the right. Who
  * wrote it, the category and the rest are in the editor. Off-normal states only: 草稿, changes
  * not yet published, per language when there are two.
+ *
+ * Swiping (or the trash button on hover) deletes after the same impact review as the editor's
+ * 刪除…; a cancelled review keeps the row. The list already draws the `li`, so the swipe row's
+ * own `li` sits in a presentational list.
  */
 function ContentRow({
   entry,
   disabled,
   onOpen,
+  onDeleted,
 }: {
   entry: Entry;
   disabled: boolean;
   onOpen: () => void;
+  onDeleted: () => void | Promise<void>;
 }) {
+  const deletion = useDraftDeletion(entry.kind, entry.id, onDeleted);
   const subtitle =
     entry.kind === "page" ? (
       <span className="block truncate font-mono text-[12px]">
@@ -304,20 +323,52 @@ function ContentRow({
       </span>
     ) : undefined;
   return (
-    <NavigationRow
-      as="div"
-      onClick={onOpen}
-      disabled={disabled}
-      title={entry.title}
-      badges={<States entry={entry} />}
-      subtitle={subtitle}
-      value={
-        <time dateTime={entry.updatedAt} className="text-[13px] tabular-nums">
-          {shortDate(entry.updatedAt)}
-        </time>
-      }
-    />
+    <ul role="none" className="contents" onClickCapture={reviewFirst(deletion.start)}>
+      <SwipeRow
+        name={`${rowNames[entry.kind]}：${entry.title}`}
+        inset={16}
+        onDelete={deletion.start}
+      >
+        <NavigationRow
+          as="div"
+          onClick={onOpen}
+          disabled={disabled}
+          title={entry.title}
+          badges={<States entry={entry} />}
+          subtitle={subtitle}
+          value={
+            <time dateTime={entry.updatedAt} className="text-[13px] tabular-nums">
+              {shortDate(entry.updatedAt)}
+            </time>
+          }
+        />
+      </SwipeRow>
+      {/* Outside the row: the review's taps must not reach the row's swipe handlers. */}
+      {deletion.dialogs}
+    </ul>
   );
+}
+
+/**
+ * Deleting here asks first, so 刪除 opens the review instead of sliding the row away. Works
+ * around two things in `SwipeRow` (@ncku-hsulab/ui 0.1.3), which assumes an undoable delete:
+ * its trash button (pointer devices) slides the row out before `onDelete`, and a tap on the
+ * revealed 刪除 is taken by the open row as "close" and never reaches the button. Captured
+ * above the row: the trash button opens the review only; the revealed 刪除 opens it and lets
+ * the row close. A full swipe still goes through `onDelete`. Drop once the package can confirm.
+ */
+function reviewFirst(review: () => void) {
+  return (event: MouseEvent<HTMLElement>) => {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!button || !event.currentTarget.contains(button)) return;
+    if (button.hasAttribute("data-delete")) {
+      event.preventDefault();
+      event.stopPropagation();
+      review();
+    } else if (button.closest("[aria-hidden]") && button.textContent?.trim() === "刪除") {
+      review();
+    }
+  };
 }
 
 /** 12/6 this year, 2025/12/6 before it (Taipei time). */
