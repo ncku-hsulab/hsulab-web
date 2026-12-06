@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Slot } from "radix-ui";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -36,9 +36,14 @@ export type DeletionFlow = {
 /**
  * Reads the impact and opens the review: `start()` from any control, `dialogs` rendered next to
  * it (outside a menu, which unmounts when it closes).
+ *
+ * `confirm()` is for a swipe row (`SwipeRow`'s `confirmDelete`): it resolves when the review
+ * closes, true when the item was deleted. Then the row leaves first and its `onDelete` runs
+ * `onComplete`, so the hook does not run it itself.
  */
 export function useDeletion({ load, execute, onComplete }: DeletionFlow): {
   start: () => void;
+  confirm: () => Promise<boolean>;
   dialogs: ReactNode;
 } {
   const [plan, setPlan] = useState<DeletionPlan | null>(null);
@@ -46,6 +51,17 @@ export function useDeletion({ load, execute, onComplete }: DeletionFlow): {
   const [notice, setNotice] = useState("");
   const [hiding, setHiding] = useState(false);
   const request = useRef(0);
+  // A pending `confirm()`: resolved once the review closes.
+  const asking = useRef<{ resolve: (deleted: boolean) => void; deleted: boolean } | null>(null);
+  const answer = (deleted: boolean) => {
+    const pending = asking.current;
+    asking.current = null;
+    pending?.resolve(deleted);
+  };
+  useEffect(() => {
+    // The review closed: deleted, cancelled, or the softer action taken instead.
+    if (open === null && asking.current) answer(asking.current.deleted);
+  }, [open]);
 
   /** Reads the impact; true when the review can show it. */
   async function review(message = "") {
@@ -82,6 +98,13 @@ export function useDeletion({ load, execute, onComplete }: DeletionFlow): {
     void review().then((ready) => ready && setOpen("review"));
   };
 
+  const confirm = () =>
+    new Promise<boolean>((resolve) => {
+      answer(false);
+      asking.current = { resolve, deleted: false };
+      void review().then((ready) => (ready ? setOpen("review") : answer(false)));
+    });
+
   /** True when it worked (the dialog then closes); a changed impact shows the new lists. */
   async function commit(action: Action): Promise<boolean> {
     if (!plan) return false;
@@ -95,7 +118,9 @@ export function useDeletion({ load, execute, onComplete }: DeletionFlow): {
       toast.error("無法確認操作結果，請重新整理頁面後檢查。");
       return false;
     }
-    window.setTimeout(() => void onComplete(), 0);
+    // A row asking through `confirm()` leaves first, then runs `onComplete` itself.
+    if (action === "delete" && asking.current) asking.current.deleted = true;
+    else window.setTimeout(() => void onComplete(), 0);
     return true;
   }
 
@@ -109,6 +134,7 @@ export function useDeletion({ load, execute, onComplete }: DeletionFlow): {
 
   return {
     start,
+    confirm,
     dialogs: (
       <>
         {plan && (

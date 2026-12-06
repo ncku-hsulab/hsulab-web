@@ -1,11 +1,4 @@
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type MouseEvent,
-} from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { FolderTree, LogIn, Plus } from "lucide-react";
 import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
@@ -297,8 +290,9 @@ const rowNames = { blog: "文章", news: "消息", page: "頁面" } as const;
  * not yet published, per language when there are two.
  *
  * Swiping (or the trash button on hover) deletes after the same impact review as the editor's
- * 刪除…; a cancelled review keeps the row. The list already draws the `li`, so the swipe row's
- * own `li` sits in a presentational list.
+ * 刪除…: the row stays while it asks, a cancelled review keeps it, and it leaves only once the
+ * item is gone. The list already draws the `li`, so the swipe row's own `li` sits in a
+ * presentational list.
  */
 function ContentRow({
   entry,
@@ -323,11 +317,20 @@ function ContentRow({
       </span>
     ) : undefined;
   return (
-    <ul role="none" className="contents" onClickCapture={reviewFirst(deletion.start)}>
+    <ul role="none" className="contents">
       <SwipeRow
         name={`${rowNames[entry.kind]}：${entry.title}`}
         inset={16}
-        onDelete={deletion.start}
+        confirmDelete={async () => {
+          const deleted = await deletion.confirm();
+          // Another language stays: the row stays too, with the list refreshed.
+          if (deleted && entry.languages.length > 1) {
+            await onDeleted();
+            return false;
+          }
+          return deleted;
+        }}
+        onDelete={onDeleted}
       >
         <NavigationRow
           as="div"
@@ -347,28 +350,6 @@ function ContentRow({
       {deletion.dialogs}
     </ul>
   );
-}
-
-/**
- * Deleting here asks first, so 刪除 opens the review instead of sliding the row away. Works
- * around two things in `SwipeRow` (@ncku-hsulab/ui 0.1.3), which assumes an undoable delete:
- * its trash button (pointer devices) slides the row out before `onDelete`, and a tap on the
- * revealed 刪除 is taken by the open row as "close" and never reaches the button. Captured
- * above the row: the trash button opens the review only; the revealed 刪除 opens it and lets
- * the row close. A full swipe still goes through `onDelete`. Drop once the package can confirm.
- */
-function reviewFirst(review: () => void) {
-  return (event: MouseEvent<HTMLElement>) => {
-    const button = event.target instanceof Element ? event.target.closest("button") : null;
-    if (!button || !event.currentTarget.contains(button)) return;
-    if (button.hasAttribute("data-delete")) {
-      event.preventDefault();
-      event.stopPropagation();
-      review();
-    } else if (button.closest("[aria-hidden]") && button.textContent?.trim() === "刪除") {
-      review();
-    }
-  };
 }
 
 /** 12/6 this year, 2025/12/6 before it (Taipei time). */

@@ -118,8 +118,10 @@ export function PublicationRow({
         name={`成果：${entry.title}`}
         actions={swipeActions}
         inset={16}
-        // Deleting reviews what goes with it first; a cancelled review keeps the row.
-        onDelete={deletion.start}
+        // Deleting reviews what goes with it first; the row stays while it asks, a cancelled
+        // review keeps it, and it leaves only once the publication is gone.
+        confirmDelete={deletion.confirm}
+        onDelete={actions.afterDeletion}
       >
         <NavigationRow
           as="div"
