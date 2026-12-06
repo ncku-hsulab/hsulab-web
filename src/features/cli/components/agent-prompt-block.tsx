@@ -35,7 +35,7 @@ export function AgentPromptBlock() {
         <p className="mb-4 font-mono text-[12px] text-muted-foreground">提示詞 · English</p>
         <pre className="m-0 font-mono text-[12.5px] leading-[1.8] break-words whitespace-pre-wrap text-foreground/85 sm:text-[13px]">
           {agentPrompt.trimEnd()}{" "}
-          <span className="rounded bg-marker/70 px-1.5 py-0.5 font-sans text-foreground select-none">
+          <span className="rounded bg-marker/70 px-1.5 py-0.5 font-sans text-foreground">
             在這裡寫下你的任務
           </span>
         </pre>

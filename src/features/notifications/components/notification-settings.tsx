@@ -78,11 +78,9 @@ export function NotificationSettingsPanel({
         title="要通知什麼"
         hint="站內通知出現在行事曆的「動態」。關掉某一類的三個管道，就不會再收到那一類。Email 寄到單一入口驗證過的信箱。"
         footer={
-          settings.email ? (
-            <span data-selectable>Email 寄到 {settings.email}</span>
-          ) : (
-            "尚未取得驗證過的信箱，Email 通知會略過。"
-          )
+          settings.email
+            ? `Email 寄到 ${settings.email}`
+            : "尚未取得驗證過的信箱，Email 通知會略過。"
         }
       >
         <ItemRow className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.75rem)] items-center gap-x-2 py-1.5 text-[12px] font-medium text-muted-foreground sm:gap-x-4">
