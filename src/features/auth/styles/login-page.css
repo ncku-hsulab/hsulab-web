@@ -1,7 +1,21 @@
 /*
  * Website sign-in: the homepage's dark wordmark panel beside a quiet form column.
  * Motion is limited to one gentle fade on arrival and hover transitions.
+ *
+ * Self-contained resets: /workspace/sign-in loads neither home.css nor the workspace sheet, so
+ * without these the browser's 8 px body margin framed the page and made it scroll (2026-12-06).
  */
+body {
+  margin: 0;
+}
+
+.login,
+.login *,
+.login *::before,
+.login *::after {
+  box-sizing: border-box;
+}
+
 .login {
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --lime: #d1fa55;
