@@ -12,6 +12,7 @@ import { NavAddButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import { currentEntryKey } from "@ncku-hsulab/ui/navigation/history";
 import { DataState, EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
+import { SwipeRow } from "@ncku-hsulab/ui/swipe-row";
 import { VirtualList } from "@ncku-hsulab/ui/virtual-list";
 import { cn } from "@/lib/utils";
 import {
@@ -26,6 +27,7 @@ import { TourLink } from "@/features/tour/components/tour-link";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import { formatTaipei, taipeiParts } from "@/features/workspace/lib/format-date";
 import { crumbsFor } from "@/features/workspace/lib/nav";
+import { useArticleDeletion } from "./draft-deletion";
 import { usePostOptions } from "./post-settings";
 import { TaxonomyManager } from "./taxonomy-manager";
 
@@ -250,6 +252,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                     entry={entry}
                     disabled={busy}
                     onOpen={() => void actions.openItem(entry.kind, entry.id)}
+                    onDeleted={() => actions.afterListDeletion(entry)}
                   />
                 )}
               />
@@ -278,21 +281,31 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
   );
 }
 
+const rowNames = { blog: "文章", news: "消息", page: "頁面" } as const;
+
 /**
  * One item, read like an announcement (DESIGN.md §3): the title, then a line or two of its text
  * (news) or one muted line (blog: its text; pages: the address), the date on the right. Who
  * wrote it, the category and the rest are in the editor. Off-normal states only: 草稿, changes
  * not yet published, per language when there are two.
+ *
+ * Swiping (or the trash button on hover) deletes the whole article, every language, after the
+ * impact review (deleting one language stays in the editor): the row stays while it asks, a
+ * cancelled review keeps it, and it leaves only once the article is gone. The list already draws the `li`, so the swipe row's own `li` sits in a
+ * presentational list.
  */
 function ContentRow({
   entry,
   disabled,
   onOpen,
+  onDeleted,
 }: {
   entry: Entry;
   disabled: boolean;
   onOpen: () => void;
+  onDeleted: () => void | Promise<void>;
 }) {
+  const deletion = useArticleDeletion(entry.kind, entry.id, onDeleted);
   const subtitle =
     entry.kind === "page" ? (
       <span className="block truncate font-mono text-[12px]">
@@ -304,19 +317,30 @@ function ContentRow({
       </span>
     ) : undefined;
   return (
-    <NavigationRow
-      as="div"
-      onClick={onOpen}
-      disabled={disabled}
-      title={entry.title}
-      badges={<States entry={entry} />}
-      subtitle={subtitle}
-      value={
-        <time dateTime={entry.updatedAt} className="text-[13px] tabular-nums">
-          {shortDate(entry.updatedAt)}
-        </time>
-      }
-    />
+    <ul role="none" className="contents">
+      <SwipeRow
+        name={`${rowNames[entry.kind]}：${entry.title}`}
+        inset={16}
+        confirmDelete={deletion.confirm}
+        onDelete={onDeleted}
+      >
+        <NavigationRow
+          as="div"
+          onClick={onOpen}
+          disabled={disabled}
+          title={entry.title}
+          badges={<States entry={entry} />}
+          subtitle={subtitle}
+          value={
+            <time dateTime={entry.updatedAt} className="text-[13px] tabular-nums">
+              {shortDate(entry.updatedAt)}
+            </time>
+          }
+        />
+      </SwipeRow>
+      {/* Outside the row: the review's taps must not reach the row's swipe handlers. */}
+      {deletion.dialogs}
+    </ul>
   );
 }
 

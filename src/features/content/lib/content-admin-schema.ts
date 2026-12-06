@@ -67,6 +67,12 @@ const editFields = {
   ...postFields,
 };
 export const contentEditSchema = z.strictObject(editFields);
+/**
+ * What a deletion takes: `version` (default) one language version, as the editor deletes;
+ * `article` every language version of a news item or blog post, as a list row deletes. A
+ * custom page has one version either way.
+ */
+export const deletionScopeSchema = z.enum(["version", "article"]);
 export const contentChangeSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("create"), ...contentFields }),
   // A draft is changed in place; a published item keeps its public version and the edit
@@ -83,9 +89,14 @@ export const contentChangeSchema = z.discriminatedUnion("action", [
     action: z.literal("delete"),
     ...contentTarget,
     impactKey: z.string().regex(/^[a-f0-9]{64}$/),
+    scope: deletionScopeSchema.optional(),
   }),
 ]);
 export const contentReadSchema = z.strictObject({ kind: kindSchema, id: contentTarget.id });
+/** A deletion's impact, for the scope the deletion will use. */
+export const contentDeletionReadSchema = contentReadSchema.extend({
+  scope: deletionScopeSchema.optional(),
+});
 export const contentListSchema = z.strictObject({
   kind: z.enum(["all", "news", "blog", "page"]).default("all"),
   status: z.enum(["all", "DRAFT", "PUBLISHED"]).default("all"),

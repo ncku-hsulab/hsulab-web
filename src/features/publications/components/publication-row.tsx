@@ -113,47 +113,52 @@ export function PublicationRow({
     });
 
   return (
-    <SwipeRow
-      name={`成果：${entry.title}`}
-      actions={swipeActions}
-      inset={16}
-      // Deleting reviews what goes with it first; a cancelled review keeps the row.
-      onDelete={deletion.start}
-    >
-      <NavigationRow
-        as="div"
-        href={`/workspace/publications?edit=${encodeURIComponent(entry.id)}`}
-        onNavigate={() => void actions.openItem(entry.id, sought ? "authors" : null)}
-        disabled={busy || loading}
-        busy={switching.has(entry.id)}
-        title={<Highlight text={entry.title} query={query} />}
-        badges={
-          <>
-            {entry.status === "DRAFT" && <StatusBadge label="草稿" tone="neutral" />}
-            {entry.showcased && <Chip label="已收錄" tone="info" />}
-          </>
-        }
-        subtitle={
-          <span className="grid gap-1">
-            <span className="flex min-w-0 items-center gap-1.5">
-              <span className="tabular-nums">{entry.year}</span>
-              <span aria-hidden>·</span>
-              <span className="shrink-0">{typeLabels[entry.type]}</span>
-              {entry.venue && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span className="min-w-0 truncate">
-                    <Highlight text={entry.venue} query={query} />
-                  </span>
-                </>
-              )}
+    <>
+      <SwipeRow
+        name={`成果：${entry.title}`}
+        actions={swipeActions}
+        inset={16}
+        // Deleting reviews what goes with it first; the row stays while it asks, a cancelled
+        // review keeps it, and it leaves only once the publication is gone.
+        confirmDelete={deletion.confirm}
+        onDelete={actions.afterDeletion}
+      >
+        <NavigationRow
+          as="div"
+          href={`/workspace/publications?edit=${encodeURIComponent(entry.id)}`}
+          onNavigate={() => void actions.openItem(entry.id, sought ? "authors" : null)}
+          disabled={busy || loading}
+          busy={switching.has(entry.id)}
+          title={<Highlight text={entry.title} query={query} />}
+          badges={
+            <>
+              {entry.status === "DRAFT" && <StatusBadge label="草稿" tone="neutral" />}
+              {entry.showcased && <Chip label="已收錄" tone="info" />}
+            </>
+          }
+          subtitle={
+            <span className="grid gap-1">
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="tabular-nums">{entry.year}</span>
+                <span aria-hidden>·</span>
+                <span className="shrink-0">{typeLabels[entry.type]}</span>
+                {entry.venue && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span className="min-w-0 truncate">
+                      <Highlight text={entry.venue} query={query} />
+                    </span>
+                  </>
+                )}
+              </span>
+              <AuthorLine authors={entry.authors} query={query} />
+              {sought && <span className="text-(--link)">「{sought.name}」尚未關聯成員</span>}
             </span>
-            <AuthorLine authors={entry.authors} query={query} />
-            {sought && <span className="text-(--link)">「{sought.name}」尚未關聯成員</span>}
-          </span>
-        }
-      />
+          }
+        />
+      </SwipeRow>
+      {/* Outside the row: the review's taps must not reach the row's swipe handlers. */}
       {deletion.dialogs}
-    </SwipeRow>
+    </>
   );
 }

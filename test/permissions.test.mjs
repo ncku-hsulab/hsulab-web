@@ -14,7 +14,7 @@ import {
   requireMember,
   withSelfAsAuthor,
 } from "../src/features/auth/server/permissions.server.ts";
-import { visibleGroups, canOpen, phoneNav, subPages } from "../src/features/workspace/lib/nav.ts";
+import { visibleGroups, canOpen, subPages } from "../src/features/workspace/lib/nav.ts";
 
 const identity = (roles, member = { id: "member-1" }) => ({
   state: "authenticated",
@@ -192,28 +192,4 @@ test("workspace navigation follows the level", () => {
     "docs-topic",
     "seo",
   ]);
-});
-
-test("phones show four tabs and put the other first-level pages under 「更多」", () => {
-  const phone = (level) => {
-    const { tabs, more } = phoneNav(level);
-    return {
-      tabs: tabs.map((item) => item.key),
-      more: more.map((group) => [group.label, group.items.map((item) => item.key)]),
-    };
-  };
-  assert.deepEqual(phone("member"), {
-    tabs: ["home", "content", "calendar", "profile"],
-    more: [
-      ["個人", ["settings"]],
-      ["管理", ["analytics"]],
-      ["工具", ["cli", "docs"]],
-    ],
-  });
-  assert.deepEqual(phone("admin").more, [
-    ["個人", ["settings"]],
-    ["管理", ["analytics", "system"]],
-    ["工具", ["cli", "docs"]],
-  ]);
-  assert.deepEqual(phone(null), { tabs: [], more: [] });
 });

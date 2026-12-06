@@ -29,6 +29,10 @@ export function MemberAvatar({
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
+          // A server-rendered image can fail before hydration attaches onError.
+          ref={(image) => {
+            if (image?.complete && image.naturalWidth === 0) setFailed(true);
+          }}
           className="size-full object-cover"
         />
       ) : (

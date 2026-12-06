@@ -286,32 +286,6 @@ export function activeNavKey(pathname: string, search: string): NavKey {
 export const canOpen = (item: NavItem, level: WebsiteLevel | null) =>
   hasLevel(level, item.minLevel ?? "member");
 
-/** The phone tab bar's own tabs, in order; the other first-level pages go under 「更多」. */
-export const phoneTabKeys: readonly NavKey[] = ["home", "content", "calendar", "profile"];
-/** Up to this many pages fit the bar as tabs, without 「更多」. */
-const phoneTabLimit = 5;
-
-/**
- * What a phone shows for this level: the tabs, and the rest grouped as in the sidebar for
- * the 「更多」 sheet (empty when everything fits the bar).
- */
-export function phoneNav(level: WebsiteLevel | null) {
-  const groups = visibleGroups(level);
-  const items = groups.flatMap((group) => group.items);
-  const main = (item: NavItem) => phoneTabKeys.includes(item.key);
-  if (items.length <= phoneTabLimit)
-    return {
-      tabs: [...items.filter(main), ...items.filter((item) => !main(item))],
-      more: [] as NavGroup[],
-    };
-  return {
-    tabs: phoneTabKeys.flatMap((key) => items.filter((item) => item.key === key)),
-    more: groups
-      .map((group) => ({ ...group, items: group.items.filter((item) => !main(item)) }))
-      .filter((group) => group.items.length > 0),
-  };
-}
-
 /** First-level groups with only the pages this level may open; empty groups are dropped. */
 export function visibleGroups(level: WebsiteLevel | null) {
   return navGroups

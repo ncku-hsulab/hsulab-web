@@ -1,17 +1,26 @@
+import { Link } from "@tanstack/react-router";
 import {
   ArrowUpRight,
   BookOpenText,
   Camera,
-  CircleUserRound,
+  ChevronRight,
   Mail,
   NotebookPen,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ComponentType } from "react";
-import { ProfileRow, NavigationRow, Section, ValueRow } from "@ncku-hsulab/ui/list";
+import { m, useReducedMotion } from "motion/react";
+import {
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ComponentType,
+  type ReactNode,
+} from "react";
+import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { PageHeader } from "@ncku-hsulab/ui/page-layout";
-import { SectionLayout, type SectionPage } from "@ncku-hsulab/ui/section-layout";
+import { cn } from "@/lib/utils";
 import { DocLink, DocRows } from "@/features/docs/doc-link";
 import { memberPagePath } from "@/features/members/lib/member-links";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
@@ -30,9 +39,6 @@ import {
   WorksSection,
 } from "./profile-sections";
 
-/** The section's own page (no `?section=`): who this is and whether the page is public. */
-type Page = ProfileSection | "overview";
-
 const pages: Record<ProfileSection, { icon: LucideIcon; component: ComponentType<SectionProps> }> =
   {
     basic: { icon: UserRound, component: BasicSection },
@@ -42,9 +48,10 @@ const pages: Record<ProfileSection, { icon: LucideIcon; component: ComponentType
     works: { icon: BookOpenText, component: WorksSection },
   };
 
-const href = (section?: ProfileSection) =>
-  section ? `/workspace/profile?section=${section}` : "/workspace/profile";
+const ease = [0.22, 1, 0.36, 1] as const;
+const noSubscription = () => () => {};
 
+/** Each category's state in a few words, under its name. */
 function summaries(item: Item): Record<ProfileSection, string> {
   const emails = [item.publicEmail, item.secondaryEmail].filter(Boolean).length;
   const contact = [
@@ -62,109 +69,245 @@ function summaries(item: Item): Record<ProfileSection, string> {
         .filter(Boolean)
         .join("、") || "未上傳",
     bio: zh ? `約 ${zh} 字${item.bioHtmlEn ? "・含英文" : ""}` : "未撰寫",
-    works: works ? `${works} 筆` : "無",
+    works: works ? `${works} 筆・依作者自動彙整` : "無",
   };
 }
 
-const docRow = (
-  <DocLink topic="profile" variant="row">
-    公開頁怎麼運作
-  </DocLink>
-);
-
-/** Who this is and whether the public page is live; the row opens the public page. */
-function Overview({ item, lang }: { item: Item; lang: EditLanguage }) {
+/**
+ * Who this is, at a glance: the photo (it opens 照片), the name set large, the title, whether
+ * the page is listed in the public directory, and the public page itself.
+ */
+function IdentityCard({ item, lang }: { item: Item; lang: EditLanguage }) {
   return (
-    <>
-      <Section label="公開頁身分" tour="profile-identity">
-        <ProfileRow
-          avatar={
-            <MemberAvatar
-              memberId={item.id}
-              name={item.displayName}
-              hasPhoto={Boolean(item.avatarUpdatedAt)}
-              className="size-14 text-xl"
-            />
-          }
-          name={item.displayName}
-          subtitle={item.title || "未填職稱"}
-        />
-        <ValueRow
-          label="成員名錄"
-          value={item.isListed ? "已列出" : "未列出"}
-          info="是否列在公開成員名錄由網站管理員設定。"
+    <section
+      className="overflow-hidden rounded-3xl bg-card shadow-soft"
+      aria-label="公開頁身分"
+      data-tour="profile-identity"
+    >
+      <div className="relative h-20 overflow-hidden bg-primary">
+        <div aria-hidden className="absolute inset-0 opacity-[0.12]">
+          <div className="enter-pattern absolute inset-0 [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:14px_14px]" />
+        </div>
+        <span
+          aria-hidden
+          className="absolute -right-6 -bottom-10 size-32 rounded-full bg-[var(--marker)] opacity-25 blur-2xl"
         />
         {item.isListed && (
-          <NavigationRow
-            icon={ArrowUpRight}
-            title="查看公開頁"
+          <a
             href={`/${lang}${memberPagePath(item.slug)}`}
-            external
-          />
+            target="_blank"
+            rel="noreferrer"
+            className="absolute top-3 right-3 inline-flex h-8 items-center gap-1 rounded-full bg-white/15 px-3 text-[12.5px] font-medium text-white backdrop-blur transition-colors hover:bg-white/25 focus-visible:ring-2 focus-visible:ring-white/70 focus-visible:outline-none pointer-coarse:h-9"
+          >
+            查看公開頁
+            <ArrowUpRight className="size-3.5" aria-hidden />
+          </a>
         )}
-      </Section>
-      {/* Phones list it under the categories (SectionLayout's phoneRows). */}
-      <div className="max-md:hidden">
-        <DocRows>{docRow}</DocRows>
+      </div>
+      <div className="px-5 pb-5">
+        <Link
+          to="/workspace/profile"
+          search={{ section: "photos" }}
+          aria-label="更換照片"
+          className="group relative -mt-10 mb-2.5 inline-block rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          <MemberAvatar
+            memberId={item.id}
+            name={item.displayName}
+            hasPhoto={Boolean(item.avatarUpdatedAt)}
+            className="size-20 text-2xl ring-4 ring-card"
+          />
+          <span className="absolute -right-0.5 bottom-0 grid size-7 place-items-center rounded-full bg-card text-foreground shadow-soft ring-1 ring-border/60 transition-transform group-hover:scale-105">
+            <Camera className="size-3.5" aria-hidden />
+          </span>
+        </Link>
+        <p className="truncate text-[22px] leading-tight font-semibold tracking-tight">
+          {item.displayName}
+        </p>
+        <p
+          className={cn(
+            "mt-0.5 truncate text-[14px]",
+            item.title ? "text-muted-foreground" : "text-muted-foreground/70",
+          )}
+        >
+          {item.title || "未填職稱"}
+        </p>
+        <p
+          className={cn(
+            "mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium",
+            item.isListed ? "bg-success-soft text-success" : "bg-muted text-muted-foreground",
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn(
+              "size-1.5 rounded-full",
+              item.isListed ? "bg-success" : "bg-muted-foreground/60",
+            )}
+          />
+          <span>
+            {item.isListed ? "已列在成員名錄" : "未列在成員名錄"}
+            <InfoTip label="成員名錄">是否列在公開成員名錄由網站管理員設定。</InfoTip>
+          </span>
+        </p>
+      </div>
+    </section>
+  );
+}
+
+/** One category: its icon, name and state; the current one is marked on wide screens. */
+function CategoryLink({
+  section,
+  summary,
+  active,
+  index,
+}: {
+  section: ProfileSection;
+  summary: string;
+  active: boolean;
+  index: number;
+}) {
+  const Icon = pages[section].icon;
+  return (
+    <li className="enter-soft" style={{ "--enter-delay": `${index * 0.035}s` } as CSSProperties}>
+      <Link
+        to="/workspace/profile"
+        search={{ section }}
+        aria-current={active ? "page" : undefined}
+        data-tour={`profile-section-${section}`}
+        className={cn(
+          "group flex min-h-16 items-center gap-3.5 rounded-2xl px-3 py-2.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none",
+          active && "lg:bg-muted",
+        )}
+      >
+        <span
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-full bg-muted text-foreground/80 transition-colors",
+            active && "lg:bg-primary lg:text-primary-foreground",
+          )}
+        >
+          <Icon className="size-[18px]" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-medium">{sectionLabels[section]}</span>
+          <span className="mt-0.5 block truncate text-[12.5px] text-muted-foreground">
+            {summary}
+          </span>
+        </span>
+        <ChevronRight
+          className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 lg:hidden"
+          aria-hidden
+        />
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * 「我的公開頁」, as it was before the shared UI package (owner, 2026-12-07): a wide page whose
+ * card says at once whose page this is, the categories under it, and the open category beside
+ * them. Phones show the card and categories, then one category per page (‹ 我的公開頁 goes
+ * back). Each category saves on its own.
+ */
+export function ProfileForm({ initial, section }: { initial: Item; section?: ProfileSection }) {
+  const reduced = useReducedMotion();
+  // The open category eases in when it changes, not on the server-rendered first paint (Motion
+  // would keep it hidden until hydration).
+  const hydrated = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+  // Phones and tablets show a category only on its own page: mounting it under the overview
+  // would also put its 儲存 in the nav bar.
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const [item, setItem] = useState<Item>(initial);
+  const [lang, setLang] = useState<EditLanguage>("zh");
+  // Wide screens always show a category; phones show the overview until one is chosen.
+  const shown = section ?? "basic";
+  const Current = pages[shown].component;
+  const text = summaries(item);
+
+  return (
+    <>
+      <PageHeader
+        title={section ? sectionLabels[section] : "我的公開頁"}
+        phoneTitle={section ? "bar" : "large"}
+        breadcrumbs={
+          section
+            ? [
+                { label: "我的公開頁", href: "/workspace/profile" },
+                { label: sectionLabels[section], href: `/workspace/profile?section=${section}` },
+              ]
+            : undefined
+        }
+        info={
+          section ? undefined : "公開網站上你的個人頁：姓名、聯絡方式、照片與介紹。每一頁各自儲存。"
+        }
+      />
+      <div className="lg:grid lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-10">
+        <aside
+          className={cn(
+            "grid content-start gap-4 lg:sticky lg:top-[calc(var(--sticky-top)+1rem)] lg:self-start",
+            section && "max-lg:hidden",
+          )}
+        >
+          <IdentityCard item={item} lang={lang} />
+          <nav aria-label="公開頁分類" data-tour="profile-sections">
+            <ul className="grid gap-0.5 rounded-3xl bg-card p-1.5 shadow-soft">
+              {(Object.keys(pages) as ProfileSection[]).map((key, index) => (
+                <CategoryLink
+                  key={key}
+                  section={key}
+                  index={index}
+                  summary={text[key]}
+                  active={key === shown}
+                />
+              ))}
+            </ul>
+          </nav>
+          <DocRows>
+            <DocLink topic="profile" variant="row">
+              公開頁怎麼運作
+            </DocLink>
+          </DocRows>
+        </aside>
+
+        {(section || wide) && (
+          <Shown still={Boolean(reduced) || !hydrated} keyName={shown}>
+            <Current
+              key={`${shown}:${item.version}`}
+              item={item}
+              onSaved={setItem}
+              lang={lang}
+              onLang={setLang}
+            />
+          </Shown>
+        )}
       </div>
     </>
   );
 }
 
-/**
- * 「我的公開頁」 (DESIGN.md §7): an overview and one sub-page per category, each with its own
- * address (`?section=`). Phones: the overview, then the categories as rows that push their page;
- * tablets and desktops: a split view with the categories beside the page. Each sub-page saves
- * on its own.
- */
-export function ProfileForm({ initial, section }: { initial: Item; section?: ProfileSection }) {
-  const [item, setItem] = useState<Item>(initial);
-  const [lang, setLang] = useState<EditLanguage>("zh");
-  const text = summaries(item);
-  const value: Page = section ?? "overview";
-  const sectionPages: SectionPage<Page>[] = [
-    { value: "overview", label: "概覽", href: href(), icon: CircleUserRound },
-    ...(Object.keys(pages) as ProfileSection[]).map((key) => ({
-      value: key,
-      label: sectionLabels[key],
-      href: href(key),
-      icon: pages[key].icon,
-      summary: text[key],
-      tour: `profile-section-${key}`,
-    })),
-  ];
-  const Current = section ? pages[section].component : null;
-
+/** The open category, easing in when it changes. */
+function Shown({
+  still,
+  keyName,
+  children,
+}: {
+  still: boolean;
+  keyName: string;
+  children: ReactNode;
+}) {
   return (
-    <SectionLayout
-      label="公開頁分類"
-      title="我的公開頁"
-      crumbs={[{ label: "我的公開頁", href: href() }]}
-      header={
-        <PageHeader
-          title="我的公開頁"
-          phoneTitle="large"
-          info="公開網站上你的個人頁：姓名、聯絡方式、照片與介紹。每一頁各自儲存。"
-        />
-      }
-      pages={sectionPages}
-      value={value}
-      root="overview"
-      phoneRoot="content+list"
-      listCaption="公開頁內容"
-      phoneRows={docRow}
+    <m.div
+      key={keyName}
+      initial={still ? false : { opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.22, ease }}
+      className="min-w-0"
     >
-      {Current && section ? (
-        <Current
-          key={`${section}:${item.version}`}
-          item={item}
-          onSaved={setItem}
-          lang={lang}
-          onLang={setLang}
-        />
-      ) : (
-        <Overview item={item} lang={lang} />
-      )}
-    </SectionLayout>
+      {children}
+    </m.div>
   );
 }

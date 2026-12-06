@@ -792,6 +792,18 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       changeStatus,
       preview,
       translate,
+      /** A row deleted from the list (every language of it): it leaves, loaded pages stay. */
+      afterListDeletion: (entry: { kind: ContentKind; id: string }) =>
+        setListing((current) =>
+          current.state === "ready"
+            ? {
+                ...current,
+                items: current.items.filter(
+                  (row) => !(row.kind === entry.kind && row.id === entry.id),
+                ),
+              }
+            : current,
+        ),
       afterDeletion: async () => {
         setItem(null);
         setSaved(null);

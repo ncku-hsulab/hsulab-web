@@ -213,6 +213,53 @@ test("deleting one language preserves its translation, authors, publication, tag
   assert.equal(await db.contentAudit.count({ where: { contentId: row.id } }), 2);
 });
 
+test("a list row deletes every language of an article together, after its own review", async () => {
+  const row = await draft("blog", { tags: ["local"] });
+  const translated = await applyContentChange(actor, { ...row, action: "translate" });
+  posts.push(translated.id);
+  const single = await readDraftDeletion(actor, { kind: "blog", id: row.id });
+  const impact = await readDraftDeletion(actor, { kind: "blog", id: row.id, scope: "article" });
+  assert.equal(impact.counts.languages, 2);
+  assert.equal(impact.counts.translations, 0);
+  assert.equal(impact.counts.authors, 2);
+  assert.notEqual(impact.impactKey, single.impactKey);
+  // A key reviewed for one language does not confirm the whole article, and the other way.
+  await assert.rejects(
+    applyContentChange(actor, {
+      ...row,
+      action: "delete",
+      scope: "article",
+      impactKey: single.impactKey,
+    }),
+    code("CONFLICT"),
+  );
+  await assert.rejects(
+    applyContentChange(actor, { ...row, action: "delete", impactKey: impact.impactKey }),
+    code("CONFLICT"),
+  );
+  await assert.rejects(
+    applyContentChange(denied, {
+      ...row,
+      action: "delete",
+      scope: "article",
+      impactKey: impact.impactKey,
+    }),
+  );
+  await applyContentChange(actor, {
+    ...row,
+    action: "delete",
+    scope: "article",
+    impactKey: impact.impactKey,
+  });
+  assert.equal(await db.post.count({ where: { id: { in: [row.id, translated.id] } } }), 0);
+  for (const id of [row.id, translated.id])
+    assert.equal(
+      await db.contentAudit.count({ where: { contentId: id, action: "delete" } }),
+      1,
+      "each language leaves its own delete record",
+    );
+});
+
 test("changed incoming references and slug history reject stale confirmation; fresh confirmation retains referencing bodies", async () => {
   const row = await draft("page");
   const page = await db.customPage.findUniqueOrThrow({ where: { id: row.id } });

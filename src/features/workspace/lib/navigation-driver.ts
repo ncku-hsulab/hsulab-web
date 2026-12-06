@@ -30,6 +30,15 @@ import { scrollContentTo } from "@ncku-hsulab/ui/lib/scroll-root";
  * restoration is off for the workspace (router.tsx), so two systems never move one scroller.
  */
 
+/**
+ * The first page of a load is server-rendered and shown as it is. The package starts out as
+ * "animate", so the server painted the page at its transition's first frame (opacity 0) and it
+ * stayed blank until hydration and Motion's features arrived. Marking the load as still renders
+ * it visible on the server and on hydration alike; the driver reports every later navigation.
+ * (A package fix would make `initial` still by default.)
+ */
+reportNavigation("initial", false, 0);
+
 const STACK_KEY = "hsulab:web-nav-stack";
 
 type HistoryState = { __TSR_key?: string; __TSR_index?: number; key?: string };

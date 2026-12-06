@@ -260,8 +260,8 @@ export const handlers: Handlers = {
     changeContent(identity, withUrl(body, { action: "unpublish", ...params })),
   translateContent: ({ identity, params, body }) =>
     changeContent(identity, withUrl(body, { action: "translate", ...params })),
-  readContentDeletion: ({ identity, params }) =>
-    run(contentFailure, () => readDraftDeletion(identity, params)),
+  readContentDeletion: ({ identity, params, query }) =>
+    run(contentFailure, () => readDraftDeletion(identity, { ...params, ...query })),
   deleteContent: ({ identity, params, body }) =>
     changeContent(identity, withUrl(body, { action: "delete", ...params })),
 
