@@ -10,7 +10,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { m, useReducedMotion } from "motion/react";
-import { useEffect, useState, type CSSProperties, type ComponentType, type ReactNode } from "react";
+import {
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { PageHeader } from "@ncku-hsulab/ui/page-layout";
@@ -43,6 +49,7 @@ const pages: Record<ProfileSection, { icon: LucideIcon; component: ComponentType
   };
 
 const ease = [0.22, 1, 0.36, 1] as const;
+const noSubscription = () => () => {};
 
 /** Each category's state in a few words, under its name. */
 function summaries(item: Item): Record<ProfileSection, string> {
@@ -206,8 +213,11 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
   const reduced = useReducedMotion();
   // The open category eases in when it changes, not on the server-rendered first paint (Motion
   // would keep it hidden until hydration).
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
+  const hydrated = useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
   // Phones and tablets show a category only on its own page: mounting it under the overview
   // would also put its 儲存 in the nav bar.
   const wide = useMediaQuery("(min-width: 1024px)");
