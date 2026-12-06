@@ -21,8 +21,9 @@ export const Route = createFileRoute("/workspace/publications")({
     ...(search.create === true || search.create === "true" ? { create: true as const } : {}),
   }),
   // The page loads further lists itself and only mirrors them into the URL, so changing a
-  // filter does not run this loader again; a fresh visit (or a write's refresh) does.
-  shouldReload: false,
+  // filter does not run this loader again; entering the page (a revisit shows the cached list
+  // and reloads it in the background) or a write's refresh does.
+  shouldReload: ({ cause }) => cause !== "stay",
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "研究與成果 — HsuLab 網站管理" }] }),
   loader: async ({ location }) => {

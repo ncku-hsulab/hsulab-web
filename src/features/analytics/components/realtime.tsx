@@ -7,12 +7,17 @@ import { PageLabel, pageText } from "./page-label";
 import { CountUp } from "./charts/count-up";
 import { Term } from "./charts/hint";
 import { glossary } from "@/features/analytics/lib/glossary";
+import { useLoaderSeed } from "@/hooks/use-loader-seed";
 
 const interval = 30_000;
 
 /** Polls Umami's realtime numbers every 30 seconds while the tab is visible. */
 function useRealtime(initial: RealtimeReport | null = null) {
   const [report, setReport] = useState<RealtimeReport | null>(initial);
+  // A newer read from the page's loader (a revisit's background reload) shows at once.
+  useLoaderSeed(initial, true, (source) => {
+    if (source) setReport(source);
+  });
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;

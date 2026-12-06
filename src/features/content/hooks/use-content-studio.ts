@@ -13,6 +13,7 @@ import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-eve
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { useSignInAgain } from "@/features/auth/hooks/use-sign-in-again";
 import { useNextPage } from "@/hooks/use-next-page";
+import { extendedBeyond, useLoaderSeed } from "@/hooks/use-loader-seed";
 import type { MenuPlacement } from "@/features/site/lib/menu-pages";
 
 export type ContentItem = Extract<
@@ -184,6 +185,21 @@ export function useContentStudio(
   const [listError, setListError] = useState("");
   const listRequest = useRef(0);
   const more = useNextPage();
+  // A newer read of the default list (a revisit's background reload, a refresh after a write)
+  // replaces the shown list while it is that same list, idle and not extended by more pages.
+  useLoaderSeed(
+    initial,
+    !listLoading &&
+      more.status !== "loading" &&
+      applied.status === "all" &&
+      applied.query === "" &&
+      applied.mine === defaultMine(kind) &&
+      !extendedBeyond(listing, initial),
+    (source) => {
+      setListing(source);
+      setListError("");
+    },
+  );
   const [slug, setSlug] = useState("");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("<p></p>");

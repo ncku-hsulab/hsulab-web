@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SiteLocale } from "@/lib/i18n/locales";
 import { seoLimits, type SiteSeo } from "@/features/site/lib/site-seo";
-import { useSeoSection } from "@/features/site/hooks/use-seo-section";
+import { useReportSeoEditing, useSeoSection } from "@/features/site/hooks/use-seo-section";
 import { LocaleTabs, SectionActions, TermsField } from "./seo-form-parts";
 
 /** The homepage keywords tag, one list per language. */
@@ -19,6 +19,7 @@ export function SeoKeywordsSection({
   const [draft, setDraft] = useState(saved);
   const section = useSeoSection(reload);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  useReportSeoEditing("keywords", dirty || section.busy);
 
   return (
     <div className="grid gap-6">

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SiteLocale } from "@/lib/i18n/locales";
 import { recommendedLength, seoLimits, type SiteSeo } from "@/features/site/lib/site-seo";
-import { useSeoSection } from "@/features/site/hooks/use-seo-section";
+import { useReportSeoEditing, useSeoSection } from "@/features/site/hooks/use-seo-section";
 import { CountedField, LocaleTabs, SectionActions } from "./seo-form-parts";
 import { SearchPreview, ShareCardPreview } from "./seo-previews";
 
@@ -30,6 +30,7 @@ export function SeoHomeSection({
   const section = useSeoSection(reload);
   const saved = draftOf(seo);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  useReportSeoEditing("home", dirty || section.busy);
   const current = draft[locale];
   const set = (field: "title" | "description", value: string) =>
     setDraft((previous) => ({ ...previous, [locale]: { ...previous[locale], [field]: value } }));

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { seoLimits, type Organization, type SiteSeo } from "@/features/site/lib/site-seo";
-import { useSeoSection } from "@/features/site/hooks/use-seo-section";
+import { useReportSeoEditing, useSeoSection } from "@/features/site/hooks/use-seo-section";
 import { FieldSet, SectionActions, TermsField, TextField } from "./seo-form-parts";
 
 type OrganizationDraft = { nameZh: string; nameEn: string; alternates: string[]; url: string };
@@ -76,6 +76,7 @@ export function SeoAffiliationSection({
   const [draft, setDraft] = useState(saved);
   const section = useSeoSection(reload);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  useReportSeoEditing("affiliation", dirty || section.busy);
 
   return (
     <div className="grid gap-8">

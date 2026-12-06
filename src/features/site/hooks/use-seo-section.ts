@@ -1,9 +1,26 @@
-import { useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { resetSiteSeoFn, saveSiteSeoFn } from "@/features/site/server/site-seo.functions";
 import { seoGroupInput, type SeoGroup, type SeoGroupInput } from "@/features/site/lib/site-seo";
 import { errorMessages } from "@/features/site/components/seo-form-parts";
+
+/**
+ * Told which sections hold unsaved or saving changes, so the page takes a newer read of the
+ * settings only when no draft would be lost (a section restarts when its saved values change).
+ */
+export const SeoEditingContext = createContext<
+  ((section: string, editing: boolean) => void) | null
+>(null);
+
+/** Reports whether `section` has something unsaved or saving. */
+export function useReportSeoEditing(section: string, editing: boolean) {
+  const report = useContext(SeoEditingContext);
+  useEffect(() => {
+    report?.(section, editing);
+    return () => report?.(section, false);
+  }, [report, section, editing]);
+}
 
 type Result = { ok: true } | { ok: false; error: string };
 
