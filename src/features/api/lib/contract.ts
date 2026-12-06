@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   bodyFormatSchema,
   contentChangeSchema,
+  deletionScopeSchema,
   contentPreviewSchema,
 } from "@/features/content/lib/content-admin-schema";
 import { taxonomyChangeSchema } from "@/features/content/lib/post-taxonomy-schema";
@@ -571,16 +572,19 @@ export const operations = {
   readContentDeletion: {
     method: "get",
     path: "/content/{kind}/{id}/deletion",
-    summary: "What deleting would remove or change, and the impactKey that confirms it.",
+    summary:
+      "What deleting would remove or change, and the impactKey that confirms it. scope=article covers every language version of a news item or blog post (counts.languages).",
     auth: true,
     params: contentParams,
+    query: z.strictObject({ scope: deletionScopeSchema.optional() }),
     response: deletionImpact,
     responseName: "ContentDeletion",
   },
   deleteContent: {
     method: "post",
     path: "/content/{kind}/{id}/delete",
-    summary: "Delete, confirming the reviewed impact.",
+    summary:
+      "Delete, confirming the reviewed impact. scope=article deletes every language version together; the default deletes this version only.",
     auth: true,
     quota: "write",
     params: contentParams,
@@ -738,7 +742,8 @@ export const operations = {
   deletePublication: {
     method: "post",
     path: "/publications/{id}/delete",
-    summary: "Delete, confirming the reviewed impact.",
+    summary:
+      "Delete, confirming the reviewed impact. scope=article deletes every language version together; the default deletes this version only.",
     auth: true,
     quota: "write",
     params: publicationParams,

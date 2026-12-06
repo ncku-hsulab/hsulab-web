@@ -159,6 +159,40 @@ test("members write their own blog posts and nothing else", async () => {
   assert.equal(await db.post.count({ where: { id: solo.id } }), 0);
   assert.equal(draft.version, published.version + 1);
 
+  // A list row takes every language: a translation someone else wrote stops a member's
+  // article delete, as it would in that translation's own editor.
+  const mixed = await applyContentChange(alice, blog("mixed"));
+  posts.push(mixed.id);
+  const foreign = await db.post.create({
+    data: {
+      kind: "BLOG",
+      locale: "EN",
+      slug: `roles-${run}-mixed`,
+      title: "Carol's English",
+      body: "Local fixture",
+      authors: { create: { position: 1, memberId: people.carol } },
+    },
+  });
+  posts.push(foreign.id);
+  await assert.rejects(
+    readDraftDeletion(alice, { kind: "blog", id: mixed.id, scope: "article" }),
+    rejected(ContentError, "FORBIDDEN"),
+  );
+  const mine = await readDraftDeletion(alice, { kind: "blog", id: mixed.id });
+  await assert.rejects(
+    applyContentChange(alice, {
+      action: "delete",
+      kind: "blog",
+      id: mixed.id,
+      version: mine.version,
+      impactKey: mine.impactKey,
+      scope: "article",
+    }),
+    rejected(ContentError, "FORBIDDEN"),
+  );
+  // Out of the way of the list checks below.
+  await db.post.deleteMany({ where: { id: { in: [mixed.id, foreign.id] } } });
+
   // News, pages and taxonomy stay with editors.
   for (const kind of ["news", "page"]) {
     await assert.rejects(

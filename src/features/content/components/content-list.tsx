@@ -27,7 +27,7 @@ import { TourLink } from "@/features/tour/components/tour-link";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import { formatTaipei, taipeiParts } from "@/features/workspace/lib/format-date";
 import { crumbsFor } from "@/features/workspace/lib/nav";
-import { useDraftDeletion } from "./draft-deletion";
+import { useArticleDeletion } from "./draft-deletion";
 import { usePostOptions } from "./post-settings";
 import { TaxonomyManager } from "./taxonomy-manager";
 
@@ -289,9 +289,9 @@ const rowNames = { blog: "文章", news: "消息", page: "頁面" } as const;
  * wrote it, the category and the rest are in the editor. Off-normal states only: 草稿, changes
  * not yet published, per language when there are two.
  *
- * Swiping (or the trash button on hover) deletes after the same impact review as the editor's
- * 刪除…: the row stays while it asks, a cancelled review keeps it, and it leaves only once the
- * item is gone. The list already draws the `li`, so the swipe row's own `li` sits in a
+ * Swiping (or the trash button on hover) deletes the whole article, every language, after the
+ * impact review (deleting one language stays in the editor): the row stays while it asks, a
+ * cancelled review keeps it, and it leaves only once the article is gone. The list already draws the `li`, so the swipe row's own `li` sits in a
  * presentational list.
  */
 function ContentRow({
@@ -305,7 +305,7 @@ function ContentRow({
   onOpen: () => void;
   onDeleted: () => void | Promise<void>;
 }) {
-  const deletion = useDraftDeletion(entry.kind, entry.id, onDeleted);
+  const deletion = useArticleDeletion(entry.kind, entry.id, onDeleted);
   const subtitle =
     entry.kind === "page" ? (
       <span className="block truncate font-mono text-[12px]">
@@ -321,15 +321,7 @@ function ContentRow({
       <SwipeRow
         name={`${rowNames[entry.kind]}：${entry.title}`}
         inset={16}
-        confirmDelete={async () => {
-          const deleted = await deletion.confirm();
-          // Another language stays: the row stays too, with the list refreshed.
-          if (deleted && entry.languages.length > 1) {
-            await onDeleted();
-            return false;
-          }
-          return deleted;
-        }}
+        confirmDelete={deletion.confirm}
         onDelete={onDeleted}
       >
         <NavigationRow

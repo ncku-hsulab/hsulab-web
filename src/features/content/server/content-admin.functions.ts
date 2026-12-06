@@ -39,6 +39,7 @@ import {
   contentListSchema,
   contentPreviewSchema,
   contentReadSchema,
+  contentDeletionReadSchema,
   type kindSchema,
 } from "@/features/content/lib/content-admin-schema";
 import { memberAuthorIds, notifyCollaborators } from "./collaboration-notify.server";
@@ -611,22 +612,97 @@ async function draftImpact(tx: Prisma.TransactionClient, kind: Kind, id: string)
   };
 }
 
+type DeletionScope = "version" | "article";
+
+/**
+ * The impact of a deletion and the versions it removes. One version reads as `draftImpact`
+ * (the editor's delete keeps its key). `article` takes every language of a post: the counts
+ * add up, no translation stays, `languages` says how many go, and the key covers each version.
+ */
+async function deletionImpact(
+  tx: Prisma.TransactionClient,
+  kind: Kind,
+  id: string,
+  scope: DeletionScope = "version",
+) {
+  const ids = await deletionTargets(tx, kind, id, scope);
+  const impacts: Awaited<ReturnType<typeof draftImpact>>[] = [];
+  for (const target of ids) impacts.push(await draftImpact(tx, kind, target));
+  const targets = ids.map((target, index) => ({ id: target, version: impacts[index]!.version }));
+  const first = impacts[0]!;
+  if (impacts.length === 1)
+    return { ...first, counts: first.counts as Record<string, number>, targets };
+  const counts: Record<string, number> = {};
+  for (const impact of impacts)
+    for (const [key, value] of Object.entries(impact.counts))
+      counts[key] = (counts[key] ?? 0) + value;
+  counts.translations = 0;
+  counts.languages = impacts.length;
+  return {
+    title: first.title,
+    version: first.version,
+    counts,
+    impactKey: createHash("sha256")
+      .update(JSON.stringify({ kind, scope, targets, counts }))
+      .digest("hex"),
+    targets,
+  };
+}
+
+/** `id` first, then the other language versions it takes along. */
+async function deletionTargets(
+  tx: Prisma.TransactionClient,
+  kind: Kind,
+  id: string,
+  scope: DeletionScope,
+): Promise<string[]> {
+  if (kind === "page" || scope !== "article") return [id];
+  const row = await tx.post.findFirst({
+    where: { id, kind: postKinds[kind] },
+    select: { slug: true },
+  });
+  if (!row) throw new ContentError("CONFLICT");
+  const group = await tx.post.findMany({
+    where: { kind: postKinds[kind], slug: row.slug, id: { not: id } },
+    select: { id: true },
+    orderBy: { locale: "asc" },
+  });
+  return [id, ...group.map((post) => post.id)];
+}
+
+/** Ownership for every version a deletion takes (a member deletes only their own). */
+async function requireDeletable(
+  tx: Prisma.TransactionClient,
+  actor: ReturnType<typeof contentActor>,
+  kind: Kind,
+  ids: string[],
+) {
+  if (kind === "page") return;
+  for (const id of ids)
+    if (!(await canEditPost(tx, actor, id))) throw new ContentError("FORBIDDEN");
+}
+
 export const readDraftDeletion = createServerOnlyFn(async (identity: Identity, input: unknown) => {
   const actor = contentActor(identity);
-  const { kind, id } = validated(readSchema, input);
+  const { kind, id, scope } = validated(contentDeletionReadSchema, input);
   requireKind(actor, kind);
   return websiteDb().$transaction(
     async (tx) => {
-      if (kind !== "page" && !(await canEditPost(tx, actor, id)))
-        throw new ContentError("FORBIDDEN");
-      return draftImpact(tx, kind, id);
+      await requireDeletable(
+        tx,
+        actor,
+        kind,
+        await deletionTargets(tx, kind, id, scope ?? "version"),
+      );
+      const { targets: _, ...impact } = await deletionImpact(tx, kind, id, scope);
+      return impact;
     },
     { isolationLevel: "RepeatableRead" },
   );
 });
 
 export const getDraftDeletion = createServerFn({ method: "GET" })
-  .validator(readSchema)
+  .validator(contentDeletionReadSchema)
   .handler(async ({ data }) => {
     noStore();
     try {
@@ -948,22 +1024,27 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
 
       const { id, version } = change;
       if (change.action === "delete") {
+        const ids = await deletionTargets(tx, kind, id, change.scope ?? "version");
+        // The other languages are checked like the row itself: a member deletes only their own.
+        await requireDeletable(tx, member, kind, ids.slice(1));
         if (kind === "page")
           await tx.$queryRaw`SELECT id FROM "CustomPage" WHERE id = ${id} FOR UPDATE`;
-        else await tx.$queryRaw`SELECT id FROM "Post" WHERE id = ${id} FOR UPDATE`;
-        const impact = await draftImpact(tx, kind, id);
+        else await tx.$queryRaw`SELECT id FROM "Post" WHERE id = ANY(${ids}) FOR UPDATE`;
+        const impact = await deletionImpact(tx, kind, id, change.scope);
         if (impact.version !== version || impact.impactKey !== change.impactKey)
           throw new ContentError("CONFLICT");
-        const where = { id, version };
-        // The revision row goes with the item (foreign key); its images' uses are ours to drop.
-        await dropRevision(tx, kind, id);
-        const result =
-          kind === "page"
-            ? await tx.customPage.deleteMany({ where })
-            : await tx.post.deleteMany({ where: { ...where, kind: postKinds[kind] } });
-        if (result.count !== 1) throw new ContentError("CONFLICT");
-        await releaseImageUses(tx, { kind, id });
-        await audit("delete", id, version + 1);
+        for (const target of impact.targets) {
+          const where = { id: target.id, version: target.version };
+          // The revision row goes with the item (foreign key); its images' uses are ours to drop.
+          await dropRevision(tx, kind, target.id);
+          const result =
+            kind === "page"
+              ? await tx.customPage.deleteMany({ where })
+              : await tx.post.deleteMany({ where: { ...where, kind: postKinds[kind] } });
+          if (result.count !== 1) throw new ContentError("CONFLICT");
+          await releaseImageUses(tx, { kind, id: target.id });
+          await audit("delete", target.id, target.version + 1);
+        }
         return { kind, id, version: version + 1 };
       }
       if (change.action === "translate") {

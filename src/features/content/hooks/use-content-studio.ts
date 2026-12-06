@@ -792,31 +792,18 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       changeStatus,
       preview,
       translate,
-      /**
-       * A row deleted from the list (its swipe or trash button): it leaves in place, the loaded
-       * pages stay. An article in two languages loses only the row's version; the list is read
-       * again so the other one takes the row.
-       */
-      afterListDeletion: async (entry: { kind: ContentKind; id: string; languages: unknown[] }) => {
-        if (entry.languages.length <= 1) {
-          setListing((current) =>
-            current.state === "ready"
-              ? {
-                  ...current,
-                  items: current.items.filter(
-                    (row) => !(row.kind === entry.kind && row.id === entry.id),
-                  ),
-                }
-              : current,
-          );
-          return;
-        }
-        try {
-          await refresh();
-        } catch {
-          fail("已刪除，但清單更新失敗；請重新整理。");
-        }
-      },
+      /** A row deleted from the list (every language of it): it leaves, loaded pages stay. */
+      afterListDeletion: (entry: { kind: ContentKind; id: string }) =>
+        setListing((current) =>
+          current.state === "ready"
+            ? {
+                ...current,
+                items: current.items.filter(
+                  (row) => !(row.kind === entry.kind && row.id === entry.id),
+                ),
+              }
+            : current,
+        ),
       afterDeletion: async () => {
         setItem(null);
         setSaved(null);
