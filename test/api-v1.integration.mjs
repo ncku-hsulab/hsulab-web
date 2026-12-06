@@ -219,8 +219,73 @@ test("API content writes follow the workspace's permissions, versions and audit"
     (await call(people.member, "POST", `${path}/translate`, { version: 3 })).body.error,
     "translation_exists",
   );
+
+  // Saving a published item keeps the public version; publish-update makes the changes public.
+  const revise = { ...update, version: 3, title: "API blog, revised", body: "<p>Third</p>" };
+  const revised = await call(people.member, "PATCH", path, revise);
+  assert.deepEqual(revised, { status: 200, body: { kind: "blog", id: blog.body.id, version: 4 } });
   assert.equal(
-    (await call(people.member, "POST", `${path}/unpublish`, { version: 3 })).status,
+    (await db.post.findUnique({ where: { id: blog.body.id } })).title,
+    "API blog, edited",
+  );
+  const opened = await call(people.member, "GET", path);
+  assert.equal(opened.body.title, "API blog, revised");
+  assert.equal(opened.body.status, "PUBLISHED");
+  assert.deepEqual(opened.body.published, {
+    slug: `api-blog-${run}`,
+    title: "API blog, edited",
+    locale: "zh",
+  });
+  assert.equal(typeof opened.body.revision.updatedAt, "string");
+  const listed = await call(people.member, "GET", "/content?kind=blog&mine=true");
+  assert.equal(listed.body.items.find((item) => item.id === blog.body.id).revision, true);
+  assert.equal((await call(people.member, "POST", `${path}/publish`, { version: 4 })).status, 409);
+  assert.equal(
+    (await call(people.other, "POST", `${path}/publish-update`, { version: 4 })).status,
+    403,
+  );
+  assert.equal((await call(people.other, "POST", `${path}/discard`, { version: 4 })).status, 403);
+  assert.deepEqual(await call(people.member, "POST", `${path}/publish-update`, { version: 3 }), {
+    status: 409,
+    body: { error: "conflict" },
+  });
+  const live = await call(people.member, "POST", `${path}/publish-update`, { version: 4 });
+  assert.deepEqual(live, { status: 200, body: { kind: "blog", id: blog.body.id, version: 5 } });
+  assert.equal(
+    (await db.post.findUnique({ where: { id: blog.body.id } })).title,
+    "API blog, revised",
+  );
+  assert.equal((await call(people.member, "GET", path)).body.revision, null);
+  // Nothing left to publish or drop.
+  assert.equal(
+    (await call(people.member, "POST", `${path}/publish-update`, { version: 5 })).status,
+    409,
+  );
+  assert.equal((await call(people.member, "POST", `${path}/discard`, { version: 5 })).status, 409);
+  // Stripped markup is refused for a revision too.
+  const dirtyRevision = await call(people.member, "PATCH", path, {
+    ...revise,
+    version: 5,
+    body: '<p onclick="x()">Fourth</p>',
+  });
+  assert.equal(dirtyRevision.status, 422);
+  assert.equal(dirtyRevision.body.error, "content_rejected");
+  await call(people.member, "PATCH", path, { ...revise, version: 5, title: "Dropped" });
+  const dropped = await call(people.member, "POST", `${path}/discard`, { version: 6 });
+  assert.deepEqual(dropped, { status: 200, body: { kind: "blog", id: blog.body.id, version: 7 } });
+  assert.equal((await call(people.member, "GET", path)).body.title, "API blog, revised");
+  assert.deepEqual(
+    (
+      await db.contentAudit.findMany({
+        where: { contentId: blog.body.id, version: { gte: 4 } },
+        orderBy: { version: "asc" },
+      })
+    ).map((entry) => entry.action),
+    ["revise", "publish-update", "revise", "discard"],
+  );
+
+  assert.equal(
+    (await call(people.member, "POST", `${path}/unpublish`, { version: 7 })).status,
     200,
   );
 

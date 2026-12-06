@@ -252,6 +252,10 @@ export const handlers: Handlers = {
     changeContent(identity, withUrl(body, { action: "update", ...params })),
   publishContent: ({ identity, params, body }) =>
     changeContent(identity, withUrl(body, { action: "publish", ...params })),
+  publishContentUpdate: ({ identity, params, body }) =>
+    changeContent(identity, withUrl(body, { action: "publish-update", ...params })),
+  discardContentChanges: ({ identity, params, body }) =>
+    changeContent(identity, withUrl(body, { action: "discard", ...params })),
   unpublishContent: ({ identity, params, body }) =>
     changeContent(identity, withUrl(body, { action: "unpublish", ...params })),
   translateContent: ({ identity, params, body }) =>

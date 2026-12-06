@@ -68,7 +68,11 @@ export const contentListResponse = z.object({
       updatedAt: timestamp,
       locale: locale.nullable(),
       kind,
-      languages: z.array(z.object({ id: z.string(), locale, title: z.string(), status })),
+      /** Published with changes that are not public yet (a draft revision). */
+      revision: z.boolean(),
+      languages: z.array(
+        z.object({ id: z.string(), locale, title: z.string(), status, revision: z.boolean() }),
+      ),
     }),
   ),
   viewer,
@@ -102,6 +106,17 @@ export const contentItemResponse = z.object({
     }),
   ),
   publicationIds: z.array(z.string()),
+  published: z
+    .object({ slug: z.string(), title: z.string(), locale: locale.nullable() })
+    .nullable()
+    .meta({
+      description:
+        "What visitors read now (null for a draft). The fields above are the editable version: the draft revision when `revision` is set.",
+    }),
+  revision: z.object({ updatedAt: timestamp, editor: z.string() }).nullable().meta({
+    description:
+      "Unpublished changes of a published item. publish-update makes them public; discard drops them.",
+  }),
   translations: z.array(z.object({ id: z.string(), locale, status })),
   history: z.array(
     z.object({
@@ -474,7 +489,8 @@ export const operations = {
   updateContent: {
     method: "patch",
     path: "/content/{kind}/{id}",
-    summary: "Save a draft (requires its current version).",
+    summary:
+      "Save changes (requires the current version). A draft changes in place; a published item keeps its public version and the changes become its draft revision until publish-update.",
     auth: true,
     quota: "write",
     params: contentParams,
@@ -488,7 +504,7 @@ export const operations = {
     method: "post",
     path: "/content/{kind}/{id}/publish",
     summary:
-      "Publish a draft. Refused with alt_required (details.images) while any image lacks alt text.",
+      "Publish a draft (a published item's changes use publish-update). Refused with alt_required (details.images) while any image lacks alt text.",
     auth: true,
     quota: "write",
     params: contentParams,
@@ -498,10 +514,24 @@ export const operations = {
     bodyName: "ContentVersion",
     errors: ["conflict", "alt_required"],
   },
-  unpublishContent: {
+  publishContentUpdate: {
     method: "post",
-    path: "/content/{kind}/{id}/unpublish",
-    summary: "Return a published item to draft.",
+    path: "/content/{kind}/{id}/publish-update",
+    summary:
+      "Replace a published item's public version with its draft revision in one step. A new slug keeps the old address redirecting. Refused with alt_required (details.images) while any image lacks alt text.",
+    auth: true,
+    quota: "write",
+    params: contentParams,
+    body: contentVersion,
+    response: contentChangeResponse,
+    responseName: "ContentChange",
+    bodyName: "ContentVersion",
+    errors: ["conflict", "duplicate_slug", "author_required", "alt_required"],
+  },
+  discardContentChanges: {
+    method: "post",
+    path: "/content/{kind}/{id}/discard",
+    summary: "Drop a published item's draft revision; the public version is unchanged.",
     auth: true,
     quota: "write",
     params: contentParams,
@@ -510,6 +540,19 @@ export const operations = {
     responseName: "ContentChange",
     bodyName: "ContentVersion",
     errors: ["conflict"],
+  },
+  unpublishContent: {
+    method: "post",
+    path: "/content/{kind}/{id}/unpublish",
+    summary: "Return a published item to draft. Its unpublished changes, if any, become the draft.",
+    auth: true,
+    quota: "write",
+    params: contentParams,
+    body: contentVersion,
+    response: contentChangeResponse,
+    responseName: "ContentChange",
+    bodyName: "ContentVersion",
+    errors: ["conflict", "duplicate_slug", "author_required"],
   },
   translateContent: {
     method: "post",
