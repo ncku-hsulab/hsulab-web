@@ -104,7 +104,8 @@ function Hits({ hits }: { hits: DocHit[] }) {
         <NavigationRow
           key={`${hit.topic}#${hit.section ?? ""}`}
           title={hit.section ? `${hit.context} › ${hit.title}` : hit.title}
-          subtitle={<span className="line-clamp-2">{hit.snippet}</span>}
+          subtitle={hit.snippet}
+          detailLines={2}
           href={topicHref(hit.topic, hit.section)}
         />
       ))}

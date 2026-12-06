@@ -21,6 +21,7 @@ import {
 } from "@/features/content/server/post-taxonomy.functions";
 import { DeletionWizard } from "@/features/workspace/components/deletion-wizard";
 import type { PostOptions } from "./post-settings";
+import { ValueText } from "@ncku-hsulab/ui/value-text";
 
 const errors: Record<string, string> = {
   FORBIDDEN: "登入或管理權限已失效，請重新登入。",
@@ -136,7 +137,11 @@ function RowShell({
   return (
     <Row
       label={title}
-      detail={<span className="font-mono text-[12px]">{subtitle}</span>}
+      detail={
+        <ValueText truncate="middle" mono reveal={false} className="text-[12px]">
+          {subtitle}
+        </ValueText>
+      }
       value={<span className="tabular-nums">{count} 篇</span>}
       trailing={
         <span className="-my-1 flex items-center">
@@ -339,7 +344,7 @@ function TextAreaField({
         maxLength={maxLength}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="min-h-16 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+        className="min-h-16 resize-none border-0 bg-transparent px-0 shadow-none"
       />
     </FieldRow>
   );

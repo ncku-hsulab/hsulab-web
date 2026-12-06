@@ -99,14 +99,14 @@ export function PublicationSettings({
         <NavigationRow
           icon={Globe2}
           title="連結與進度"
-          value={<span className="line-clamp-1">{linkSummary || "未填"}</span>}
+          value={linkSummary || "未填"}
           onClick={() => open("progress")}
         />
         {(isPaper || fields.venue || fields.doi) && (
           <NavigationRow
             icon={BookMarked}
             title="出處"
-            value={<span className="line-clamp-1">{fields.venue || "未填"}</span>}
+            value={fields.venue || "未填"}
             onClick={() => open("source")}
           />
         )}
@@ -125,7 +125,9 @@ export function PublicationSettings({
             <NavigationRow
               icon={Link2}
               title="公開網址"
-              value={<span className="font-mono text-[12px]">{fields.slug}</span>}
+              value={fields.slug}
+              mono
+              truncate="middle"
               onClick={() => open("address")}
             />
           )}

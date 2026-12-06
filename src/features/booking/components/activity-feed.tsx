@@ -259,12 +259,10 @@ export function ActivityFeed({
                   index={order++}
                   marker={marker}
                   label={unreadLabel(item.title)}
-                  detail={
-                    <span className="line-clamp-2">
-                      {isCategory(item.category) ? categories[item.category].label : "通知"}
-                      {item.body ? ` · ${item.body}` : ""}
-                    </span>
-                  }
+                  detail={`${isCategory(item.category) ? categories[item.category].label : "通知"}${
+                    item.body ? ` · ${item.body}` : ""
+                  }`}
+                  detailLines={2}
                   value={at}
                   tone="muted"
                   stack={false}
@@ -291,16 +289,16 @@ export function ActivityFeed({
                   </>
                 }
                 detail={
-                  <span className="flex flex-wrap items-center gap-x-2">
-                    {record.category && <CategoryTag category={record.category} />}
-                    <span>
-                      {(item.kind && kinds[item.kind]) ?? item.kind}
-                      {item.actor ? ` · ${item.actor}` : ""}
-                    </span>
-                    <span className="tabular-nums">
+                  <>
+                    {record.category && (
+                      <CategoryTag category={record.category} className="mr-2 align-[-1px]" />
+                    )}
+                    {(item.kind && kinds[item.kind]) ?? item.kind}
+                    {item.actor ? ` · ${item.actor}` : ""}
+                    <span className="ml-2 tabular-nums">
                       {rangeLabel(record.startsAt, record.endsAt, record.allDay)}
                     </span>
-                  </span>
+                  </>
                 }
                 value={at}
                 tone="muted"

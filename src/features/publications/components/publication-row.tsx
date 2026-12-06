@@ -43,33 +43,28 @@ const matches = (name: string, query: string) =>
  * names stay plain. Each name keeps its comma, so wrapping never strands one.
  */
 function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string }) {
-  if (!authors.length) return <span>尚未加入作者</span>;
+  if (!authors.length) return <span className="block">尚未加入作者</span>;
   return (
-    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+    <span className="block">
       <span className="sr-only">作者：</span>
       {authors.map((author, index) => {
         const comma = index < authors.length - 1 && <span aria-hidden>,</span>;
         return author.memberId ? (
-          <span
-            key={`${author.memberId}-${index}`}
-            className="inline-flex h-5 max-w-full min-w-0 items-center gap-1.5"
-          >
+          <span key={`${author.memberId}-${index}`} className="mr-1.5 whitespace-nowrap">
             <MemberAvatar
               memberId={author.memberId}
               name={author.name}
               hasPhoto={author.hasPhoto}
-              className="size-5 text-[10px] leading-none"
+              className="mr-1 inline-grid size-4 align-[-3px] text-[9px] leading-none"
             />
-            <span className="min-w-0 truncate leading-5">
-              <span className="text-foreground">
-                <Highlight text={author.name} query={query} />
-              </span>
-              <span className="sr-only">（已關聯成員）</span>
-              {comma}
+            <span className="text-foreground">
+              <Highlight text={author.name} query={query} />
             </span>
+            <span className="sr-only">（已關聯成員）</span>
+            {comma}
           </span>
         ) : (
-          <span key={`${author.name}-${index}`} className="min-w-0 break-words">
+          <span key={`${author.name}-${index}`} className="mr-1.5">
             <Highlight text={author.name} query={query} />
             {comma}
           </span>
@@ -136,25 +131,27 @@ export function PublicationRow({
               {entry.showcased && <Chip label="已收錄" tone="info" />}
             </>
           }
+          // Two lines: year · type · venue, then the byline (or, when the search names an author
+          // not linked yet, that author).
           subtitle={
-            <span className="grid gap-1">
-              <span className="flex min-w-0 items-center gap-1.5">
-                <span className="tabular-nums">{entry.year}</span>
-                <span aria-hidden>·</span>
-                <span className="shrink-0">{typeLabels[entry.type]}</span>
+            <>
+              <span className="block truncate">
+                <span className="tabular-nums">{entry.year}</span> · {typeLabels[entry.type]}
                 {entry.venue && (
                   <>
-                    <span aria-hidden>·</span>
-                    <span className="min-w-0 truncate">
-                      <Highlight text={entry.venue} query={query} />
-                    </span>
+                    {" · "}
+                    <Highlight text={entry.venue} query={query} />
                   </>
                 )}
               </span>
-              <AuthorLine authors={entry.authors} query={query} />
-              {sought && <span className="text-(--link)">「{sought.name}」尚未關聯成員</span>}
-            </span>
+              {sought ? (
+                <span className="block text-(--link)">「{sought.name}」尚未關聯成員</span>
+              ) : (
+                <AuthorLine authors={entry.authors} query={query} />
+              )}
+            </>
           }
+          detailLines={2}
         />
       </SwipeRow>
       {/* Outside the row: the review's taps must not reach the row's swipe handlers. */}
