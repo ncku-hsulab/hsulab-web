@@ -7,8 +7,10 @@ import {
   Loader2,
   PanelRightClose,
   PanelRightOpen,
+  RotateCcw,
   Send,
   SlidersHorizontal,
+  Trash2,
   Undo2,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
@@ -41,6 +43,8 @@ import { publicPath, SettingsNavigator, type SettingsView } from "./settings-nav
 import { TaxonomyManager } from "./taxonomy-manager";
 import { hasLevel } from "@/features/auth/lib/website-level";
 import { DraftDeletion } from "./draft-deletion";
+import { DeletionActions } from "@/features/workspace/components/deletion-wizard";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 
 const panelKey = "hsulab.workspace.editor-panel";
 const formId = "content-editor-form";
@@ -56,7 +60,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   });
   const reduced = useReducedMotion();
   const desktop = useMediaQuery("(min-width: 1024px)");
-  const locked = status.busy || item?.status === "PUBLISHED";
+  const locked = status.busy;
   const isPost = kind !== "page";
   const postOptions = usePostOptions(isPost);
   const [taxonomyOpen, setTaxonomyOpen] = useState(false);
@@ -158,7 +162,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
           <SaveIndicator state={status.saveState} version={item?.version} />
         </div>
 
-        {item && (
+        {item?.status === "DRAFT" && (
           <DraftDeletion
             menu={false}
             kind={item.kind}
@@ -238,11 +242,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 </span>
               </Notice>
             )}
-            {item?.status === "PUBLISHED" && (
-              <Notice tone="info" className="mb-5">
-                已發布的內容須先下架才能編輯；下架後公開頁會立即停止顯示。
-              </Notice>
-            )}
+            {item?.status === "PUBLISHED" && <RevisionLine studio={studio} />}
             <LanguageTabs studio={studio} />
             <label className="block">
               <span className="sr-only">{kindNames[kind]}標題</span>
@@ -269,7 +269,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
             </label>
             <dl className="mt-4 mb-6 grid gap-1 rounded-2xl bg-muted/35 px-3 py-2.5 text-[13px] sm:mb-8 sm:bg-transparent sm:px-0 sm:py-0">
               <PropertyRow label="狀態">
-                <StatusBadge status={item?.status ?? "DRAFT"} />
+                <StatusBadge status={item?.status ?? "DRAFT"} changes={hasChanges(studio)} />
               </PropertyRow>
               <PropertyRow label="網址">
                 <PropertyButton onClick={() => openSettings("slug")} mono>
@@ -413,7 +413,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
               <Eye className="size-4 text-muted-foreground" />
               內容預覽
               <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning">
-                尚未發布
+                {previewState.changes ? "未發布的變更" : "尚未發布"}
               </span>
             </DialogTitle>
             <DialogDescription className="sr-only">
@@ -432,6 +432,43 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   );
 }
 
+/** A published item with changes that are saved or still being typed. */
+const hasChanges = (studio: ContentStudio) =>
+  studio.item?.status === "PUBLISHED" && (studio.item.revision !== null || studio.status.dirty);
+
+/**
+ * One calm line under the language tabs while a published item is open: edits here are a
+ * draft, and visitors keep reading the published version until 發布更新.
+ */
+function RevisionLine({ studio }: { studio: ContentStudio }) {
+  const changes = hasChanges(studio);
+  const blocked = studio.status.busy || studio.status.autoSaving || studio.status.sourceOpen;
+  return (
+    <p
+      data-revision-line
+      className="mb-4 flex min-h-8 items-center gap-2 text-[13px] text-muted-foreground"
+    >
+      <span
+        className={cn("size-1.5 shrink-0 rounded-full", changes ? "bg-warning" : "bg-success")}
+        aria-hidden
+      />
+      <span className="min-w-0 flex-1 truncate">
+        {changes ? "編輯中的草稿 · 公開頁維持原版" : "已發布 · 修改會先存成草稿"}
+      </span>
+      {changes && (
+        <button
+          type="button"
+          disabled={blocked}
+          onClick={() => void studio.actions.preview()}
+          className="-my-1 shrink-0 rounded-full px-2.5 py-1.5 font-medium text-foreground hover:bg-muted disabled:opacity-50"
+        >
+          預覽
+        </button>
+      )}
+    </p>
+  );
+}
+
 function PrimaryActions({ studio }: { studio: ContentStudio }) {
   const { item, status, actions } = studio;
   const blocked = status.busy || status.autoSaving || status.sourceOpen;
@@ -442,18 +479,57 @@ function PrimaryActions({ studio }: { studio: ContentStudio }) {
         建立草稿
       </Button>
     );
-  if (item.status === "PUBLISHED")
+  if (item.status === "PUBLISHED") {
+    const changes = hasChanges(studio);
     return (
-      <Button
-        type="button"
-        variant="outline"
-        disabled={status.busy}
-        onClick={() => void actions.changeStatus("unpublish")}
-      >
-        <Undo2 />
-        下架
-      </Button>
+      <>
+        <DeletionActions label="已發布內容的選項">
+          <DropdownMenuItem
+            className="min-h-11"
+            disabled={!changes || status.busy || status.autoSaving}
+            onSelect={() => void actions.changeStatus("discard")}
+          >
+            <RotateCcw aria-hidden />
+            捨棄變更
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            className="min-h-11"
+            disabled={blocked || status.dirty}
+            onSelect={() => void actions.changeStatus("unpublish")}
+          >
+            <Undo2 aria-hidden />
+            下架
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DraftDeletion
+            kind={item.kind}
+            id={item.id}
+            menu={false}
+            trigger={
+              <DropdownMenuItem
+                variant="destructive"
+                className="min-h-11"
+                onSelect={(event) => event.preventDefault()}
+              >
+                <Trash2 aria-hidden />
+                刪除…
+              </DropdownMenuItem>
+            }
+            onComplete={actions.afterDeletion}
+          />
+        </DeletionActions>
+        <Button
+          type="button"
+          disabled={blocked || status.dirty || !item.revision}
+          onClick={() => void actions.changeStatus("publish-update")}
+          title={status.dirty ? "請等待變更儲存後再發布" : undefined}
+        >
+          {status.busy ? <Loader2 className="animate-spin" /> : <Send />}
+          發布更新
+        </Button>
+      </>
     );
+  }
   return (
     <>
       {status.dirty && (
@@ -482,7 +558,8 @@ function PrimaryActions({ studio }: { studio: ContentStudio }) {
 
 const saveCopy: Record<SaveState, { text: string; tone: "muted" | "ok" | "busy" | "warn" }> = {
   new: { text: "建立草稿後會自動儲存", tone: "muted" },
-  published: { text: "已發布 · 唯讀", tone: "ok" },
+  published: { text: "已發布", tone: "ok" },
+  revised: { text: "變更已儲存，尚未發布", tone: "ok" },
   paused: { text: "自動儲存已暫停", tone: "warn" },
   saving: { text: "正在儲存…", tone: "busy" },
   source: { text: "HTML 編輯中，暫不自動儲存", tone: "warn" },

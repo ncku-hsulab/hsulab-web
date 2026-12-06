@@ -248,18 +248,21 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                       </time>
                       <span className="ml-auto flex items-center gap-1.5">
                         {entry.kind === "page" ? (
-                          <StatusBadge status={entry.status} />
+                          <StatusBadge status={entry.status} changes={entry.revision} />
                         ) : (
-                          (["zh", "en"] as const).map((locale) => (
-                            <LanguageStatus
-                              key={locale}
-                              locale={locale}
-                              status={
-                                entry.languages.find((version) => version.locale === locale)
-                                  ?.status ?? null
-                              }
-                            />
-                          ))
+                          (["zh", "en"] as const).map((locale) => {
+                            const version = entry.languages.find(
+                              (language) => language.locale === locale,
+                            );
+                            return (
+                              <LanguageStatus
+                                key={locale}
+                                locale={locale}
+                                status={version?.status ?? null}
+                                changes={version?.revision ?? false}
+                              />
+                            );
+                          })
                         )}
                       </span>
                     </span>
@@ -354,18 +357,21 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
   );
 }
 
-/** One language of an article: 已發布, 草稿, or not written yet. */
+/** One language of an article: 已發布 (with or without unpublished changes), 草稿, or not written yet. */
 function LanguageStatus({
   locale,
   status,
+  changes,
 }: {
   locale: "zh" | "en";
   status: "DRAFT" | "PUBLISHED" | (string & {}) | null;
+  changes: boolean;
 }) {
   const label = status === "PUBLISHED" ? "已發布" : status ? "草稿" : "未建立";
+  const published = status === "PUBLISHED";
   return (
     <span
-      title={`${locale === "en" ? "English" : "中文"}：${label}`}
+      title={`${locale === "en" ? "English" : "中文"}：${label}${published && changes ? "，有未發布的變更" : ""}`}
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap",
         status === "PUBLISHED"
@@ -377,6 +383,9 @@ function LanguageStatus({
     >
       <span className="font-semibold">{locale === "en" ? "EN" : "中"}</span>
       {label}
+      {published && changes && (
+        <span className="size-1.5 rounded-full bg-warning" aria-label="有未發布的變更" />
+      )}
     </span>
   );
 }

@@ -24,7 +24,8 @@ export type ActivityEvent = {
 };
 
 function iconFor(action: string): { icon: LucideIcon; tone: string } {
-  if (action === "publish") return { icon: Send, tone: "bg-success-soft text-success" };
+  if (action === "publish" || action === "publish-update")
+    return { icon: Send, tone: "bg-success-soft text-success" };
   if (action === "unpublish") return { icon: FileX2, tone: "bg-warning-soft text-warning" };
   if (action === "create") return { icon: FilePlus2, tone: "bg-accent text-accent-foreground" };
   if (action === "translate") return { icon: Languages, tone: "bg-accent text-accent-foreground" };
