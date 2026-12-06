@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@ncku-hsulab/ui/dropdown-menu";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
 import { useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
 import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
@@ -88,7 +89,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
   const frame = useRef<HTMLDivElement>(null);
   useFillContent(frame);
   const reduced = useReducedMotion();
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery(PANES_QUERY);
   const [mode, setMode] = useState<Mode>("calendar");
   // The panel's pages (not history entries: browser back leaves the calendar, as for a sheet).
   const nav = useNavStack<Step>();
@@ -955,7 +956,7 @@ function ArrangeBar({
   onNext: () => void;
 }) {
   const reduced = useReducedMotion();
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery(PANES_QUERY);
   const dayOf = (at: Date) =>
     new Intl.DateTimeFormat("zh-TW", {
       month: "numeric",

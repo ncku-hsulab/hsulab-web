@@ -1,7 +1,8 @@
 import { Bell, CalendarCog, Smartphone } from "lucide-react";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { PageHeader } from "@ncku-hsulab/ui/page-layout";
-import { DRILL_IN_QUERY, SectionLayout, type SectionPage } from "@ncku-hsulab/ui/section-layout";
+import { SPLIT_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
+import { SectionLayout, type SectionPage } from "@ncku-hsulab/ui/section-layout";
 import { TabIntro } from "@ncku-hsulab/ui/tab-intro";
 import type { WebsiteLevel } from "@/features/auth/lib/website-level";
 import {
@@ -42,7 +43,7 @@ export function SettingsPage({
   section: SettingsSection | undefined;
   account: SettingsAccount | null;
 }) {
-  const wide = useMediaQuery(DRILL_IN_QUERY);
+  const wide = useMediaQuery(SPLIT_QUERY);
   // The phone's list sits at the bare URL; wider screens open the first section there.
   const atList = !wide && !section;
   const value = section ?? (wide ? "notifications" : ("account" as SettingsSection));
