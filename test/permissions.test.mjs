@@ -193,4 +193,3 @@ test("workspace navigation follows the level", () => {
     "seo",
   ]);
 });
-
