@@ -449,9 +449,9 @@
   text-decoration-color: #b5d64a;
 }
 .output-item__title a:focus-visible {
-  border-radius: 4px;
-  outline: 2px solid #171915;
-  outline-offset: 3px;
+  outline: none;
+  text-decoration-color: currentColor;
+  background: rgb(209 250 85 / 0.5);
 }
 .output-badge {
   color: #4f6b2f;
@@ -609,7 +609,7 @@
 }
 .output-dialog__close:focus-visible {
   outline: 2px solid #171915;
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .output-dialog__close svg {
   width: 18px;

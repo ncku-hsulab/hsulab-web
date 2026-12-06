@@ -53,7 +53,7 @@ export function CalendarSearch({
       <label htmlFor={inputId} className="sr-only">
         搜尋標題、地點或備註
       </label>
-      <div className="flex h-11 items-center gap-2 rounded-xl bg-muted/70 px-3 focus-within:ring-2 focus-within:ring-ring">
+      <div className="flex h-11 items-center gap-2 rounded-xl bg-muted/70 px-3 focus-within:inset-ring focus-within:inset-ring-ring/60">
         <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
         <input
           ref={input}
@@ -128,7 +128,7 @@ export function CalendarSearch({
                       },
                     )
                   }
-                  className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none"
+                  className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
                   <span
                     aria-hidden

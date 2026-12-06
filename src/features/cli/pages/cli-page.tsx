@@ -67,9 +67,9 @@ function CopyPill({
       preview={preview}
       onCopied={() => setCopied(true)}
       className={cn(
-        "inline-flex h-11 items-center gap-2 rounded-full px-6 text-[14px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none",
+        "inline-flex h-11 items-center gap-2 rounded-full px-6 text-[14px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
         tone === "primary"
-          ? "bg-primary text-primary-foreground hover:bg-primary/90"
+          ? "bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-primary-foreground focus-visible:-outline-offset-4"
           : "bg-muted text-foreground hover:bg-muted/70",
       )}
     >
@@ -196,7 +196,7 @@ export function CliPage({ name }: { name?: string }) {
         <button
           type="button"
           onClick={() => scrollToId("cli-agent")}
-          className="inline-flex h-9 max-w-full items-center gap-2.5 rounded-full border border-border bg-background pr-4 pl-1.5 text-[13px] font-medium transition-colors hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="inline-flex h-9 max-w-full items-center gap-2.5 rounded-full border border-border bg-background pr-4 pl-1.5 text-[13px] font-medium transition-colors hover:border-foreground/25 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         >
           <span aria-hidden className="flex -space-x-1.5">
             {[Bot, SquareTerminal, FileText].map((Icon, index) => (

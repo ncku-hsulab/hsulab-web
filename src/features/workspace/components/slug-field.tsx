@@ -45,7 +45,7 @@ export function SlugField({
       </p>
       {/* The fixed part sits on its own line and the slug wraps, so a narrow panel never
           clips the address. Spaces and line breaks become hyphens, so it stays one line. */}
-      <div className="grid min-w-0 gap-0.5 rounded-xl bg-muted/45 px-3.5 py-2 focus-within:bg-muted/60 focus-within:ring-2 focus-within:ring-ring/40">
+      <div className="grid min-w-0 gap-0.5 rounded-xl bg-muted/45 px-3.5 py-2 focus-within:bg-muted/60 focus-within:inset-ring focus-within:inset-ring-ring/60">
         <span
           aria-hidden
           className="font-mono text-[12px] leading-5 text-muted-foreground [overflow-wrap:anywhere]"
@@ -79,7 +79,7 @@ export function SlugField({
           disabled={disabled}
           onClick={() => onChange(suggestion)}
           title={suggestion}
-          className="inline-flex h-8 max-w-full items-center gap-1.5 justify-self-start rounded-full px-2.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:pointer-events-none disabled:opacity-60"
+          className="inline-flex h-8 max-w-full items-center gap-1.5 justify-self-start rounded-full px-2.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60"
         >
           <Wand2 className="size-3.5 shrink-0" aria-hidden />
           <span className="shrink-0">{suggestionLabel ?? "自動產生"}</span>

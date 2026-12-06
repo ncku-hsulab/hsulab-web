@@ -32,7 +32,7 @@
 }
 .edit-pencil:focus-visible {
   outline: 2px solid #171915;
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .edit-pencil svg {
   width: 16px;

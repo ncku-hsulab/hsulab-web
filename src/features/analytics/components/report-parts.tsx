@@ -77,7 +77,7 @@ export function Delta({
       <button
         type="button"
         className={cn(
-          "cursor-help rounded-sm text-xs tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+          "cursor-help rounded-sm text-xs tabular-nums focus-visible:outline-none focus-visible:underline focus-visible:decoration-current focus-visible:decoration-solid focus-visible:decoration-2 focus-visible:underline-offset-4",
           better ? "text-success" : "text-destructive",
         )}
       >

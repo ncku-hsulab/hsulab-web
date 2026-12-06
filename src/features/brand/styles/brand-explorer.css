@@ -150,8 +150,8 @@
 }
 .brand-choice:focus-visible,
 .brand-explorer__toolbar :focus-visible {
-  outline: 3px solid #397a4a;
-  outline-offset: 3px;
+  outline: 2px solid #397a4a;
+  outline-offset: -2px;
 }
 .brand-choice__caption {
   display: flex;

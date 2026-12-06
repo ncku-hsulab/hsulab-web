@@ -127,7 +127,7 @@
 }
 .brand-motion__toggle:focus-visible {
   outline: 2px solid #171915;
-  outline-offset: 3px;
+  outline-offset: -2px;
 }
 .brand-motion__controls {
   display: flex;
@@ -178,7 +178,7 @@
 .brand-motion__steps button:focus-visible,
 .brand-motion__controls input:focus-visible {
   outline: 2px solid #171915;
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .brand-motion__number {
   grid-row: span 2;

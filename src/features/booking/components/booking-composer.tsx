@@ -213,7 +213,7 @@ export function useBookingComposer({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="搜尋成員"
-            className="h-10 w-full rounded-xl bg-muted/60 pr-3 pl-9 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-10 w-full rounded-xl bg-muted/60 pr-3 pl-9 text-[14px] outline-none focus:inset-ring focus:inset-ring-ring/60"
           />
         </div>
         <AnimatePresence initial={false}>
@@ -371,7 +371,7 @@ export function useBookingComposer({
               <label
                 key={key}
                 className={cn(
-                  "flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 text-[14px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                  "flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 text-[14px] font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring",
                   category === key ? categoryFill[key] : "bg-muted/60 hover:bg-muted",
                 )}
               >

@@ -343,8 +343,8 @@
   transform: none;
 }
 .roster__row:focus-visible {
-  outline: 3px solid #b5d64a;
-  outline-offset: 2px;
+  outline: 2px solid #171915;
+  outline-offset: -2px;
 }
 
 /* Rows blur into focus as they scroll in (browsers with scroll-driven animations). */
@@ -650,6 +650,11 @@ a:hover > .profile-link,
 a:focus-visible > .profile-link {
   background-size: 100% 1px;
 }
+a.profile-link:focus-visible {
+  outline: none;
+  background-size: 100% 2px;
+  background-color: rgb(209 250 85 / 0.5);
+}
 
 .profile-sections {
   display: grid;
@@ -756,7 +761,7 @@ a:focus-visible > .profile-link {
 .profile-works__title:focus-visible::after,
 .profile-posts a:focus-visible {
   outline: 2px solid #171915;
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .profile-works__badge {
   color: #4f6b2f;

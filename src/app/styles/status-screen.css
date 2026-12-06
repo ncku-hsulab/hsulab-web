@@ -172,8 +172,8 @@
   background: #e3ff86;
 }
 .status-screen :is(a, button):focus-visible {
-  outline: 3px solid #a2e235;
-  outline-offset: 4px;
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
 }
 .status-screen__foot {
   position: relative;

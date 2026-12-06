@@ -158,7 +158,7 @@ function PagesTable({ rows: input, onPage }: { rows: PageRow[]; onPage: (path: s
                         setSort({ key: column.key, descending: active ? !sort.descending : true })
                       }
                       className={cn(
-                        "-mr-1 inline-flex h-7 cursor-help items-center gap-0.5 rounded-md px-1 underline decoration-current/30 decoration-dotted underline-offset-4 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                        "-mr-1 inline-flex h-7 cursor-help items-center gap-0.5 rounded-md px-1 underline decoration-current/30 decoration-dotted underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
                         active && "text-foreground",
                       )}
                     >
@@ -184,7 +184,7 @@ function PagesTable({ rows: input, onPage }: { rows: PageRow[]; onPage: (path: s
                   type="button"
                   onClick={() => onPage(row.page.path)}
                   aria-label={`${pageText(row.page)}，查看這頁的報表`}
-                  className="flex w-full min-w-0 items-center gap-1 rounded-lg px-2 py-1 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex w-full min-w-0 items-center gap-1 rounded-lg px-2 py-1 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 >
                   <PageLabel page={row.page} layout="stack" className="flex-1" />
                   <ChevronRight

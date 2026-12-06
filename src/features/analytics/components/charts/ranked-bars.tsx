@@ -101,7 +101,7 @@ export function RankedBars({
               </>
             );
             const className =
-              "group relative flex min-h-9 w-full min-w-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+              "group relative flex min-h-9 w-full min-w-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
             return (
               <li key={row.key} className="min-w-0">
                 <Hint content={row.onSelect ? `${tip} · 點選查看這頁` : tip}>

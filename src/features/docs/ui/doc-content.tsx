@@ -123,7 +123,7 @@ function Code({ run }: { run: CodeBlock[] }) {
             aria-selected={index === current}
             onClick={() => setCurrent(index)}
             className={cn(
-              "h-8 rounded-full px-3 text-[13px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+              "h-8 rounded-full px-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
               index === current
                 ? "bg-foreground text-background"
                 : "bg-muted text-muted-foreground hover:text-foreground",

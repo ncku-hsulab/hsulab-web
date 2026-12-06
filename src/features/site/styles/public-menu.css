@@ -350,8 +350,17 @@
 }
 .public-menu :focus-visible,
 .public-menu__dialog :focus-visible {
-  outline: 2px solid #426334;
-  outline-offset: 3px;
+  /* Inside the element: the menu's scroll area clipped a ring drawn around it. */
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.public-menu__secondary a:focus-visible {
+  outline: none;
+}
+.public-menu__secondary a:focus-visible > span {
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+  background: rgb(209 250 85 / 0.5);
 }
 .public-menu__fallback {
   display: flex;
@@ -450,6 +459,17 @@
 .public-menu .language-switch a[aria-current="true"] {
   background: #171915;
   color: #f4f5ec;
+}
+/* A capsule, not a text link: the inside line, not the header links' underline. */
+.public-menu .language-switch a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+  text-decoration: none;
+  background-color: transparent;
+}
+.public-menu .language-switch a[aria-current="true"]:focus-visible {
+  background: #171915;
+  outline-offset: -4px;
 }
 
 /* The language switch matches the menu capsule beside it: same height, same surface. */

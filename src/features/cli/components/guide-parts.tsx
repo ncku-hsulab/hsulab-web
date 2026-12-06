@@ -17,7 +17,7 @@ export function Command({ command }: { command: string }) {
       <CopyButton
         text={() => command}
         label={`複製指令：${command}`}
-        className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="grid size-10 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <Copy className="size-4" aria-hidden />
       </CopyButton>
@@ -35,7 +35,7 @@ export function FileExample({ name, content }: { name: string; content: string }
           text={() => content}
           label={`複製 ${name}`}
           preview={name}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/40 focus-visible:outline-none"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12.5px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current"
         >
           <Copy className="size-3.5" aria-hidden />
           複製

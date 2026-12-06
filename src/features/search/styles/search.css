@@ -25,9 +25,11 @@
   box-shadow: 0 10px 30px #101a1012;
   transition: box-shadow 0.2s ease;
 }
-.search-hero__field:focus-within {
+.search-hero__field:has(input:focus) {
+  /* No ring outside the field: its own edge thickens inward, the ground turns white. */
+  background: #fff;
   box-shadow:
-    0 0 0 4px #d1fa5566,
+    inset 0 0 0 1px #171915,
     0 10px 30px #101a1012;
 }
 .search-hero__field svg {

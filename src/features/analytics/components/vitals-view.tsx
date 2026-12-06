@@ -140,7 +140,7 @@ export function VitalsView({
                           type="button"
                           onClick={() => onPage(row.page.path)}
                           aria-label={`${pageText(row.page)}，查看這頁的報表`}
-                          className="min-w-0 rounded-lg py-1.5 text-left text-sm hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          className="min-w-0 rounded-lg py-1.5 text-left text-sm hover:text-primary focus-visible:outline-none focus-visible:underline focus-visible:decoration-current focus-visible:decoration-solid focus-visible:decoration-2 focus-visible:underline-offset-4"
                         >
                           <PageLabel page={row.page} layout="stack" />
                         </button>
