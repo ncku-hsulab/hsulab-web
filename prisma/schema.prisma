@@ -271,6 +271,8 @@ model Post {
   tags           PostTag[]
   publications   PostPublication[]
   slugHistory    PostSlugHistory[]
+  /// Unpublished edits while the post is published.
+  revision       ContentRevision?
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
 
@@ -358,8 +360,28 @@ model CustomPage {
   version         Int               @default(1)
   publishedAt     DateTime?
   slugHistory     PageSlugHistory[]
+  /// Unpublished edits while the page is published.
+  revision        ContentRevision?
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
+}
+
+/// Edits of a published post or custom page that are not public yet. The public page keeps
+/// showing the item's own row: 發布更新 copies these fields onto it in one transaction and
+/// deletes this; 捨棄變更 deletes this. Exactly one of postId and pageId is set. Saving here
+/// bumps the item's `version` (not its `updatedAt`), so one version guards both.
+model ContentRevision {
+  id             String      @id @default(cuid())
+  postId         String?     @unique
+  post           Post?       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  pageId         String?     @unique
+  page           CustomPage? @relation(fields: [pageId], references: [id], onDelete: Cascade)
+  /// Every editable field of the item as edited (content-revisions.server.ts validates it).
+  fields         Json
+  /// Who saved it last; not a foreign key, like ContentAudit.
+  editorMemberId String
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
 }
 
 /// An image uploaded for a rich-text body (news, blog, custom page, research output). Stored
