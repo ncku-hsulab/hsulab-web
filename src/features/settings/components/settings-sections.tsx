@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { CalendarPreferences } from "@/features/booking/components/calendar-preferences";
 import { NotificationSettingsPanel } from "@/features/notifications/components/notification-settings";
 import { PermissionSettings } from "@/features/notifications/components/permission-settings";

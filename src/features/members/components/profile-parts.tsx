@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router";
 import { BookOpenText, Newspaper } from "lucide-react";
 import type { ReactNode } from "react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@ncku-hsulab/ui/input";
+import { Label } from "@ncku-hsulab/ui/label";
+import { Textarea } from "@ncku-hsulab/ui/textarea";
 import { cn } from "@/lib/utils";
 import { plainBioHtml } from "@/features/members/lib/member-links";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";

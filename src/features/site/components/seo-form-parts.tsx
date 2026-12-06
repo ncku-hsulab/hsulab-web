@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@/features/booking/components/info-tip";
 import { Notice } from "@/features/workspace/components/page-layout";

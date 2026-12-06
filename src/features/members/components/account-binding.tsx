@@ -7,9 +7,9 @@ import {
 } from "@/features/members/hooks/use-member-account";
 import { AccountTakeover } from "@/features/members/components/account-takeover";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Input } from "@ncku-hsulab/ui/input";
+import { Label } from "@ncku-hsulab/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const originLabels = {

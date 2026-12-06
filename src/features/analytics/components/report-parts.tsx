@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { change } from "@/features/analytics/lib/report";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
-} from "@/components/ui/dialog";
+} from "@ncku-hsulab/ui/dialog";
 import { cn } from "@/lib/utils";
 import { CountUp } from "./charts/count-up";
 import { Hint, Term } from "./charts/hint";

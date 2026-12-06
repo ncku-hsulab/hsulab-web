@@ -3,10 +3,10 @@ import { getAdminMembers } from "@/features/members/server/member-admin.function
 import type { getMemberDirectory } from "@/features/members/server/member-directory.functions";
 import { ErrorState, Page } from "@/features/workspace/components/page-layout";
 import { useMemberAdmin } from "@/features/members/hooks/use-member-admin";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { MemberEditor } from "@/features/members/components/member-editor";
 import { MemberList, type MemberTab } from "@/features/members/components/member-list";
-import { ViewTransition } from "@/features/workspace/components/view-transition";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 
 /** Members admin: account management or the public directory, or one member's editor. */
 export function MembersAdminPage({

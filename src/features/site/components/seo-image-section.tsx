@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { ImageUp } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { Notice } from "@/features/workspace/components/page-layout";
 import { useSeoSection } from "@/features/site/hooks/use-seo-section";
 import { uploadShareImageFn } from "@/features/site/server/site-seo.functions";

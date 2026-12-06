@@ -1,7 +1,7 @@
 import { type CalendarPreload } from "@/features/booking/hooks/use-calendar";
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
 import { CalendarApp } from "@/features/booking/components/calendar-app";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 

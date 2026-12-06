@@ -4,7 +4,7 @@ import {
   useTakeoverPreview,
   type TakeoverPreview,
 } from "@/features/members/hooks/use-member-account";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 
 const settingLabels: Record<TakeoverPreview["replaced"][number], string> = {
   bookingSettings: "預約設定",

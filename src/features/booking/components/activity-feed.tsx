@@ -1,8 +1,8 @@
 import { CheckCheck, ChevronRight, Loader2 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AutoLoadRow } from "@/components/ui/auto-load-row";
-import { Button } from "@/components/ui/button";
+import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
+import { Button } from "@ncku-hsulab/ui/button";
 import { useNextPage } from "@/hooks/use-next-page";
 import { cn } from "@/lib/utils";
 import { rangeLabel } from "@/features/booking/lib/calendar-view";

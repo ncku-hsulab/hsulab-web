@@ -13,8 +13,8 @@ import {
   searchFromFilters,
   type PublicationFilters,
 } from "@/features/publications/lib/publication-list-params";
-import { Button } from "@/components/ui/button";
-import { ViewTransition } from "@/features/workspace/components/view-transition";
+import { Button } from "@ncku-hsulab/ui/button";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 
 /** Outputs admin: the list, or the editor for one output. */
 export function PublicationsAdminPage({

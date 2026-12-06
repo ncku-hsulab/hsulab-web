@@ -1,8 +1,8 @@
 import { Check, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
 import { PeopleOrderEditor } from "@/features/workspace/components/people-order-editor";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
 import {
   Command,
   CommandEmpty,

@@ -8,7 +8,7 @@ import {
   SheetDescription,
   SheetTitle,
   SheetTrigger,
-} from "@/components/ui/sheet";
+} from "@ncku-hsulab/ui/sheet";
 import { cn } from "@/lib/utils";
 import {
   phoneNav,

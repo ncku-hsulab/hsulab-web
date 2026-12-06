@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { Label } from "@/components/ui/label";
+import { Label } from "@ncku-hsulab/ui/label";
 
 /**
  * The settings panel's frameless field: a soft filled box like the editor canvas and the

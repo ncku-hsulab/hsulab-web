@@ -16,10 +16,10 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Input } from "@ncku-hsulab/ui/input";
+import { Label } from "@ncku-hsulab/ui/label";
+import { Textarea } from "@ncku-hsulab/ui/textarea";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 import {

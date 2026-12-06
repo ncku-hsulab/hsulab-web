@@ -36,17 +36,17 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
+} from "@ncku-hsulab/ui/dropdown-menu";
+import { Input } from "@ncku-hsulab/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
+import { Skeleton } from "@ncku-hsulab/ui/skeleton";
+import { Switch } from "@ncku-hsulab/ui/switch";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { ErrorState } from "@/features/workspace/components/page-layout";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";

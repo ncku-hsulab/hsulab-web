@@ -1,11 +1,12 @@
+import { NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import { Link } from "@tanstack/react-router";
 import { TourLink } from "@/features/tour/components/tour-link";
 import { useState } from "react";
 import { ArrowUpRight, FileText, FolderTree, LogIn, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Input } from "@ncku-hsulab/ui/input";
+import { Skeleton } from "@ncku-hsulab/ui/skeleton";
 import {
   EmptyState,
   ErrorState,
@@ -28,8 +29,7 @@ import { formatTaipei } from "@/features/workspace/lib/format-date";
 import { usePostOptions } from "./post-settings";
 import { TaxonomyManager } from "./taxonomy-manager";
 import { Trash2 } from "lucide-react";
-import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { DeletionActions } from "@/features/workspace/components/deletion-wizard";
+import { DropdownMenuItem } from "@ncku-hsulab/ui/dropdown-menu";
 import { DraftDeletion } from "./draft-deletion";
 import { MineToggle } from "@/features/workspace/components/mine-toggle";
 import { hasLevel } from "@/features/auth/lib/website-level";
@@ -291,7 +291,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                     </span>
                   </button>
                   <div className="absolute top-2 right-2 sm:top-3 sm:right-3">
-                    <DeletionActions label={`${entry.title}的選項`}>
+                    <NavMoreMenu label={`${entry.title}的選項`}>
                       {(entry.kind === "page"
                         ? [{ id: entry.id, locale: null }]
                         : entry.languages
@@ -316,7 +316,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                           onComplete={actions.afterDeletion}
                         />
                       ))}
-                    </DeletionActions>
+                    </NavMoreMenu>
                   </div>
                 </div>
               )}

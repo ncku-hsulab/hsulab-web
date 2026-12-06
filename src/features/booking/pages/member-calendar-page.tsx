@@ -1,5 +1,5 @@
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 import { MemberCalendar } from "@/features/booking/components/member-calendar";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";

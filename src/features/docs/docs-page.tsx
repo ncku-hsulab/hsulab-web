@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { BookOpen, ChevronRight, Search, X } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { useBarTitle } from "@/features/workspace/components/workspace-shell";
 import { cn } from "@/lib/utils";
 import { DOCS_TITLE } from "./config";
 import { docs, docsIndex } from "./docs";
@@ -197,7 +196,6 @@ function SideNav({ active, value }: { active?: string; value: string }) {
 export function DocsPage({ topicId, section }: { topicId?: string; section?: string }) {
   const value = useQuery();
   const topic = topicId ? docs.topic(topicId) : undefined;
-  useBarTitle(topic?.title ?? null);
   const hits = value.trim() ? docsIndex.search(value) : null;
 
   return (

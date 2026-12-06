@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react";
 import { ContentEditorView } from "@/features/content/components/content-editor-view";
 import { ContentList } from "@/features/content/components/content-list";
 import { useContentStudio, type ContentKind } from "@/features/content/hooks/use-content-studio";
-import { ViewTransition } from "@/features/workspace/components/view-transition";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 
 /** Blog, news or custom pages: the list, or the editor for one item. */
 export function ContentStudioPage({

@@ -1,10 +1,6 @@
-import type { ShellUser } from "./workspace-shell";
-import { levelLabels } from "@/features/auth/lib/website-level";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, Globe2, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { motion } from "motion/react";
-import { portalUrl } from "@/features/auth/lib/portal-link";
-import { cn } from "@/lib/utils";
+import { ArrowUpRight, Compass, Globe2, LogOut, UserCog } from "lucide-react";
+import { m, useReducedMotion } from "motion/react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,227 +8,175 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { workspaceLinkProps, type NavItem } from "@/features/workspace/lib/nav";
+} from "@ncku-hsulab/ui/dropdown-menu";
+import { InitialAvatar } from "@ncku-hsulab/ui/initial-avatar";
+import { cn } from "@ncku-hsulab/ui/lib/utils";
+import { levelLabels, type WebsiteLevel } from "@/features/auth/lib/website-level";
+import { portalUrl } from "@/features/auth/lib/portal-link";
 import { Logo } from "@/features/brand/components/logo";
-import { attachPushEndpointOnSubmit } from "@/features/notifications/lib/push-client";
 import { useGettingStarted } from "@/features/getting-started/components/getting-started-provider";
 import { menuLabel } from "@/features/getting-started/lib/plan";
+import { attachPushEndpointOnSubmit } from "@/features/notifications/lib/push-client";
+import { workspaceLinkProps, type NavGroup, type NavItem, type NavKey } from "../lib/nav";
 
 /** The lab's mark, the same component as on the public site. */
 export function BrandMark() {
   return <Logo className="shrink-0 [--logo-size:28px]" />;
 }
 
-export function SidebarLink({
-  item,
-  active,
-  collapsed,
-  badge,
-  reduced,
-}: {
-  item: NavItem;
-  active: boolean;
-  collapsed: boolean;
-  badge: number;
-  reduced: boolean;
-}) {
-  const Icon = item.icon;
-  const link = (
-    <Link
-      {...workspaceLinkProps(item.href)}
-      // `active` (the section) decides; the router's fuzzy match would also mark 總覽.
-      activeOptions={{ exact: true, includeSearch: false }}
-      aria-current={active ? "page" : undefined}
-      data-tour={`nav-${item.key}`}
+/** The mark and the workspace's name (the sidebar; the phone bar's leading brand). */
+export function BrandLockup({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      <BrandMark />
+      <span data-brand-text className={cn("min-w-0 leading-none", compact && "max-sm:sr-only")}>
+        <span className="block text-[15px] font-bold tracking-[0.08em]">HSULAB</span>
+        <span className="mt-1 block text-[11px] text-muted-foreground">網站管理</span>
+      </span>
+    </span>
+  );
+}
+
+/** A count pill at an entry's end; nothing at zero. */
+export function NavBadge({ count, active }: { count: number | undefined; active?: boolean }) {
+  if (!count) return null;
+  return (
+    <span
       className={cn(
-        "relative flex h-9 items-center gap-3 rounded-md px-2.5 text-[13.5px] transition-colors",
-        active
-          ? "font-semibold text-foreground"
-          : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground",
-        collapsed && "justify-center px-0",
+        "relative ml-auto grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1 text-[11px] leading-none font-semibold tabular-nums",
+        active ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
       )}
     >
-      {active && (
-        <motion.span
-          layoutId="sidebar-active"
-          transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40 }}
-          className="absolute inset-0 rounded-md bg-card shadow-soft ring-1 ring-sidebar-border"
-          aria-hidden
-        />
-      )}
-      {active && (
-        <span
-          className="absolute top-2 bottom-2 left-0 w-[3px] rounded-full bg-primary"
-          aria-hidden
-        />
-      )}
-      <Icon className={cn("relative size-4 shrink-0", active ? "text-primary" : "opacity-70")} />
-      {!collapsed && <span className="relative min-w-0 flex-1 truncate">{item.label}</span>}
-      {badge > 0 &&
-        (collapsed ? (
-          <span className="absolute top-1.5 right-2.5 size-2 rounded-full bg-primary ring-2 ring-sidebar" />
-        ) : (
-          <span className="relative rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums">
-            {badge}
-          </span>
-        ))}
-    </Link>
-  );
-  if (!collapsed) return link;
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>{link}</TooltipTrigger>
-      <TooltipContent side="right">
-        {item.label}
-        {badge > 0 ? `（${badge}）` : ""}
-      </TooltipContent>
-    </Tooltip>
+      {count > 99 ? "99+" : count}
+    </span>
   );
 }
 
-/** The way back to the public site, shown as a small preview card of it. */
-export function SiteCard({ collapsed }: { collapsed: boolean }) {
-  if (collapsed)
-    return (
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <a
-            href="/zh"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="查看公開網站"
-            className="mx-auto grid size-9 place-items-center rounded-full bg-primary text-primary-foreground transition-transform hover:-translate-y-px"
-          >
-            <Globe2 className="size-4" />
-          </a>
-        </TooltipTrigger>
-        <TooltipContent side="right">查看公開網站</TooltipContent>
-      </Tooltip>
-    );
-  return (
-    <a
-      href="/zh"
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group relative flex items-center gap-3 overflow-hidden rounded-2xl bg-primary p-3 text-primary-foreground transition-transform hover:-translate-y-px active:scale-[0.99]"
-    >
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 opacity-[0.1] [background-image:linear-gradient(currentColor_1px,transparent_1px),linear-gradient(90deg,currentColor_1px,transparent_1px)] [background-size:14px_14px] [mask-image:linear-gradient(90deg,transparent_40%,#000)]"
-      />
-      <span className="relative grid size-9 shrink-0 place-items-center rounded-xl bg-primary-foreground/12 ring-1 ring-primary-foreground/20">
-        <Globe2 className="size-4" />
-      </span>
-      <span className="relative min-w-0 flex-1 leading-tight">
-        <span className="block text-[13px] font-semibold">查看公開網站</span>
-        <span className="flex items-center gap-1.5 text-[11px] text-primary-foreground/70">
-          <span className="size-1.5 rounded-full bg-marker" aria-hidden />
-          HsuLab 首頁
-        </span>
-      </span>
-      <ArrowUpRight className="relative size-4 opacity-70 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-    </a>
-  );
-}
-
-export function CollapseButton({
-  collapsed,
-  onToggle,
-  className,
+/** The first-level pages, in the sidebar's groups (wide screens). */
+export function SidebarNav({
+  groups,
+  section,
+  badgeFor,
 }: {
-  collapsed: boolean;
-  onToggle: () => void;
-  className?: string;
+  groups: NavGroup[];
+  /** The first-level page that holds the current one. */
+  section: NavKey;
+  badgeFor: (item: NavItem) => number;
 }) {
+  const reduced = useReducedMotion();
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          onClick={onToggle}
-          className={cn(
-            "grid size-8 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
-            className,
-          )}
-          aria-label={collapsed ? "展開側欄" : "收合側欄"}
-        >
-          {collapsed ? <PanelLeftOpen className="size-4" /> : <PanelLeftClose className="size-4" />}
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="right">{collapsed ? "展開側欄" : "收合側欄"}</TooltipContent>
-    </Tooltip>
+    <>
+      {groups.map((group) => (
+        <div key={group.label} className="mt-4 first:mt-1">
+          <p className="mb-1 px-3 text-[11px] font-medium tracking-wider text-muted-foreground">
+            {group.label}
+          </p>
+          <ul className="grid gap-0.5">
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const active = item.key === section;
+              return (
+                <li key={item.key}>
+                  <Link
+                    {...workspaceLinkProps(item.href)}
+                    // The section decides; the router's fuzzy match would also mark 總覽.
+                    activeOptions={{ exact: true, includeSearch: false }}
+                    aria-current={active ? "page" : undefined}
+                    data-tour={`nav-${item.key}`}
+                    className={cn(
+                      "relative flex h-9 items-center gap-3 rounded-full px-3 text-[13.5px] transition-colors",
+                      active
+                        ? "font-semibold text-primary-foreground"
+                        : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground",
+                    )}
+                  >
+                    {active && (
+                      <m.span
+                        layoutId="sidebar-active"
+                        className="absolute inset-0 rounded-full bg-primary"
+                        transition={
+                          reduced
+                            ? { duration: 0 }
+                            : { type: "spring", stiffness: 520, damping: 40 }
+                        }
+                      />
+                    )}
+                    <Icon className="relative size-4 shrink-0" aria-hidden />
+                    <span className="relative min-w-0 truncate">{item.label}</span>
+                    <NavBadge count={badgeFor(item)} active={active} />
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </>
   );
 }
 
-export function AccountMenu({
-  user,
-  collapsed,
-  side,
-}: {
-  user: ShellUser | null;
-  collapsed: boolean;
-  side: "right" | "bottom";
-}) {
+export type AccountUser = { displayName: string; level: WebsiteLevel } | null;
+
+/**
+ * The account menu: the sidebar's foot on wide screens, the top bar's avatar on tablets. Phones
+ * reach the same things from 個人設定 (AccountSection).
+ */
+export function AccountMenu({ user, compact }: { user: AccountUser; compact?: boolean }) {
   const name = user?.displayName || "我的帳號";
-  const initial = name.slice(0, 1).toUpperCase();
+  const level = levelLabels[user?.level ?? "member"];
   const gettingStarted = useGettingStarted();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={cn(
-          "flex w-full items-center gap-2.5 rounded-xl text-left transition-colors hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent",
-          collapsed ? "mx-auto size-9 justify-center" : "h-11 px-2",
-          side === "bottom" && "size-10 hover:bg-muted",
-        )}
         aria-label={`帳號選單：${name}`}
+        className={cn(
+          "flex items-center gap-2.5 rounded-xl text-left transition-colors hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent",
+          compact ? "size-10 justify-center rounded-full" : "w-full p-2",
+        )}
       >
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground ring-1 ring-border">
-          {initial}
-        </span>
-        {!collapsed && (
+        <InitialAvatar name={name} className={compact ? "size-8 text-xs" : "size-9"} />
+        {!compact && (
           <span className="min-w-0 flex-1 leading-tight">
             <span className="block truncate text-[13px] font-medium">{name}</span>
-            <span className="block text-[11px] text-muted-foreground">
-              {levelLabels[user?.level ?? "member"]}
-            </span>
+            <span className="block truncate text-[11px] text-muted-foreground">{level}</span>
           </span>
         )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        side={side === "right" ? "right" : "bottom"}
+        side={compact ? "bottom" : "top"}
         align="end"
         sideOffset={8}
-        className="w-56"
+        className="w-60"
       >
         <DropdownMenuLabel className="font-normal">
           <span className="block text-sm font-medium">{name}</span>
-          <span className="block text-xs text-muted-foreground">
-            {levelLabels[user?.level ?? "member"]}
-          </span>
+          <span className="block text-xs text-muted-foreground">{level}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/workspace/settings">
+            <UserCog />
+            個人設定
+          </Link>
+        </DropdownMenuItem>
         {gettingStarted?.setup.ready && (
           // After the menu has closed and handed focus back, so the screen keeps it.
           <DropdownMenuItem onSelect={() => window.setTimeout(gettingStarted.open, 0)}>
+            <Compass />
             {menuLabel(gettingStarted.setup.progress.left)}
           </DropdownMenuItem>
         )}
         <DropdownMenuItem asChild>
-          <Link to="/workspace/profile">我的公開頁</Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild>
           <a href="/zh" target="_blank" rel="noopener noreferrer">
+            <Globe2 />
             查看公開網站
-            <Globe2 className="ml-auto size-4" />
           </a>
         </DropdownMenuItem>
         {portalUrl && (
           <DropdownMenuItem asChild>
             <a href={portalUrl} target="_blank" rel="noopener noreferrer">
+              <ArrowUpRight />
               單一入口
-              <ArrowUpRight className="ml-auto size-4" />
             </a>
           </DropdownMenuItem>
         )}
@@ -240,7 +184,7 @@ export function AccountMenu({
         <form action="/auth/logout" method="post" onSubmit={attachPushEndpointOnSubmit}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">
-              <LogOut className="size-4" />
+              <LogOut />
               登出
             </button>
           </DropdownMenuItem>

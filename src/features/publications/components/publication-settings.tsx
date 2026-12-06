@@ -8,7 +8,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import { Input } from "@/components/ui/input";
+import { Input } from "@ncku-hsulab/ui/input";
 import {
   SettingsChoices,
   SettingsGroup,

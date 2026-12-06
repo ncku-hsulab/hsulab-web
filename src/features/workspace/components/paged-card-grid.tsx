@@ -22,7 +22,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { AutoLoadRow } from "@/components/ui/auto-load-row";
+import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import type { NextPageStatus } from "@/hooks/use-next-page";
 import { cn } from "@/lib/utils";

@@ -6,6 +6,8 @@ declare module "@tanstack/react-router" {
      * params change, e.g. analytics sub-tabs.
      */
     stableView?: boolean;
+    /** The page's column: `narrow` for forms and settings, `wide` for calendars and readers. */
+    pageWidth?: "narrow" | "wide";
   }
 }
 

@@ -1,8 +1,8 @@
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Switch } from "@ncku-hsulab/ui/switch";
 import { cn } from "@/lib/utils";
 import type { WeeklyRule } from "@/features/booking/lib/booking-availability";
 import {

@@ -1,17 +1,17 @@
 import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Input } from "@ncku-hsulab/ui/input";
+import { Label } from "@ncku-hsulab/ui/label";
+import { Textarea } from "@ncku-hsulab/ui/textarea";
 import {
   Sheet,
   SheetContent,
   SheetDescription,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
+} from "@ncku-hsulab/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   changePostTaxonomy,

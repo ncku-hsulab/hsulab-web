@@ -15,7 +15,7 @@ import {
 import { Link } from "@tanstack/react-router";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { dayKey, dayStart, viewWindow } from "@/features/booking/lib/calendar-view";
 import { mergeRanges, type TimeRange } from "@/features/booking/lib/booking-availability";
@@ -32,7 +32,7 @@ import {
 import { meetingTitle } from "@/features/booking/lib/booking-categories";
 import { ErrorState } from "@/features/workspace/components/page-layout";
 import { Segmented } from "@/features/workspace/components/segmented";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@ncku-hsulab/ui/skeleton";
 import { BookingCenter } from "./booking-center";
 import { lengthLabel, useBookingComposer, type ComposerStep } from "./booking-composer";
 import { settingsDeepLink, useCalendarSettings, type SettingsStep } from "./calendar-settings";

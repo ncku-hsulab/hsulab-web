@@ -1,7 +1,7 @@
 import { Info, X } from "lucide-react";
 import { useSyncExternalStore, type ReactNode } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
+import { Sheet, SheetClose, SheetContent, SheetTitle, SheetTrigger } from "@ncku-hsulab/ui/sheet";
 import { cn } from "@/lib/utils";
 
 const narrowQuery = "(max-width: 639px)";

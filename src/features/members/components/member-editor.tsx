@@ -26,7 +26,7 @@ import {
 } from "@/features/workspace/components/section-workspace";
 import { MemberWorks, ProfileNameFields, ProfileContactFields, ProfileHero } from "./profile-parts";
 import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 import { AccountBinding } from "./account-binding";
 import { MemberDeletion } from "./member-deletion";

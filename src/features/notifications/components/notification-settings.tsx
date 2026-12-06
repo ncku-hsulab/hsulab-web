@@ -1,7 +1,7 @@
 import { BellRing, Check, Pencil, Smartphone, Trash2, X } from "lucide-react";
 import { useId, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Switch } from "@ncku-hsulab/ui/switch";
 import { cn } from "@/lib/utils";
 import { Group, Row, inputClass } from "@/features/booking/components/form-rows";
 import { useConfirm } from "@/features/workspace/components/confirm";

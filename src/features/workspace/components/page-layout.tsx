@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { ChevronLeft, CircleAlert, RefreshCw } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { activeNavKey, navItem, parentOf } from "@/features/workspace/lib/nav";
 
 /** Standard content column for workspace pages. */

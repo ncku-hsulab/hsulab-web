@@ -135,6 +135,9 @@ model Member {
   // lists the subject, or a verified UserInfo carries no website role. Delivery, ICS feeds and
   // push action tokens stop while set; the next verified sign-in or a rebind clears it.
   identityRevokedAt           DateTime?                @db.Timestamptz(3)
+  /// The phone tab bar's four tabs before 更多 (page keys, workspace/lib/tab-bar.ts); empty
+  /// keeps the default order. Read with the workspace summary so the bar is right at first paint.
+  workspaceTabs               String[]                 @default([])
   authorships                 PublicationAuthor[]
   postAuthorships             PostAuthor[]
   availabilityRules           AvailabilityRule[]

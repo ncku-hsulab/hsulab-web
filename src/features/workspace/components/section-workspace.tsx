@@ -2,9 +2,9 @@ import { ArrowLeft, ChevronLeft, ChevronRight, type LucideIcon } from "lucide-re
 import { AnimatePresence, motion, useReducedMotion, type Variants } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { useFocusMode } from "./workspace-shell";
+import { useFocusLayout } from "@ncku-hsulab/ui/focus-layout";
 
 export type WorkspaceSection = {
   id: string;
@@ -52,7 +52,7 @@ export function SectionWorkspace({
     id: null,
     direction: 1,
   });
-  useFocusMode(Boolean(onBack));
+  useFocusLayout(Boolean(onBack));
   // Wide screens always show a section; phones start on the overview.
   const activeId = picked.id ?? (desktop ? (sections[0]?.id ?? null) : null);
   const current = sections.find((section) => section.id === activeId) ?? null;

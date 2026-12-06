@@ -13,7 +13,7 @@ import {
 import type { ReactNode } from "react";
 import { DraftDeletion } from "@/features/content/components/draft-deletion";
 import { hasLevel } from "@/features/auth/lib/website-level";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
 import { EmptyState, Page } from "@/features/workspace/components/page-layout";
 import { actionLabels, kindLabels } from "@/features/workspace/lib/audit-labels";

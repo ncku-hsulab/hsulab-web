@@ -3,7 +3,7 @@ import { BellRing, ChevronDown, MonitorSmartphone, type LucideIcon } from "lucid
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
 import { Group, SettingsBlock } from "@/features/booking/components/form-rows";
 import { CalendarFeedSettings } from "@/features/booking/components/calendar-feed-settings";

@@ -1,7 +1,7 @@
 import { ArrowDownUp, FlaskConical, ListFilter, Plus, Search, X } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,8 +10,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
+} from "@ncku-hsulab/ui/dropdown-menu";
+import { Skeleton } from "@ncku-hsulab/ui/skeleton";
 import { EmptyState, Notice, Page, PageHeader } from "@/features/workspace/components/page-layout";
 import { TourLink } from "@/features/tour/components/tour-link";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";

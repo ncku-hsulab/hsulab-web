@@ -2,8 +2,8 @@ import { ArrowDown, ArrowUp, Check, Plus, X } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
 import {
   Command,
   CommandEmpty,

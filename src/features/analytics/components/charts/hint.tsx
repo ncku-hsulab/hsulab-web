@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ncku-hsulab/ui/tooltip";
 
 /**
  * The black tooltip for a term, a column or a chart mark: on hover and keyboard focus like

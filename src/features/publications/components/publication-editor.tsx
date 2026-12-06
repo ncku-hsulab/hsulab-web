@@ -13,17 +13,17 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Input } from "@ncku-hsulab/ui/input";
+import { Switch } from "@ncku-hsulab/ui/switch";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@ncku-hsulab/ui/sheet";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ncku-hsulab/ui/tooltip";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { PropertyButton, PropertyRow } from "@/features/content/components/content-editor-view";
 import { Notice } from "@/features/workspace/components/page-layout";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
-import { useFocusMode } from "@/features/workspace/components/workspace-shell";
+import { useFocusLayout } from "@ncku-hsulab/ui/focus-layout";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import {
   typeLabels,
@@ -57,7 +57,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
   );
   const desktop = useMediaQuery("(min-width: 1024px)");
   const reduced = useReducedMotion();
-  useFocusMode(true);
+  useFocusLayout(true);
   const locked = busy || item?.status === "PUBLISHED";
   const english = language === "en";
   const bodyLabel = isPaper

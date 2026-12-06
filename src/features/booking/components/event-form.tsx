@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useId, useState, type FormEvent } from "react";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@ncku-hsulab/ui/switch";
 import { addDays, alertLabel, dayKey, dayStart } from "@/features/booking/lib/calendar-view";
 import { createEventFn, updateEventFn } from "@/features/booking/server/booking.functions";
 import type { ActionResult, CalendarEvent } from "@/features/booking/hooks/use-calendar";

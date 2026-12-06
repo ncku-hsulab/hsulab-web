@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { ArrowUpRight, BadgeCheck, Loader2, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Input } from "@ncku-hsulab/ui/input";
 import {
   messages,
   type PublicationAdmin,

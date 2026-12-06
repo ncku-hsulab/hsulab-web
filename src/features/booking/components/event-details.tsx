@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
 import { bookingCategory, progressIsPublic } from "@/features/booking/lib/booking-categories";
 import { alertLabel, recurrenceLabel, whenLines } from "@/features/booking/lib/calendar-view";

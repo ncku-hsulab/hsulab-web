@@ -9,9 +9,9 @@ import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { type MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import { DirectoryBoard, type Directory } from "@/features/members/components/directory-board";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Input } from "@ncku-hsulab/ui/input";
+import { Skeleton } from "@ncku-hsulab/ui/skeleton";
 
 export type MemberTab = "accounts" | "public";
 

@@ -2,7 +2,7 @@ import { Link, useBlocker } from "@tanstack/react-router";
 import { ChevronLeft, Loader2 } from "lucide-react";
 import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
 import { changeOwnProfile, getOwnProfile } from "@/features/members/server/member-admin.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";

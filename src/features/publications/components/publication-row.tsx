@@ -1,7 +1,7 @@
 import { ArrowUpRight, Link2, Loader2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Switch } from "@/components/ui/switch";
+import { Switch } from "@ncku-hsulab/ui/switch";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import {

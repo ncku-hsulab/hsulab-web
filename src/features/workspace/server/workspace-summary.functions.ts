@@ -3,6 +3,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { currentIdentity, isIdentityConfigured } from "@/features/auth/server/identity.server";
 import { identityLevel } from "@/features/auth/server/permissions.server";
 import { readWorkspaceBadges } from "./workspace-badges.server";
+import { readTabBar } from "./tab-bar.server";
 import { websiteDb } from "@/server/db.server";
 import { eventOccurrences } from "@/features/booking/server/calendar-time.server";
 import { listAdminContent } from "@/features/content/server/content-admin.functions";
@@ -32,7 +33,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
           }
         : entry;
     });
-  const [events, badges, pages, members, history] = await Promise.all([
+  const [events, badges, pages, members, history, tabs] = await Promise.all([
     // The next occurrences (repeats expanded); meetings are named by their purpose.
     eventOccurrences(
       db,
@@ -75,6 +76,8 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
           },
         })
       : Promise.resolve([]),
+    // The phone tab bar, so it is right at first paint (never a default that then changes).
+    readTabBar(memberId, level),
   ]);
   // Name the actor and the item so the activity reads as "who did what to which".
   const ids = (kinds: string[]) => [
@@ -114,6 +117,7 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
     summary: {
       level,
       canManage,
+      tabs,
       recentDrafts,
       pages,
       ...badges,

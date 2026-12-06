@@ -98,6 +98,8 @@ jobs:
           target: runtime
           platforms: linux/amd64
           push: true
+          # Only for `bun install` (@ncku-hsulab/ui); a BuildKit secret never lands in a layer.
+          secrets: node_auth_token=${{ secrets.GITHUB_TOKEN }}
           tags: ghcr.io/ncku-hsulab/hsulab-web:${{ github.event.release.tag_name || inputs.version }}
           labels: |
             org.opencontainers.image.revision=${{ needs.verify.outputs.commit }}

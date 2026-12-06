@@ -6,12 +6,12 @@ import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { WorkspaceShell } from "@/features/workspace/components/workspace-shell";
 import { workspaceAppHead } from "@/features/workspace/lib/app-head";
 import { ConfirmationProvider } from "@/features/workspace/components/confirm";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@ncku-hsulab/ui/tooltip";
+import { Toaster } from "@ncku-hsulab/ui/sonner";
 import {
   useWorkspaceBadges,
   WorkspaceBadgesContext,
 } from "@/features/workspace/hooks/use-workspace-badges";
-import { WorkspaceToaster } from "@/features/workspace/components/workspace-toaster";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 export const Route = createFileRoute("/workspace")({
@@ -51,6 +51,7 @@ function WorkspaceLayout() {
                   level: summary.level,
                   pending: badges?.pending ?? 0,
                   drafts: badges?.drafts ?? 0,
+                  tabs: summary.tabs,
                 }
               : null
           }
@@ -59,7 +60,7 @@ function WorkspaceLayout() {
             <Outlet />
           </WorkspaceBadgesContext.Provider>
         </WorkspaceShell>
-        <WorkspaceToaster />
+        <Toaster position="top-center" />
       </ConfirmationProvider>
     </TooltipProvider>
   );

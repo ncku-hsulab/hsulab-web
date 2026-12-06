@@ -1,7 +1,7 @@
 import { CalendarClock, Copy, Link2, RefreshCw, Smartphone, Unlink } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
 import {
   getCalendarFeedFn,

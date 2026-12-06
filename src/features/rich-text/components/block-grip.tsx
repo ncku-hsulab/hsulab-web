@@ -3,7 +3,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import { ArrowDown, ArrowUp, Copy, GripVertical, Trash2, type LucideIcon } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@ncku-hsulab/ui/popover";
 import type { attachBlockReorder } from "@/features/rich-text/lib/editor-block-reorder";
 import { MenuRow } from "./insert-menu";
 

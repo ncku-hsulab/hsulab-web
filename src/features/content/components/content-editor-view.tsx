@@ -1,3 +1,4 @@
+import { NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import {
   ArrowLeft,
   Check,
@@ -16,21 +17,21 @@ import {
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Button } from "@ncku-hsulab/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@ncku-hsulab/ui/sheet";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+} from "@ncku-hsulab/ui/dialog";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@ncku-hsulab/ui/tooltip";
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { Notice } from "@/features/workspace/components/page-layout";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
-import { useFocusMode } from "@/features/workspace/components/workspace-shell";
+import { useFocusLayout } from "@ncku-hsulab/ui/focus-layout";
 import { StatusBadge } from "@/features/workspace/components/status-badge";
 import {
   kindNames,
@@ -43,8 +44,7 @@ import { publicPath, SettingsNavigator, type SettingsView } from "./settings-nav
 import { TaxonomyManager } from "./taxonomy-manager";
 import { hasLevel } from "@/features/auth/lib/website-level";
 import { DraftDeletion } from "./draft-deletion";
-import { DeletionActions } from "@/features/workspace/components/deletion-wizard";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@ncku-hsulab/ui/dropdown-menu";
 
 const panelKey = "hsulab.workspace.editor-panel";
 const formId = "content-editor-form";
@@ -67,7 +67,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   // Members pick existing categories and series; editors also create and rename them.
   const canManageTaxonomy = isPost && hasLevel(studio.viewer?.level, "editor");
   const manageTaxonomy = canManageTaxonomy ? () => setTaxonomyOpen(true) : undefined;
-  useFocusMode(true);
+  useFocusLayout(true);
 
   useEffect(() => {
     try {
@@ -483,7 +483,7 @@ function PrimaryActions({ studio }: { studio: ContentStudio }) {
     const changes = hasChanges(studio);
     return (
       <>
-        <DeletionActions label="已發布內容的選項">
+        <NavMoreMenu label="已發布內容的選項">
           <DropdownMenuItem
             className="min-h-11"
             disabled={!changes || status.busy || status.autoSaving}
@@ -517,7 +517,7 @@ function PrimaryActions({ studio }: { studio: ContentStudio }) {
             }
             onComplete={actions.afterDeletion}
           />
-        </DeletionActions>
+        </NavMoreMenu>
         <Button
           type="button"
           disabled={blocked || status.dirty || !item.revision}
