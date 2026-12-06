@@ -13,8 +13,8 @@ export const Route = createFileRoute("/workspace/content")({
       search.kind === "news" || search.kind === "page" ? "editor" : "member",
     ),
   // Blog is the default; leaving it out of the URL avoids a normalising redirect.
-  // `id` opens that item straight away (edit shortcuts on public pages link here).
-  // `create` opens a new draft straight away (the 新增 links on 我的公開頁).
+  // `id` is the item open in the editor (edit shortcuts on public pages link here too).
+  // `create` is a new draft in the editor (the 新增 links on 我的公開頁 too).
   validateSearch: (
     search: Record<string, unknown>,
   ): { kind?: ContentKind; id?: string; create?: true } => ({
@@ -27,6 +27,9 @@ export const Route = createFileRoute("/workspace/content")({
     ...(search.create === true || search.create === "true" ? { create: true as const } : {}),
   }),
   loaderDeps: ({ search }) => ({ kind: search.kind ?? "blog" }),
+  // Opening and closing the editor (?id=, ?create=) stays on this kind's list: the studio
+  // keeps and refreshes its own list, so the listing is not read again.
+  shouldReload: ({ cause }) => cause !== "stay",
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "內容出版 — HsuLab 網站管理" }] }),
   loader: async ({ deps: { kind } }) => {

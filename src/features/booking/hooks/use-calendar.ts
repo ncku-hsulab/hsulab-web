@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SPLIT_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useRealtimeRefresh } from "@/features/realtime/hooks/use-realtime";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 import { toast } from "sonner";
@@ -32,7 +33,8 @@ export type CalendarPreload = {
   fetchedAt: number;
 };
 
-const narrow = () => window.matchMedia("(max-width: 767px)").matches;
+/** Phones (below the split breakpoint) open on a day. */
+const narrow = () => !window.matchMedia(SPLIT_QUERY).matches;
 
 /**
  * The window the calendar opens on, read by the route loader so the page commits with its

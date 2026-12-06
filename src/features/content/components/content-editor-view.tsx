@@ -11,7 +11,7 @@ import {
   Undo2,
 } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Bleed } from "@ncku-hsulab/ui/bleed";
 import { Button } from "@ncku-hsulab/ui/button";
 import {
@@ -25,6 +25,8 @@ import { DropdownMenuItem, DropdownMenuSeparator } from "@ncku-hsulab/ui/dropdow
 import { useFocusLayout } from "@ncku-hsulab/ui/focus-layout";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
+import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
+import { useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
 import { Notice } from "@ncku-hsulab/ui/page-layout";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@ncku-hsulab/ui/sheet";
 import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
@@ -57,13 +59,13 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   const { kind, item, fields, status, actions, notice, previewState } = studio;
   const [panelOpen, setPanelOpen] = useState(true);
   const [sheetOpen, setSheetOpen] = useState(false);
-  // Which settings page to show; `n` changes on every request so repeating one still opens it.
-  const [request, setRequest] = useState<{ view: SettingsView | null; n: number }>({
-    view: null,
-    n: 0,
-  });
+  // The settings page that is open, shared by the desktop panel and the phone sheet.
+  const settings = useNavStack<SettingsView>();
+  const panelScroller = useRef<HTMLDivElement>(null);
+  const sheetScroller = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion();
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  // The panel sits beside the writing column from the desktop breakpoint.
+  const desktop = useMediaQuery(PANES_QUERY);
   const locked = status.busy;
   const isPost = kind !== "page";
   const postOptions = usePostOptions(isPost);
@@ -95,7 +97,12 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
 
   /** Opens the panel or sheet on `view`'s page (the list when omitted). */
   const openSettings = (view: SettingsView | null = null) => {
-    setRequest((current) => ({ view, n: current.n + 1 }));
+    // A panel already on screen moves to the page; one that opens shows it still.
+    const shown = desktop ? panelOpen : sheetOpen;
+    settings.reset(
+      view ? [view] : [],
+      !shown ? "still" : view ? (settings.top ? "sibling" : "forward") : "back",
+    );
     if (desktop) setPanelOpen(true);
     else setSheetOpen(true);
   };
@@ -138,7 +145,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
         <button
           type="button"
           disabled={status.busy || status.autoSaving}
-          onClick={() => void actions.backToList()}
+          onClick={actions.backToList}
           aria-label={`返回${kindNames[kind]}`}
           className="-ml-2 flex h-11 shrink-0 items-center rounded-full pr-2 pl-1 text-[17px] text-(--link) transition-opacity active:opacity-60 disabled:opacity-40"
         >
@@ -312,6 +319,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 12 }}
                 transition={{ duration: 0.2 }}
+                ref={panelScroller}
                 className="no-scrollbar sticky top-16 max-h-[calc(100dvh-4rem)] w-[320px] overflow-y-auto pb-6"
               >
                 <SettingsNavigator
@@ -319,7 +327,8 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                   options={isPost ? postOptions.options : null}
                   onManageTaxonomy={manageTaxonomy}
                   formId={formId}
-                  request={request}
+                  stack={settings}
+                  scroller={panelScroller}
                 />
               </m.div>
             )}
@@ -330,6 +339,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       {/* Phone settings sheet */}
       <Sheet open={sheetOpen && !desktop} onOpenChange={setSheetOpen}>
         <SheetContent
+          ref={sheetScroller}
           side="bottom"
           showCloseButton={false}
           className="gap-0 [--sheet-max:88dvh] overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+max(0px,env(safe-area-inset-bottom)-var(--dialog-viewport-bottom,0px)))]"
@@ -341,7 +351,8 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
             options={isPost ? postOptions.options : null}
             onManageTaxonomy={manageTaxonomy}
             formId={formId}
-            request={request}
+            stack={settings}
+            scroller={sheetScroller}
             onClose={() => setSheetOpen(false)}
           />
         </SheetContent>

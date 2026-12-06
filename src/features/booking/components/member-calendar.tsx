@@ -8,10 +8,12 @@ import { Skeleton } from "@ncku-hsulab/ui/skeleton";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { NavigationRow, Row, Section } from "@ncku-hsulab/ui/list";
 import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
+import { PANES_QUERY, SPLIT_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
 import { NavAddButton } from "@ncku-hsulab/ui/nav-actions";
 import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
+import { usePlay, useStage, ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { useFillContent } from "@/features/booking/hooks/use-fill-content";
 import { cn } from "@/lib/utils";
 import { meetingTitle } from "@/features/booking/lib/booking-categories";
@@ -68,7 +70,8 @@ function itemFor(block: SharedBlock): GridItem {
 
 /**
  * 成員行事曆: one member's calendar as the lab sees it, read-only. Wide screens keep the
- * people beside the calendar; phones show the list first and the calendar once chosen.
+ * people beside the full-height calendar (panes); narrower screens show the list first and
+ * the calendar a level below it, once chosen (`?member=`).
  */
 export function MemberCalendar({
   member: ref,
@@ -78,7 +81,7 @@ export function MemberCalendar({
   member: string | null;
   onPick: (member: string | null) => void;
 }) {
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery(PANES_QUERY);
   const reduced = useReducedMotion();
   const [directory, setDirectory] = useState<Directory | null>(null);
   const [directoryFailed, setDirectoryFailed] = useState(false);
@@ -98,7 +101,7 @@ export function MemberCalendar({
   useEffect(() => {
     // Phones open on a day, like the personal calendar.
     // oxlint-disable-next-line react/set-state-in-effect -- synchronize viewport after hydration
-    if (window.matchMedia("(max-width: 767px)").matches) setViewState("day");
+    if (!window.matchMedia(SPLIT_QUERY).matches) setViewState("day");
   }, []);
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -212,6 +215,9 @@ export function MemberCalendar({
   const frame = useRef<HTMLDivElement>(null);
   const listOnly = !desktop && !ref;
   useFillContent(frame, `${desktop}|${Boolean(ref)}`);
+  // Panes: another member is a sibling in the list beside, so the calendar rises in place.
+  const pane = useRef<HTMLElement>(null);
+  usePlay(pane, useStage(desktop ? (ref ?? "") : "level", 0));
   const unit = view === "day" ? "天" : view === "week" ? "週" : "個月";
   // Phones drop the year so the views fit on the same line.
   const title = new Intl.DateTimeFormat("zh-TW", {
@@ -229,205 +235,215 @@ export function MemberCalendar({
 
   return (
     <>
-      <PageHeader
-        title={ref && !desktop ? (person?.displayName ?? "成員行事曆") : "成員行事曆"}
-        breadcrumbs={crumbs}
-        info={
-          result?.state === "shared" || !ref ? (
-            <>
-              公開的行程顯示標題、時間與地點；不公開的行程只顯示為「忙碌」，看不到內容。標為「空閒」的行程與尚未回覆的邀請不會出現。進度報告公開主題、地點與參加者；其他會議只顯示「會議」。備註與連結永遠不會給別人看。{" "}
-              <DocLink topic="booking" section="availability" variant="info" />
-            </>
-          ) : undefined
-        }
-        actions={
-          person?.accepting && result?.state === "shared" ? (
-            <NavAddButton
-              label={`和 ${person.displayName} 約時間`}
-              onClick={() => navigate(`/workspace/calendar?with=${encodeURIComponent(person.id)}`)}
-            />
-          ) : undefined
-        }
-      />
-      {listOnly ? (
-        <>
-          <ListToolbar search={searchField} />
-          {picker}
-        </>
-      ) : (
-        <div
-          ref={frame}
-          className="-mx-4 flex h-[calc(100dvh-12rem)] gap-6 overflow-hidden sm:-mx-6 lg:mx-0"
-        >
-          {desktop && (
-            <aside aria-label="成員" className="flex w-80 shrink-0 flex-col overflow-hidden">
-              <ListToolbar search={searchField} placement="bar" />
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">{picker}</div>
-            </aside>
-          )}
-          <section className="flex min-w-0 flex-1 flex-col" aria-label="成員的行事曆">
-            {!ref ? (
-              <div className="grid flex-1 place-items-center p-6">
-                <EmptyState
-                  icon={<Users />}
-                  title="選一位成員"
-                  info="看得到對方公開的行程；不公開的行程只顯示為「忙碌」。"
-                />
-              </div>
-            ) : result?.state === "not-found" ? (
-              <div className="grid flex-1 place-items-center p-6">
-                <EmptyState
-                  icon={<Users />}
-                  title="找不到這位成員"
-                  info="對方可能已離開實驗室，或連結有誤。"
-                  action={
-                    <Button variant="outline" onClick={() => onPick(null)}>
-                      選其他成員
-                    </Button>
-                  }
-                />
-              </div>
-            ) : result?.state === "private" ? (
-              <div className="grid flex-1 place-items-center p-6">
-                <EmptyState
-                  icon={<Lock />}
-                  title="這位成員未開放行事曆"
-                  info={
-                    result.member.accepting
-                      ? "仍可以直接約時間：約的時候會顯示對方哪些時段忙碌。"
-                      : "對方目前也不開放別人約時間。"
-                  }
-                  action={
-                    result.member.accepting && (
-                      <Button asChild>
-                        <Link to="/workspace/calendar" search={{ with: result.member.id }}>
-                          <CalendarClock />
-                          改為約時間
-                        </Link>
-                      </Button>
-                    )
-                  }
-                />
-              </div>
-            ) : failed && !result ? (
-              <div className="px-4 sm:px-6 lg:px-0">
-                <DataState
-                  status="error"
-                  message={
-                    failed === "RATE_LIMIT"
-                      ? "查看得太頻繁，請稍候再試。"
-                      : "行事曆暫時無法讀取，請確認登入狀態後重試。"
-                  }
-                  onRetry={() => setAttempt((value) => value + 1)}
-                />
-              </div>
-            ) : (
+      {/* Below the panes breakpoint the list and a member's calendar are two levels. */}
+      <ViewTransition
+        viewKey={desktop ? "panes" : ref ? `member:${ref}` : "list"}
+        depth={!desktop && ref ? 1 : 0}
+      >
+        <PageHeader
+          title={ref && !desktop ? (person?.displayName ?? "成員行事曆") : "成員行事曆"}
+          breadcrumbs={crumbs}
+          info={
+            result?.state === "shared" || !ref ? (
               <>
-                <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 px-4 pb-2 sm:px-6 lg:px-0">
-                  {desktop && person && (
-                    <span className="mr-2 flex min-w-0 items-center gap-2 text-[15px] font-semibold">
-                      <MemberAvatar
-                        memberId={person.id}
-                        name={person.displayName}
-                        hasPhoto={person.hasPhoto}
-                        className="size-7 text-[11px]"
-                      />
-                      <span className="truncate">{person.displayName}</span>
-                    </span>
-                  )}
-                  <h2 className="mr-1 text-[15px] font-semibold tabular-nums">{title}</h2>
-                  <div className="flex items-center">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`上一${unit}`}
-                      aria-keyshortcuts="ArrowLeft"
-                      onClick={() => move.step(-1)}
-                    >
-                      <ChevronLeft />
-                    </Button>
-                    <Button variant="ghost" size="sm" aria-keyshortcuts="T" onClick={move.today}>
-                      今天
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`下一${unit}`}
-                      aria-keyshortcuts="ArrowRight"
-                      onClick={() => move.step(1)}
-                    >
-                      <ChevronRight />
-                    </Button>
-                  </div>
-                  <Segmented
-                    label="檢視"
-                    className="ml-auto"
-                    value={view}
-                    options={[
-                      { value: "day", label: "日" },
-                      { value: "week", label: "週" },
-                      { value: "month", label: "月" },
-                    ]}
-                    onChange={move.setView}
+                公開的行程顯示標題、時間與地點；不公開的行程只顯示為「忙碌」，看不到內容。標為「空閒」的行程與尚未回覆的邀請不會出現。進度報告公開主題、地點與參加者；其他會議只顯示「會議」。備註與連結永遠不會給別人看。{" "}
+                <DocLink topic="booking" section="availability" variant="info" />
+              </>
+            ) : undefined
+          }
+          actions={
+            person?.accepting && result?.state === "shared" ? (
+              <NavAddButton
+                label={`和 ${person.displayName} 約時間`}
+                onClick={() =>
+                  navigate(`/workspace/calendar?with=${encodeURIComponent(person.id)}`)
+                }
+              />
+            ) : undefined
+          }
+        />
+        {listOnly ? (
+          <>
+            <ListToolbar search={searchField} />
+            {picker}
+          </>
+        ) : (
+          <div
+            ref={frame}
+            className="-mx-4 flex h-[calc(100dvh-12rem)] gap-6 overflow-hidden sm:-mx-6 lg:mx-0"
+          >
+            {desktop && (
+              <aside aria-label="成員" className="flex w-80 shrink-0 flex-col overflow-hidden">
+                <ListToolbar search={searchField} placement="bar" />
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
+                  {picker}
+                </div>
+              </aside>
+            )}
+            <section ref={pane} className="flex min-w-0 flex-1 flex-col" aria-label="成員的行事曆">
+              {!ref ? (
+                <div className="grid flex-1 place-items-center p-6">
+                  <EmptyState
+                    icon={<Users />}
+                    title="選一位成員"
+                    info="看得到對方公開的行程；不公開的行程只顯示為「忙碌」。"
                   />
                 </div>
-                <div className="relative flex min-h-0 flex-1 flex-col">
-                  {!result ? (
-                    <Skeleton className="h-full flex-1 rounded-2xl" />
-                  ) : (
-                    <>
-                      {view === "day" && (
-                        <WeekStrip
-                          date={date}
-                          weekStart={weekStart}
-                          now={now}
-                          direction={direction}
-                          onPick={(day) => move.goTo(day, "day")}
-                        />
-                      )}
-                      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-                        <m.div
-                          key={`${view}:${days[0]}`}
-                          initial={reduced ? false : { opacity: 0, x: direction * 40 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={
-                            reduced
-                              ? { opacity: 0 }
-                              : { opacity: 0, x: -direction * 40, transition: { duration: 0.14 } }
-                          }
-                          transition={spring}
-                          className="flex min-h-0 flex-1 flex-col"
-                        >
-                          {view === "month" ? (
-                            <MonthView
-                              days={days}
-                              weekStart={weekStart}
-                              month={date}
-                              items={items}
-                              now={now}
-                              onOpen={openItem}
-                              onPickDay={(key) => move.goTo(key, "day")}
-                            />
-                          ) : (
-                            <TimeGrid
-                              days={days}
-                              items={items}
-                              now={now}
-                              busy={loading}
-                              showDayHeader={view !== "day"}
-                              onOpen={openItem}
-                            />
-                          )}
-                        </m.div>
-                      </AnimatePresence>
-                    </>
-                  )}
+              ) : result?.state === "not-found" ? (
+                <div className="grid flex-1 place-items-center p-6">
+                  <EmptyState
+                    icon={<Users />}
+                    title="找不到這位成員"
+                    info="對方可能已離開實驗室，或連結有誤。"
+                    action={
+                      <Button variant="outline" onClick={() => onPick(null)}>
+                        選其他成員
+                      </Button>
+                    }
+                  />
                 </div>
-              </>
-            )}
-          </section>
-        </div>
-      )}
+              ) : result?.state === "private" ? (
+                <div className="grid flex-1 place-items-center p-6">
+                  <EmptyState
+                    icon={<Lock />}
+                    title="這位成員未開放行事曆"
+                    info={
+                      result.member.accepting
+                        ? "仍可以直接約時間：約的時候會顯示對方哪些時段忙碌。"
+                        : "對方目前也不開放別人約時間。"
+                    }
+                    action={
+                      result.member.accepting && (
+                        <Button asChild>
+                          <Link to="/workspace/calendar" search={{ with: result.member.id }}>
+                            <CalendarClock />
+                            改為約時間
+                          </Link>
+                        </Button>
+                      )
+                    }
+                  />
+                </div>
+              ) : failed && !result ? (
+                <div className="px-4 sm:px-6 lg:px-0">
+                  <DataState
+                    status="error"
+                    message={
+                      failed === "RATE_LIMIT"
+                        ? "查看得太頻繁，請稍候再試。"
+                        : "行事曆暫時無法讀取，請確認登入狀態後重試。"
+                    }
+                    onRetry={() => setAttempt((value) => value + 1)}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 px-4 pb-2 sm:px-6 lg:px-0">
+                    {desktop && person && (
+                      <span className="mr-2 flex min-w-0 items-center gap-2 text-[15px] font-semibold">
+                        <MemberAvatar
+                          memberId={person.id}
+                          name={person.displayName}
+                          hasPhoto={person.hasPhoto}
+                          className="size-7 text-[11px]"
+                        />
+                        <span className="truncate">{person.displayName}</span>
+                      </span>
+                    )}
+                    <h2 className="mr-1 text-[15px] font-semibold tabular-nums">{title}</h2>
+                    <div className="flex items-center">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`上一${unit}`}
+                        aria-keyshortcuts="ArrowLeft"
+                        onClick={() => move.step(-1)}
+                      >
+                        <ChevronLeft />
+                      </Button>
+                      <Button variant="ghost" size="sm" aria-keyshortcuts="T" onClick={move.today}>
+                        今天
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`下一${unit}`}
+                        aria-keyshortcuts="ArrowRight"
+                        onClick={() => move.step(1)}
+                      >
+                        <ChevronRight />
+                      </Button>
+                    </div>
+                    <Segmented
+                      label="檢視"
+                      className="ml-auto"
+                      value={view}
+                      options={[
+                        { value: "day", label: "日" },
+                        { value: "week", label: "週" },
+                        { value: "month", label: "月" },
+                      ]}
+                      onChange={move.setView}
+                    />
+                  </div>
+                  <div className="relative flex min-h-0 flex-1 flex-col">
+                    {!result ? (
+                      <Skeleton className="h-full flex-1 rounded-2xl" />
+                    ) : (
+                      <>
+                        {view === "day" && (
+                          <WeekStrip
+                            date={date}
+                            weekStart={weekStart}
+                            now={now}
+                            direction={direction}
+                            onPick={(day) => move.goTo(day, "day")}
+                          />
+                        )}
+                        <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                          <m.div
+                            key={`${view}:${days[0]}`}
+                            initial={reduced ? false : { opacity: 0, x: direction * 40 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={
+                              reduced
+                                ? { opacity: 0 }
+                                : { opacity: 0, x: -direction * 40, transition: { duration: 0.14 } }
+                            }
+                            transition={spring}
+                            className="flex min-h-0 flex-1 flex-col"
+                          >
+                            {view === "month" ? (
+                              <MonthView
+                                days={days}
+                                weekStart={weekStart}
+                                month={date}
+                                items={items}
+                                now={now}
+                                onOpen={openItem}
+                                onPickDay={(key) => move.goTo(key, "day")}
+                              />
+                            ) : (
+                              <TimeGrid
+                                days={days}
+                                items={items}
+                                now={now}
+                                busy={loading}
+                                showDayHeader={view !== "day"}
+                                onOpen={openItem}
+                              />
+                            )}
+                          </m.div>
+                        </AnimatePresence>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+        )}
+      </ViewTransition>
       <Panel
         open={opened !== null}
         label="行程"

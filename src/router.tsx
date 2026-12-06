@@ -9,7 +9,7 @@ export function getRouter() {
   const router = createRouter({
     routeTree,
     // The public site. The workspace scrolls its own content area and keeps positions with the
-    // shared navigation module (features/workspace/lib/navigation-driver.ts) instead.
+    // shared navigation module's router driver (installed by the workspace shell) instead.
     scrollRestoration: ({ location }) => !inWorkspace(location.pathname),
     // Pages left behind keep no cached data: Back and revisits load what the server holds now
     // instead of showing an older copy first (pages copy loader data into editable state).

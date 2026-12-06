@@ -11,12 +11,16 @@ import {
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { keepOpenForTour, usePanelModal } from "@/features/tour/hooks/use-tour-running";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { keyboardTransition } from "@ncku-hsulab/ui/lib/keyboard-viewport";
+import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
+import { StackStage } from "@ncku-hsulab/ui/navigation/nav-stack";
+import type { StageMotion } from "@ncku-hsulab/ui/navigation/stage-motion";
 import { overlayClose } from "@ncku-hsulab/ui/surface";
 import { cn } from "@/lib/utils";
 
@@ -99,10 +103,19 @@ function revealFocused(scroller: HTMLElement) {
   else if (box.top < view.top + margin) scroller.scrollTop -= view.top + margin - box.top;
 }
 
-/** A page's scrolling content, above the footer a page may portal in (`PanelFooter`). */
-function PageBody({ page }: { page: PanelPage }) {
+/**
+ * A page's scrolling content, above the footer a page may portal in (`PanelFooter`). `scroller`
+ * is shared by every page: the stage reads the leaving page's position from it and restores it
+ * on the page that comes back.
+ */
+function PageBody({
+  page,
+  scroller,
+}: {
+  page: PanelPage;
+  scroller: RefObject<HTMLDivElement | null>;
+}) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
-  const scroller = useRef<HTMLDivElement>(null);
   // The keyboard shrinks the sheet; the field being typed in stays in sight.
   useEffect(() => {
     const element = scroller.current;
@@ -120,7 +133,7 @@ function PageBody({ page }: { page: PanelPage }) {
       observer.disconnect();
       element.removeEventListener("focusin", reveal);
     };
-  }, []);
+  }, [scroller]);
   return (
     <FooterSlot value={slot}>
       <div
@@ -134,15 +147,29 @@ function PageBody({ page }: { page: PanelPage }) {
   );
 }
 
+const titleShift = (motion: StageMotion) =>
+  motion === "forward" ? 18 : motion === "back" ? -18 : 0;
+const titleVariants = {
+  enter: (motion: StageMotion) =>
+    motion === "still" ? { opacity: 1, x: 0 } : { opacity: 0, x: titleShift(motion) },
+  center: { opacity: 1, x: 0 },
+  exit: (motion: StageMotion) =>
+    motion === "still"
+      ? { opacity: 0, transition: { duration: 0 } }
+      : { opacity: 0, x: -titleShift(motion) },
+};
+
 /**
  * The calendar's one overlay: a bottom sheet on phones (drag the handle down to close)
- * and a side panel on wide screens. It holds a stack of pages; pushing slides the next
- * page in from the right, going back slides it out, and the header title follows.
+ * and a side panel on wide screens. It holds a stack of pages (`useNavStack`): the page body is
+ * a stage that moves as the stack says (a pushed page from the right, back from the left, a
+ * reset still), and the header title follows.
  */
 export function Panel({
   open,
   onClose,
   pages,
+  motion = "still",
   onBack,
   label,
 }: {
@@ -150,22 +177,20 @@ export function Panel({
   onClose: () => void;
   /** The stack, root first; the last page is shown. */
   pages: PanelPage[];
+  /** How the latest change of page plays (the stack's `motion`); still when omitted. */
+  motion?: StageMotion;
   onBack: () => void;
   label: string;
 }) {
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery(PANES_QUERY);
   const reduced = useReducedMotion();
   const drag = useDragControls();
   const surface = useRef<HTMLDivElement>(null);
+  const bodyScroller = useRef<HTMLDivElement>(null);
   // While the guided tour points into the panel, its note must keep focus: no trap.
   const modal = usePanelModal(open);
   const page = pages.at(-1);
-  // Pages slide by depth: deeper pages come from the right, going back from the left.
-  const [last, setLast] = useState({ depth: pages.length, direction: 1 });
-  if (last.depth !== pages.length)
-    setLast({ depth: pages.length, direction: pages.length > last.depth ? 1 : -1 });
-  const direction = last.direction;
-  const offset = reduced ? 0 : 36;
+  const titleMotion: StageMotion = reduced ? "still" : motion;
   const [leading, setLeading] = useState<HTMLElement | null>(null);
   const [trailing, setTrailing] = useState<HTMLElement | null>(null);
   // On phones the sheet sits on the visible area: above the keyboard, never past the screen,
@@ -182,13 +207,14 @@ export function Panel({
       } as CSSProperties);
   const title = page && (
     <div className="relative min-w-0 overflow-hidden">
-      <AnimatePresence initial={false} mode="popLayout" custom={direction}>
+      <AnimatePresence initial={false} mode="popLayout" custom={titleMotion}>
         <m.div
           key={page.key}
-          custom={direction}
-          initial={{ opacity: 0, x: direction * (offset / 2) }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -direction * (offset / 2) }}
+          custom={titleMotion}
+          variants={titleVariants}
+          initial="enter"
+          animate="center"
+          exit="exit"
           transition={spring}
         >
           <Dialog.Title className="truncate text-[15px] font-semibold">{page.title}</Dialog.Title>
@@ -338,19 +364,14 @@ export function Panel({
                     </header>
                   )}
                   <AutoHeight disabled={desktop}>
-                    <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-                      <m.div
-                        key={page.key}
-                        custom={direction}
-                        initial={{ opacity: 0, x: direction * offset }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: -direction * offset }}
-                        transition={spring}
-                        className="flex min-h-0 w-full flex-auto flex-col"
-                      >
-                        <PageBody page={page} />
-                      </m.div>
-                    </AnimatePresence>
+                    <StackStage
+                      pageKey={page.key}
+                      motion={motion}
+                      scroller={bodyScroller}
+                      className="flex min-h-0 flex-auto flex-col"
+                    >
+                      <PageBody page={page} scroller={bodyScroller} />
+                    </StackStage>
                   </AutoHeight>
                 </NavSlot>
               </m.div>
@@ -416,16 +437,4 @@ function AutoHeight({ children, disabled }: { children: ReactNode; disabled: boo
       </div>
     </m.div>
   );
-}
-
-/** A small stack hook for panels: push a page, go back, reset. */
-export function usePanelStack<K extends string>() {
-  const [stack, setStack] = useState<K[]>([]);
-  return {
-    stack,
-    open: (key: K) => setStack([key]),
-    push: (key: K) => setStack((current) => [...current, key]),
-    back: () => setStack((current) => current.slice(0, -1)),
-    close: () => setStack([]),
-  };
 }

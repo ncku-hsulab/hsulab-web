@@ -1,6 +1,7 @@
-import { useBlocker } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { appBack, previousIs } from "@ncku-hsulab/ui/navigation/history";
 import { missingAltMessage } from "@/features/rich-text/lib/content-images";
 import {
   changePublication,
@@ -104,13 +105,32 @@ function englishFrom(item: Item): PublicationEnglish {
 type Listing = Awaited<ReturnType<typeof getAdminPublications>>;
 type People = Awaited<ReturnType<typeof getPublicationMembers>>;
 
+/**
+ * What the address opens: an output (`?edit=`, with `section=authors` its author list), a new
+ * output (`?create=true`) or the list. Opening and closing the editor are navigations, so the
+ * page moves like any other level and the browser's Back returns to the list where it was.
+ */
+export type PublicationAddress = { edit?: string; section?: "authors"; create: boolean };
+
 /** Publication editor state: list filters, draft fields, authors, DOI lookup and publishing. */
 export function usePublicationAdmin(
   initial: Listing,
   people: People,
   initialFilters: PublicationFilters,
+  address: PublicationAddress,
 ) {
   const confirm = useConfirm();
+  const router = useRouter();
+  const navigate = useNavigate({ from: "/workspace/publications" });
+  /** The list's own address (its filters, without the open output), as history records it. */
+  const listHref = () =>
+    router.buildLocation({
+      from: "/workspace/publications",
+      to: ".",
+      search: ({ edit: _edit, section: _section, create: _create, ...filters }) => filters,
+    }).href;
+  /** Set while the page moves the address itself (after saving or deleting): nothing to ask. */
+  const moving = useRef(false);
   const signIn = useSignInAgain();
   /** True when `code` says the session ended; `retry` then runs after signing in again. */
   const sessionEnded = (code: string, retry: () => void) => {
@@ -217,7 +237,48 @@ export function usePublicationAdmin(
         )
       : item !== null && JSON.stringify(current) !== JSON.stringify(draftFrom(item)));
 
-  useBlocker({ shouldBlockFn: async () => !(await confirmLeave()), enableBeforeUnload: dirty });
+  useBlocker({
+    shouldBlockFn: async () => !moving.current && !(await confirmLeave()),
+    enableBeforeUnload: dirty,
+  });
+
+  /** Puts what the page shows into the address, replacing this entry, without asking. */
+  function moveTo(to: { edit?: string; section?: "authors" }) {
+    moving.current = true;
+    void navigate({
+      search: ({ edit: _edit, section: _section, create: _create, ...filters }) => ({
+        ...filters,
+        ...to,
+      }),
+      replace: true,
+      resetScroll: false,
+    }).finally(() => {
+      moving.current = false;
+    });
+  }
+
+  // The address changed (a row, Back, a deep link): show what it names.
+  const handled = useRef<string | null>(null);
+  const addressKey = `${address.edit ?? ""}|${address.section ?? ""}|${address.create}`;
+  const showAddress = useEffectEvent(() => {
+    moving.current = false;
+    if (address.edit) {
+      if (item?.id === address.edit && mode === "edit") return;
+      setOpenSection(address.section ?? null);
+      // An output that cannot be opened leaves the address as it was shown.
+      const shown = mode === "edit" && item ? { edit: item.id } : {};
+      void select(address.edit, () => moveTo(shown));
+    } else if (address.create) {
+      if (mode === "create") return;
+      if (listing.state === "ready") startCreate();
+      else moveTo({});
+    } else if (mode !== "list") leaveEditor();
+  });
+  useEffect(() => {
+    if (handled.current === addressKey) return;
+    handled.current = addressKey;
+    showAddress();
+  }, [addressKey]);
 
   async function confirmLeave() {
     return (
@@ -284,14 +345,18 @@ export function usePublicationAdmin(
     setListing(result);
   }
 
-  /** Opens `id` in the editor; the loaded item, or null when it could not be opened. */
-  async function select(id: string): Promise<Item | null> {
+  /**
+   * Opens `id` in the editor; the loaded item, or null when it could not be opened.
+   * `onMissing` runs when it cannot be opened (not when signing in again first).
+   */
+  async function select(id: string, onMissing?: () => void): Promise<Item | null> {
     setBusy(true);
     setNotice(null);
     try {
       const result = await getAdminPublication({ data: { id } });
-      if (sessionEnded(result.state, () => void select(id))) return null;
+      if (sessionEnded(result.state, () => void select(id, onMissing))) return null;
       if (result.state !== "ready") {
+        onMissing?.();
         fail(result.state === "not-found" ? "這筆發表物已不存在。" : messages[result.state]);
         if (result.state === "FORBIDDEN")
           setListing({ state: "FORBIDDEN", items: [], nextCursor: null });
@@ -322,6 +387,7 @@ export function usePublicationAdmin(
       setMode("edit");
       return result.item;
     } catch {
+      onMissing?.();
       fail(messages.UNAVAILABLE);
       return null;
     } finally {
@@ -329,8 +395,17 @@ export function usePublicationAdmin(
     }
   }
 
-  async function create() {
-    if (!(await confirmLeave())) return;
+  /** Opens a new output, a level below the list. */
+  function create() {
+    void navigate({
+      search: ({ edit: _edit, section: _section, ...filters }) => ({
+        ...filters,
+        create: true as const,
+      }),
+    });
+  }
+
+  function startCreate() {
     setItem(null);
     setTitle("");
     setVenue("");
@@ -452,7 +527,10 @@ export function usePublicationAdmin(
       }
       committed = true;
       await refresh();
-      return await select(result.item.id);
+      const saved = await select(result.item.id);
+      // A new output now has its own address.
+      if (saved && address.edit !== saved.id) moveTo({ edit: saved.id });
+      return saved;
     } catch {
       fail(
         committed ? "已儲存，但清單更新失敗；請重新整理。" : "無法確認儲存結果；請重新整理後再試。",
@@ -661,20 +739,30 @@ export function usePublicationAdmin(
     setNotice({ text: "已填入建議；請重新關聯實驗室成員並儲存草稿。", tone: "info" });
   }
 
-  async function backToList() {
+  /** The editor's ‹: back to the list (the leave guard asks about unsaved changes). */
+  function backToList() {
     if (busy) return;
-    if (await confirmLeave()) {
-      setMode("list");
-      setItem(null);
-      setSourceOpen(false);
-      setNotice(null);
-    }
+    const list = listHref();
+    if (previousIs(list)) appBack();
+    else void navigate({ href: list });
   }
 
-  async function openItem(id: string, section: "authors" | null = null) {
-    if (!(await confirmLeave())) return;
-    setOpenSection(section);
-    await select(id);
+  function leaveEditor() {
+    setMode("list");
+    setItem(null);
+    setSourceOpen(false);
+    setNotice(null);
+  }
+
+  /** Opens an output a level below the list; `section` also opens its author list. */
+  function openItem(id: string, section: "authors" | null = null) {
+    void navigate({
+      search: ({ edit: _edit, section: _section, create: _create, ...filters }) => ({
+        ...filters,
+        edit: id,
+        ...(section ? { section } : {}),
+      }),
+    });
   }
 
   function changeType(next: PublicationType) {
@@ -795,6 +883,14 @@ export function usePublicationAdmin(
       verifyDoi,
       applyDoiSuggestion,
       afterDeletion: async () => {
+        // Deleted from the editor: back to the list without asking (a row's own deletion
+        // happens on the list).
+        if (mode !== "list") {
+          moving.current = true;
+          const list = listHref();
+          if (previousIs(list)) appBack();
+          else moveTo({});
+        }
         setItem(null);
         setMode("list");
         setSourceOpen(false);

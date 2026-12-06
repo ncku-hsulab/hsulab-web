@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { FlaskConical, LogIn } from "lucide-react";
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import {
   getAdminPublications,
   getPublicationMembers,
@@ -18,7 +18,11 @@ import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { crumbsFor } from "@/features/workspace/lib/nav";
 
-/** Outputs admin: the list, or the editor for one output. */
+/**
+ * Outputs admin: the list, or the editor for one output (`?edit=`, or `?create=true` for a new
+ * one). Opening the editor is a navigation a level deeper, so it slides in and the browser's
+ * Back returns to the list where it was.
+ */
 export function PublicationsAdminPage({
   listing,
   people,
@@ -30,51 +34,44 @@ export function PublicationsAdminPage({
   listing: Awaited<ReturnType<typeof getAdminPublications>>;
   people: Awaited<ReturnType<typeof getPublicationMembers>>;
   filters: PublicationFilters;
-  /** Opens this output's editor once (a public page's edit pencil links here). */
+  /** The output open in the editor (a public page's edit pencil links here too). */
   openId?: string;
   openSection: "authors" | null;
-  /** Open a new output at once (the 新增 links on 我的公開頁); the flag then leaves the URL. */
+  /** A new output in the editor (the 新增 links on 我的公開頁 too). */
   create?: boolean;
 }) {
-  const admin = usePublicationAdmin(listing, people, filters);
+  const admin = usePublicationAdmin(listing, people, filters, {
+    edit: openId,
+    section: openSection ?? undefined,
+    create,
+  });
   const navigate = useNavigate();
   const { applied } = admin.filters;
   const appliedKey = JSON.stringify(searchFromFilters(applied));
 
   // The address follows the list that is shown, so reloads, Back and shared links keep the
-  // search and sort. Replacing the entry keeps typing from filling the history; the deep-link
-  // keys are dropped once the editor has been asked to open.
-  const opened = useRef(false);
-  const [deepLinked] = useState(() => Boolean(openId) || create);
-  const created = useRef(false);
-  const ready = admin.listing.state === "ready";
-  const startCreate = admin.actions.create;
+  // search and sort. Replacing the entry keeps typing from filling the history; the open
+  // output's keys stay.
+  const mirrored = useRef(appliedKey);
   useEffect(() => {
-    if (!create || !ready || created.current) return;
-    created.current = true;
-    void startCreate();
-  }, [create, ready, startCreate]);
-  const openLinked = useEffectEvent(() => {
-    if (openId) void admin.actions.openItem(openId, openSection);
-  });
-  useEffect(() => {
-    const first = !opened.current;
-    opened.current = true;
-    if (first) openLinked();
-    // The first render already matches the address, unless deep-link keys need dropping.
-    if (first && !deepLinked) return;
+    if (mirrored.current === appliedKey) return;
+    mirrored.current = appliedKey;
     void navigate({
-      to: "/workspace/publications",
-      search: JSON.parse(appliedKey) as ReturnType<typeof searchFromFilters>,
+      from: "/workspace/publications",
+      to: ".",
+      search: ({ edit, section, create }) => ({
+        ...(JSON.parse(appliedKey) as ReturnType<typeof searchFromFilters>),
+        ...(edit ? { edit } : {}),
+        ...(section ? { section } : {}),
+        ...(create ? { create } : {}),
+      }),
       replace: true,
       resetScroll: false,
-      viewTransition: false,
     });
-  }, [appliedKey, navigate, deepLinked]);
+  }, [appliedKey, navigate]);
 
   const editing = admin.mode !== "list";
-  // The editor swaps in place (no history entry), so the navigation module's scroll memory does
-  // not cover it: back from the editor lands where the list was.
+  // The list unmounts while the editor is open; back from the editor lands where it was.
   const listScroll = useRef<number | null>(null);
 
   const header = (

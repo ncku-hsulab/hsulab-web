@@ -9,6 +9,7 @@ import { MotionFeatures } from "@ncku-hsulab/ui/lib/motion";
 import { pageInfo, useNavBarState } from "@ncku-hsulab/ui/nav-bar-state";
 import { appBack, previousIs } from "@ncku-hsulab/ui/navigation/history";
 import { NavigateProvider, type NavigateOptions } from "@ncku-hsulab/ui/navigation/link";
+import { installRouterNavigation } from "@ncku-hsulab/ui/navigation/router-driver";
 import { PhoneNavBar } from "@ncku-hsulab/ui/phone-nav-bar";
 import { MoreSheet, TabBar } from "@ncku-hsulab/ui/tab-bar";
 import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
@@ -18,7 +19,6 @@ import { GettingStartedProvider } from "@/features/getting-started/components/ge
 import { TourProvider } from "@/features/tour/components/tour-provider";
 import { lockZoomWhenInstalled } from "@/features/workspace/lib/app-zoom-lock";
 import { watchForNewRelease, workspaceMessageUrl } from "@/features/workspace/lib/app-update";
-import { installWorkspaceNavigation } from "@/features/workspace/lib/navigation-driver";
 import { routeViewKey } from "@/features/workspace/lib/route-static-data";
 import { saveTabBarFn } from "@/features/workspace/server/tab-bar.functions";
 import {
@@ -67,8 +67,8 @@ function useTabChoice(fromServer: readonly string[]) {
 /**
  * The signed-in frame, the shared `AppShell` (DESIGN.md §7): the sidebar on wide screens; below
  * 1024 px the nav bar and the phone tab bar, with the content scrolling between them. Navigation
- * runs on TanStack Router through the shared module's driver (lib/navigation-driver.ts), so page
- * transitions, the back link and scroll memory behave as in Portal.
+ * runs on TanStack Router through the shared module's router driver, so page transitions, the
+ * back link and scroll memory behave as in Portal.
  */
 export function WorkspaceShell({
   user,
@@ -93,7 +93,7 @@ export function WorkspaceShell({
   // Every sheet and dialog rides on the software keyboard.
   useKeyboardViewport();
 
-  installWorkspaceNavigation(router);
+  installRouterNavigation(router);
   // The workspace service worker makes the app installable and carries push notifications.
   useEffect(() => {
     if (!("serviceWorker" in navigator)) return;
@@ -119,7 +119,20 @@ export function WorkspaceShell({
   const pagePath = useRouterState({
     select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
   });
-  const pageDepth = parentOf[activeNavKey(pagePath, "")] ? 1 : 0;
+  // The page's depth in the shell's stage: a first-level page 0, its sub-pages (a content kind,
+  // a docs topic) 1. Read from the page on screen (the committed match, ?kind= included), which
+  // is what `pageKey` names while the next page still loads.
+  const pageNav = useRouterState({
+    select: (state) => {
+      const match = state.matches.at(-1);
+      const kind = (match?.search as { kind?: unknown } | undefined)?.kind;
+      return activeNavKey(
+        match?.pathname ?? state.location.pathname,
+        typeof kind === "string" ? `?kind=${kind}` : "",
+      );
+    },
+  });
+  const pageDepth = parentOf[pageNav] ? 1 : 0;
   const pageWidth = useRouterState({
     select: (state) => state.matches.at(-1)?.staticData?.pageWidth,
   });

@@ -13,6 +13,8 @@ export const Route = createFileRoute("/workspace/calendar")({
   // The opening week/day arrives with the navigation (and hover preloading); server renders
   // leave it to the page because the window depends on the viewer's time zone.
   loader: () => preloadCalendar(),
+  // Clearing a deep link (?booking=…) stays on the page: its data is already on screen.
+  shouldReload: ({ cause }) => cause !== "stay",
   component: CalendarRoute,
 });
 

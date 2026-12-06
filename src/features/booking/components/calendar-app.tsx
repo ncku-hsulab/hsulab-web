@@ -12,8 +12,9 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
+import { useRouter } from "@tanstack/react-router";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
 import {
   DropdownMenu,
@@ -22,7 +23,9 @@ import {
   DropdownMenuTrigger,
 } from "@ncku-hsulab/ui/dropdown-menu";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
+import { useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
 import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import { DataState, NavButton, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
@@ -82,12 +85,15 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
   const state = useCalendar(preloaded);
   const { calendar, view, date, direction } = state;
   const navigate = useNavigate();
+  const router = useRouter();
   const frame = useRef<HTMLDivElement>(null);
   useFillContent(frame);
   const reduced = useReducedMotion();
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery(PANES_QUERY);
   const [mode, setMode] = useState<Mode>("calendar");
-  const [stack, setStack] = useState<Step[]>([]);
+  // The panel's pages (not history entries: browser back leaves the calendar, as for a sheet).
+  const nav = useNavStack<Step>();
+  const { pages: stack, reset: resetStack } = nav;
   const [detail, setDetail] = useState<Detail | null>(null);
   const [editing, setEditing] = useState<CalendarEvent | null>(null);
   const [range, setRange] = useState<{ startsAt: Date; endsAt: Date } | null>(null);
@@ -97,10 +103,17 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     return () => window.clearInterval(timer);
   }, []);
 
-  const open = (step: Step) => setStack([step]);
-  const push = (step: Step) => setStack((current) => [...current, step]);
-  const back = () => setStack((current) => current.slice(0, -1));
-  const close = () => setStack([]);
+  /** Shows `step` alone: a panel that opens shows it still; an open one moves to it. */
+  const open = (step: Step) =>
+    nav.reset([step], stack.length === 0 ? "still" : stack.length > 1 ? "back" : "sibling");
+  const push = nav.push;
+  const back = nav.back;
+  const close = () => nav.reset([]);
+  /** Leaves the deep link's address for the calendar's own, without a page change. */
+  const clearDeepLink = useCallback(
+    () => void router.navigate({ to: "/workspace/calendar", replace: true, resetScroll: false }),
+    [router],
+  );
 
   // Arranging a meeting: the chosen people's calendars over mine, and a dragged draft time.
   const [arranging, setArranging] = useState(false);
@@ -159,22 +172,22 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
       const memberId = deepLink.with;
       // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once
       setDeepLink(null);
-      window.history.replaceState(window.history.state, "", window.location.pathname);
+      clearDeepLink();
       // Arriving from 成員行事曆: let the page settle first, so the sheet rises once over a
       // still page instead of sliding in while the page itself is still fading in.
       // Not cancelled on re-run: clearing the deep link above re-runs this effect at once.
       void Promise.all([
         afterPageSettles(),
         composer.startWith(memberId).catch(() => undefined),
-      ]).then(() => setStack(["people"]));
+      ]).then(() => resetStack(["people"]));
       return;
     }
     if (deepLink.settings) {
       // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once
       setDeepLink(null);
-      window.history.replaceState(window.history.state, "", window.location.pathname);
+      clearDeepLink();
       loadSettings();
-      setStack(["settings", deepLink.settings]);
+      resetStack(["settings", deepLink.settings]);
       return;
     }
     if (deepLink.at && dayKey(new Date(deepLink.at)) !== date && !state.loading) {
@@ -189,12 +202,12 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
     });
     // oxlint-disable-next-line react/set-state-in-effect -- a deep link opens once, after its data arrives
     setDeepLink(null);
-    window.history.replaceState(window.history.state, "", window.location.pathname);
+    clearDeepLink();
     if (found) {
       setDetail(found);
-      setStack(["detail"]);
+      resetStack(["detail"]);
     }
-  }, [deepLink, calendar, date, state, loadSettings, composer]);
+  }, [deepLink, calendar, date, state, loadSettings, composer, clearDeepLink, resetStack]);
 
   const opener = useSubjectOpener(calendar, (next, stacked) => {
     setDetail(next);
@@ -904,7 +917,14 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
         )}
       </div>
 
-      <Panel open={pages.length > 0} pages={pages} onBack={back} onClose={close} label="行事曆" />
+      <Panel
+        open={pages.length > 0}
+        pages={pages}
+        motion={nav.motion}
+        onBack={back}
+        onClose={close}
+        label="行事曆"
+      />
     </>
   );
 }
@@ -936,7 +956,7 @@ function ArrangeBar({
   onNext: () => void;
 }) {
   const reduced = useReducedMotion();
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  const desktop = useMediaQuery(PANES_QUERY);
   const dayOf = (at: Date) =>
     new Intl.DateTimeFormat("zh-TW", {
       month: "numeric",

@@ -1,6 +1,7 @@
-import { useBlocker } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { appBack, previousIs } from "@ncku-hsulab/ui/navigation/history";
 import { missingAltMessage } from "@/features/rich-text/lib/content-images";
 import {
   changeAdminContent,
@@ -138,11 +139,33 @@ function toPayload(kind: ContentKind, draft: DraftFields) {
 }
 
 /**
+ * What the address opens: an item (`?id=`), a new draft (`?create=true`) or the list. Opening
+ * and closing the editor are navigations, so the page moves like any other level and the
+ * browser's Back returns to the list where it was.
+ */
+export type StudioAddress = { id?: string; create: boolean };
+
+/**
  * Content studio state: list filters, the open draft, autosave with version checks,
  * leave guards, preview and publish transitions. UI components only render this.
  */
-export function useContentStudio(kind: ContentKind, initial: ContentListing) {
+export function useContentStudio(
+  kind: ContentKind,
+  initial: ContentListing,
+  address: StudioAddress,
+) {
   const confirm = useConfirm();
+  const router = useRouter();
+  const navigate = useNavigate({ from: "/workspace/content" });
+  /** The list's own address (this kind, without the open item), as history records it. */
+  const listHref = () =>
+    router.buildLocation({
+      from: "/workspace/content",
+      to: ".",
+      search: (current) => ({ kind: current.kind }),
+    }).href;
+  /** Set while the studio moves the address itself (after saving or deleting): nothing to ask. */
+  const moving = useRef(false);
   const signIn = useSignInAgain();
   const { require: requireSignIn } = signIn;
   const [listing, setListing] = useState(initial);
@@ -231,9 +254,43 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const viewer = listing.state === "ready" ? listing.viewer : null;
 
   useBlocker({
-    shouldBlockFn: async () => busy || autoSaving || !(await confirmLeave()),
+    shouldBlockFn: async () => !moving.current && (busy || autoSaving || !(await confirmLeave())),
     enableBeforeUnload: false,
   });
+
+  /** Puts what the studio shows into the address, replacing this entry, without asking. */
+  function moveTo(to: { id?: string; create?: true }) {
+    moving.current = true;
+    void navigate({
+      search: (current) => ({ kind: current.kind, ...to }),
+      replace: true,
+      resetScroll: false,
+    }).finally(() => {
+      moving.current = false;
+    });
+  }
+
+  // The address changed (a row, Back, a deep link): show what it names.
+  const handled = useRef<string | null>(null);
+  const addressKey = `${address.id ?? ""}|${address.create}`;
+  const showAddress = useEffectEvent(() => {
+    moving.current = false;
+    if (address.id) {
+      if (item?.id === address.id && mode === "edit") return;
+      // An item that cannot be opened leaves the address as it was shown.
+      const shown = mode === "edit" && item ? { id: item.id } : {};
+      void select(kind, address.id, () => moveTo(shown));
+    } else if (address.create) {
+      if (mode === "create") return;
+      if (listing.state === "ready") startDraft();
+      else moveTo({});
+    } else if (mode !== "list") leaveEditor();
+  });
+  useEffect(() => {
+    if (handled.current === addressKey) return;
+    handled.current = addressKey;
+    showAddress();
+  }, [addressKey]);
 
   useEffect(() => {
     if (!unsaved) return;
@@ -394,16 +451,22 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     setListing(result);
   }
 
-  async function select(nextKind: ContentKind, id: string): Promise<boolean> {
+  /** Loads an item into the editor; `onMissing` runs when it cannot be opened (not signed out). */
+  async function select(
+    nextKind: ContentKind,
+    id: string,
+    onMissing?: () => void,
+  ): Promise<boolean> {
     setBusy(true);
     setNotice(null);
     try {
       const result = await getAdminContentItem({ data: { kind: nextKind, id } });
       if (result.state === "SIGNED_OUT") {
-        signIn.require(() => void select(nextKind, id));
+        signIn.require(() => void select(nextKind, id, onMissing));
         return false;
       }
       if (result.state !== "ready") {
+        onMissing?.();
         fail(result.state === "not-found" ? "這筆內容已不存在。" : contentErrors[result.state]);
         if (result.state === "FORBIDDEN")
           setListing({ state: "FORBIDDEN", items: [], nextCursor: null });
@@ -448,6 +511,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       setSourceOpen(false);
       return true;
     } catch {
+      onMissing?.();
       fail(contentErrors.UNAVAILABLE);
       return false;
     } finally {
@@ -467,12 +531,21 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     );
   }
 
-  async function openItem(nextKind: ContentKind, id: string) {
-    if (await confirmLeave()) void select(nextKind, id);
+  /** Opens an item: from the list a level deeper; from the editor (a language) in its place. */
+  function openItem(id: string) {
+    if (address.id === id) return;
+    void navigate({
+      search: (current) => ({ kind: current.kind, id }),
+      replace: mode !== "list",
+    });
   }
 
-  async function newDraft() {
-    if (!(await confirmLeave())) return;
+  /** Opens a new draft, a level below the list. */
+  function newDraft() {
+    void navigate({ search: (current) => ({ kind: current.kind, create: true as const }) });
+  }
+
+  function startDraft() {
     setItem(null);
     setSlug("");
     setTitle("");
@@ -489,13 +562,22 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     setNotice(null);
   }
 
-  async function backToList() {
-    if (await confirmLeave()) {
-      setMode("list");
-      setSourceOpen(false);
-      setNotice(null);
-      void loadFirst(applied);
-    }
+  /** The editor's ‹: back to the list (the leave guard asks about unsaved changes). */
+  function backToList() {
+    if (previousIs(listHref())) appBack();
+    else void navigate({ search: (current) => ({ kind: current.kind }) });
+  }
+
+  function leaveEditor() {
+    setMode("list");
+    setSourceOpen(false);
+    setNotice(null);
+    void loadFirst(applied);
+  }
+
+  /** After a change that opened another item (a new draft saved, a translation started). */
+  function showItem(id: string) {
+    if (address.id !== id) moveTo({ id });
   }
 
   async function save(event?: FormEvent<HTMLFormElement>) {
@@ -558,7 +640,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       notifyWorkspaceBadgesChanged();
       committed = true;
       await refresh();
-      if (await select(result.item.kind, result.item.id))
+      if (await select(result.item.kind, result.item.id)) {
+        showItem(result.item.id);
         succeed(
           !item
             ? "草稿已建立，之後的變更會自動儲存。"
@@ -566,6 +649,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
               ? "變更已存成草稿，公開頁維持原版。"
               : "草稿已儲存。",
         );
+      }
     } catch {
       fail(
         committed
@@ -676,8 +760,10 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       }
       notifyWorkspaceBadgesChanged();
       await refresh();
-      if (await select(result.item.kind, result.item.id))
+      if (await select(result.item.kind, result.item.id)) {
+        showItem(result.item.id);
         succeed("已建立另一種語言的草稿，內容先複製原文，請翻譯後再發布。");
+      }
     } catch {
       fail(contentErrors.UNAVAILABLE);
     } finally {
@@ -809,6 +895,10 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
         setSaved(null);
         setMode("list");
         setSourceOpen(false);
+        // The draft is gone: back to the list without asking.
+        moving.current = true;
+        if (previousIs(listHref())) appBack();
+        else moveTo({});
         try {
           await refresh();
           succeed("草稿已刪除。");
