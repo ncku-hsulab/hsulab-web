@@ -287,7 +287,7 @@ export const canOpen = (item: NavItem, level: WebsiteLevel | null) =>
   hasLevel(level, item.minLevel ?? "member");
 
 /** The phone tab bar's own tabs, in order; the other first-level pages go under 「更多」. */
-export const phoneTabKeys: readonly NavKey[] = ["home", "content", "calendar", "profile"];
+export const phoneTabKeys: readonly NavKey[] = ["home", "content", "calendar", "settings"];
 /** Up to this many pages fit the bar as tabs, without 「更多」. */
 const phoneTabLimit = 5;
 

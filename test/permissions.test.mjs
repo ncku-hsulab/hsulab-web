@@ -203,15 +203,15 @@ test("phones show four tabs and put the other first-level pages under 「更多�
     };
   };
   assert.deepEqual(phone("member"), {
-    tabs: ["home", "content", "calendar", "profile"],
+    tabs: ["home", "content", "calendar", "settings"],
     more: [
-      ["個人", ["settings"]],
+      ["個人", ["profile"]],
       ["管理", ["analytics"]],
       ["工具", ["cli", "docs"]],
     ],
   });
   assert.deepEqual(phone("admin").more, [
-    ["個人", ["settings"]],
+    ["個人", ["profile"]],
     ["管理", ["analytics", "system"]],
     ["工具", ["cli", "docs"]],
   ]);
