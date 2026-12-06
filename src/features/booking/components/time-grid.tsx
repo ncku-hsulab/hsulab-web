@@ -388,7 +388,7 @@ export function TimeGrid({
                     aria-label={`${selectionLabel}，${timeLabel(new Date(shown.startsAt))} 至 ${timeLabel(new Date(shown.endsAt))}`}
                     onClick={() => onOpenSelection?.()}
                     // Presses go through to the day, so a new drag can start inside it.
-                    className="pointer-events-none absolute inset-x-1 z-20 rounded-lg bg-primary/15 px-1.5 py-1 text-left text-[11px] leading-tight font-semibold text-primary tabular-nums ring-2 ring-primary ring-inset shadow-soft focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ring"
+                    className="pointer-events-none absolute inset-x-1 z-20 rounded-lg bg-primary/15 px-1.5 py-1 text-left text-[11px] leading-tight font-semibold text-primary tabular-nums ring-2 ring-primary ring-inset shadow-soft focus-inset [--focus-offset:-4px]"
                     style={position(shown.startsAt, shown.endsAt)}
                   >
                     {dragging?.pointer === "touch" && !reduced && (

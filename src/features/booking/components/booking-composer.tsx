@@ -371,7 +371,7 @@ export function useBookingComposer({
               <label
                 key={key}
                 className={cn(
-                  "flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 text-[14px] font-medium transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-ring",
+                  "flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-xl px-3.5 text-[14px] font-medium transition-colors focus-inset-within",
                   category === key ? categoryFill[key] : "bg-muted/60 hover:bg-muted",
                 )}
               >

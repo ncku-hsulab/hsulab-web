@@ -433,7 +433,7 @@ function NotifyRow({
 type Feed = { path: string } | "loading" | "failed";
 
 const linkRow =
-  "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+  "flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[14px] transition-colors hover:bg-muted focus-visible:bg-muted focus-inset";
 
 function CalendarRow({ done, setup }: { done: boolean; setup: SetupState }) {
   const [feed, setFeed] = useState<Feed | null>(null);

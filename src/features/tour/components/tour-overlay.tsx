@@ -228,7 +228,7 @@ export function TourOverlay({
             <button
               type="button"
               onClick={onEnd}
-              className="-ml-2 h-9 rounded-full px-2 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="-ml-2 h-9 rounded-full px-2 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground focus-inset"
             >
               結束導覽
             </button>
@@ -236,7 +236,7 @@ export function TourOverlay({
               <button
                 type="button"
                 onClick={onNext}
-                className="h-9 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-primary-foreground focus-visible:-outline-offset-4"
+                className="h-9 rounded-full bg-primary px-4 text-[14px] font-semibold text-primary-foreground focus-inset focus-visible:outline-primary-foreground focus-visible:-outline-offset-4"
               >
                 下一步
               </button>

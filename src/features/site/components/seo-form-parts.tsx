@@ -187,7 +187,7 @@ export function TermsField({
               type="button"
               aria-label={`移除「${value}」`}
               onClick={() => onChange(values.filter((item) => item !== value))}
-              className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-inset"
             >
               <X className="size-3.5" aria-hidden />
             </button>

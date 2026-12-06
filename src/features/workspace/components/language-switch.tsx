@@ -42,7 +42,7 @@ export function LanguageSwitch({
             key={option.value}
             title={note ? `${option.label} · ${note}` : option.label}
             className={cn(
-              "relative flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-ring has-disabled:cursor-not-allowed has-disabled:opacity-60",
+              "relative flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors focus-inset-within has-disabled:cursor-not-allowed has-disabled:opacity-60",
               active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >

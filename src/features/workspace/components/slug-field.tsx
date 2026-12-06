@@ -79,7 +79,7 @@ export function SlugField({
           disabled={disabled}
           onClick={() => onChange(suggestion)}
           title={suggestion}
-          className="inline-flex h-8 max-w-full items-center gap-1.5 justify-self-start rounded-full px-2.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-60"
+          className="inline-flex h-8 max-w-full items-center gap-1.5 justify-self-start rounded-full px-2.5 text-[12.5px] text-muted-foreground hover:bg-muted hover:text-foreground focus-inset disabled:pointer-events-none disabled:opacity-60"
         >
           <Wand2 className="size-3.5 shrink-0" aria-hidden />
           <span className="shrink-0">{suggestionLabel ?? "自動產生"}</span>

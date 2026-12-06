@@ -178,9 +178,9 @@ export function DashboardPage({
 /** The writing actions: compact pills, only the first filled. */
 const actionClass = (primary = false) =>
   cn(
-    "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring pointer-coarse:h-10 [&_svg]:size-4",
+    "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-medium transition-colors focus-inset pointer-coarse:h-10 [&_svg]:size-4",
     primary
-      ? "bg-primary text-primary-foreground hover:bg-primary/90 focus-visible:outline-primary-foreground focus-visible:-outline-offset-4"
+      ? "bg-primary text-primary-foreground hover:bg-primary/90 focus-on-fill"
       : "text-foreground hover:bg-muted",
   );
 
