@@ -149,32 +149,35 @@ test("only a bound website role can change content; writes are versioned and aud
   });
   assert.equal(published.version, 3);
   assert.equal((await db.post.findUniqueOrThrow({ where: { id: news.id } })).status, "PUBLISHED");
+  // Editing a published item saves a draft revision; the public row stays as published.
+  const revised = await applyContentChange(actor, {
+    action: "update",
+    kind: "news",
+    id: news.id,
+    version: 3,
+    slug,
+    title: "Revised news",
+    body: "Revised plain text",
+  });
+  assert.equal(revised.version, 4);
+  assert.equal((await db.post.findUniqueOrThrow({ where: { id: news.id } })).title, "Updated news");
   await assert.rejects(
-    applyContentChange(actor, {
-      action: "update",
-      kind: "news",
-      id: news.id,
-      version: 3,
-      slug,
-      title: "Unsafe edit",
-      body: "Unsafe edit",
-    }),
-    rejected("CONFLICT"),
-  );
-  await assert.rejects(
-    applyContentChange(actor, { action: "publish", kind: "news", id: news.id, version: 3 }),
+    applyContentChange(actor, { action: "publish", kind: "news", id: news.id, version: 4 }),
     rejected("CONFLICT"),
   );
   const unpublished = await applyContentChange(actor, {
     action: "unpublish",
     kind: "news",
     id: news.id,
-    version: 3,
+    version: 4,
   });
-  assert.equal(unpublished.version, 4);
+  assert.equal(unpublished.version, 5);
   const row = await db.post.findUniqueOrThrow({ where: { id: news.id } });
   assert.equal(row.status, "DRAFT");
   assert.equal(row.publishedAt, null);
+  // Taking it down keeps the unpublished changes as the draft.
+  assert.equal(row.title, "Revised news");
+  assert.equal(await db.contentRevision.count({ where: { postId: news.id } }), 0);
   const audit = await db.contentAudit.findMany({
     where: { kind: "news", contentId: news.id },
     orderBy: { version: "asc" },
@@ -185,7 +188,8 @@ test("only a bound website role can change content; writes are versioned and aud
       ["create", 1],
       ["update", 2],
       ["publish", 3],
-      ["unpublish", 4],
+      ["revise", 4],
+      ["unpublish", 5],
     ],
   );
   assert.ok(
@@ -200,7 +204,8 @@ test("only a bound website role can change content; writes are versioned and aud
   assert.deepEqual(
     history.map((event) => [event.action, event.version, event.actor]),
     [
-      ["unpublish", 4, actor.member.displayName],
+      ["unpublish", 5, actor.member.displayName],
+      ["revise", 4, actor.member.displayName],
       ["publish", 3, actor.member.displayName],
       ["update", 2, actor.member.displayName],
       ["create", 1, actor.member.displayName],

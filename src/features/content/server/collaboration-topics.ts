@@ -60,6 +60,11 @@ export const collaborationTopics = {
     (who, title, kind) => `${who}發布了${kind}「${title}」`,
     "已公開在網站上。",
   ),
+  updatePublished: collaborationTopic(
+    "collaboration.update_published",
+    (who, title, kind) => `${who}發布了${kind}「${title}」的更新`,
+    "網站上已換成新版本。",
+  ),
   unpublished: collaborationTopic(
     "collaboration.unpublished",
     (who, title, kind) => `${who}將${kind}「${title}」下架`,

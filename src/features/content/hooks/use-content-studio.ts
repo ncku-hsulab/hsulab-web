@@ -184,6 +184,8 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const [previewHtml, setPreviewHtml] = useState("");
   const [previewTitle, setPreviewTitle] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
+  /** The preview shows unpublished changes of a published item (not a never-published draft). */
+  const [previewChanges, setPreviewChanges] = useState(false);
   const fail = (text: string) => setNotice({ text, tone: "error" });
   const succeed = (text: string) => {
     setNotice(null);
@@ -246,11 +248,11 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [unsaved]);
 
+  // Drafts save in place; a published item's edits save as its draft revision.
   useEffect(() => {
     if (
       mode !== "edit" ||
       !item ||
-      item.status !== "DRAFT" ||
       !dirty ||
       sourceOpen ||
       busy ||
@@ -298,6 +300,13 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
                 body: draft.body,
                 bodyFormat: "RICH_HTML",
                 version: result.item.version,
+                revision:
+                  current.status === "PUBLISHED"
+                    ? {
+                        updatedAt: new Date().toISOString(),
+                        editor: current.revision?.editor ?? "",
+                      }
+                    : current.revision,
               }
             : current,
         );
@@ -553,7 +562,13 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       committed = true;
       await refresh();
       if (await select(result.item.kind, result.item.id))
-        succeed(item ? "草稿已儲存。" : "草稿已建立，之後的變更會自動儲存。");
+        succeed(
+          !item
+            ? "草稿已建立，之後的變更會自動儲存。"
+            : item.status === "PUBLISHED"
+              ? "變更已存成草稿，公開頁維持原版。"
+              : "草稿已儲存。",
+        );
     } catch {
       fail(
         committed
@@ -565,20 +580,39 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     }
   }
 
-  async function changeStatus(action: "publish" | "unpublish", confirmed = false) {
-    if (!item || dirty || sourceOpen) return;
-    if (
-      !confirmed &&
-      !(await confirm(
-        action === "publish"
-          ? "公開網站會立即顯示這篇內容。"
-          : "公開網址會暫時讀不到，之後可以再發布。",
-        action === "publish"
-          ? { title: "發布這篇內容？", confirmLabel: "發布" }
-          : { title: "下架這篇內容？", confirmLabel: "下架" },
-      ))
-    )
+  async function changeStatus(action: StatusAction, confirmed = false) {
+    if (!item || sourceOpen || autoSaving) return;
+    // Discarding also drops edits that were not saved yet; everything else needs them saved.
+    if (dirty && action !== "discard") return;
+    const pending = item.revision !== null || dirty;
+    if (action === "discard" && !item.revision) {
+      // Nothing saved yet: reopening the item restores the published version.
+      if (confirmed || (await confirmDiscard())) await select(item.kind, item.id);
       return;
+    }
+    const moved = item.published !== null && slug !== item.published.slug;
+    if (!confirmed) {
+      const asked =
+        action === "discard"
+          ? await confirmDiscard()
+          : await confirm(
+              {
+                publish: "公開網站會立即顯示這篇內容。",
+                "publish-update": moved
+                  ? "公開頁會換成這個版本，舊網址會轉到新網址。"
+                  : "公開頁會換成這個版本。",
+                unpublish: pending
+                  ? "公開網址會暫時讀不到；未發布的變更會留在草稿裡。"
+                  : "公開網址會暫時讀不到，之後可以再發布。",
+              }[action],
+              {
+                publish: { title: "發布這篇內容？", confirmLabel: "發布" },
+                "publish-update": { title: "發布更新？", confirmLabel: "發布更新" },
+                unpublish: { title: "下架這篇內容？", confirmLabel: "下架" },
+              }[action],
+            );
+      if (!asked) return;
+    }
     setBusy(true);
     setNotice(null);
     let committed = false;
@@ -602,7 +636,14 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       committed = true;
       await refresh();
       if (await select(result.item.kind, result.item.id))
-        succeed(action === "publish" ? "已發布，公開頁現在可閱讀。" : "已下架，公開頁已不再顯示。");
+        succeed(
+          {
+            publish: "已發布，公開頁現在可閱讀。",
+            "publish-update": "已發布更新，公開頁已換成新版本。",
+            discard: "已捨棄變更，公開頁維持原版。",
+            unpublish: "已下架，公開頁已不再顯示。",
+          }[action],
+        );
     } catch {
       fail(
         committed
@@ -612,6 +653,14 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function confirmDiscard() {
+    return confirm("公開頁不受影響。", {
+      title: "捨棄未發布的變更？",
+      confirmLabel: "捨棄變更",
+      destructive: true,
+    });
   }
 
   /** Starts the other-language draft (same slug and organisation) and opens it. */
@@ -655,6 +704,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       }
       setPreviewHtml(result.html);
       setPreviewTitle(title || "未命名草稿");
+      setPreviewChanges(item?.status === "PUBLISHED");
       setPreviewOpen(true);
     } catch {
       fail(contentErrors.UNAVAILABLE);
@@ -672,18 +722,20 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   const saveState: SaveState =
     mode === "create"
       ? "new"
-      : item?.status === "PUBLISHED"
-        ? "published"
-        : autoError || signIn.needed
-          ? "paused"
-          : autoSaving
-            ? "saving"
-            : sourceOpen
-              ? "source"
-              : dirty
-                ? autoReady
-                  ? "pending"
-                  : "invalid"
+      : autoError || signIn.needed
+        ? "paused"
+        : autoSaving
+          ? "saving"
+          : sourceOpen
+            ? "source"
+            : dirty
+              ? autoReady
+                ? "pending"
+                : "invalid"
+              : item?.status === "PUBLISHED"
+                ? item.revision
+                  ? "revised"
+                  : "published"
                 : "saved";
 
   return {
@@ -733,6 +785,7 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
       setOpen: setPreviewOpen,
       html: previewHtml,
       title: previewTitle,
+      changes: previewChanges,
     },
     actions: {
       openItem,
@@ -758,9 +811,12 @@ export function useContentStudio(kind: ContentKind, initial: ContentListing) {
   };
 }
 
+/** Publishing a draft, replacing a published version with its changes, dropping them, unpublishing. */
+export type StatusAction = "publish" | "publish-update" | "discard" | "unpublish";
 export type SaveState =
   | "new"
   | "published"
+  | "revised"
   | "paused"
   | "saving"
   | "source"

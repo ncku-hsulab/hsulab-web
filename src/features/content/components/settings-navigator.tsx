@@ -72,7 +72,10 @@ const titles: Record<SettingsView, string> = {
 const actionNames: Record<string, string> = {
   create: "建立草稿",
   update: "儲存變更",
+  revise: "儲存變更（未發布）",
   publish: "發布",
+  "publish-update": "發布更新",
+  discard: "捨棄變更",
   unpublish: "下架",
 };
 
@@ -113,7 +116,9 @@ export function SettingsNavigator({
     else stack.back();
   }
   const open = stack.open;
-  const locked = status.busy || item?.status === "PUBLISHED";
+  const locked = status.busy;
+  const published = item?.published ?? null;
+  const changes = item?.status === "PUBLISHED" && (item.revision !== null || status.dirty);
   const isPost = kind !== "page";
   const post = fields.post;
 
@@ -139,7 +144,7 @@ export function SettingsNavigator({
           <Eye className="size-4 text-muted-foreground" aria-hidden />
           <span>狀態</span>
           <span className="ml-auto">
-            <StatusBadge status={item?.status ?? "DRAFT"} />
+            <StatusBadge status={item?.status ?? "DRAFT"} changes={changes} />
           </span>
         </div>
         <Row
@@ -160,9 +165,9 @@ export function SettingsNavigator({
             onOpen={() => open("locale")}
           />
         )}
-        {item?.status === "PUBLISHED" && (
+        {item && published && (
           <a
-            href={publicPath(item.kind, item.slug, item.locale ?? "zh")}
+            href={publicPath(item.kind, published.slug, published.locale ?? "zh")}
             target="_blank"
             rel="noopener noreferrer"
             className="flex min-h-12 items-center gap-3 px-3 text-sm transition-colors hover:bg-muted/70"
@@ -277,6 +282,11 @@ export function SettingsNavigator({
             <p className="rounded-lg bg-muted/70 px-3 py-2 font-mono text-xs break-all">
               {publicPath(kind, fields.slug || "…", post.locale)}
             </p>
+            {published && fields.slug !== published.slug && (
+              <p className="text-xs text-pretty text-muted-foreground">
+                發布更新後改用這個網址，舊網址會轉過來。
+              </p>
+            )}
           </div>
         );
       case "locale":

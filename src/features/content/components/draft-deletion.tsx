@@ -19,6 +19,7 @@ function plan(kind: keyof typeof kinds, impact: Impact): DeletionPlan {
     impactKey: impact.impactKey,
     removed: [
       `這篇${noun}的內容與草稿`,
+      ...(c.revision > 0 ? ["還沒發布的變更"] : []),
       ...(c.slugHistory > 0 ? [`${c.slugHistory} 個舊網址的轉址`] : []),
       ...(c.images > 0 ? [`${c.images} 張只用在這裡的圖片（24 小時後從儲存空間清除）`] : []),
     ],

@@ -110,6 +110,8 @@ Member ownership uses verified OIDC `(issuer, subject)`, not email. Only explici
 
 Structured content and imported HTML use server-side sanitization. Published slug history redirects directly to the current URL; unpublished or internal content returns 404. Changing slug history is a CMS transaction, not a manual database edit.
 
+Published posts and custom pages are edited without going offline: saving stores a draft revision (`ContentRevision`, `content-revisions.server.ts`) and moves the item's `version` but not its row, `updatedAt` or cache. 發布更新 (`publish-update`) copies the revision onto the row in one transaction (slug history, translation siblings, image visibility, notifications, audit); 捨棄變更 (`discard`) drops it; unpublishing keeps it as the draft. Images used only in a revision stay private until it is published.
+
 Bookings, notifications and expiry changes use transactional state transitions. GET and email link previews never accept or cancel appointments.
 
 ## Calendar, bookings and notifications

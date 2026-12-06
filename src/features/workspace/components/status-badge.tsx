@@ -2,9 +2,12 @@ import { cn } from "@/lib/utils";
 
 export function StatusBadge({
   status,
+  changes = false,
   className,
 }: {
   status: "DRAFT" | "PUBLISHED" | (string & {});
+  /** Published with changes that are not public yet. */
+  changes?: boolean;
   className?: string;
 }) {
   const published = status === "PUBLISHED";
@@ -17,10 +20,13 @@ export function StatusBadge({
       )}
     >
       <span
-        className={cn("size-1.5 rounded-full", published ? "bg-success" : "bg-muted-foreground/60")}
+        className={cn(
+          "size-1.5 rounded-full",
+          published ? (changes ? "bg-warning" : "bg-success") : "bg-muted-foreground/60",
+        )}
         aria-hidden
       />
-      {published ? "已發布" : "草稿"}
+      {published ? (changes ? "已發布 · 有變更" : "已發布") : "草稿"}
     </span>
   );
 }
