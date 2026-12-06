@@ -1,5 +1,5 @@
 import { pickTabs, TAB_COUNT, type TabItem } from "@ncku-hsulab/ui/tab-model";
-import type { WebsiteLevel } from "@/features/auth/lib/website-level";
+import { hasLevel, type WebsiteLevel } from "@/features/auth/lib/website-level";
 import { visibleGroups, type NavItem, type NavKey } from "./nav";
 
 /**
@@ -19,6 +19,26 @@ export const tabPriority = [
   "docs",
   "cli",
 ] as const satisfies readonly NavKey[];
+
+/**
+ * Members without an editor role start without 內容 (2026-12-07): 總覽、行事曆、設定、公開頁.
+ * 內容 stays a page they may pick for the bar themselves.
+ */
+const memberTabPriority = [
+  "home",
+  "calendar",
+  "settings",
+  "profile",
+  "content",
+  "analytics",
+  "system",
+  "docs",
+  "cli",
+] as const satisfies readonly TabId[];
+
+/** The order the default bar (and 回復預設順序) fills from, for this member's level. */
+export const tabPriorityFor = (level: WebsiteLevel | null): readonly TabId[] =>
+  hasLevel(level, "editor") ? tabPriority : memberTabPriority;
 
 export type TabId = (typeof tabPriority)[number];
 
@@ -64,7 +84,7 @@ export const storedTabs = (stored: readonly string[], level: WebsiteLevel | null
 /** The bar's tabs and the pages under 更多, for this member. */
 export function phoneTabs(chosen: readonly string[], level: WebsiteLevel | null) {
   const available = tabCandidates(level);
-  const tabs = pickTabs(chosen, tabPriority, available.map(toTabItem));
+  const tabs = pickTabs(chosen, tabPriorityFor(level), available.map(toTabItem));
   const ids = new Set(tabs.map((tab) => tab.id));
   return { tabs, available, others: available.filter((item) => !ids.has(item.key)) };
 }

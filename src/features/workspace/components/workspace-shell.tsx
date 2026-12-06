@@ -29,7 +29,7 @@ import {
   visibleGroups,
   type NavItem,
 } from "@/features/workspace/lib/nav";
-import { phoneTabs, tabPriority, toTabItem } from "@/features/workspace/lib/tab-bar";
+import { phoneTabs, tabPriorityFor, toTabItem } from "@/features/workspace/lib/tab-bar";
 import { AccountMenu, BrandLockup, NavBadge, SidebarNav } from "./sidebar";
 
 export type ShellUser = {
@@ -215,7 +215,7 @@ export function WorkspaceShell({
                         editing={editingTabs}
                         onEditingChange={setEditingTabs}
                         tabs={tabs}
-                        priority={tabPriority}
+                        priority={tabPriorityFor(level)}
                         available={available.map(toTabItem)}
                         groups={groups.map((group) => ({
                           title: group.label,

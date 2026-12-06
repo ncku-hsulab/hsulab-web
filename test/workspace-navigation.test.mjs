@@ -18,6 +18,17 @@ test("workspace navigation keeps content filters in router search params", () =>
 test("the phone tab bar keeps four pages the member may open, or the default", () => {
   assert.deepEqual(
     phoneTabs([], "member").tabs.map((tab) => tab.id),
+    ["home", "calendar", "settings", "profile"],
+  );
+  // 內容 stays a page members may choose.
+  assert.deepEqual(validTabChoice(["home", "content", "calendar", "settings"], "member"), [
+    "home",
+    "content",
+    "calendar",
+    "settings",
+  ]);
+  assert.deepEqual(
+    phoneTabs(["home", "content", "calendar", "settings"], "member").tabs.map((tab) => tab.id),
     ["home", "content", "calendar", "settings"],
   );
   assert.deepEqual(
