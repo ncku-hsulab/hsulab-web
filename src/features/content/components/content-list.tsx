@@ -93,7 +93,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
     filters.setMine(next);
     void list.loadFirst({ ...current, mine: next });
   };
-  const create = () => void actions.newDraft();
+  const create = () => actions.newDraft();
   const busy = status.busy || list.loading;
 
   return (
@@ -251,7 +251,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
                   <ContentRow
                     entry={entry}
                     disabled={busy}
-                    onOpen={() => void actions.openItem(entry.kind, entry.id)}
+                    onOpen={() => actions.openItem(entry.id)}
                     onDeleted={() => actions.afterListDeletion(entry)}
                   />
                 )}

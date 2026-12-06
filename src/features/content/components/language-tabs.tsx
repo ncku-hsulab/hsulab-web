@@ -43,7 +43,7 @@ export function LanguageTabs({ studio }: { studio: ContentStudio }) {
       onChange={(locale) => {
         if (locale === current) return;
         const translation = item.translations.find((entry) => entry.locale === locale);
-        if (translation) void actions.openItem(studio.kind, translation.id);
+        if (translation) actions.openItem(translation.id);
         else void actions.translate();
       }}
     />

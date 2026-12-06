@@ -145,7 +145,7 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
         <button
           type="button"
           disabled={status.busy || status.autoSaving}
-          onClick={() => void actions.backToList()}
+          onClick={actions.backToList}
           aria-label={`返回${kindNames[kind]}`}
           className="-ml-2 flex h-11 shrink-0 items-center rounded-full pr-2 pl-1 text-[17px] text-(--link) transition-opacity active:opacity-60 disabled:opacity-40"
         >
