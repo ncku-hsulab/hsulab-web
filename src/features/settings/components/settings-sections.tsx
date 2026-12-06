@@ -1,4 +1,5 @@
-import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { PageState } from "@ncku-hsulab/ui/loading";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { CalendarPreferences } from "@/features/booking/components/calendar-preferences";
 import { NotificationSettingsPanel } from "@/features/notifications/components/notification-settings";
@@ -24,13 +25,16 @@ export function SettingsSectionView({ section }: { section: SettingsSection }) {
   return <NotificationSection section={section} />;
 }
 
+const notificationSkeleton = <ListSkeleton variant="toggle" caption groups={2} rows={4} />;
+
 /** 通知與裝置 and 權限授予 read the same notification settings. */
 function NotificationSection({ section }: { section: "notifications" | "permissions" }) {
   const notifications = useNotificationSettings();
   if (!notifications.settings && notifications.failed)
     return (
-      <DataState
+      <PageState
         status="error"
+        skeleton={notificationSkeleton}
         message="暫時讀不到通知設定。"
         onRetry={() => void notifications.reload()}
       />
@@ -45,10 +49,12 @@ function NotificationSection({ section }: { section: "notifications" | "permissi
       />
     );
   if (!notifications.settings)
-    return <DataState status="loading" rows={4} onRetry={() => void notifications.reload()} />;
+    return <PageState status="loading" skeleton={notificationSkeleton} />;
   const status = notificationStatus(notifications.settings);
+  // The same PageState as while loading: a placeholder that did show stays its minimum, then
+  // the settings fade in.
   return (
-    <>
+    <PageState status="ready" skeleton={notificationSkeleton}>
       {/* Only off-normal states speak (DESIGN.md §6): everything off. */}
       {status && !status.on && (
         <p aria-live="polite" className="mb-4 px-4">
@@ -61,6 +67,6 @@ function NotificationSection({ section }: { section: "notifications" | "permissi
         onChange={notifications.setSettings}
         reload={notifications.reload}
       />
-    </>
+    </PageState>
   );
 }

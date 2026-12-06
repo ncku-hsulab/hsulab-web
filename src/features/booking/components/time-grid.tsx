@@ -1,5 +1,6 @@
 import { m, useReducedMotion } from "motion/react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { cn } from "@/lib/utils";
 import {
   addDays,
@@ -83,6 +84,8 @@ export function TimeGrid({
 }) {
   const slot = slotMinutes * 60_000;
   const reduced = useReducedMotion();
+  // A reload shorter than 300 ms shows nothing; a longer one a line along the grid's top.
+  const showBusy = useDelayedPending(Boolean(busy));
   const scroller = useRef<HTMLDivElement>(null);
   const kept: Range | null = selected
     ? { startsAt: selected.startsAt.getTime(), endsAt: selected.endsAt.getTime() }
@@ -144,7 +147,7 @@ export function TimeGrid({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background lg:rounded-2xl lg:bg-card lg:shadow-soft">
-      {busy && (
+      {showBusy && (
         <div className="absolute inset-x-0 top-0 z-30 h-0.5 overflow-hidden bg-accent">
           <div
             aria-hidden

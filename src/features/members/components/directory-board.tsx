@@ -48,7 +48,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover
 import { Switch } from "@ncku-hsulab/ui/switch";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { ActionRow, Section, sectionSurface } from "@ncku-hsulab/ui/list";
-import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { PageState } from "@ncku-hsulab/ui/loading";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { setMemberListed } from "@/features/members/server/member-admin.functions";
@@ -626,8 +627,9 @@ export function DirectoryBoard({
 
   if (state !== "ready")
     return (
-      <DataState
+      <PageState
         status={state}
+        skeleton={<ListSkeleton variant="profile" caption groups={2} rows={4} />}
         message="排列暫時無法讀取。"
         onRetry={() => {
           setState("loading");

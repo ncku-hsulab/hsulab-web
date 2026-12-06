@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { Row, RowButton, Section } from "@ncku-hsulab/ui/list";
 import { StackStage, useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
-import { DataState, EmptyState } from "@ncku-hsulab/ui/page-layout";
+import { LoadError, PageState } from "@ncku-hsulab/ui/loading";
+import { EmptyState } from "@ncku-hsulab/ui/page-layout";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { CategoryTag } from "./category-tag";
@@ -274,13 +276,9 @@ export function BookingCenter({
           )}
           {tab === "history" &&
             (!history && historyError ? (
-              <DataState
-                status="error"
-                message="無法載入預約紀錄。"
-                onRetry={() => setAttempt((n) => n + 1)}
-              />
+              <LoadError message="無法載入預約紀錄。" onRetry={() => setAttempt((n) => n + 1)} />
             ) : !history ? (
-              <DataState status="loading" rows={4} onRetry={() => undefined} />
+              <PageState status="loading" skeleton={<ListSkeleton variant="two-line" rows={4} />} />
             ) : history.rows.length === 0 ? (
               <EmptyState
                 icon={<Inbox />}

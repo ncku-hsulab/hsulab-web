@@ -14,7 +14,9 @@ import {
 } from "@/features/publications/lib/publication-list-params";
 import { Button } from "@ncku-hsulab/ui/button";
 import { contentScrollTop, scrollContentTo } from "@ncku-hsulab/ui/lib/scroll-root";
-import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { PageState, useRememberedCount } from "@ncku-hsulab/ui/loading";
+import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { crumbsFor } from "@/features/workspace/lib/nav";
 
@@ -45,6 +47,11 @@ export function PublicationsAdminPage({
     section: openSection ?? undefined,
     create,
   });
+  const skeletonRows = useRememberedCount(
+    "publications",
+    admin.listing.state === "ready" ? admin.listing.items.length : undefined,
+    8,
+  );
   const navigate = useNavigate();
   const { applied } = admin.filters;
   const appliedKey = JSON.stringify(searchFromFilters(applied));
@@ -119,8 +126,9 @@ export function PublicationsAdminPage({
     return (
       <>
         {header}
-        <DataState
+        <PageState
           status={admin.loading ? "loading" : "error"}
+          skeleton={<ListSkeleton variant="two-line" rows={skeletonRows} />}
           message="成果暫時無法讀取。"
           onRetry={() => void admin.actions.loadFirst(admin.filters.applied)}
         />

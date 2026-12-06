@@ -6,7 +6,9 @@ import { useRowSizes } from "@ncku-hsulab/ui/hooks/use-row-sizes";
 import { Footnote, ProfileRow, sectionSurface } from "@ncku-hsulab/ui/list";
 import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
 import { NavAddButton } from "@ncku-hsulab/ui/nav-actions";
-import { DataState, EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { PageState, useRememberedCount } from "@ncku-hsulab/ui/loading";
+import { EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { Chip } from "@ncku-hsulab/ui/resource-list";
 import { VirtualList } from "@ncku-hsulab/ui/virtual-list";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
@@ -103,8 +105,18 @@ function AccountList({ admin }: { admin: MemberAdmin }) {
   const memory = useRowSizes(`members:${JSON.stringify(filters.applied)}`);
   const searching = Boolean(filters.applied.query);
   const hasMore = listing.state === "ready" && Boolean(listing.nextCursor);
+  const skeletonRows = useRememberedCount(
+    "members",
+    listing.state === "ready" && !loading ? items.length : undefined,
+    8,
+  );
   if (items.length === 0 && loading)
-    return <DataState status="loading" onRetry={() => actions.loadFirst(filters.applied)} />;
+    return (
+      <PageState
+        status="loading"
+        skeleton={<ListSkeleton variant="profile" rows={skeletonRows} />}
+      />
+    );
   if (items.length === 0)
     return (
       <EmptyState

@@ -27,7 +27,8 @@ import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
 import { useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
 import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
-import { DataState, NavButton, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { LoadError, useDelayedPending } from "@ncku-hsulab/ui/loading";
+import { NavButton, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { dayKey, dayStart, viewWindow } from "@/features/booking/lib/calendar-view";
 import { mergeRanges, type TimeRange } from "@/features/booking/lib/booking-availability";
@@ -89,6 +90,9 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
   const frame = useRef<HTMLDivElement>(null);
   useFillContent(frame);
   const reduced = useReducedMotion();
+  // The first read of a calendar that did not come with the page: the grid's place fills only
+  // after 300 ms (the route's loader usually brings it, so this is rare).
+  const placeholder = useDelayedPending(!state.calendar && !state.failed);
   const desktop = useMediaQuery(PANES_QUERY);
   const [mode, setMode] = useState<Mode>("calendar");
   // The panel's pages (not history entries: browser back leaves the calendar, as for a sheet).
@@ -775,15 +779,14 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
           {!calendar ? (
             state.failed ? (
               <div className="px-4 sm:px-6 lg:px-0">
-                <DataState
-                  status="error"
+                <LoadError
                   message="行事曆暫時無法讀取，請確認登入狀態後重試。"
                   onRetry={() => void state.refresh()}
                 />
               </div>
             ) : (
-              <div className="grid flex-1 gap-3">
-                <Skeleton className="h-full rounded-2xl" />
+              <div className="grid flex-1 gap-3" aria-busy="true">
+                {placeholder && <Skeleton className="hsl-fade h-full rounded-2xl" />}
               </div>
             )
           ) : (

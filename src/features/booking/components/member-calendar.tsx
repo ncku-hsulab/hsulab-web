@@ -4,14 +4,20 @@ import { CalendarClock, ChevronLeft, ChevronRight, Lock, MapPin, Users } from "l
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
-import { Skeleton } from "@ncku-hsulab/ui/skeleton";
+import { ListSkeleton, Skeleton } from "@ncku-hsulab/ui/skeleton";
+import {
+  LoadError,
+  PageState,
+  useDelayedPending,
+  useRememberedCount,
+} from "@ncku-hsulab/ui/loading";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { NavigationRow, Row, Section } from "@ncku-hsulab/ui/list";
 import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
 import { PANES_QUERY, SPLIT_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
 import { NavAddButton } from "@ncku-hsulab/ui/nav-actions";
-import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { usePlay, useStage, ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { useFillContent } from "@/features/booking/hooks/use-fill-content";
@@ -137,6 +143,8 @@ export function MemberCalendar({
   }, [ref, windowKey, attempt]);
   // The previous window stays on screen (same person) while the next one loads.
   const result = loaded && loaded.key.split("|")[0] === ref ? loaded.result : null;
+  // The grid keeps its frame; its fill appears only when a read takes longer than 300 ms.
+  const gridPlaceholder = useDelayedPending(!result && !failed);
   const loading = Boolean(ref) && loaded?.key !== windowKey && !failed;
 
   const items = useMemo(
@@ -326,8 +334,7 @@ export function MemberCalendar({
                 </div>
               ) : failed && !result ? (
                 <div className="px-4 sm:px-6 lg:px-0">
-                  <DataState
-                    status="error"
+                  <LoadError
                     message={
                       failed === "RATE_LIMIT"
                         ? "查看得太頻繁，請稍候再試。"
@@ -388,7 +395,11 @@ export function MemberCalendar({
                   </div>
                   <div className="relative flex min-h-0 flex-1 flex-col">
                     {!result ? (
-                      <Skeleton className="h-full flex-1 rounded-2xl" />
+                      <div className="flex flex-1" aria-busy="true">
+                        {gridPlaceholder && (
+                          <Skeleton className="hsl-fade h-full flex-1 rounded-2xl" />
+                        )}
+                      </div>
                     ) : (
                       <>
                         {view === "day" && (
@@ -515,6 +526,11 @@ function MemberPicker({
   current: string | null;
   onPick: (person: Person) => void;
 }) {
+  const skeletonRows = useRememberedCount(
+    "member-calendar:people",
+    directory ? directory.members.length : undefined,
+    5,
+  );
   const query = search.trim().toLowerCase();
   const people = (directory?.members ?? []).filter(
     (person) =>
@@ -528,10 +544,10 @@ function MemberPicker({
   ].filter((group) => group.people.length > 0);
   if (!directory)
     return (
-      <DataState
+      <PageState
         status={failed ? "error" : "loading"}
+        skeleton={<ListSkeleton variant="profile" caption groups={2} rows={skeletonRows} />}
         message="暫時讀不到成員。"
-        rows={4}
         onRetry={onRetry}
       />
     );

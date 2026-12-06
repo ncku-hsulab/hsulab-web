@@ -2,7 +2,8 @@ import { CalendarClock, Link2, RefreshCw, Smartphone, Unlink } from "lucide-reac
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ActionRow, CopyRow, NavigationRow, Row, RowButton } from "@ncku-hsulab/ui/list";
-import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { PageState } from "@ncku-hsulab/ui/loading";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import {
   getCalendarFeedFn,
@@ -97,20 +98,24 @@ export function CalendarFeedSettings() {
     </span>
   );
 
+  const skeleton = (
+    <div data-tour="settings-feed">
+      <ListSkeleton variant="navigation" caption="行事曆訂閱" rows={2} />
+    </div>
+  );
   if (feed === undefined)
     return (
-      <div data-tour="settings-feed">
-        <DataState
-          status={failed ? "error" : "loading"}
-          message="暫時讀不到訂閱連結。"
-          rows={2}
-          onRetry={() => void load()}
-        />
-      </div>
+      <PageState
+        status={failed ? "error" : "loading"}
+        skeleton={skeleton}
+        message="暫時讀不到訂閱連結。"
+        onRetry={() => void load()}
+      />
     );
 
+  // The same PageState as while loading: a placeholder that did show stays its minimum.
   return (
-    <>
+    <PageState status="ready" skeleton={skeleton}>
       <Group
         title="行事曆訂閱"
         hint={info}
@@ -169,7 +174,7 @@ export function CalendarFeedSettings() {
           />
         </Group>
       )}
-    </>
+    </PageState>
   );
 }
 

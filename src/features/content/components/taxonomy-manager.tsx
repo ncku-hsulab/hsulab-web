@@ -5,7 +5,8 @@ import { Button } from "@ncku-hsulab/ui/button";
 import { useSheetSide } from "@ncku-hsulab/ui/edit-sheet";
 import { Input } from "@ncku-hsulab/ui/input";
 import { FieldRow, insetControl, Row, Section } from "@ncku-hsulab/ui/list";
-import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { PageState } from "@ncku-hsulab/ui/loading";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
 import {
   Sheet,
@@ -75,7 +76,7 @@ export function TaxonomyManager({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-6 sm:px-6"
         >
           {!options ? (
-            <DataState status="loading" onRetry={() => void onChanged()} rows={3} />
+            <PageState status="loading" skeleton={<ListSkeleton variant="plain" rows={3} />} />
           ) : tab === "categories" ? (
             <>
               {options.categories.length > 0 && (

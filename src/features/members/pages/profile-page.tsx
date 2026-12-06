@@ -1,6 +1,7 @@
 import { UserRoundX } from "lucide-react";
 import { getOwnProfile } from "@/features/members/server/member-admin.functions";
-import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { LoadError } from "@ncku-hsulab/ui/loading";
+import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { ProfileForm } from "@/features/members/components/profile-form";
 import type { ProfileSection } from "@/features/members/lib/profile-sections";
 
@@ -27,11 +28,7 @@ export function ProfilePage({
     return (
       <>
         <PageHeader title="我的公開頁" phoneTitle="large" />
-        <DataState
-          status="error"
-          message="個人資料暫時無法讀取。"
-          onRetry={() => window.location.reload()}
-        />
+        <LoadError message="個人資料暫時無法讀取。" onRetry={() => window.location.reload()} />
       </>
     );
   return <ProfileForm initial={profile.item} section={section} />;

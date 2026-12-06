@@ -45,12 +45,10 @@ export function ToolButton({
   );
 }
 
+/** The body stays empty until the editor is ready (no placeholder lines for a text body). */
 export function EditorSkeleton(): ReactNode {
   return (
-    <output className="grid gap-3" aria-label="編輯器載入中">
-      <span className="h-4 w-3/4 rounded bg-muted" />
-      <span className="h-4 w-2/3 rounded bg-muted" />
-      <span className="h-4 w-1/2 rounded bg-muted" />
+    <output className="block min-h-24" aria-label="編輯器載入中">
       <span className="sr-only">編輯器載入中…</span>
     </output>
   );

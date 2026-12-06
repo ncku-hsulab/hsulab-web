@@ -8,7 +8,9 @@ import { MemberEditor, type MemberSection } from "@/features/members/components/
 import { MemberList, type MemberTab } from "@/features/members/components/member-list";
 import { crumbsFor } from "@/features/workspace/lib/nav";
 import { Button } from "@ncku-hsulab/ui/button";
-import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { PageState, useRememberedCount } from "@ncku-hsulab/ui/loading";
+import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 
 export type MembersSearch = {
@@ -40,6 +42,11 @@ export function MembersAdminPage({
   search: MembersSearch;
 }) {
   const admin = useMemberAdmin(listing, selfId);
+  const skeletonRows = useRememberedCount(
+    "members",
+    admin.listing.state === "ready" ? admin.listing.items.length : undefined,
+    8,
+  );
   const navigate = useNavigate();
   const tab: MemberTab = search.tab === "public" ? "public" : "accounts";
   const wanted = viewOf(search);
@@ -120,8 +127,9 @@ export function MembersAdminPage({
     return (
       <>
         <PageHeader title="成員與帳號" breadcrumbs={crumbsFor("members")} />
-        <DataState
+        <PageState
           status={admin.loading ? "loading" : "error"}
+          skeleton={<ListSkeleton variant="profile" rows={skeletonRows} />}
           message="成員資料暫時無法讀取。"
           onRetry={() => void admin.actions.loadFirst(admin.filters.applied)}
         />

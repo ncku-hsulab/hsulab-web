@@ -10,7 +10,9 @@ import { NavigationRow, sectionSurface } from "@ncku-hsulab/ui/list";
 import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
 import { NavAddButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import { currentEntryKey } from "@ncku-hsulab/ui/navigation/history";
-import { DataState, EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { PageState, useRememberedCount } from "@ncku-hsulab/ui/loading";
+import { EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
 import { SwipeRow } from "@ncku-hsulab/ui/swipe-row";
 import { VirtualList } from "@ncku-hsulab/ui/virtual-list";
@@ -68,6 +70,8 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
   const restoreKey = `content:${JSON.stringify(filters.applied)}`;
   const memory = useRowSizes(restoreKey);
   const ready = listing.state === "ready";
+  const skeletonRows = useRememberedCount(`content:${kind}`, ready ? items.length : undefined, 8);
+  const skeleton = <ListSkeleton variant="two-line" rows={skeletonRows} />;
   const hasMore = ready && Boolean(listing.nextCursor);
   useReturnPosition(restoreKey, {
     count: items.length,
@@ -152,8 +156,9 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           }
         />
       ) : listing.state !== "ready" ? (
-        <DataState
+        <PageState
           status={list.loading ? "loading" : "error"}
+          skeleton={skeleton}
           message="內容暫時無法讀取"
           onRetry={() => void list.loadFirst(filters.applied)}
         />
@@ -204,7 +209,7 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
           </output>
 
           {items.length === 0 && list.loading ? (
-            <DataState status="loading" onRetry={() => undefined} />
+            <PageState status="loading" skeleton={skeleton} />
           ) : items.length === 0 ? (
             <EmptyState
               title={
