@@ -2,7 +2,8 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@ncku-hsulab/ui/button";
 import { Row as ListRow, ToggleRow } from "@ncku-hsulab/ui/list";
-import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { PageState } from "@ncku-hsulab/ui/loading";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { SwipeRow } from "@ncku-hsulab/ui/swipe-row";
 import { cn } from "@/lib/utils";
@@ -87,12 +88,13 @@ export function CalendarPreferences() {
     };
   }, []);
 
+  const skeleton = <ListSkeleton variant="value" rows={4} />;
   if (!availability)
     return (
-      <DataState
+      <PageState
         status={failed ? "error" : "loading"}
+        skeleton={skeleton}
         message="暫時讀不到行事曆設定。"
-        rows={4}
         onRetry={() => void load()}
       />
     );
@@ -115,8 +117,9 @@ export function CalendarPreferences() {
       void load();
   };
 
+  // The same PageState as while loading: a placeholder that did show stays its minimum.
   return (
-    <>
+    <PageState status="ready" skeleton={skeleton}>
       <Group title="顯示與預設" hint="行事曆的時區，以及新行程預先選好的值。">
         <Row label="時區" htmlFor={`${id}-zone`} info="行事曆、提醒與工作時間都以這個時區顯示。">
           <select
@@ -224,7 +227,7 @@ export function CalendarPreferences() {
       </Group>
       <WorkingHours rules={availability.rules} onSaved={load} />
       <TimeOff timeOff={availability.timeOff} onChanged={load} />
-    </>
+    </PageState>
   );
 }
 

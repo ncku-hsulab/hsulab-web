@@ -3,6 +3,7 @@ import type { TrafficReport } from "@/features/analytics/lib/report";
 import type { PageDetailReport, TrafficView } from "@/features/analytics/lib/insights";
 import type { ReportResult, TrafficInsight } from "@/features/analytics/server/analytics.functions";
 import { glossary } from "@/features/analytics/lib/glossary";
+import { useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { cn } from "@/lib/utils";
@@ -46,8 +47,8 @@ export function TrafficSection({
   /** Opens one page's detail; null returns to the list. */
   onPage: (path: string | null) => void;
 }) {
-  // While the next view loads, the current one stays put and quietly dims.
-  const loading = useRouterState({ select: (state) => state.isLoading });
+  // While the next view loads, the current one stays put and, past 300 ms, quietly dims.
+  const loading = useDelayedPending(useRouterState({ select: (state) => state.isLoading }));
   if (result.state !== "ready")
     return (
       <section aria-label="流量">

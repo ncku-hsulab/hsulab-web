@@ -1,6 +1,7 @@
-import { Loader2, LogIn } from "lucide-react";
+import { LogIn } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@ncku-hsulab/ui/button";
+import { PendingIndicator } from "@ncku-hsulab/ui/loading";
 import type { SignInAgain } from "@/features/auth/hooks/use-sign-in-again";
 
 /**
@@ -36,7 +37,8 @@ export function SignInAgainNotice({
             : `你的編輯都還在這頁；重新登入後${then}。`}
       </p>
       <Button type="button" size="sm" className="rounded-full" onClick={signIn.signIn}>
-        {waiting ? <Loader2 className="animate-spin" /> : <LogIn />}
+        {/* Waiting on the sign-in window: a spinner only once it lasts past 300 ms. */}
+        {waiting ? <PendingIndicator pending label="等待登入" /> : <LogIn />}
         {waiting ? "重新開啟登入視窗" : "重新登入"}
       </Button>
     </div>

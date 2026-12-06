@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
 import { ClientOnly } from "@tanstack/react-router";
+import { DelayedFallback } from "@ncku-hsulab/ui/loading";
 export type ContentEditorProps = {
   value: string;
   onChange: (html: string) => void;
@@ -12,13 +13,14 @@ export type ContentEditorProps = {
 };
 const BlockEditor = lazy(() => import("./block-editor"));
 export function ContentEditor(props: ContentEditorProps) {
+  // While the editor's code arrives: after 300 ms the toolbar's place, the body stays empty.
   const loading = (
-    <output className="grid gap-3" aria-label="編輯器載入中">
-      <span className="h-10 animate-pulse rounded-lg bg-muted" />
-      <span className="h-4 w-3/4 animate-pulse rounded bg-muted" />
-      <span className="h-4 w-2/3 animate-pulse rounded bg-muted" />
-      <span className="sr-only">編輯器載入中…</span>
-    </output>
+    <DelayedFallback>
+      <output className="block" aria-label="編輯器載入中">
+        <span className="block h-10 rounded-lg bg-placeholder" />
+        <span className="sr-only">編輯器載入中…</span>
+      </output>
+    </DelayedFallback>
   );
   return (
     <ClientOnly fallback={loading}>

@@ -6,7 +6,9 @@ import { DropdownMenuItem } from "@ncku-hsulab/ui/dropdown-menu";
 import { Footnote, Section } from "@ncku-hsulab/ui/list";
 import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
 import { NavAddButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
-import { DataState, EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { PageState, useRememberedCount } from "@ncku-hsulab/ui/loading";
+import { EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { useStartTour, useTourAvailable } from "@/features/tour/components/tour-provider";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import { crumbsFor } from "@/features/workspace/lib/nav";
@@ -54,6 +56,11 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
   const startTour = useStartTour();
   const items = listing.state === "ready" ? listing.items : [];
   const hasMore = listing.state === "ready" && Boolean(listing.nextCursor);
+  const skeletonRows = useRememberedCount(
+    "publications",
+    listing.state === "ready" && !loading ? items.length : undefined,
+    8,
+  );
   const { applied } = filters;
   const filtered =
     Boolean(applied.query) ||
@@ -193,7 +200,10 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
         {loading ? "正在更新…" : `已載入 ${items.length} 筆`}
       </output>
       {items.length === 0 && loading ? (
-        <DataState status="loading" onRetry={() => load({})} rows={4} />
+        <PageState
+          status="loading"
+          skeleton={<ListSkeleton variant="two-line" rows={skeletonRows} />}
+        />
       ) : items.length === 0 ? (
         <EmptyState
           icon={<FlaskConical />}

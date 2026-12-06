@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
 import { GroupAction, Row, Section } from "@ncku-hsulab/ui/list";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
-import { DataState, EmptyState } from "@ncku-hsulab/ui/page-layout";
+import { LoadError, PageState } from "@ncku-hsulab/ui/loading";
+import { EmptyState } from "@ncku-hsulab/ui/page-layout";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { useNextPage } from "@/hooks/use-next-page";
 import { rangeLabel } from "@/features/booking/lib/calendar-view";
@@ -183,8 +185,9 @@ export function ActivityFeed({
   };
 
   if (failed && !feed)
-    return <DataState status="error" message="動態暫時無法讀取。" onRetry={() => void reload()} />;
-  if (!feed) return <DataState status="loading" onRetry={() => void reload()} />;
+    return <LoadError message="動態暫時無法讀取。" onRetry={() => void reload()} />;
+  if (!feed)
+    return <PageState status="loading" skeleton={<ListSkeleton variant="two-line" rows={5} />} />;
   if (feed.items.length === 0)
     return (
       <EmptyState
