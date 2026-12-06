@@ -134,11 +134,40 @@ html[data-installed] {
   }
   html {
     -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
   }
+  /* App chrome is not selectable; what people type, read or copy is (2026-12-06). */
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-synthesis: none;
     min-width: 320px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  input,
+  textarea,
+  select,
+  [contenteditable],
+  [contenteditable] *,
+  .rich-text,
+  .rich-text *,
+  pre,
+  code,
+  kbd,
+  samp,
+  [data-selectable],
+  [data-selectable] * {
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  /* Touch only: no iOS long-press link preview or callout. Desktop keeps middle-click,
+     Cmd/Ctrl-click and the context menu for opening links in new tabs. */
+  @media (hover: none) and (pointer: coarse) {
+    a,
+    button,
+    [role="button"] {
+      -webkit-touch-callout: none;
+    }
   }
   ::selection {
     background: var(--marker);
