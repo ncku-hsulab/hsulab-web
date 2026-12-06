@@ -460,6 +460,17 @@
   background: #171915;
   color: #f4f5ec;
 }
+/* A capsule, not a text link: the inside line, not the header links' underline. */
+.public-menu .language-switch a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+  text-decoration: none;
+  background-color: transparent;
+}
+.public-menu .language-switch a[aria-current="true"]:focus-visible {
+  background: #171915;
+  outline-offset: -4px;
+}
 
 /* The language switch matches the menu capsule beside it: same height, same surface. */
 .public-menu--home .language-switch {
