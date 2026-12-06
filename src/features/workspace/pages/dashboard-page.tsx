@@ -10,7 +10,7 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import { Button } from "@ncku-hsulab/ui/button";
-import { NavigationRow, Row, Section } from "@ncku-hsulab/ui/list";
+import { NavigationRow, ProfileRow, Row, Section } from "@ncku-hsulab/ui/list";
 import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
 import { hasLevel } from "@/features/auth/lib/website-level";
@@ -18,6 +18,7 @@ import { actionLabels, kindLabels } from "@/features/workspace/lib/audit-labels"
 import { taipeiParts } from "@/features/workspace/lib/format-date";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 import { SetupCard } from "@/features/getting-started/components/setup-card";
+import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 
 type Summary = NonNullable<WorkspaceSummary["summary"]>;
 
@@ -26,7 +27,20 @@ const draftIcons = { blog: Newspaper, news: Megaphone, page: FileText } as const
 
 const dayKey = (d: ReturnType<typeof taipeiParts>) => `${d.year}-${d.month}-${d.day}`;
 
-/** 12 月 6 日 星期六: the large title's one line (Taipei time, same on server and client). */
+/** The greeting for the hour (Taipei time). */
+function greeting(hour: number) {
+  return hour < 5
+    ? "夜深了"
+    : hour < 11
+      ? "早安"
+      : hour < 14
+        ? "午安"
+        : hour < 18
+          ? "午後好"
+          : "晚安";
+}
+
+/** 12 月 6 日 星期六: the greeting's one line (Taipei time, same on server and client). */
 function todayLine(now: Date) {
   const day = taipeiParts(now);
   return `${Number(day.month)} 月 ${Number(day.day)} 日 星期${day.weekday}`;
@@ -75,14 +89,32 @@ export function DashboardPage({
   const now = new Date();
   const editor = hasLevel(summary.level, "editor");
   const moreDrafts = summary.drafts - summary.recentDrafts.length;
+  const member = identity?.state === "authenticated" ? identity.member : null;
+  const name = member?.displayName.trim() ?? "";
 
   return (
     <>
-      <PageHeader
-        title="總覽"
-        phoneTitle="large"
-        subtitle={<span suppressHydrationWarning>{todayLine(now)}</span>}
-      />
+      <PageHeader title="總覽" phoneTitle="large" />
+      {/* The greeting, as the account card tops iOS Settings: who is here and what day it is. */}
+      <Section label="問候">
+        <ProfileRow
+          avatar={
+            <MemberAvatar
+              memberId={member?.id}
+              hasPhoto={Boolean(member?.id)}
+              name={name || "?"}
+              className="size-12 text-base"
+            />
+          }
+          name={
+            <span suppressHydrationWarning>
+              {greeting(taipeiParts(now).hour)}
+              {name && `，${name}`}
+            </span>
+          }
+          subtitle={<span suppressHydrationWarning>{todayLine(now)}</span>}
+        />
+      </Section>
       <SetupCard />
 
       {(summary.pending > 0 || summary.recentDrafts.length > 0) && (
