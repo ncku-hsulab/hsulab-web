@@ -1,8 +1,9 @@
 import { ArrowDown, ArrowUp, Check, Plus, X } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@ncku-hsulab/ui/button";
+import { sectionSurface } from "@ncku-hsulab/ui/list";
 import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
 import {
   Command,
@@ -16,8 +17,9 @@ import { initials } from "@/features/members/components/monogram";
 export type PersonDraft = { memberId: string | null; externalName: string | null };
 
 /**
- * Ordered people: lab members or external names, in credit order. One soft surface instead of
- * a framed box per person; reorder and remove appear on hover (always on touch screens).
+ * Ordered people: lab members or external names, in credit order, as rows of one group surface
+ * (hairlines between them, no frames); reorder and remove appear on hover (always on touch
+ * screens).
  * Used for post authors and publication authors/participants.
  */
 export function PeopleOrderEditor({
@@ -73,10 +75,10 @@ export function PeopleOrderEditor({
       ),
     );
   return (
-    // One soft surface instead of a framed box per author; rows lift on hover.
-    <div className="rounded-2xl bg-muted/60 p-1">
+    // One group surface; hairlines start at the text, as in the package's rows.
+    <div className={sectionSurface}>
       {authors.length === 0 && (
-        <p className="px-3 py-3 text-xs text-muted-foreground">{emptyText}</p>
+        <p className="px-4 py-3 text-[13px] text-muted-foreground">{emptyText}</p>
       )}
       <ol className="grid" aria-label={label}>
         {authors.map((author, index) => {
@@ -86,12 +88,12 @@ export function PeopleOrderEditor({
             ? author.externalName || externalLabel
             : memberName(author.memberId!);
           return (
-            <motion.li
+            <m.li
               // Members appear once, so their id is a stable key that lets reordering animate.
               key={author.memberId ?? `external-${index}`}
               layout={reduced ? false : "position"}
               transition={{ type: "spring", stiffness: 520, damping: 42 }}
-              className="group flex min-h-14 items-center gap-3 rounded-xl px-2.5 py-2 transition-colors hover:bg-background focus-within:bg-background"
+              className="group relative flex min-h-14 items-center gap-3 px-4 py-2 transition-colors hover:bg-muted/50 focus-within:bg-muted/50 [li+&]:before:absolute [li+&]:before:top-0 [li+&]:before:right-0 [li+&]:before:left-16 [li+&]:before:h-px [li+&]:before:bg-border/80"
             >
               <span
                 aria-hidden
@@ -100,7 +102,7 @@ export function PeopleOrderEditor({
                   index === 0
                     ? "bg-primary text-primary-foreground"
                     : external
-                      ? "border border-dashed border-muted-foreground/40 text-muted-foreground"
+                      ? "bg-muted text-muted-foreground"
                       : "bg-accent text-accent-foreground",
                 )}
               >
@@ -118,7 +120,7 @@ export function PeopleOrderEditor({
                     onChange={(event) =>
                       update(index, { memberId: null, externalName: event.target.value })
                     }
-                    className="w-full min-w-0 bg-transparent text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground/70"
+                    className="w-full min-w-0 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground/70"
                   />
                 ) : (
                   <PersonPicker
@@ -137,7 +139,7 @@ export function PeopleOrderEditor({
                           ? `第 ${index + 1} 位：${name}`
                           : `第 ${index + 1} 位：${name}，點擊更換`
                       }
-                      className="-mx-1 truncate rounded px-1 text-left text-sm font-medium hover:underline disabled:no-underline"
+                      className="-mx-1 truncate rounded px-1 text-left text-[15px] hover:underline disabled:no-underline"
                     >
                       {name}
                     </button>
@@ -170,7 +172,7 @@ export function PeopleOrderEditor({
                   </RowAction>
                 </span>
               )}
-            </motion.li>
+            </m.li>
           );
         })}
       </ol>
@@ -185,9 +187,9 @@ export function PeopleOrderEditor({
           <button
             type="button"
             disabled={disabled}
-            className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2.5 text-sm text-muted-foreground transition-colors hover:bg-background hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+            className="relative flex min-h-12 w-full items-center gap-3 px-4 text-[15px] text-(--link) transition-colors not-first:before:absolute not-first:before:top-0 not-first:before:right-0 not-first:before:left-16 not-first:before:h-px not-first:before:bg-border/80 hover:bg-muted/50 active:bg-muted/70 disabled:pointer-events-none disabled:opacity-50"
           >
-            <span className="grid size-9 place-items-center rounded-full bg-background">
+            <span className="grid size-9 place-items-center rounded-full bg-accent">
               <Plus className="size-4" aria-hidden />
             </span>
             {addLabel}
@@ -279,7 +281,7 @@ function PersonPicker({
             >
               <span
                 aria-hidden
-                className="grid size-7 shrink-0 place-items-center rounded-full border border-dashed border-muted-foreground/40 text-muted-foreground"
+                className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
               >
                 <Plus className="size-3.5" />
               </span>

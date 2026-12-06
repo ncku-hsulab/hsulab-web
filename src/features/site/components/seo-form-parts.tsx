@@ -2,9 +2,9 @@ import { useId, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
-import { InfoTip } from "@/features/booking/components/info-tip";
-import { Notice } from "@/features/workspace/components/page-layout";
-import { Segmented } from "@/features/workspace/components/segmented";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
+import { Notice } from "@ncku-hsulab/ui/page-layout";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
 import type { SiteLocale } from "@/lib/i18n/locales";
 
 export const localeOptions = [
@@ -62,14 +62,10 @@ export function CountedField({
   return (
     <div className="grid gap-1.5">
       <div className="flex min-h-7 items-center gap-0.5 px-1">
-        <label htmlFor={id} className="text-[13px] font-medium text-muted-foreground">
-          {label}
-        </label>
-        {info && (
-          <InfoTip label={`${label}說明`} className="-my-1">
-            {info}
-          </InfoTip>
-        )}
+        <span className="text-[13px] font-medium text-muted-foreground">
+          <label htmlFor={id}>{label}</label>
+          {info && <InfoTip label={label}>{info}</InfoTip>}
+        </span>
         <span
           aria-live="polite"
           className={cn(
@@ -172,14 +168,10 @@ export function TermsField({
   return (
     <div className="grid gap-1.5">
       <div className="flex min-h-7 items-center gap-0.5 px-1">
-        <label htmlFor={id} className="text-[13px] font-medium text-muted-foreground">
-          {label}
-        </label>
-        {info && (
-          <InfoTip label={`${label}說明`} className="-my-1">
-            {info}
-          </InfoTip>
-        )}
+        <span className="text-[13px] font-medium text-muted-foreground">
+          <label htmlFor={id}>{label}</label>
+          {info && <InfoTip label={label}>{info}</InfoTip>}
+        </span>
         <span className="ml-auto font-mono text-[12px] text-muted-foreground tabular-nums">
           {values.length}／{max}
         </span>
@@ -240,12 +232,8 @@ export function FieldSet({
       <div className="flex min-h-7 items-center gap-0.5 px-1">
         <h3 id={id} className="text-[15px] font-semibold">
           {title}
+          {info && <InfoTip label={title}>{info}</InfoTip>}
         </h3>
-        {info && (
-          <InfoTip label={`${title}說明`} className="-my-1">
-            {info}
-          </InfoTip>
-        )}
       </div>
       {children}
     </section>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SearchReport, SearchRow } from "@/features/analytics/lib/report";
 import type { ReportResult } from "@/features/analytics/server/analytics.functions";
-import { Segmented } from "@/features/workspace/components/segmented";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { formatTaipei } from "@/features/workspace/lib/format-date";
 import {
   Code,
@@ -112,7 +112,6 @@ function SearchReportView({ report }: { report: SearchReport }) {
       />
       <Segmented
         label="搜尋明細"
-        variant="plain"
         className="mt-10 mb-5"
         value={view}
         options={views}

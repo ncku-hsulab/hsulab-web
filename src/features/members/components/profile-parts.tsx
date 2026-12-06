@@ -1,12 +1,9 @@
-import { Link } from "@tanstack/react-router";
-import { BookOpenText, Newspaper } from "lucide-react";
 import type { ReactNode } from "react";
 import { Input } from "@ncku-hsulab/ui/input";
-import { Label } from "@ncku-hsulab/ui/label";
+import { FieldRow, insetControl, NavigationRow, Section, ValueRow } from "@ncku-hsulab/ui/list";
 import { Textarea } from "@ncku-hsulab/ui/textarea";
 import { cn } from "@/lib/utils";
 import { plainBioHtml } from "@/features/members/lib/member-links";
-import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import type { EditLanguage } from "@/features/workspace/components/language-switch";
 
 export const contactKeys = [
@@ -61,8 +58,8 @@ export function profilePayload(draft: ProfileDraft, original: ProfileDraft) {
 }
 
 /**
- * Name and title in the language being edited. English fields show the Chinese value as a
- * hint, because the English site falls back to it when they are empty.
+ * Name and title in the language being edited, as one group of field rows. English fields show
+ * the Chinese value as a hint, because the English site falls back to it when they are empty.
  */
 export function ProfileNameFields({
   lang,
@@ -74,6 +71,7 @@ export function ProfileNameFields({
   onDraft,
   disabled,
   idPrefix = "profile",
+  children,
 }: {
   lang: EditLanguage;
   name: string;
@@ -84,65 +82,83 @@ export function ProfileNameFields({
   onDraft: (draft: ProfileDraft) => void;
   disabled: boolean;
   idPrefix?: string;
+  /** More rows in the same group (research interests on 我的公開頁). */
+  children?: ReactNode;
 }) {
   const english = lang === "en";
+  const nameId = `${idPrefix}-name-${lang}`;
+  const titleId = `${idPrefix}-title-${lang}`;
   return (
-    <div className="grid gap-4 sm:grid-cols-2" lang={english ? "en" : undefined}>
-      <div className="grid gap-1.5">
-        <Label htmlFor={`${idPrefix}-name-${lang}`}>{english ? "英文姓名" : "姓名"}</Label>
-        <Input
-          id={`${idPrefix}-name-${lang}`}
-          value={english ? draft.displayNameEn : name}
-          onChange={(event) =>
-            english
-              ? onDraft({ ...draft, displayNameEn: event.target.value })
-              : onName(event.target.value)
-          }
-          required={!english}
-          maxLength={180}
-          disabled={disabled}
-          placeholder={english ? name || "e.g. Yi-Yu Hsu" : undefined}
-        />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor={`${idPrefix}-title-${lang}`}>
-          {english ? "英文職稱" : "職稱"}{" "}
-          <span className="font-normal text-muted-foreground">（選填）</span>
-        </Label>
-        <Input
-          id={`${idPrefix}-title-${lang}`}
-          value={english ? draft.titleEn : title}
-          onChange={(event) =>
-            english
-              ? onDraft({ ...draft, titleEn: event.target.value })
-              : onTitle(event.target.value)
-          }
-          maxLength={160}
-          disabled={disabled}
-          placeholder={english ? title || "e.g. PhD student" : "例：博士班研究生"}
-        />
-      </div>
-      {english && (
-        <p className="text-xs text-muted-foreground sm:col-span-2">
-          英文欄位留空時，英文網站會顯示中文內容。
-        </p>
-      )}
+    <div lang={english ? "en" : undefined}>
+      <Section label="姓名與職稱" footer={english ? "留空時英文網站顯示中文。" : undefined}>
+        <FieldRow id={nameId} label={english ? "英文姓名" : "姓名"}>
+          <Input
+            id={nameId}
+            value={english ? draft.displayNameEn : name}
+            onChange={(event) =>
+              english
+                ? onDraft({ ...draft, displayNameEn: event.target.value })
+                : onName(event.target.value)
+            }
+            required={!english}
+            maxLength={180}
+            disabled={disabled}
+            placeholder={english ? name || "e.g. Yi-Yu Hsu" : "姓名"}
+            className={cn(insetControl, "text-right")}
+          />
+        </FieldRow>
+        <FieldRow id={titleId} label={english ? "英文職稱" : "職稱"}>
+          <Input
+            id={titleId}
+            value={english ? draft.titleEn : title}
+            onChange={(event) =>
+              english
+                ? onDraft({ ...draft, titleEn: event.target.value })
+                : onTitle(event.target.value)
+            }
+            maxLength={160}
+            disabled={disabled}
+            placeholder={english ? title || "e.g. PhD student" : "例：博士班研究生"}
+            className={cn(insetControl, "text-right")}
+          />
+        </FieldRow>
+        {children}
+      </Section>
     </div>
   );
 }
 
 const contactFields: Record<
   ContactKey,
-  { label: string; type: string; maxLength: number; placeholder?: string }
+  {
+    label: string;
+    type: string;
+    maxLength: number;
+    placeholder?: string;
+    inputMode?: "email" | "url";
+  }
 > = {
   publicEmail: {
     label: "公開 Email",
     type: "email",
+    inputMode: "email",
     maxLength: 254,
     placeholder: "name@example.edu",
   },
-  secondaryEmail: { label: "其他聯絡 Email", type: "email", maxLength: 254 },
-  websiteUrl: { label: "個人網站", type: "url", maxLength: 2048, placeholder: "https://" },
+  secondaryEmail: {
+    label: "其他 Email",
+    type: "email",
+    inputMode: "email",
+    maxLength: 254,
+    placeholder: "選填",
+  },
+  websiteUrl: {
+    label: "個人網站",
+    type: "url",
+    inputMode: "url",
+    maxLength: 2048,
+    placeholder: "https://",
+  },
   researchInterests: { label: "研究興趣", type: "text", maxLength: 2000 },
   office: { label: "辦公室", type: "text", maxLength: 200, placeholder: "例：工程館 501" },
 };
@@ -153,7 +169,8 @@ const localized: Partial<Record<ContactKey, EnglishKey>> = {
   office: "officeEn",
 };
 
-export function ProfileContactFields({
+/** Contact details (and research interests) as field rows, one row per field. */
+export function ProfileContactRows({
   draft,
   onChange,
   disabled,
@@ -166,55 +183,57 @@ export function ProfileContactFields({
   disabled: boolean;
   idPrefix?: string;
   lang?: EditLanguage;
-  /** A subset, e.g. research interests beside the name and contact details below. */
   only?: readonly ContactKey[];
 }) {
+  return only.map((base) => {
+    const english = lang === "en" ? localized[base] : undefined;
+    const key: ContactKey | EnglishKey = english ?? base;
+    const field = contactFields[base];
+    const id = `${idPrefix}-${key}`;
+    const label = english ? `英文${field.label}` : field.label;
+    return base === "researchInterests" ? (
+      <FieldRow key={key} id={id} label={label} stacked hint="以頓號或逗號分隔幾個關鍵詞。">
+        <Textarea
+          id={id}
+          rows={2}
+          lang={english ? "en" : undefined}
+          maxLength={field.maxLength}
+          value={draft[key]}
+          disabled={disabled}
+          placeholder={english ? draft[base] || "e.g. medical imaging" : "例：醫學影像、表徵學習"}
+          onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
+          className={cn(insetControl, "h-auto min-h-12 resize-none py-3 [field-sizing:content]")}
+        />
+      </FieldRow>
+    ) : (
+      <FieldRow key={key} id={id} label={label}>
+        <Input
+          id={id}
+          type={field.type}
+          inputMode={field.inputMode}
+          autoCapitalize="off"
+          lang={english ? "en" : undefined}
+          maxLength={field.maxLength}
+          value={draft[key]}
+          disabled={disabled}
+          placeholder={english ? draft[base] || undefined : field.placeholder}
+          onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
+          className={cn(insetControl, "text-right")}
+        />
+      </FieldRow>
+    );
+  });
+}
+
+/** Contact details as one group of field rows; only what the member wants public. */
+export function ProfileContactFields(props: Parameters<typeof ProfileContactRows>[0]) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      {only.map((base) => {
-        const english = lang === "en" ? localized[base] : undefined;
-        const key: ContactKey | EnglishKey = english ?? base;
-        const field = contactFields[base];
-        const id = `${idPrefix}-${key}`;
-        return (
-          <div
-            key={key}
-            lang={english ? "en" : undefined}
-            className={base === "researchInterests" ? "grid gap-1.5 sm:col-span-2" : "grid gap-1.5"}
-          >
-            <Label htmlFor={id}>
-              {english ? `英文${field.label}` : field.label}
-              {lang === "en" && !english && (
-                <span className="font-normal text-muted-foreground">（不分語言）</span>
-              )}
-            </Label>
-            {base === "researchInterests" ? (
-              <Textarea
-                id={id}
-                rows={2}
-                maxLength={field.maxLength}
-                value={draft[key]}
-                disabled={disabled}
-                placeholder={
-                  english ? draft[base] || "e.g. medical imaging" : "例：醫學影像、表徵學習"
-                }
-                onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
-              />
-            ) : (
-              <Input
-                id={id}
-                type={field.type}
-                maxLength={field.maxLength}
-                value={draft[key]}
-                disabled={disabled}
-                placeholder={english ? draft[base] || undefined : field.placeholder}
-                onChange={(event) => onChange({ ...draft, [key]: event.target.value })}
-              />
-            )}
-          </div>
-        );
-      })}
-    </div>
+    <Section
+      label="聯絡方式"
+      footer={props.lang === "en" ? "Email 與網站不分語言；留空時英文網站顯示中文。" : undefined}
+    >
+      <ProfileContactRows {...props} />
+    </Section>
   );
 }
 
@@ -223,136 +242,39 @@ type Works = {
   posts: { id: string; title: string; slug: string; locale: "ZH" | "EN" }[];
 };
 
+/** What the public page lists: research outputs and posts, each opening on the public site. */
 export function MemberWorks({ item }: { item: Works }) {
   return (
-    <div className="grid gap-5 sm:grid-cols-2">
-      <WorkList
-        icon={<BookOpenText />}
-        title="研究成果"
-        empty="尚無已公開的關聯成果。"
-        items={item.publications.map((work) => ({
-          key: work.id,
-          node: (
-            <Link
-              reloadDocument
-              target="_blank"
-              rel="noopener noreferrer"
-              to="/$lang/publications"
-              params={{ lang: "zh" }}
-              hash={`publication-${work.id}`}
-              className="hover:text-primary"
-            >
-              {work.title}
-            </Link>
-          ),
-          meta: `${work.year} · ${work.venue}`,
-        }))}
-      />
-      <WorkList
-        icon={<Newspaper />}
-        title="文章"
-        empty="尚無已公開的文章。"
-        items={item.posts.map((post) => ({
-          key: post.id,
-          node: (
-            <Link
-              reloadDocument
-              target="_blank"
-              rel="noopener noreferrer"
-              to="/$lang/blogs/$slug"
-              params={{ lang: post.locale === "EN" ? "en" : "zh", slug: post.slug }}
-              className="hover:text-primary"
-            >
-              {post.title}
-            </Link>
-          ),
-        }))}
-      />
-    </div>
-  );
-}
-
-function WorkList({
-  icon,
-  title,
-  empty,
-  items,
-}: {
-  icon: ReactNode;
-  title: string;
-  empty: string;
-  items: { key: string; node: ReactNode; meta?: string }[];
-}) {
-  return (
-    <div>
-      <h3 className="mb-2 flex items-center gap-2 text-[13px] font-medium text-muted-foreground [&_svg]:size-4">
-        {icon}
-        {title}
-        <span className="tabular-nums">{items.length}</span>
-      </h3>
-      {items.length ? (
-        <ul className="grid gap-2">
-          {items.map((entry) => (
-            <li key={entry.key} className="text-sm">
-              {entry.node}
-              {entry.meta && (
-                <small className="block text-xs text-muted-foreground">{entry.meta}</small>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-muted-foreground">{empty}</p>
-      )}
-    </div>
-  );
-}
-
-/** Who is being edited: photo, name, title and directory status. */
-export function ProfileHero({
-  memberId,
-  name,
-  title,
-  hasPhoto,
-  listed,
-  extra,
-}: {
-  memberId?: string | null;
-  name: string;
-  title: string;
-  hasPhoto?: boolean;
-  listed?: boolean;
-  extra?: ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-soft lg:flex-col lg:items-start lg:gap-3 lg:p-4">
-      <MemberAvatar
-        memberId={memberId}
-        name={name}
-        hasPhoto={hasPhoto}
-        className="size-14 text-lg lg:size-16 lg:text-xl"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold">{name || "未填姓名"}</p>
-        <p className="truncate text-[13px] text-muted-foreground">{title || "未填職稱"}</p>
-        {listed !== undefined && (
-          <span
-            className={cn(
-              "mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium",
-              listed ? "bg-success-soft text-success" : "bg-muted text-muted-foreground",
-            )}
-          >
-            <span
-              className={cn(
-                "size-1.5 rounded-full",
-                listed ? "bg-success" : "bg-muted-foreground/50",
-              )}
+    <>
+      <Section caption={`研究成果 ${item.publications.length}`}>
+        {item.publications.length ? (
+          item.publications.map((work) => (
+            <NavigationRow
+              key={work.id}
+              title={work.title}
+              subtitle={`${work.year} · ${work.venue}`}
+              href={`/zh/publications#publication-${work.id}`}
+              external
             />
-            {listed ? "顯示於公開名錄" : "未顯示於公開名錄"}
-          </span>
+          ))
+        ) : (
+          <ValueRow label="尚無已公開的關聯成果" muted />
         )}
-      </div>
-      {extra}
-    </div>
+      </Section>
+      <Section caption={`文章 ${item.posts.length}`}>
+        {item.posts.length ? (
+          item.posts.map((post) => (
+            <NavigationRow
+              key={post.id}
+              title={post.title}
+              href={`/${post.locale === "EN" ? "en" : "zh"}/blogs/${encodeURIComponent(post.slug)}`}
+              external
+            />
+          ))
+        ) : (
+          <ValueRow label="尚無已公開的文章" muted />
+        )}
+      </Section>
+    </>
   );
 }

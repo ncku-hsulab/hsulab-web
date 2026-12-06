@@ -1,6 +1,5 @@
 import {
   Bell,
-  ChevronRight,
   ExternalLink,
   MapPin,
   Pencil,
@@ -9,8 +8,16 @@ import {
   Video,
   type LucideIcon,
 } from "lucide-react";
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
+import {
+  ActionRow as PackageActionRow,
+  Row as PackageRow,
+  Section,
+  ValueRow,
+  type RowTone,
+} from "@ncku-hsulab/ui/list";
 import { cn } from "@/lib/utils";
 import { bookingCategory, progressIsPublic } from "@/features/booking/lib/booking-categories";
 import { alertLabel, recurrenceLabel, whenLines } from "@/features/booking/lib/calendar-view";
@@ -23,7 +30,8 @@ import {
 import type { ActionResult, Calendar, CalendarEvent } from "@/features/booking/hooks/use-calendar";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { CategoryTag } from "./category-tag";
-import { InfoTip } from "./info-tip";
+import { ItemRow } from "./form-rows";
+import { StatusText } from "@ncku-hsulab/ui/status-text";
 import type { getPeopleCalendarsFn } from "@/features/booking/server/calendar.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import type { SubjectRecord } from "@/features/booking/lib/calendar-subject";
@@ -48,62 +56,52 @@ export type Detail =
   /** Something no longer on the calendar (cancelled, deleted): what it was, read-only. */
   | { kind: "record"; record: SubjectRecord };
 
-const responses: Record<string, { label: string; className: string }> = {
-  ACCEPTED: { label: "已接受", className: "bg-success-soft text-success" },
-  PENDING: { label: "待回覆", className: "bg-warning-soft text-warning" },
-  DECLINED: { label: "婉拒", className: "bg-muted text-muted-foreground" },
-  EXPIRED: { label: "未回覆", className: "bg-muted text-muted-foreground" },
+const responses: Record<string, { label: string; tone: RowTone }> = {
+  ACCEPTED: { label: "已接受", tone: "default" },
+  PENDING: { label: "待回覆", tone: "warn" },
+  DECLINED: { label: "婉拒", tone: "muted" },
+  EXPIRED: { label: "未回覆", tone: "muted" },
 };
 
-/** An inset group, like a phone settings list: rows separated by hairlines, no border. */
+/** An inset group (the package Section), named when it has a caption. */
 function Group({ label, children }: { label?: string; children: ReactNode }) {
-  return (
-    <section>
-      {label && (
-        <h3 className="mb-1.5 px-1 text-[13px] font-medium text-muted-foreground">{label}</h3>
-      )}
-      <div className="divide-y divide-border/60 overflow-hidden rounded-2xl bg-muted/45">
-        {children}
-      </div>
-    </section>
+  return label ? (
+    <Section caption={label} className="mb-0">
+      {children}
+    </Section>
+  ) : (
+    <Section label="詳細資料" className="mb-0">
+      {children}
+    </Section>
   );
 }
 
-function Row({ icon: Icon, children }: { icon: LucideIcon; children: ReactNode }) {
-  return (
-    <div className="flex min-h-11 items-start gap-3 px-3.5 py-3 text-[15px]">
-      <Icon className="mt-0.5 size-[18px] shrink-0 text-muted-foreground" aria-hidden />
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
+function Row({ icon, children }: { icon: LucideIcon; children: ReactNode }) {
+  return <PackageRow icon={icon} label={children} />;
 }
 
 /** A setting-like line: what it is on the left, its value on the right. */
 function Value({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-h-11 items-center justify-between gap-4 px-3.5 py-2.5 text-[15px]">
-      <span className="shrink-0">{label}</span>
-      <span className="min-w-0 text-right text-muted-foreground">{children}</span>
-    </div>
-  );
+  return <ValueRow label={label} value={children} />;
 }
 
 function ActionRow({
-  icon: Icon,
+  icon,
   children,
-  ...props
-}: { icon: LucideIcon; children: ReactNode } & ComponentProps<"button">) {
-  return (
-    <button
-      type="button"
-      className="flex min-h-12 w-full items-center gap-3 px-3.5 text-left text-[15px] font-medium text-primary hover:bg-muted disabled:opacity-50"
-      {...props}
-    >
-      <Icon className="size-[18px] shrink-0" aria-hidden />
-      <span className="flex-1">{children}</span>
-      <ChevronRight className="size-4 text-muted-foreground/60" aria-hidden />
-    </button>
-  );
+  onClick,
+  disabled,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return <PackageActionRow icon={icon} label={children} onClick={onClick} disabled={disabled} />;
+}
+
+/** A destructive action as a row of its own (red, centred like iOS's 刪除行程). */
+function DangerRow({ children }: { children: ReactNode }) {
+  return <li className="[li+li_&]:border-t [li+li_&]:border-border/80">{children}</li>;
 }
 
 const PEOPLE_SHOWN = 4;
@@ -116,32 +114,26 @@ function People({ organizer, participants }: { organizer: string; participants: 
     <Group label={`參與者 · ${accepted}/${participants.length} 已接受`}>
       <Value label="發起人">{organizer}</Value>
       {shown.map((person) => (
-        <div key={person.id} className="flex min-h-12 items-center gap-3 px-3.5 py-2 text-[15px]">
-          <MemberAvatar
-            memberId={person.id}
-            name={person.name}
-            hasPhoto={person.hasPhoto}
-            className="size-8 text-[12px]"
-          />
-          <span className="min-w-0 flex-1 truncate">{person.name}</span>
-          <span
-            className={cn(
-              "rounded-full px-2 py-0.5 text-[12px] font-medium",
-              responses[person.response]?.className,
-            )}
-          >
-            {responses[person.response]?.label ?? person.response}
-          </span>
-        </div>
+        <PackageRow
+          key={person.id}
+          leading={
+            <MemberAvatar
+              memberId={person.id}
+              name={person.name}
+              hasPhoto={person.hasPhoto}
+              className="size-8 text-[12px]"
+            />
+          }
+          label={person.name}
+          value={responses[person.response]?.label ?? person.response}
+          tone={responses[person.response]?.tone}
+        />
       ))}
       {!all && (
-        <button
-          type="button"
+        <PackageActionRow
+          label={`顯示全部 ${participants.length} 人`}
           onClick={() => setAll(true)}
-          className="min-h-11 w-full px-3.5 text-left text-[15px] text-primary hover:bg-muted"
-        >
-          顯示全部 {participants.length} 人
-        </button>
+        />
       )}
     </Group>
   );
@@ -153,18 +145,20 @@ function Notes({ text }: { text: string }) {
   const [open, setOpen] = useState(!long);
   return (
     <Group label="備註">
-      <div className="px-3.5 py-3 text-[15px] leading-relaxed">
-        <p className={cn("whitespace-pre-wrap", !open && "line-clamp-5")}>{text}</p>
+      <ItemRow className="text-[15px] leading-relaxed">
+        <p data-selectable className={cn("whitespace-pre-wrap", !open && "line-clamp-5")}>
+          {text}
+        </p>
         {!open && (
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="mt-1 text-[14px] font-medium text-primary"
+            className="mt-1 text-[15px] text-link"
           >
             顯示全部
           </button>
         )}
-      </div>
+      </ItemRow>
     </Group>
   );
 }
@@ -296,7 +290,7 @@ export function EventDetails({
   const when = whenLines(view.startsAt, view.endsAt, view.allDay);
   const joinable = Boolean(view.url) && !ended;
   const destructive =
-    "w-full px-3.5 py-3 text-center text-[15px] font-medium text-destructive disabled:opacity-50";
+    "flex min-h-12 w-full items-center px-4 text-left text-[15px] text-destructive transition-colors hover:bg-muted/50 active:bg-muted/70 disabled:opacity-50";
 
   // Phone-calendar order: what and when first, the one thing to do next, then where, who,
   // notes and settings in grouped lists; destructive actions last, apart from the rest.
@@ -315,18 +309,22 @@ export function EventDetails({
         <p className="mt-2 text-[15px] font-medium">{when.day}</p>
         <p className="text-[15px] text-muted-foreground tabular-nums">{when.time}</p>
         {detail.kind === "record" && (
-          <p className="mt-3 inline-flex rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium text-muted-foreground">
-            {detail.record.status}
+          <p className="mt-3">
+            <StatusText label={detail.record.status} tone="quiet" />
           </p>
         )}
         {detail.kind === "public" && detail.event.pending && (
-          <p className="mt-3 inline-flex rounded-full bg-warning-soft px-2.5 py-1 text-[12px] font-medium text-warning">
-            待回覆，時間還沒確定
+          <p className="mt-3">
+            <StatusText label="待回覆，時間還沒確定" tone="warn" />
           </p>
         )}
         {detail.kind === "invitation" && (
-          <p className="mt-3 inline-flex rounded-full bg-warning-soft px-2.5 py-1 text-[12px] font-medium text-warning">
-            {detail.invitation.from} 邀請你 · {deadlineLabel(detail.invitation.expiresAt)} 前回覆
+          <p className="mt-3">
+            <StatusText
+              label={`${detail.invitation.from} 邀請你 · ${deadlineLabel(detail.invitation.expiresAt)} 前回覆`}
+              tone="pending"
+              wrap
+            />
           </p>
         )}
         {event?.booking && ended && (
@@ -458,95 +456,105 @@ export function EventDetails({
       (event && (!event.booking || !ended)) ? (
         <Group>
           {detail.kind === "organizing" && detail.booking.status === "PENDING" && (
-            <button
-              type="button"
-              disabled={busy}
-              className={destructive}
-              onClick={async () => {
-                if (
-                  await confirm(
-                    `${namesOf(detail.booking.participants) || "受邀者"}會收到撤回通知，這個邀請移到「紀錄」。`,
-                    { title: "撤回這個邀請？", confirmLabel: "撤回", destructive: true },
+            <DangerRow>
+              <button
+                type="button"
+                disabled={busy}
+                className={destructive}
+                onClick={async () => {
+                  if (
+                    await confirm(
+                      `${namesOf(detail.booking.participants) || "受邀者"}會收到撤回通知，這個邀請移到「紀錄」。`,
+                      { title: "撤回這個邀請？", confirmLabel: "撤回", destructive: true },
+                    )
                   )
-                )
-                  void act(
-                    () => withdrawBookingFn({ data: { bookingId: detail.booking.bookingId } }),
-                    "已撤回邀請",
-                  );
-              }}
-            >
-              撤回邀請
-            </button>
+                    void act(
+                      () => withdrawBookingFn({ data: { bookingId: detail.booking.bookingId } }),
+                      "已撤回邀請",
+                    );
+                }}
+              >
+                撤回邀請
+              </button>
+            </DangerRow>
           )}
           {detail.kind === "organizing" && detail.booking.status === "CONFIRMED" && (
-            <button
-              type="button"
-              disabled={busy}
-              className={destructive}
-              onClick={async () => {
-                if (
-                  await confirm(cancelMessage(detail.booking.participants), {
-                    title: "取消這個會議？",
-                    confirmLabel: "取消會議",
-                    destructive: true,
-                  })
-                )
-                  void act(
-                    () => cancelBookingFn({ data: { bookingId: detail.booking.bookingId } }),
-                    "已取消會議",
-                  );
-              }}
-            >
-              取消會議
-            </button>
+            <DangerRow>
+              <button
+                type="button"
+                disabled={busy}
+                className={destructive}
+                onClick={async () => {
+                  if (
+                    await confirm(cancelMessage(detail.booking.participants), {
+                      title: "取消這個會議？",
+                      confirmLabel: "取消會議",
+                      destructive: true,
+                    })
+                  )
+                    void act(
+                      () => cancelBookingFn({ data: { bookingId: detail.booking.bookingId } }),
+                      "已取消會議",
+                    );
+                }}
+              >
+                取消會議
+              </button>
+            </DangerRow>
           )}
           {event?.booking && !ended && (
-            <button
-              type="button"
-              disabled={busy}
-              className={destructive}
-              onClick={async () => {
-                const organizer = event.booking!.isOrganizer;
-                if (
-                  await confirm(
-                    organizer
-                      ? cancelMessage(event.booking!.participants)
-                      : `${event.booking!.organizer}會收到你退出的通知，其他人的會議照常；若你是最後一位參加者，會議會取消。`,
-                    {
-                      title: organizer ? "取消這個會議？" : "退出這個會議？",
-                      confirmLabel: organizer ? "取消會議" : "退出",
-                      destructive: true,
-                    },
+            <DangerRow>
+              <button
+                type="button"
+                disabled={busy}
+                className={destructive}
+                onClick={async () => {
+                  const organizer = event.booking!.isOrganizer;
+                  if (
+                    await confirm(
+                      organizer
+                        ? cancelMessage(event.booking!.participants)
+                        : `${event.booking!.organizer}會收到你退出的通知，其他人的會議照常；若你是最後一位參加者，會議會取消。`,
+                      {
+                        title: organizer ? "取消這個會議？" : "退出這個會議？",
+                        confirmLabel: organizer ? "取消會議" : "退出",
+                        destructive: true,
+                      },
+                    )
                   )
-                )
-                  void act(
-                    () => cancelBookingFn({ data: { bookingId: event.booking!.id } }),
-                    organizer ? "已取消會議" : "已退出會議",
-                  );
-              }}
-            >
-              {event.booking.isOrganizer ? "取消會議" : "退出會議"}
-            </button>
+                    void act(
+                      () => cancelBookingFn({ data: { bookingId: event.booking!.id } }),
+                      organizer ? "已取消會議" : "已退出會議",
+                    );
+                }}
+              >
+                {event.booking.isOrganizer ? "取消會議" : "退出會議"}
+              </button>
+            </DangerRow>
           )}
           {event && !event.booking && event.recurrence && (
-            <EventDeletion
-              event={event}
-              scope="occurrence"
-              label="只刪除這一次"
-              run={run}
-              onDeleted={onClose}
-              className={destructive}
-            />
+            <DangerRow>
+              <EventDeletion
+                event={event}
+                scope="occurrence"
+                label="只刪除這一次"
+                run={run}
+                onDeleted={onClose}
+                className={destructive}
+              />
+            </DangerRow>
           )}
           {event && !event.booking && (
-            <EventDeletion
-              event={event}
-              scope="all"
-              label={event.recurrence ? "刪除所有重複" : "刪除行程"}
-              run={run}
-              onDeleted={onClose}
-              className={destructive}
-            />
+            <DangerRow>
+              <EventDeletion
+                event={event}
+                scope="all"
+                label={event.recurrence ? "刪除所有重複" : "刪除行程"}
+                run={run}
+                onDeleted={onClose}
+                className={destructive}
+              />
+            </DangerRow>
           )}
         </Group>
       ) : null}

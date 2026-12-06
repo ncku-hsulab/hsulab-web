@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useState } from "react";
 import type { Journey } from "@/features/analytics/lib/insights";
 import type { PageRef } from "@/features/analytics/lib/page-ref";
@@ -177,7 +177,7 @@ export function JourneyFlow({ journeys }: { journeys: Journey[] }) {
                 key={link.key}
                 content={`${shortName(link.from.page)} → ${shortName(link.to.page)}：${link.value.toLocaleString("zh-TW")} 次造訪`}
               >
-                <motion.path
+                <m.path
                   d={d}
                   fill="none"
                   stroke="#2b7a52"

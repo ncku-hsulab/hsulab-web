@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useState, type ReactNode } from "react";
 import type { Slice } from "@/features/analytics/lib/chart-colors";
 import { cn } from "@/lib/utils";
@@ -116,7 +116,7 @@ export function Donut({
                 const dash = Math.max(0.5, length - gap);
                 const start = starts[index] ?? 0;
                 return (
-                  <motion.circle
+                  <m.circle
                     key={slice.key}
                     cx="50"
                     cy="50"
@@ -192,7 +192,7 @@ export function ProportionBar({
         <>
           <div className="mb-3 flex h-3 w-full gap-[2px] overflow-hidden rounded-full" aria-hidden>
             {slices.map((slice, index) => (
-              <motion.span
+              <m.span
                 key={slice.key}
                 className="h-full first:rounded-l-full last:rounded-r-full"
                 style={{

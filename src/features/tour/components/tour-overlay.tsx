@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { AnchorRect } from "@/features/tour/lib/anchors";
@@ -153,7 +153,7 @@ export function TourOverlay({
 
   const spotlight =
     phase === "step" && rect ? (
-      <motion.div
+      <m.div
         key={`spot-${state.index}`}
         aria-hidden
         initial={{ opacity: 0 }}
@@ -174,13 +174,13 @@ export function TourOverlay({
   const text =
     phase === "done" ? (
       <p className="flex items-center gap-2 text-[15px] font-semibold">
-        <motion.span
+        <m.span
           initial={reduced ? false : { scale: 0.6, opacity: 0 }}
           animate={{ scale: 1, opacity: 1 }}
           className="grid size-6 place-items-center rounded-full bg-success text-white"
         >
           <Check className="size-3.5" strokeWidth={3} aria-hidden />
-        </motion.span>
+        </m.span>
         完成了
       </p>
     ) : phase === "lost" ? (
@@ -200,7 +200,7 @@ export function TourOverlay({
   return createPortal(
     <>
       {spotlight}
-      <motion.div
+      <m.div
         // A fresh node per step: modal dialogs opened meanwhile hide what existed before them.
         key={`card-${state.index}-${phase}`}
         ref={card}
@@ -243,7 +243,7 @@ export function TourOverlay({
             )}
           </div>
         )}
-      </motion.div>
+      </m.div>
     </>,
     document.body,
   );

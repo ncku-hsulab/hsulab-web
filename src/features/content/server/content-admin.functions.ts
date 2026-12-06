@@ -1161,14 +1161,43 @@ export const renderContentPreview = createServerOnlyFn(
   },
 );
 
+/**
+ * A line or two of each listed article for the workspace list (its summary, else the start of
+ * its text). Only the workspace reads it; the API's list stays as its contract says.
+ */
+async function withExcerpts<T extends { id: string; kind: "news" | "blog" | "page" }>(
+  items: T[],
+): Promise<(T & { excerpt: string | null })[]> {
+  const ids = items.filter((item) => item.kind !== "page").map((item) => item.id);
+  const rows = ids.length
+    ? await websiteDb().post.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, summary: true, body: true, bodyFormat: true },
+      })
+    : [];
+  const excerpts = new Map(
+    rows.map((row) => {
+      const text = (
+        row.summary || (row.bodyFormat === "RICH_HTML" ? sanitizeRichHtml(row.body).text : row.body)
+      )
+        .replace(/\s+/g, " ")
+        .trim();
+      return [row.id, Array.from(text).slice(0, 140).join("") || null] as const;
+    }),
+  );
+  return items.map((item) => ({ ...item, excerpt: excerpts.get(item.id) ?? null }));
+}
+
 export const getAdminContent = createServerFn({ method: "GET" })
   .validator(listSchema)
   .handler(async ({ data }) => {
     noStore();
     try {
+      const listed = await listAdminContent(await currentIdentity(), data);
       return {
         state: "ready" as const,
-        ...(await listAdminContent(await currentIdentity(), data)),
+        ...listed,
+        items: await withExcerpts(listed.items),
       };
     } catch (error) {
       return { state: contentFailure(error), items: [], nextCursor: null };

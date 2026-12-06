@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { RealtimeReport } from "@/features/analytics/lib/insights";
 import { getRealtime } from "@/features/analytics/server/analytics.functions";
 import { countryName, flag } from "@/features/analytics/lib/dimension-labels";
-import { InfoTip } from "@/features/booking/components/info-tip";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { PageLabel, pageText } from "./page-label";
 import { CountUp } from "./charts/count-up";
 import { Term } from "./charts/hint";
@@ -62,7 +62,7 @@ export function RealtimeVisitors({ initial }: { initial?: RealtimeReport | null 
           className={`mr-1 size-1.5 rounded-full ${visitors ? "bg-primary motion-safe:animate-pulse" : "bg-muted-foreground/40"}`}
         />
         <Term label="目前在線" explain={glossary.realtime} />
-        <InfoTip label="最近瀏覽的頁面" className="size-6">
+        <InfoTip label="最近瀏覽的頁面">
           {!report?.pages.length && <p>最近 30 分鐘沒有瀏覽。</p>}
           {report && report.pages.length > 0 && (
             <>

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
-import { EmptyState, Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { Segmented } from "@/features/workspace/components/segmented";
+import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
+import { crumbsFor } from "@/features/workspace/lib/nav";
 import { getSiteSeoSettingsFn } from "@/features/site/server/site-seo.functions";
 import { SeoHomeSection } from "@/features/site/components/seo-home-section";
 import { SeoKeywordsSection } from "@/features/site/components/seo-keywords-section";
@@ -13,10 +14,10 @@ type Settings = Awaited<ReturnType<typeof getSiteSeoSettingsFn>>;
 type Ready = Extract<Settings, { ok: true }>;
 type Tab = "home" | "image" | "keywords" | "affiliation";
 const tabs: { value: Tab; label: string }[] = [
-  { value: "home", label: "標題與描述" },
-  { value: "image", label: "分享圖片" },
+  { value: "home", label: "標題" },
+  { value: "image", label: "分享圖" },
   { value: "keywords", label: "關鍵字" },
-  { value: "affiliation", label: "所屬單位" },
+  { value: "affiliation", label: "單位" },
 ];
 
 const root = getRouteApi("__root__");
@@ -36,31 +37,42 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
 
   if (!settings.ok)
     return (
-      <Page width="narrow">
+      <>
+        <PageHeader title="搜尋與分享" breadcrumbs={crumbsFor("seo")} />
         <EmptyState
           title={settings.error === "FORBIDDEN" ? "需要網站管理員權限" : "暫時無法讀取設定"}
-          description={
+          info={
             settings.error === "FORBIDDEN"
               ? "請以網站管理員帳號登入後再設定。"
               : "請稍後重新整理頁面。"
           }
         />
-      </Page>
+      </>
     );
 
   const ready: Ready = settings;
   const host = displayHost(origin);
   const imageUrl = ready.seo.shareImage.path;
   return (
-    <Page width="narrow">
+    <>
       <PageHeader
         title="搜尋與分享"
-        description="首頁在搜尋結果與分享連結中的樣子。儲存後公開網站約一分鐘內更新。"
+        info="首頁在搜尋結果與分享連結中的樣子：標題與描述、分享圖片、關鍵字與所屬單位。儲存後公開網站約一分鐘內更新。"
+        breadcrumbs={crumbsFor("seo")}
       />
-      <Segmented label="設定項目" value={tab} options={tabs} onChange={setTab} className="mb-6" />
+      <Segmented
+        label="設定項目"
+        kind="tabs"
+        id="seo"
+        stretch
+        value={tab}
+        options={tabs}
+        onChange={setTab}
+        className="mb-6"
+      />
       {/* Every part stays mounted so switching keeps unsaved edits; each restarts (its key)
           only when what is saved for it changes. */}
-      <div hidden={tab !== "home"}>
+      <div role="tabpanel" id={segmentedPanelId("seo", "home")} hidden={tab !== "home"}>
         <SeoHomeSection
           key={JSON.stringify([ready.seo.home, ready.overridden.home])}
           seo={ready.seo}
@@ -70,7 +82,7 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
           reload={reload}
         />
       </div>
-      <div hidden={tab !== "image"}>
+      <div role="tabpanel" id={segmentedPanelId("seo", "image")} hidden={tab !== "image"}>
         <SeoImageSection
           imageUrl={imageUrl}
           custom={ready.seo.shareImage.custom}
@@ -78,7 +90,7 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
           reload={reload}
         />
       </div>
-      <div hidden={tab !== "keywords"}>
+      <div role="tabpanel" id={segmentedPanelId("seo", "keywords")} hidden={tab !== "keywords"}>
         <SeoKeywordsSection
           key={JSON.stringify([ready.seo.home.zh.keywords, ready.seo.home.en.keywords])}
           seo={ready.seo}
@@ -86,7 +98,11 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
           reload={reload}
         />
       </div>
-      <div hidden={tab !== "affiliation"}>
+      <div
+        role="tabpanel"
+        id={segmentedPanelId("seo", "affiliation")}
+        hidden={tab !== "affiliation"}
+      >
         <SeoAffiliationSection
           key={JSON.stringify([ready.seo.affiliation, ready.overridden.affiliation])}
           seo={ready.seo}
@@ -94,6 +110,6 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
           reload={reload}
         />
       </div>
-    </Page>
+    </>
   );
 }

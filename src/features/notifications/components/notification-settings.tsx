@@ -2,8 +2,10 @@ import { BellRing, Check, Pencil, Smartphone, Trash2, X } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { Switch } from "@ncku-hsulab/ui/switch";
+import { Row as ListRow } from "@ncku-hsulab/ui/list";
+import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { cn } from "@/lib/utils";
-import { Group, Row, inputClass } from "@/features/booking/components/form-rows";
+import { Group, ItemRow, Row, inputClass } from "@/features/booking/components/form-rows";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { unsubscribePush } from "@/features/notifications/lib/push-client";
 import {
@@ -71,39 +73,34 @@ export function NotificationSettingsPanel({
   };
 
   return (
-    <div className="grid gap-7">
+    <>
       <Group
         title="要通知什麼"
-        hint={
-          <>
-            <p>站內通知出現在行事曆的「動態」。關掉某一類的三個管道，就不會再收到那一類。</p>
-            <p className="mt-1">
-              {settings.email
-                ? `Email 寄到 ${settings.email}（由單一入口的驗證信箱同步）。`
-                : "尚未取得驗證過的信箱，email 通知會略過。"}
-            </p>
-          </>
+        hint="站內通知出現在行事曆的「動態」。關掉某一類的三個管道，就不會再收到那一類。Email 寄到單一入口驗證過的信箱。"
+        footer={
+          settings.email ? (
+            <span data-selectable>Email 寄到 {settings.email}</span>
+          ) : (
+            "尚未取得驗證過的信箱，Email 通知會略過。"
+          )
         }
       >
-        <div
-          aria-hidden
-          className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.75rem)] items-center gap-x-2 px-3.5 pt-2.5 text-[11px] font-semibold text-muted-foreground sm:gap-x-4"
-        >
-          <span />
+        <ItemRow className="grid grid-cols-[minmax(0,1fr)_repeat(3,2.75rem)] items-center gap-x-2 py-1.5 text-[12px] font-medium text-muted-foreground sm:gap-x-4">
+          <span aria-hidden />
           {columns.map((column) => (
-            <span key={column.channel} className="text-center">
+            <span key={column.channel} aria-hidden className="text-center">
               {column.label}
             </span>
           ))}
-        </div>
+        </ItemRow>
         {settings.matrix.map((row) => (
-          <div
+          <ItemRow
             key={row.category}
-            className="grid min-h-14 grid-cols-[minmax(0,1fr)_repeat(3,2.75rem)] items-center gap-x-2 px-3.5 py-1.5 text-[14px] sm:gap-x-4"
+            className="grid min-h-12 grid-cols-[minmax(0,1fr)_repeat(3,2.75rem)] items-center gap-x-2 text-[15px] sm:gap-x-4"
           >
             <span className="min-w-0">
               <span className="block">{row.label}</span>
-              <span className="block text-[12px] text-muted-foreground">{row.hint}</span>
+              <span className="block text-[13px] text-muted-foreground">{row.hint}</span>
             </span>
             {columns.map((column) => (
               <span key={column.channel} className="grid place-items-center">
@@ -115,19 +112,14 @@ export function NotificationSettingsPanel({
                 />
               </span>
             ))}
-          </div>
+          </ItemRow>
         ))}
       </Group>
 
       <Group
         title="勿擾時段"
-        footer={
-          <>
-            {quiet && `時區：${quiet.timeZone}。`}
-            只延後推播：勿擾時段內的推播會在時段結束後送出，不會遺失。Email
-            照常寄出，站內動態也照常更新。
-          </>
-        }
+        hint={`勿擾時段內的推播會在時段結束後送出，不會遺失；Email 照常寄出，站內動態也照常更新。${quiet ? `時區：${quiet.timeZone}。` : ""}`}
+        footer="只延後推播。"
       >
         <Row label="開啟勿擾" htmlFor={`${id}-quiet`}>
           <Switch
@@ -179,7 +171,7 @@ export function NotificationSettingsPanel({
       </Group>
 
       <Devices settings={settings} thisDevice={thisDevice} reload={reload} />
-    </div>
+    </>
   );
 }
 
@@ -201,17 +193,14 @@ function Devices({
       hint="每個開啟推播的瀏覽器或主畫面 App 是一台裝置。這台裝置的推播在「權限授予」開啟或關閉。"
     >
       {settings.devices.length === 0 ? (
-        <p className="px-3.5 py-3.5 text-[13px] text-muted-foreground">還沒有裝置開啟推播。</p>
+        <ListRow label="還沒有裝置開啟推播" tone="muted" />
       ) : (
         settings.devices.map((device) => {
           const mine = device.endpoint === thisDevice;
-          return (
-            <div
-              key={device.id}
-              className="flex min-h-14 items-center gap-2 px-3.5 py-1.5 text-[14px]"
-            >
-              <Smartphone className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-              {editing?.id === device.id ? (
+          if (editing?.id === device.id)
+            return (
+              <ItemRow key={device.id} className="flex items-center gap-2 py-1.5">
+                <Smartphone className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                 <form
                   className="flex min-w-0 flex-1 items-center gap-1"
                   onSubmit={async (event) => {
@@ -254,26 +243,24 @@ function Devices({
                     <X />
                   </Button>
                 </form>
-              ) : (
-                <>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">
-                      {device.label}
-                      {mine ? "（這台）" : ""}
-                    </span>
-                    <span
-                      className={cn(
-                        "block text-[12px]",
-                        device.failing ? "text-warning" : "text-muted-foreground",
-                      )}
-                    >
-                      {device.failing
-                        ? "最近送達失敗"
-                        : device.lastSuccessAt
-                          ? `最近送達 ${new Date(device.lastSuccessAt).toLocaleDateString("zh-TW")}`
-                          : `加入於 ${new Date(device.createdAt).toLocaleDateString("zh-TW")}`}
-                    </span>
-                  </span>
+              </ItemRow>
+            );
+          return (
+            <ListRow
+              key={device.id}
+              icon={Smartphone}
+              label={`${device.label}${mine ? "（這台）" : ""}`}
+              detail={
+                device.failing ? (
+                  <StatusText label="最近送達失敗" tone="warn" />
+                ) : device.lastSuccessAt ? (
+                  `最近送達 ${new Date(device.lastSuccessAt).toLocaleDateString("zh-TW")}`
+                ) : (
+                  `加入於 ${new Date(device.createdAt).toLocaleDateString("zh-TW")}`
+                )
+              }
+              trailing={
+                <span className="flex items-center">
                   <Button
                     variant="ghost"
                     size="icon"
@@ -325,9 +312,9 @@ function Devices({
                   >
                     <Trash2 />
                   </Button>
-                </>
-              )}
-            </div>
+                </span>
+              }
+            />
           );
         })
       )}

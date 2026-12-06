@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 import {
   addDays,
@@ -36,7 +36,7 @@ export function WeekStrip({
   return (
     <div className="relative shrink-0 overflow-hidden px-2 pb-1 lg:px-6">
       <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-        <motion.div
+        <m.div
           key={monday}
           initial={reduced ? false : { opacity: 0, x: direction * 48 }}
           animate={{ opacity: 1, x: 0 }}
@@ -59,7 +59,7 @@ export function WeekStrip({
                 <span className="text-[11px] text-muted-foreground">{weekdays[index]}</span>
                 <span className="relative grid size-9 place-items-center text-[16px] tabular-nums">
                   {selected && (
-                    <motion.span
+                    <m.span
                       layoutId="week-strip-selected"
                       transition={
                         reduced ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 38 }
@@ -86,7 +86,7 @@ export function WeekStrip({
               </button>
             );
           })}
-        </motion.div>
+        </m.div>
       </AnimatePresence>
     </div>
   );

@@ -1,8 +1,7 @@
-import { defaultMine } from "@/features/workspace/components/mine-toggle";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { getAdminContent } from "@/features/content/server/content-admin.functions";
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
-import { type ContentKind } from "@/features/content/hooks/use-content-studio";
+import { defaultMine, type ContentKind } from "@/features/content/hooks/use-content-studio";
 import { ContentStudioPage } from "@/features/content/pages/content-studio-page";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 

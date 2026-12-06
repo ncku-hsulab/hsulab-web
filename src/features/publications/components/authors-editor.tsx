@@ -1,4 +1,4 @@
-import { Link2, Unlink } from "lucide-react";
+import { Link2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
@@ -10,7 +10,8 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { initials } from "@/features/members/components/monogram";
-import { Notice } from "@/features/workspace/components/page-layout";
+import { Footnote, RowButton, Section, ValueRow } from "@ncku-hsulab/ui/list";
+import { Notice } from "@ncku-hsulab/ui/page-layout";
 import { PeopleOrderEditor } from "@/features/workspace/components/people-order-editor";
 import { hasLevel } from "@/features/auth/lib/website-level";
 import { type PublicationAdmin } from "@/features/publications/hooks/use-publication-admin";
@@ -20,12 +21,9 @@ export function Authors({ admin }: { admin: PublicationAdmin }) {
   const noun = isPaper ? "作者" : "參與者";
   if (item?.status === "PUBLISHED") return <PublishedAuthors admin={admin} noun={noun} />;
   return (
-    <div>
-      <p className="mb-3 text-xs text-pretty text-muted-foreground">
-        {isPaper ? "依署名順序排列" : "選填，依顯示順序排列"}；可連結實驗室成員或填寫外部{noun}。
-      </p>
+    <>
       {people.state !== "ready" && (
-        <Notice tone="warning" className="mb-3">
+        <Notice tone="warning" className="mb-4">
           成員名單暫時無法讀取；目前不能新增成員關聯。
         </Notice>
       )}
@@ -44,7 +42,10 @@ export function Authors({ admin }: { admin: PublicationAdmin }) {
         lockedMemberId={viewer?.level === "member" ? viewer.memberId : null}
         label={noun}
       />
-    </div>
+      <Footnote>
+        {isPaper ? "依署名順序" : "選填，依顯示順序"}；可連結實驗室成員或填寫外部{noun}。
+      </Footnote>
+    </>
   );
 }
 
@@ -63,83 +64,68 @@ function PublishedAuthors({ admin, noun }: { admin: PublicationAdmin; noun: stri
   const selfId = viewer?.memberId ?? null;
   const canClaim = Boolean(selfId) && !linkedIds.has(selfId ?? "");
   return (
-    <div>
-      <p className="mb-3 text-xs text-pretty text-muted-foreground">
-        已發布：{noun}名稱與順序固定，只能把{noun}關聯到實驗室成員或取消關聯。
-      </p>
+    <>
       {people.state !== "ready" && editor && (
-        <Notice tone="warning" className="mb-3">
+        <Notice tone="warning" className="mb-4">
           成員名單暫時無法讀取；目前不能新增成員關聯。
         </Notice>
       )}
-      <ol aria-label={noun} className="grid gap-0.5 rounded-2xl bg-muted/50 p-1.5">
+      <Section label={noun} footer={`已發布：${noun}名稱與順序固定，只能關聯或取消關聯成員。`}>
         {authors.map((author, index) => {
           const position = index + 1;
           return (
-            <li
+            <ValueRow
               key={`${author.memberId ?? author.displayName}-${position}`}
-              className="flex min-h-12 items-center gap-3 rounded-xl px-2.5 py-1.5"
-            >
-              <span
-                aria-hidden
-                className={
-                  author.memberId
-                    ? "grid size-8 shrink-0 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground"
-                    : "grid size-8 shrink-0 place-items-center rounded-full border border-dashed border-muted-foreground/40 text-[11px] text-muted-foreground"
-                }
-              >
-                {initials(author.displayName)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{author.displayName}</span>
-                <span className="block text-xs text-muted-foreground">
-                  第 {position} 位 · {author.memberId ? "實驗室成員" : "未關聯"}
+              leading={
+                <span
+                  aria-hidden
+                  className={
+                    author.memberId
+                      ? "grid size-8 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground"
+                      : "grid size-8 place-items-center rounded-full bg-muted text-[11px] text-muted-foreground"
+                  }
+                >
+                  {initials(author.displayName)}
                 </span>
-              </span>
-              {author.memberId ? (
-                editor && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
-                    onClick={() => void actions.linkAuthor(position, null)}
-                  >
-                    <Unlink aria-hidden />
-                    取消關聯
-                    <span className="sr-only">：{author.displayName}</span>
-                  </Button>
+              }
+              label={author.displayName}
+              detail={`第 ${position} 位 · ${author.memberId ? "實驗室成員" : "未關聯"}`}
+              trailing={
+                author.memberId ? (
+                  editor && (
+                    <RowButton
+                      label={`取消關聯：${author.displayName}`}
+                      disabled={busy}
+                      onClick={() => void actions.linkAuthor(position, null)}
+                    >
+                      取消關聯
+                    </RowButton>
+                  )
+                ) : editor ? (
+                  <MemberPicker
+                    members={members.filter((member) => !linkedIds.has(member.id))}
+                    disabled={busy || people.state !== "ready"}
+                    name={author.displayName}
+                    onPick={(memberId) => void actions.linkAuthor(position, memberId)}
+                  />
+                ) : (
+                  canClaim &&
+                  selfId && (
+                    <RowButton
+                      label={`這是我：${author.displayName}`}
+                      disabled={busy}
+                      onClick={() => void actions.linkAuthor(position, selfId)}
+                    >
+                      這是我
+                    </RowButton>
+                  )
                 )
-              ) : editor ? (
-                <MemberPicker
-                  members={members.filter((member) => !linkedIds.has(member.id))}
-                  disabled={busy || people.state !== "ready"}
-                  name={author.displayName}
-                  onPick={(memberId) => void actions.linkAuthor(position, memberId)}
-                />
-              ) : (
-                canClaim &&
-                selfId && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy}
-                    className="shrink-0 rounded-full"
-                    onClick={() => void actions.linkAuthor(position, selfId)}
-                  >
-                    <Link2 aria-hidden />
-                    這是我
-                    <span className="sr-only">：{author.displayName}</span>
-                  </Button>
-                )
-              )}
-            </li>
+              }
+            />
           );
         })}
-      </ol>
-    </div>
+      </Section>
+    </>
   );
 }
 
@@ -163,7 +149,7 @@ function MemberPicker({
           variant="ghost"
           size="sm"
           disabled={disabled}
-          className="shrink-0 rounded-full bg-accent text-accent-foreground hover:bg-primary hover:text-primary-foreground"
+          className="shrink-0 rounded-full text-(--link)"
         >
           <Link2 aria-hidden />
           關聯成員

@@ -1,7 +1,7 @@
 import { Check, ChevronRight, Search } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useCallback, useId, useState } from "react";
-import { keyboardTransition } from "@/lib/keyboard-viewport";
+import { keyboardTransition } from "@ncku-hsulab/ui/lib/keyboard-viewport";
 import { cn } from "@/lib/utils";
 import {
   bookingCategories,
@@ -17,7 +17,7 @@ import { inviteToBookingFn, requestBookingFn } from "@/features/booking/server/b
 import type { ActionResult } from "@/features/booking/hooks/use-calendar";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { categoryDot, categoryFill } from "./category-tag";
-import { FieldRow, Group } from "./form-rows";
+import { FieldRow, Group, ItemRow } from "./form-rows";
 import { PanelNavActions, PanelNavButton, type PanelPage } from "./panel";
 import { DocLink } from "@/features/docs/doc-link";
 
@@ -218,14 +218,14 @@ export function useBookingComposer({
         </div>
         <AnimatePresence initial={false}>
           {chosen.length > 0 && (
-            <motion.div
+            <m.div
               initial={reduced ? false : { height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               className="-m-1 flex flex-wrap gap-1.5 overflow-hidden p-1"
             >
               {chosen.map((person) => (
-                <motion.button
+                <m.button
                   layout={!reduced}
                   key={person.id}
                   type="button"
@@ -240,9 +240,9 @@ export function useBookingComposer({
                     className="size-5 text-[10px]"
                   />
                   {person.displayName}
-                </motion.button>
+                </m.button>
               ))}
-            </motion.div>
+            </m.div>
           )}
         </AnimatePresence>
         {loading && !options ? (
@@ -399,14 +399,14 @@ export function useBookingComposer({
           </div>
           <AnimatePresence initial={false}>
             {category === "PROGRESS" && (
-              <motion.p
+              <m.p
                 initial={reduced ? false : { height: 0, opacity: 0 }}
                 animate={{ height: "auto", opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 className="overflow-hidden px-1 text-[12.5px] leading-relaxed text-muted-foreground"
               >
                 {progressIsPublic}
-              </motion.p>
+              </m.p>
             )}
           </AnimatePresence>
         </fieldset>
@@ -435,7 +435,7 @@ export function useBookingComposer({
             onChange={(url) => setDetails({ ...details, url })}
             maxLength={2000}
           />
-          <div className="px-3.5 py-2">
+          <ItemRow>
             <label htmlFor={`${id}-notes`} className="sr-only">
               備註
             </label>
@@ -448,7 +448,7 @@ export function useBookingComposer({
               rows={3}
               className="w-full resize-y bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
             />
-          </div>
+          </ItemRow>
         </Group>
         <PanelNavActions
           cancel={<PanelNavButton onClick={onCancel}>取消</PanelNavButton>}

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ArrowDown, ArrowUp, ChevronRight } from "lucide-react";
 import type { PageRow, PagesReport } from "@/features/analytics/lib/insights";
 import { glossary } from "@/features/analytics/lib/glossary";
-import { Segmented } from "@/features/workspace/components/segmented";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { cn } from "@/lib/utils";
 import { formatCount, formatDuration, formatPercent } from "./report-parts";
 import { PageLabel, pageText } from "./page-label";

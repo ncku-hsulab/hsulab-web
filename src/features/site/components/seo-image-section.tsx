@@ -1,10 +1,10 @@
 import { useRef } from "react";
 import { ImageUp } from "lucide-react";
 import { Button } from "@ncku-hsulab/ui/button";
-import { Notice } from "@/features/workspace/components/page-layout";
+import { Notice } from "@ncku-hsulab/ui/page-layout";
 import { useSeoSection } from "@/features/site/hooks/use-seo-section";
 import { uploadShareImageFn } from "@/features/site/server/site-seo.functions";
-import { InfoTip } from "@/features/booking/components/info-tip";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { errorMessages } from "./seo-form-parts";
 
 const maxBytes = 8 * 1024 * 1024;
@@ -39,20 +39,18 @@ export function SeoImageSection({
 
   return (
     <div className="grid gap-5">
-      <div className="flex items-center gap-0.5 px-1">
-        <p className="text-[13px] font-medium text-muted-foreground">
-          {custom ? "目前使用上傳的圖片" : "目前使用網站內建圖片"}
-        </p>
-        <InfoTip label="分享圖片說明" className="-my-1">
-          <p>
+      <p className="px-1 text-[13px] font-medium text-muted-foreground">
+        {custom ? "目前使用上傳的圖片" : "目前使用網站內建圖片"}
+        <InfoTip label="分享圖片">
+          <span className="block">
             在 LINE、Discord、Facebook、X 等貼上網站連結時顯示的圖片。成員頁有照片時改用成員照片。
-          </p>
-          <p className="mt-1.5">
+          </span>
+          <span className="mt-1.5 block">
             上傳後會裁成 1200×630（橫向 1.91:1）並移除拍攝資訊；重要內容請放在中間。接受
             JPEG、PNG、WebP，最大 8 MB。各平台可能快取舊圖數小時到數天。
-          </p>
+          </span>
         </InfoTip>
-      </div>
+      </p>
       <img
         src={imageUrl}
         alt="目前的分享圖片"

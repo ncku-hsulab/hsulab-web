@@ -13,6 +13,7 @@ export const Route = createFileRoute("/workspace/calendar_/members")({
       ? { member: search.member }
       : {},
   headers: () => ({ "Cache-Control": "private, no-store" }),
+  staticData: { pageWidth: "wide" },
   head: () => ({ meta: [{ title: "成員行事曆 — HsuLab 網站管理" }] }),
   component: MemberCalendarRoute,
 });

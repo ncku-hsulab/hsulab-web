@@ -38,7 +38,7 @@
     "@dnd-kit/utilities": "3.2.2",
     "@floating-ui/dom": "1.8.0",
     "@lezer/highlight": "1.2.4",
-    "@ncku-hsulab/ui": "0.1.1",
+    "@ncku-hsulab/ui": "0.1.2",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
     "@scalar/api-reference": "1.85.0",

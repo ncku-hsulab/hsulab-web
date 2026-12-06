@@ -1,6 +1,14 @@
-import { useNavigate } from "@tanstack/react-router";
-import { Page, PageHeader } from "@/features/workspace/components/page-layout";
-import { Segmented } from "@/features/workspace/components/segmented";
+import { Bell, CalendarCog, Smartphone } from "lucide-react";
+import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { DRILL_IN_QUERY, SectionLayout, type SectionPage } from "@ncku-hsulab/ui/section-layout";
+import { TabIntro } from "@ncku-hsulab/ui/tab-intro";
+import type { WebsiteLevel } from "@/features/auth/lib/website-level";
+import {
+  AccountProfile,
+  AccountLinks,
+  SignOutSection,
+} from "@/features/settings/components/account-section";
 import {
   settingsSectionKeys,
   settingsSections,
@@ -10,25 +18,61 @@ import {
 
 export type { SettingsSection };
 
-/** 個人設定: one section at a time, chosen with the pill switch (and kept in the URL). */
-export function SettingsPage({ section }: { section: SettingsSection }) {
-  const navigate = useNavigate({ from: "/workspace/settings" });
+const icons = { notifications: Bell, permissions: Smartphone, calendar: CalendarCog } as const;
+const href = (section: SettingsSection) => `/workspace/settings?section=${section}`;
+const pages: SectionPage<SettingsSection>[] = settingsSectionKeys.map((key) => ({
+  value: key,
+  label: settingsSections[key].label,
+  href: href(key),
+  icon: icons[key],
+}));
+const crumbs = [{ label: "個人設定", href: "/workspace/settings" }];
+
+export type SettingsAccount = { id?: string; displayName: string; level: WebsiteLevel };
+
+/**
+ * 個人設定 (UI-PATTERNS §4): tabs from 768 px; on phones, iOS Settings: the account at the top,
+ * a row per section (each `?section=`), then the account's links and 登出 at the bottom; phones
+ * have no avatar menu, so this page carries it.
+ */
+export function SettingsPage({
+  section,
+  account,
+}: {
+  section: SettingsSection | undefined;
+  account: SettingsAccount | null;
+}) {
+  const wide = useMediaQuery(DRILL_IN_QUERY);
+  // The phone's list sits at the bare URL; wider screens open the first section there.
+  const atList = !wide && !section;
+  const value = section ?? (wide ? "notifications" : ("account" as SettingsSection));
   return (
-    <Page width="narrow">
-      <PageHeader title="個人設定" description={settingsSections[section].description} />
-      <Segmented
-        label="設定分類"
-        className="mb-6"
-        value={section}
-        options={settingsSectionKeys.map((key) => ({
-          value: key,
-          label: settingsSections[key].label,
-        }))}
-        onChange={(value) =>
-          void navigate({ search: { section: value }, replace: true, resetScroll: false })
-        }
-      />
-      <SettingsSectionView section={section} />
-    </Page>
+    <SectionLayout
+      label="設定分類"
+      title="個人設定"
+      crumbs={crumbs}
+      header={
+        <>
+          <PageHeader title="個人設定" phoneTitle="large" />
+          {atList && account && <AccountProfile account={account} />}
+        </>
+      }
+      pages={pages}
+      value={value}
+      root={"account" as SettingsSection}
+      phoneRoot="list+content"
+    >
+      {atList ? (
+        <>
+          <AccountLinks />
+          <SignOutSection />
+        </>
+      ) : (
+        <>
+          <TabIntro info={settingsSections[value].description} />
+          <SettingsSectionView section={value} />
+        </>
+      )}
+    </SectionLayout>
   );
 }

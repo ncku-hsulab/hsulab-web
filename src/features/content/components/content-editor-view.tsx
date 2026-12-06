@@ -1,24 +1,19 @@
-import { NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import {
-  ArrowLeft,
-  Check,
-  CircleAlert,
-  Cloud,
+  ChevronLeft,
   Eye,
   Loader2,
   PanelRightClose,
   PanelRightOpen,
   RotateCcw,
-  Send,
+  Save,
   SlidersHorizontal,
   Trash2,
   Undo2,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { Bleed } from "@ncku-hsulab/ui/bleed";
 import { Button } from "@ncku-hsulab/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@ncku-hsulab/ui/sheet";
 import {
   Dialog,
   DialogContent,
@@ -26,29 +21,38 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@ncku-hsulab/ui/dialog";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@ncku-hsulab/ui/tooltip";
-import { ContentEditor } from "@/features/rich-text/components/content-editor";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { Notice } from "@/features/workspace/components/page-layout";
-import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
+import { DropdownMenuItem, DropdownMenuSeparator } from "@ncku-hsulab/ui/dropdown-menu";
 import { useFocusLayout } from "@ncku-hsulab/ui/focus-layout";
-import { StatusBadge } from "@/features/workspace/components/status-badge";
+import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
+import { Notice } from "@ncku-hsulab/ui/page-layout";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@ncku-hsulab/ui/sheet";
+import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
+import { StatusText, type StatusTone } from "@ncku-hsulab/ui/status-text";
+import { cn } from "@/lib/utils";
+import { ContentEditor } from "@/features/rich-text/components/content-editor";
+import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import {
   kindNames,
   type ContentStudio,
   type SaveState,
 } from "@/features/content/hooks/use-content-studio";
+import { hasLevel } from "@/features/auth/lib/website-level";
 import { localeNames, usePostOptions } from "./post-settings";
 import { LanguageTabs } from "./language-tabs";
 import { publicPath, SettingsNavigator, type SettingsView } from "./settings-navigator";
 import { TaxonomyManager } from "./taxonomy-manager";
-import { hasLevel } from "@/features/auth/lib/website-level";
+import { contentState } from "@/features/content/lib/content-state";
 import { DraftDeletion } from "./draft-deletion";
-import { DropdownMenuItem, DropdownMenuSeparator } from "@ncku-hsulab/ui/dropdown-menu";
 
 const panelKey = "hsulab.workspace.editor-panel";
 const formId = "content-editor-form";
 
+/**
+ * The writing screen of a blog post, news item or page: a top bar (back, the title and a quiet
+ * save state, then 預覽, the main action and ⋯), a plain writing column, and the settings beside
+ * it on desktops or in a sheet on phones. It takes the whole phone screen (focus layout).
+ */
 export function ContentEditorView({ studio }: { studio: ContentStudio }) {
   const { kind, item, fields, status, actions, notice, previewState } = studio;
   const [panelOpen, setPanelOpen] = useState(true);
@@ -89,15 +93,6 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
     });
   }
 
-  const settings = (
-    <SettingsNavigator
-      studio={studio}
-      options={isPost ? postOptions.options : null}
-      onManageTaxonomy={manageTaxonomy}
-      formId={formId}
-      request={request}
-    />
-  );
   /** Opens the panel or sheet on `view`'s page (the list when omitted). */
   const openSettings = (view: SettingsView | null = null) => {
     setRequest((current) => ({ view, n: current.n + 1 }));
@@ -125,6 +120,8 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
     .filter(Boolean)
     .join("、");
   const placeholder = kind === "blog" ? "文章標題" : kind === "news" ? "消息標題" : "頁面標題";
+  const blocked = status.busy || status.autoSaving || status.sourceOpen;
+  const state = contentState(item?.status, hasChanges(studio));
 
   return (
     <form
@@ -132,88 +129,59 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       aria-label={`編輯${kindNames[kind]}`}
       data-kind={kind}
       onSubmit={(event) => void actions.save(event)}
-      className="flex min-h-dvh flex-col bg-card"
+      // The shell's column pads its pages; the editor's bar starts at the very top.
+      className="-mt-5 flex min-h-full flex-col lg:-mt-9"
     >
-      {/* Top bar */}
-      <div className="sticky top-0 z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 border-b border-border/70 bg-card/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur-md sm:px-4 lg:h-16 lg:pt-0">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              disabled={status.busy || status.autoSaving}
-              onClick={() => void actions.backToList()}
-              aria-label={`返回${kindNames[kind]}`}
-            >
-              <ArrowLeft />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>返回{kindNames[kind]}</TooltipContent>
-        </Tooltip>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] text-muted-foreground">
-            {kindNames[kind]}
-            <span className="mx-1.5 text-border">/</span>
-            <span className="text-foreground">
-              {item ? fields.title || "未命名" : `新增${kindNames[kind]}`}
-            </span>
+      {/* Top bar: back, where and the save state, then the page's actions. */}
+      <div className="sticky top-0 z-30 isolate flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0">
+        <Bleed className="border-b border-border" />
+        <button
+          type="button"
+          disabled={status.busy || status.autoSaving}
+          onClick={() => void actions.backToList()}
+          aria-label={`返回${kindNames[kind]}`}
+          className="-ml-2 flex h-11 shrink-0 items-center rounded-full pr-2 pl-1 text-[17px] text-(--link) transition-opacity active:opacity-60 disabled:opacity-40"
+        >
+          <ChevronLeft className="size-6" aria-hidden />
+          <span className="max-sm:sr-only">{kindNames[kind]}</span>
+        </button>
+        <div className="min-w-0 flex-1 px-1 text-center sm:text-left">
+          <p className="truncate text-[15px] font-semibold">
+            {item ? fields.title || "未命名" : `新增${kindNames[kind]}`}
           </p>
-          <SaveIndicator state={status.saveState} version={item?.version} />
+          <SaveIndicator state={status.saveState} />
         </div>
-
-        {item?.status === "DRAFT" && (
-          <DraftDeletion
-            menu={false}
-            kind={item.kind}
-            id={item.id}
-            onComplete={actions.afterDeletion}
-          />
-        )}
-        <Button
+        <NavIconButton
           type="button"
-          variant="ghost"
-          className="hidden sm:inline-flex"
-          disabled={status.busy || status.autoSaving || status.sourceOpen}
+          icon={Eye}
+          label="預覽"
+          className="max-sm:hidden"
+          disabled={blocked}
           onClick={() => void actions.preview()}
-        >
-          <Eye />
-          預覽
-        </Button>
-        <PrimaryActions studio={studio} />
-        <Button
+        />
+        <NavIconButton
           type="button"
-          variant="outline"
-          size="icon"
-          className="hidden lg:inline-flex"
-          onClick={togglePanel}
-          aria-expanded={panelOpen}
-          aria-controls="content-settings-panel"
-          aria-label={panelOpen ? "收合設定面板" : "展開設定面板"}
-        >
-          {panelOpen ? <PanelRightClose /> : <PanelRightOpen />}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          className="lg:hidden"
-          onClick={() => openSettings()}
-          aria-label="開啟設定"
-        >
-          <SlidersHorizontal />
-        </Button>
+          icon={
+            panelOpen && desktop ? PanelRightClose : desktop ? PanelRightOpen : SlidersHorizontal
+          }
+          label={desktop ? (panelOpen ? "收合設定" : "展開設定") : "設定"}
+          aria-expanded={desktop ? panelOpen : sheetOpen}
+          aria-controls={desktop ? "content-settings-panel" : undefined}
+          onClick={desktop ? togglePanel : () => openSettings()}
+        />
+        <MoreActions studio={studio} onPreview={() => void actions.preview()} />
+        <PrimaryAction studio={studio} />
       </div>
 
       <div
         className={cn(
-          "grid flex-1 lg:transition-[grid-template-columns] lg:duration-300 lg:ease-(--ease-out)",
-          panelOpen ? "lg:grid-cols-[minmax(0,1fr)_340px]" : "lg:grid-cols-[minmax(0,1fr)_0px]",
+          "grid flex-1 gap-8 lg:transition-[grid-template-columns] lg:duration-300 lg:ease-(--ease-out)",
+          panelOpen ? "lg:grid-cols-[minmax(0,1fr)_320px]" : "lg:grid-cols-[minmax(0,1fr)_0px]",
         )}
       >
         {/* Writing canvas: a plain page, like Notion — the column carries no frame. */}
         <div className="min-w-0">
-          <div className="mx-auto w-full max-w-[760px] px-5 pt-8 pb-6 sm:px-16 sm:pt-14 lg:px-20 [--editor-min-height:calc(100dvh-26rem)] sm:[--editor-bleed:3.25rem]">
+          <div className="mx-auto w-full max-w-[720px] pt-6 pb-6 sm:pt-12 [--editor-min-height:calc(100dvh-26rem)] sm:[--editor-bleed:3.25rem] sm:px-12">
             {notice && (
               <Notice tone={notice.tone} className="mb-5">
                 {notice.text}
@@ -225,24 +193,18 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
               className="mb-5"
             />
             {status.autoError && (
-              <Notice tone="error" className="mb-5">
-                <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <span className="min-w-0 flex-1 basis-60">
-                    自動儲存已暫停：{status.autoError}
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="rounded-full"
-                    onClick={studio.retryAutosave}
-                  >
+              <Notice
+                tone="error"
+                className="mb-5"
+                action={
+                  <Button type="button" size="sm" variant="outline" onClick={studio.retryAutosave}>
                     再試一次
                   </Button>
-                </span>
+                }
+              >
+                自動儲存已暫停：{status.autoError}
               </Notice>
             )}
-            {item?.status === "PUBLISHED" && <RevisionLine studio={studio} />}
             <LanguageTabs studio={studio} />
             <label className="block">
               <span className="sr-only">{kindNames[kind]}標題</span>
@@ -267,9 +229,17 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                 className="w-full resize-none bg-transparent text-[30px] leading-[1.2] font-bold tracking-tight outline-none [field-sizing:content] placeholder:text-muted-foreground/40 disabled:opacity-100 sm:text-[40px]"
               />
             </label>
-            <dl className="mt-4 mb-6 grid gap-1 rounded-2xl bg-muted/35 px-3 py-2.5 text-[13px] sm:mb-8 sm:bg-transparent sm:px-0 sm:py-0">
+            <dl className="mt-4 mb-6 grid gap-0.5 text-[13px] sm:mb-8">
               <PropertyRow label="狀態">
-                <StatusBadge status={item?.status ?? "DRAFT"} changes={hasChanges(studio)} />
+                <StatusText
+                  label={state.label}
+                  tone={state.tone}
+                  info={
+                    item?.status === "PUBLISHED"
+                      ? "修改會先存成草稿，按「發布更新」前公開頁維持原版。"
+                      : undefined
+                  }
+                />
               </PropertyRow>
               <PropertyRow label="網址">
                 <PropertyButton onClick={() => openSettings("slug")} mono>
@@ -310,11 +280,6 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                   </PropertyButton>
                 </PropertyRow>
               )}
-              {item && (
-                <PropertyRow label="版本">
-                  <span className="text-muted-foreground tabular-nums">v{item.version}</span>
-                </PropertyRow>
-              )}
             </dl>
             <span id="content-body-label" className="sr-only">
               正文
@@ -333,42 +298,42 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
           </div>
         </div>
 
-        {/* Desktop settings panel */}
+        {/* Desktop settings, beside the writing column. */}
         <aside
           id="content-settings-panel"
           aria-label={`${kindNames[kind]}設定`}
-          className="hidden overflow-clip border-l border-border bg-background lg:block"
+          className="hidden overflow-clip lg:block"
           inert={!panelOpen}
         >
           <AnimatePresence initial={false}>
             {panelOpen && desktop && (
-              <motion.div
+              <m.div
                 initial={reduced ? false : { opacity: 0, x: 12 }}
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 12 }}
                 transition={{ duration: 0.2 }}
-                className="sticky top-16 max-h-[calc(100dvh-4rem)] w-[340px] overflow-y-auto bg-background px-5 pb-5"
+                className="no-scrollbar sticky top-16 max-h-[calc(100dvh-4rem)] w-[320px] overflow-y-auto pb-6"
               >
-                {settings}
-              </motion.div>
+                <SettingsNavigator
+                  studio={studio}
+                  options={isPost ? postOptions.options : null}
+                  onManageTaxonomy={manageTaxonomy}
+                  formId={formId}
+                  request={request}
+                />
+              </m.div>
             )}
           </AnimatePresence>
         </aside>
       </div>
 
-      {/* Mobile settings sheet */}
+      {/* Phone settings sheet */}
       <Sheet open={sheetOpen && !desktop} onOpenChange={setSheetOpen}>
         <SheetContent
           side="bottom"
           showCloseButton={false}
-          className="gap-0 [--sheet-max:88dvh] overflow-y-auto overscroll-contain rounded-t-[28px] border-0 bg-background px-4 pb-[calc(1rem+max(0px,env(safe-area-inset-bottom)-var(--dialog-viewport-bottom,0px)))]"
+          className="gap-0 [--sheet-max:88dvh] overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+max(0px,env(safe-area-inset-bottom)-var(--dialog-viewport-bottom,0px)))]"
         >
-          <div
-            className="sticky top-0 z-20 -mx-4 flex justify-center bg-background pt-2"
-            aria-hidden
-          >
-            <span className="h-1 w-10 rounded-full bg-border" />
-          </div>
           <SheetTitle className="sr-only">{kindNames[kind]}設定</SheetTitle>
           <SheetDescription className="sr-only">網址、分類、作者與操作紀錄。</SheetDescription>
           <SettingsNavigator
@@ -378,21 +343,6 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
             formId={formId}
             request={request}
             onClose={() => setSheetOpen(false)}
-            footer={
-              <Button
-                type="button"
-                variant="outline"
-                className="mt-5 w-full rounded-full sm:hidden"
-                disabled={status.busy || status.autoSaving || status.sourceOpen}
-                onClick={() => {
-                  setSheetOpen(false);
-                  void actions.preview();
-                }}
-              >
-                <Eye />
-                預覽
-              </Button>
-            }
           />
         </SheetContent>
       </Sheet>
@@ -407,20 +357,20 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       )}
 
       <Dialog open={previewState.open} onOpenChange={previewState.setOpen}>
-        <DialogContent className="flex max-h-[min(90dvh,calc(var(--dialog-viewport-height,100dvh)-2rem))] flex-col gap-0 p-0 sm:max-w-3xl">
-          <DialogHeader className="border-b border-border px-6 py-4 text-left">
-            <DialogTitle className="flex items-center gap-2 text-sm font-medium">
-              <Eye className="size-4 text-muted-foreground" />
-              內容預覽
-              <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs text-warning">
-                {previewState.changes ? "未發布的變更" : "尚未發布"}
-              </span>
+        <DialogContent
+          surface="classic"
+          className="flex max-h-[min(90dvh,calc(var(--dialog-viewport-height,100dvh)-2rem))] flex-col gap-0 p-0 sm:max-w-3xl"
+        >
+          <DialogHeader className="px-6 py-4 text-left">
+            <DialogTitle className="flex items-center gap-2 text-[15px] font-semibold">
+              預覽
+              <StatusBadge label={previewState.changes ? "未發布的變更" : "尚未發布"} tone="warn" />
             </DialogTitle>
             <DialogDescription className="sr-only">
               以公開頁面的排版檢視目前正文。
             </DialogDescription>
           </DialogHeader>
-          <article className="overflow-y-auto px-6 py-8 sm:px-12">
+          <article className="overflow-y-auto px-6 pb-8 sm:px-12">
             <h2 className="mb-6 text-[28px] leading-tight font-semibold tracking-tight">
               {previewState.title}
             </h2>
@@ -436,54 +386,83 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
 const hasChanges = (studio: ContentStudio) =>
   studio.item?.status === "PUBLISHED" && (studio.item.revision !== null || studio.status.dirty);
 
-/**
- * One calm line under the language tabs while a published item is open: edits here are a
- * draft, and visitors keep reading the published version until 發布更新.
- */
-function RevisionLine({ studio }: { studio: ContentStudio }) {
-  const changes = hasChanges(studio);
-  const blocked = studio.status.busy || studio.status.autoSaving || studio.status.sourceOpen;
+/** The one main action: 建立草稿, 發布, or 發布更新 (only once there are changes). */
+function PrimaryAction({ studio }: { studio: ContentStudio }) {
+  const { item, status, actions } = studio;
+  const blocked = status.busy || status.autoSaving || status.sourceOpen;
+  const spinner = status.busy && <Loader2 className="animate-spin" aria-hidden />;
+  if (!item)
+    return (
+      <Button type="submit" size="sm" className="ml-1 rounded-full" disabled={blocked}>
+        {spinner}
+        建立草稿
+      </Button>
+    );
+  if (item.status === "PUBLISHED")
+    return (
+      <Button
+        type="button"
+        size="sm"
+        className="ml-1 rounded-full"
+        disabled={blocked || status.dirty || !item.revision}
+        onClick={() => void actions.changeStatus("publish-update")}
+        title={status.dirty ? "請等待變更儲存後再發布" : undefined}
+      >
+        {spinner}
+        發布更新
+      </Button>
+    );
   return (
-    <p
-      data-revision-line
-      className="mb-4 flex min-h-8 items-center gap-2 text-[13px] text-muted-foreground"
+    <Button
+      type="button"
+      size="sm"
+      className="ml-1 rounded-full"
+      data-tour="post-publish"
+      disabled={blocked || status.dirty}
+      onClick={() => void actions.changeStatus("publish")}
+      title={status.dirty ? "請等待變更儲存後再發布" : undefined}
     >
-      <span
-        className={cn("size-1.5 shrink-0 rounded-full", changes ? "bg-warning" : "bg-success")}
-        aria-hidden
-      />
-      <span className="min-w-0 flex-1 truncate">
-        {changes ? "編輯中的草稿 · 公開頁維持原版" : "已發布 · 修改會先存成草稿"}
-      </span>
-      {changes && (
-        <button
-          type="button"
-          disabled={blocked}
-          onClick={() => void studio.actions.preview()}
-          className="-my-1 shrink-0 rounded-full px-2.5 py-1.5 font-medium text-foreground hover:bg-muted disabled:opacity-50"
-        >
-          預覽
-        </button>
-      )}
-    </p>
+      {spinner}
+      發布
+    </Button>
   );
 }
 
-function PrimaryActions({ studio }: { studio: ContentStudio }) {
+/** ⋯: the rarer actions — 預覽 on phones, 儲存, 捨棄變更, 下架 and 刪除…. */
+function MoreActions({ studio, onPreview }: { studio: ContentStudio; onPreview: () => void }) {
   const { item, status, actions } = studio;
   const blocked = status.busy || status.autoSaving || status.sourceOpen;
   if (!item)
     return (
-      <Button type="submit" disabled={blocked}>
-        {status.busy ? <Loader2 className="animate-spin" /> : <Check />}
-        建立草稿
-      </Button>
+      <span className="sm:hidden">
+        <NavMoreMenu label="草稿的選項">
+          <DropdownMenuItem className="min-h-11" disabled={blocked} onSelect={onPreview}>
+            <Eye aria-hidden />
+            預覽
+          </DropdownMenuItem>
+        </NavMoreMenu>
+      </span>
     );
-  if (item.status === "PUBLISHED") {
-    const changes = hasChanges(studio);
-    return (
-      <>
-        <NavMoreMenu label="已發布內容的選項">
+  const changes = hasChanges(studio);
+  const published = item.status === "PUBLISHED";
+  return (
+    <NavMoreMenu label={published ? "已發布內容的選項" : "草稿的選項"}>
+      <DropdownMenuItem className="min-h-11 sm:hidden" disabled={blocked} onSelect={onPreview}>
+        <Eye aria-hidden />
+        預覽
+      </DropdownMenuItem>
+      {!published && (
+        <DropdownMenuItem
+          className="min-h-11"
+          disabled={blocked || !status.dirty}
+          onSelect={() => void actions.save()}
+        >
+          <Save aria-hidden />
+          立即儲存
+        </DropdownMenuItem>
+      )}
+      {published && (
+        <>
           <DropdownMenuItem
             className="min-h-11"
             disabled={!changes || status.busy || status.autoSaving}
@@ -500,104 +479,72 @@ function PrimaryActions({ studio }: { studio: ContentStudio }) {
             <Undo2 aria-hidden />
             下架
           </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DraftDeletion
-            kind={item.kind}
-            id={item.id}
-            menu={false}
-            trigger={
-              <DropdownMenuItem
-                variant="destructive"
-                className="min-h-11"
-                onSelect={(event) => event.preventDefault()}
-              >
-                <Trash2 aria-hidden />
-                刪除…
-              </DropdownMenuItem>
-            }
-            onComplete={actions.afterDeletion}
-          />
-        </NavMoreMenu>
-        <Button
-          type="button"
-          disabled={blocked || status.dirty || !item.revision}
-          onClick={() => void actions.changeStatus("publish-update")}
-          title={status.dirty ? "請等待變更儲存後再發布" : undefined}
-        >
-          {status.busy ? <Loader2 className="animate-spin" /> : <Send />}
-          發布更新
-        </Button>
-      </>
-    );
-  }
-  return (
-    <>
-      {status.dirty && (
-        <Button
-          type="submit"
-          variant="outline"
-          disabled={blocked}
-          className="hidden sm:inline-flex"
-        >
-          儲存變更
-        </Button>
+        </>
       )}
-      <Button
-        type="button"
-        data-tour="post-publish"
-        disabled={blocked || status.dirty}
-        onClick={() => void actions.changeStatus("publish")}
-        title={status.dirty ? "請等待變更儲存後再發布" : undefined}
-      >
-        {status.busy ? <Loader2 className="animate-spin" /> : <Send />}
-        發布
-      </Button>
-    </>
+      <DropdownMenuSeparator />
+      <DraftDeletion
+        kind={item.kind}
+        id={item.id}
+        menu={false}
+        trigger={
+          <DropdownMenuItem
+            variant="destructive"
+            className="min-h-11"
+            onSelect={(event) => event.preventDefault()}
+          >
+            <Trash2 aria-hidden />
+            刪除…
+          </DropdownMenuItem>
+        }
+        onComplete={actions.afterDeletion}
+      />
+    </NavMoreMenu>
   );
 }
 
-const saveCopy: Record<SaveState, { text: string; tone: "muted" | "ok" | "busy" | "warn" }> = {
-  new: { text: "建立草稿後會自動儲存", tone: "muted" },
-  published: { text: "已發布", tone: "ok" },
-  revised: { text: "變更已儲存，尚未發布", tone: "ok" },
+/**
+ * The save state under the title, only when it is worth knowing (DESIGN.md §6): saving, not
+ * saved yet, or paused. Saved is the normal state and says nothing.
+ */
+const saveCopy: Record<SaveState, { text: string; tone: StatusTone } | null> = {
+  new: null,
+  published: null,
+  revised: null,
+  saved: null,
+  saving: { text: "儲存中", tone: "pending" },
+  pending: { text: "未儲存", tone: "quiet" },
   paused: { text: "自動儲存已暫停", tone: "warn" },
-  saving: { text: "正在儲存…", tone: "busy" },
-  source: { text: "HTML 編輯中，暫不自動儲存", tone: "warn" },
-  pending: { text: "有未儲存的變更", tone: "muted" },
-  invalid: { text: "需有效標題、網址代稱與正文才能自動儲存", tone: "warn" },
-  saved: { text: "所有變更已儲存", tone: "ok" },
+  source: { text: "HTML 編輯中", tone: "warn" },
+  invalid: { text: "尚未自動儲存", tone: "warn" },
+};
+const saveInfo: Partial<Record<SaveState, string>> = {
+  source: "關閉 HTML 編輯後才會自動儲存。",
+  invalid: "需有效的標題、網址代稱與正文才能自動儲存。",
 };
 
-function SaveIndicator({ state, version }: { state: SaveState; version?: number }) {
+function SaveIndicator({ state }: { state: SaveState }) {
   const copy = saveCopy[state];
   return (
-    <output
-      aria-live="polite"
-      className={cn(
-        "flex items-center gap-1.5 truncate text-xs",
-        copy.tone === "ok" && "text-success",
-        copy.tone === "muted" && "text-muted-foreground",
-        copy.tone === "busy" && "text-muted-foreground",
-        copy.tone === "warn" && "text-warning",
-      )}
-    >
-      {copy.tone === "busy" ? (
-        <Loader2 className="size-3 animate-spin" />
-      ) : copy.tone === "warn" ? (
-        <CircleAlert className="size-3" />
-      ) : copy.tone === "ok" ? (
-        <Cloud className="size-3" />
-      ) : (
-        <span className="size-1.5 rounded-full bg-warning" aria-hidden />
-      )}
-      <span className="truncate">{copy.text}</span>
-      {version !== undefined && (
-        <span className="hidden text-muted-foreground sm:inline">· 版本 {version}</span>
-      )}
+    <output aria-live="polite" className="flex justify-center sm:justify-start">
+      {copy &&
+        (copy.tone === "pending" ? (
+          <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
+            <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+            {copy.text}
+          </span>
+        ) : (
+          <StatusText
+            label={copy.text}
+            tone={copy.tone}
+            info={saveInfo[state]}
+            className="text-[12px] font-normal"
+          />
+        ))}
     </output>
   );
 }
 
+/** A property under the title that opens its setting (Notion style); also used by 成果. */
 export function PropertyButton({
   onClick,
   children,
@@ -618,8 +565,8 @@ export function PropertyButton({
       data-tour={tour}
       onClick={onClick}
       className={cn(
-        "-mx-1.5 block w-full truncate rounded px-1.5 py-0.5 text-left hover:bg-muted hover:text-foreground",
-        mono && "font-mono text-xs text-muted-foreground",
+        "-mx-1.5 block min-h-8 w-full truncate rounded-md px-1.5 py-1 text-left transition-colors hover:bg-muted active:bg-muted",
+        mono && "font-mono text-[12px] text-muted-foreground",
         muted && "text-muted-foreground",
       )}
     >

@@ -1,19 +1,18 @@
 import { DocLink } from "@/features/docs/doc-link";
 import { Link } from "@tanstack/react-router";
-import {
-  CalendarClock,
-  ChevronLeft,
-  ChevronRight,
-  Lock,
-  MapPin,
-  Search,
-  Users,
-} from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { CalendarClock, ChevronLeft, ChevronRight, Lock, MapPin, Users } from "lucide-react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { Skeleton } from "@ncku-hsulab/ui/skeleton";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { NavigationRow, Row, Section } from "@ncku-hsulab/ui/list";
+import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
+import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
+import { NavAddButton } from "@ncku-hsulab/ui/nav-actions";
+import { DataState, EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
+import { useFillContent } from "@/features/booking/hooks/use-fill-content";
 import { cn } from "@/lib/utils";
 import { meetingTitle } from "@/features/booking/lib/booking-categories";
 import {
@@ -30,9 +29,6 @@ import {
   getMemberCalendarFn,
 } from "@/features/booking/server/member-calendar.functions";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
-import { EmptyState, ErrorState } from "@/features/workspace/components/page-layout";
-import { Segmented } from "@/features/workspace/components/segmented";
-import { InfoTip } from "./info-tip";
 import { MonthView } from "./month-view";
 import { Panel } from "./panel";
 import { TimeGrid, type GridItem } from "./time-grid";
@@ -201,242 +197,236 @@ export function MemberCalendar({
 
   const listed = directory?.members.find((person) => person.id === ref || person.slug === ref);
   const person = result && result.state !== "not-found" ? result.member : listed;
+  const [search, setSearch] = useState("");
   const picker = (
     <MemberPicker
       directory={directory}
       failed={directoryFailed}
       onRetry={loadDirectory}
+      search={search}
       current={person?.id ?? null}
       onPick={(picked) => onPick(picked.slug)}
     />
   );
-  const showPicker = desktop || !ref;
+  const navigate = useNavigate();
+  const frame = useRef<HTMLDivElement>(null);
+  const listOnly = !desktop && !ref;
+  useFillContent(frame, `${desktop}|${Boolean(ref)}`);
   const unit = view === "day" ? "天" : view === "week" ? "週" : "個月";
   // Phones drop the year so the views fit on the same line.
   const title = new Intl.DateTimeFormat("zh-TW", {
     year: desktop ? "numeric" : undefined,
     month: "long",
   }).format(dayStart(date));
+  const crumbs = [
+    { label: "行事曆與預約", href: "/workspace/calendar" },
+    { label: "成員行事曆", href: "/workspace/calendar/members" },
+    ...(ref && person
+      ? [{ label: person.displayName, href: `/workspace/calendar/members?member=${ref}` }]
+      : []),
+  ];
+  const searchField = { value: search, onChange: setSearch, placeholder: "搜尋成員" };
 
   return (
-    <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] overflow-hidden lg:h-dvh">
-      {showPicker && (
-        <aside className="flex w-full min-w-0 flex-col lg:w-80 lg:shrink-0 lg:pb-5 lg:pl-5">
-          {picker}
-        </aside>
-      )}
-      {(desktop || ref) && (
-        <section className="flex min-w-0 flex-1 flex-col" aria-label="成員的行事曆">
-          {!ref ? (
-            <div className="grid flex-1 place-items-center p-6">
-              <EmptyState
-                icon={<Users />}
-                title="選一位成員"
-                description="看得到對方公開的行程；不公開的行程只顯示為「忙碌」。"
-                className="bg-transparent"
-              />
-            </div>
-          ) : (
+    <>
+      <PageHeader
+        title={ref && !desktop ? (person?.displayName ?? "成員行事曆") : "成員行事曆"}
+        breadcrumbs={crumbs}
+        info={
+          result?.state === "shared" || !ref ? (
             <>
-              <header className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-4 pt-3 pb-2 lg:px-6 lg:pt-5">
-                {!desktop && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="選其他成員"
-                    className="-ml-2"
-                    onClick={() => onPick(null)}
-                  >
-                    <ChevronLeft />
-                  </Button>
-                )}
-                {person ? (
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <MemberAvatar
-                      memberId={person.id}
-                      name={person.displayName}
-                      hasPhoto={person.hasPhoto}
-                      className="size-8 text-[12px]"
-                    />
-                    <h1 className="truncate text-[18px] font-semibold lg:text-[20px]">
-                      {person.displayName}
-                    </h1>
-                    {result?.state === "shared" && (
-                      <InfoTip label="看得到什麼">
-                        <p>
-                          公開的行程顯示標題、時間與地點；不公開的行程只顯示為「忙碌」，看不到內容。標為「空閒」的行程與尚未回覆的邀請不會出現。
-                        </p>
-                        <p className="mt-2">
-                          進度報告公開主題、地點與參加者；其他會議只顯示「會議」。備註與連結永遠不會給別人看。
-                        </p>
-                        <p className="mt-2">
-                          <DocLink topic="booking" section="availability" variant="info" />
-                        </p>
-                      </InfoTip>
-                    )}
-                  </div>
-                ) : (
-                  <Skeleton className="h-8 w-40 rounded-full" />
-                )}
-                {person?.accepting && result?.state === "shared" && (
-                  <Button asChild size="sm" variant="secondary" className="ml-auto rounded-full">
-                    <Link
-                      to="/workspace/calendar"
-                      search={{ with: person.id }}
-                      preload="intent"
-                      preloadDelay={0}
-                    >
-                      <CalendarClock />
-                      約時間
-                    </Link>
-                  </Button>
-                )}
-              </header>
-              {result?.state === "not-found" ? (
-                <div className="grid flex-1 place-items-center p-6">
-                  <EmptyState
-                    icon={<Users />}
-                    title="找不到這位成員"
-                    description="對方可能已離開實驗室，或連結有誤。"
-                    className="bg-transparent"
-                    action={
-                      <Button variant="outline" onClick={() => onPick(null)}>
-                        選其他成員
-                      </Button>
-                    }
-                  />
-                </div>
-              ) : result?.state === "private" ? (
-                <div className="grid flex-1 place-items-center p-6">
-                  <EmptyState
-                    icon={<Lock />}
-                    title="這位成員未開放行事曆"
-                    description={
-                      result.member.accepting
-                        ? "仍可以直接約時間：約的時候會顯示對方哪些時段忙碌。"
-                        : "對方目前也不開放別人約時間。"
-                    }
-                    className="bg-transparent"
-                    action={
-                      result.member.accepting && (
-                        <Button asChild>
-                          <Link to="/workspace/calendar" search={{ with: result.member.id }}>
-                            <CalendarClock />
-                            改為約時間
-                          </Link>
-                        </Button>
-                      )
-                    }
-                  />
-                </div>
-              ) : failed && !result ? (
-                <div className="grid flex-1 place-items-center p-6">
-                  <ErrorState
-                    title="行事曆暫時無法讀取"
-                    description={
-                      failed === "RATE_LIMIT"
-                        ? "查看得太頻繁，請稍候再試。"
-                        : "請確認登入狀態後重試。"
-                    }
-                    onRetry={() => setAttempt((value) => value + 1)}
-                  />
-                </div>
-              ) : (
-                <>
-                  <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 px-4 pb-2 lg:px-6">
-                    <h2 className="mr-1 text-[15px] font-semibold tabular-nums">{title}</h2>
-                    <div className="flex items-center">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`上一${unit}`}
-                        aria-keyshortcuts="ArrowLeft"
-                        onClick={() => move.step(-1)}
-                      >
-                        <ChevronLeft />
-                      </Button>
-                      <Button variant="ghost" size="sm" aria-keyshortcuts="T" onClick={move.today}>
-                        今天
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`下一${unit}`}
-                        aria-keyshortcuts="ArrowRight"
-                        onClick={() => move.step(1)}
-                      >
-                        <ChevronRight />
-                      </Button>
-                    </div>
-                    <Segmented
-                      label="檢視"
-                      className="ml-auto"
-                      value={view}
-                      options={[
-                        { value: "day", label: "日" },
-                        { value: "week", label: "週" },
-                        { value: "month", label: "月" },
-                      ]}
-                      onChange={move.setView}
-                    />
-                  </div>
-                  <div className="relative flex min-h-0 flex-1 flex-col lg:px-5 lg:pb-5">
-                    {!result ? (
-                      <Skeleton className="h-full flex-1 rounded-2xl" />
-                    ) : (
-                      <>
-                        {view === "day" && (
-                          <WeekStrip
-                            date={date}
-                            weekStart={weekStart}
-                            now={now}
-                            direction={direction}
-                            onPick={(day) => move.goTo(day, "day")}
-                          />
-                        )}
-                        <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-                          <motion.div
-                            key={`${view}:${days[0]}`}
-                            initial={reduced ? false : { opacity: 0, x: direction * 40 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={
-                              reduced
-                                ? { opacity: 0 }
-                                : { opacity: 0, x: -direction * 40, transition: { duration: 0.14 } }
-                            }
-                            transition={spring}
-                            className="flex min-h-0 flex-1 flex-col"
-                          >
-                            {view === "month" ? (
-                              <MonthView
-                                days={days}
-                                weekStart={weekStart}
-                                month={date}
-                                items={items}
-                                now={now}
-                                onOpen={openItem}
-                                onPickDay={(key) => move.goTo(key, "day")}
-                              />
-                            ) : (
-                              <TimeGrid
-                                days={days}
-                                items={items}
-                                now={now}
-                                busy={loading}
-                                showDayHeader={view !== "day"}
-                                onOpen={openItem}
-                              />
-                            )}
-                          </motion.div>
-                        </AnimatePresence>
-                      </>
-                    )}
-                  </div>
-                </>
-              )}
+              公開的行程顯示標題、時間與地點；不公開的行程只顯示為「忙碌」，看不到內容。標為「空閒」的行程與尚未回覆的邀請不會出現。進度報告公開主題、地點與參加者；其他會議只顯示「會議」。備註與連結永遠不會給別人看。{" "}
+              <DocLink topic="booking" section="availability" variant="info" />
             </>
+          ) : undefined
+        }
+        actions={
+          person?.accepting && result?.state === "shared" ? (
+            <NavAddButton
+              label={`和 ${person.displayName} 約時間`}
+              onClick={() => navigate(`/workspace/calendar?with=${encodeURIComponent(person.id)}`)}
+            />
+          ) : undefined
+        }
+      />
+      {listOnly ? (
+        <>
+          <ListToolbar search={searchField} />
+          {picker}
+        </>
+      ) : (
+        <div
+          ref={frame}
+          className="-mx-4 flex h-[calc(100dvh-12rem)] gap-6 overflow-hidden sm:-mx-6 lg:mx-0"
+        >
+          {desktop && (
+            <aside aria-label="成員" className="flex w-80 shrink-0 flex-col overflow-hidden">
+              <ListToolbar search={searchField} placement="bar" />
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">{picker}</div>
+            </aside>
           )}
-        </section>
+          <section className="flex min-w-0 flex-1 flex-col" aria-label="成員的行事曆">
+            {!ref ? (
+              <div className="grid flex-1 place-items-center p-6">
+                <EmptyState
+                  icon={<Users />}
+                  title="選一位成員"
+                  info="看得到對方公開的行程；不公開的行程只顯示為「忙碌」。"
+                />
+              </div>
+            ) : result?.state === "not-found" ? (
+              <div className="grid flex-1 place-items-center p-6">
+                <EmptyState
+                  icon={<Users />}
+                  title="找不到這位成員"
+                  info="對方可能已離開實驗室，或連結有誤。"
+                  action={
+                    <Button variant="outline" onClick={() => onPick(null)}>
+                      選其他成員
+                    </Button>
+                  }
+                />
+              </div>
+            ) : result?.state === "private" ? (
+              <div className="grid flex-1 place-items-center p-6">
+                <EmptyState
+                  icon={<Lock />}
+                  title="這位成員未開放行事曆"
+                  info={
+                    result.member.accepting
+                      ? "仍可以直接約時間：約的時候會顯示對方哪些時段忙碌。"
+                      : "對方目前也不開放別人約時間。"
+                  }
+                  action={
+                    result.member.accepting && (
+                      <Button asChild>
+                        <Link to="/workspace/calendar" search={{ with: result.member.id }}>
+                          <CalendarClock />
+                          改為約時間
+                        </Link>
+                      </Button>
+                    )
+                  }
+                />
+              </div>
+            ) : failed && !result ? (
+              <div className="px-4 sm:px-6 lg:px-0">
+                <DataState
+                  status="error"
+                  message={
+                    failed === "RATE_LIMIT"
+                      ? "查看得太頻繁，請稍候再試。"
+                      : "行事曆暫時無法讀取，請確認登入狀態後重試。"
+                  }
+                  onRetry={() => setAttempt((value) => value + 1)}
+                />
+              </div>
+            ) : (
+              <>
+                <div className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 px-4 pb-2 sm:px-6 lg:px-0">
+                  {desktop && person && (
+                    <span className="mr-2 flex min-w-0 items-center gap-2 text-[15px] font-semibold">
+                      <MemberAvatar
+                        memberId={person.id}
+                        name={person.displayName}
+                        hasPhoto={person.hasPhoto}
+                        className="size-7 text-[11px]"
+                      />
+                      <span className="truncate">{person.displayName}</span>
+                    </span>
+                  )}
+                  <h2 className="mr-1 text-[15px] font-semibold tabular-nums">{title}</h2>
+                  <div className="flex items-center">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`上一${unit}`}
+                      aria-keyshortcuts="ArrowLeft"
+                      onClick={() => move.step(-1)}
+                    >
+                      <ChevronLeft />
+                    </Button>
+                    <Button variant="ghost" size="sm" aria-keyshortcuts="T" onClick={move.today}>
+                      今天
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`下一${unit}`}
+                      aria-keyshortcuts="ArrowRight"
+                      onClick={() => move.step(1)}
+                    >
+                      <ChevronRight />
+                    </Button>
+                  </div>
+                  <Segmented
+                    label="檢視"
+                    className="ml-auto"
+                    value={view}
+                    options={[
+                      { value: "day", label: "日" },
+                      { value: "week", label: "週" },
+                      { value: "month", label: "月" },
+                    ]}
+                    onChange={move.setView}
+                  />
+                </div>
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  {!result ? (
+                    <Skeleton className="h-full flex-1 rounded-2xl" />
+                  ) : (
+                    <>
+                      {view === "day" && (
+                        <WeekStrip
+                          date={date}
+                          weekStart={weekStart}
+                          now={now}
+                          direction={direction}
+                          onPick={(day) => move.goTo(day, "day")}
+                        />
+                      )}
+                      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                        <m.div
+                          key={`${view}:${days[0]}`}
+                          initial={reduced ? false : { opacity: 0, x: direction * 40 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={
+                            reduced
+                              ? { opacity: 0 }
+                              : { opacity: 0, x: -direction * 40, transition: { duration: 0.14 } }
+                          }
+                          transition={spring}
+                          className="flex min-h-0 flex-1 flex-col"
+                        >
+                          {view === "month" ? (
+                            <MonthView
+                              days={days}
+                              weekStart={weekStart}
+                              month={date}
+                              items={items}
+                              now={now}
+                              onOpen={openItem}
+                              onPickDay={(key) => move.goTo(key, "day")}
+                            />
+                          ) : (
+                            <TimeGrid
+                              days={days}
+                              items={items}
+                              now={now}
+                              busy={loading}
+                              showDayHeader={view !== "day"}
+                              onOpen={openItem}
+                            />
+                          )}
+                        </m.div>
+                      </AnimatePresence>
+                    </>
+                  )}
+                </div>
+              </>
+            )}
+          </section>
+        </div>
       )}
       <Panel
         open={opened !== null}
@@ -455,7 +445,7 @@ export function MemberCalendar({
             : []
         }
       />
-    </div>
+    </>
   );
 }
 
@@ -467,34 +457,28 @@ function SharedDetail({ block, owner }: { block: SharedBlock; owner: string }) {
   return (
     <div className="grid gap-4 pt-1">
       <div>
-        <h3 className="text-[18px] font-semibold text-balance">{title}</h3>
-        <p className="mt-1 text-[14px] text-muted-foreground tabular-nums">
+        <h3 className="text-[20px] font-semibold text-balance">{title}</h3>
+        <p className="mt-1 text-[15px] text-muted-foreground tabular-nums">
           {rangeLabel(block.startsAt, block.endsAt, block.allDay)}
         </p>
       </div>
-      {block.location && (
-        <p className="flex items-start gap-2 text-[14px]">
-          <MapPin className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-          {block.location}
-        </p>
-      )}
-      {block.kind === "meeting" && (
-        <div className="grid gap-1 text-[14px]">
-          <p>
-            <span className="text-muted-foreground">發起人 </span>
-            {block.organizer}
-          </p>
-          {block.people.length > 0 && (
-            <p>
-              <span className="text-muted-foreground">參加者 </span>
-              {block.people.join("、")}
-            </p>
+      {(block.location || block.kind === "meeting") && (
+        <Section
+          label="詳細資料"
+          className="mb-0"
+          footer={`這是${owner || "對方"}公開的行程；備註與連結只有本人與參加者看得到。`}
+        >
+          {block.location && <Row icon={MapPin} label={block.location} />}
+          {block.kind === "meeting" && (
+            <>
+              <Row label="發起人" value={block.organizer} />
+              {block.people.length > 0 && (
+                <Row label="參加者" value={block.people.join("、")} stack />
+              )}
+            </>
           )}
-        </div>
+        </Section>
       )}
-      <p className="text-[12.5px] text-muted-foreground">
-        這是{owner || "對方"}公開的行程；備註與連結只有本人與參加者看得到。
-      </p>
     </div>
   );
 }
@@ -504,17 +488,17 @@ function MemberPicker({
   directory,
   failed,
   onRetry,
+  search,
   current,
   onPick,
 }: {
   directory: Directory | null;
   failed: boolean;
   onRetry: () => void;
+  search: string;
   current: string | null;
   onPick: (person: Person) => void;
 }) {
-  const id = useId();
-  const [search, setSearch] = useState("");
   const query = search.trim().toLowerCase();
   const people = (directory?.members ?? []).filter(
     (person) =>
@@ -526,103 +510,40 @@ function MemberPicker({
     { label: "老師", people: people.filter((person) => person.teacher) },
     { label: "成員", people: people.filter((person) => !person.teacher) },
   ].filter((group) => group.people.length > 0);
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0 px-4 pt-3 pb-2 lg:px-1 lg:pt-5">
-        <Link
-          to="/workspace/calendar"
-          className="group mb-1 inline-flex items-center gap-1 text-[13px] text-muted-foreground hover:text-foreground"
-        >
-          <ChevronLeft
-            className="size-4 transition-transform group-hover:-translate-x-0.5"
-            aria-hidden
-          />
-          我的行事曆
-        </Link>
-        <h1 className="text-[20px] font-semibold lg:text-[22px]">成員行事曆</h1>
-        <div className="relative mt-3">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <label htmlFor={`${id}-search`} className="sr-only">
-            搜尋成員
-          </label>
-          <input
-            id={`${id}-search`}
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="搜尋成員"
-            className="h-10 w-full rounded-xl bg-muted/60 pr-3 pl-9 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-4 lg:px-0">
-        {!directory ? (
-          failed ? (
-            <div className="grid place-items-center gap-3 py-12 text-center">
-              <p className="text-[13px] text-muted-foreground">暫時讀不到成員。</p>
-              <Button size="sm" variant="outline" onClick={onRetry}>
-                重試
-              </Button>
-            </div>
-          ) : (
-            <div className="grid gap-1 px-2" aria-busy="true" aria-label="讀取中">
-              {[0, 1, 2, 3].map((index) => (
-                <Skeleton key={index} className="h-14 rounded-xl" />
-              ))}
-            </div>
-          )
-        ) : groups.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-muted-foreground">
-            {query ? "沒有符合的成員。" : "目前沒有其他成員。"}
-          </p>
-        ) : (
-          groups.map((group) => (
-            <section key={group.label} className="grid gap-0.5 pt-1">
-              <h2 className="px-2 pt-1 text-[12px] font-medium text-muted-foreground">
-                {group.label}
-              </h2>
-              <ul className="grid gap-0.5">
-                {group.people.map((person) => {
-                  const on = person.id === current;
-                  return (
-                    <li key={person.id}>
-                      <button
-                        type="button"
-                        aria-current={on ? "true" : undefined}
-                        onClick={() => onPick(person)}
-                        className={cn(
-                          "flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-muted",
-                          on && "bg-muted",
-                        )}
-                      >
-                        <MemberAvatar
-                          memberId={person.id}
-                          name={person.displayName}
-                          hasPhoto={person.hasPhoto}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-medium">
-                            {person.displayName}
-                          </span>
-                          <span className="block truncate text-[12px] text-muted-foreground">
-                            {person.shares ? person.title || "成員" : "未開放行事曆"}
-                          </span>
-                        </span>
-                        {!person.shares && (
-                          <Lock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))
-        )}
-      </div>
-    </div>
-  );
+  if (!directory)
+    return (
+      <DataState
+        status={failed ? "error" : "loading"}
+        message="暫時讀不到成員。"
+        rows={4}
+        onRetry={onRetry}
+      />
+    );
+  if (groups.length === 0)
+    return <EmptyState title={query ? "沒有符合的成員" : "目前沒有其他成員"} />;
+  return groups.map((group) => (
+    <Section key={group.label} caption={group.label}>
+      {group.people.map((person) => (
+        <NavigationRow
+          key={person.id}
+          leading={
+            <MemberAvatar
+              memberId={person.id}
+              name={person.displayName}
+              hasPhoto={person.hasPhoto}
+              className="size-9 text-[13px]"
+            />
+          }
+          title={
+            <span className={cn(person.id === current && "font-semibold")}>
+              {person.displayName}
+            </span>
+          }
+          subtitle={person.shares ? person.title || "成員" : "未開放行事曆"}
+          value={person.shares ? undefined : <Lock className="size-3.5" aria-label="未開放" />}
+          onClick={() => onPick(person)}
+        />
+      ))}
+    </Section>
+  ));
 }

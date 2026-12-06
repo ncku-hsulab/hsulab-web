@@ -2,7 +2,7 @@ import {
   changeMemberDeletion,
   getMemberDeletion,
 } from "@/features/members/server/member-deletion.functions";
-import { DeletionWizard, type DeletionPlan } from "@/features/workspace/components/deletion-wizard";
+import { useDeletion, type DeletionPlan } from "@/features/workspace/components/deletion-wizard";
 
 type Impact = Extract<Awaited<ReturnType<typeof getMemberDeletion>>, { ok: true }>["impact"];
 
@@ -51,22 +51,17 @@ function plan(impact: Impact): DeletionPlan {
   };
 }
 
-export function MemberDeletion({
-  id,
-  onComplete,
-}: {
-  id: string;
-  onComplete: () => void | Promise<void>;
-}) {
-  return (
-    <DeletionWizard
-      triggerLabel="刪除成員…"
-      load={async () => {
-        const result = await getMemberDeletion({ data: { id } });
-        return result.ok ? { ok: true, plan: plan(result.impact) } : { ok: false };
-      }}
-      execute={(action, { version }) => changeMemberDeletion({ data: { id, action, version } })}
-      onComplete={onComplete}
-    />
-  );
+/**
+ * Deleting a member (or hiding them instead): `start()` from the editor's ⋯, and the `dialogs`
+ * to render beside it.
+ */
+export function useMemberDeletion(id: string, onComplete: () => void | Promise<void>) {
+  return useDeletion({
+    load: async () => {
+      const result = await getMemberDeletion({ data: { id } });
+      return result.ok ? { ok: true, plan: plan(result.impact) } : { ok: false };
+    },
+    execute: (action, { version }) => changeMemberDeletion({ data: { id, action, version } }),
+    onComplete,
+  });
 }

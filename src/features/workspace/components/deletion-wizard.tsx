@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement } from "react";
+import { useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Slot } from "radix-ui";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -26,33 +26,21 @@ export type DeletionPlan = {
 
 type Action = "hide" | "delete";
 
-/**
- * Deleting with what goes along (DESIGN.md §7: deletion is never blocked). The feature reads the
- * impact (`load`), the shared `DeletionReview` shows what goes, what changes and what stays — one
- * confirmation for a record alone, press and hold for a cascade — and `execute` deletes. The
- * server re-reads the impact and refuses only if it changed since the review, which then shows
- * the new lists.
- *
- * The trigger: `menu` puts 刪除… in a ⋯ menu (`NavMoreMenu`), `trigger` is the caller's own
- * element, and the default is a quiet button.
- */
-export function DeletionWizard({
-  load,
-  execute,
-  onComplete,
-  menu = false,
-  trigger,
-  label,
-  triggerLabel = "刪除…",
-}: {
+/** The deletion flow without a trigger, for a caller that starts it itself (a row's swipe). */
+export type DeletionFlow = {
   load: () => Promise<{ ok: true; plan: DeletionPlan } | { ok: false }>;
   execute: (action: Action, plan: DeletionPlan) => Promise<{ ok: boolean }>;
   onComplete: () => void | Promise<void>;
-  menu?: boolean;
-  trigger?: ReactElement;
-  label?: string;
-  triggerLabel?: string;
-}) {
+};
+
+/**
+ * Reads the impact and opens the review: `start()` from any control, `dialogs` rendered next to
+ * it (outside a menu, which unmounts when it closes).
+ */
+export function useDeletion({ load, execute, onComplete }: DeletionFlow): {
+  start: () => void;
+  dialogs: ReactNode;
+} {
   const [plan, setPlan] = useState<DeletionPlan | null>(null);
   const [open, setOpen] = useState<"review" | "hide" | null>(null);
   const [notice, setNotice] = useState("");
@@ -69,7 +57,10 @@ export function DeletionWizard({
     );
     try {
       const result = await load();
-      if (current !== request.current) return false;
+      if (current !== request.current) {
+        toast.dismiss("deletion");
+        return false;
+      }
       if (!result.ok) {
         toast.error("讀不到會受影響的內容，請確認管理權限後再試一次。", { id: "deletion" });
         return false;
@@ -87,9 +78,9 @@ export function DeletionWizard({
     }
   }
 
-  async function start() {
-    if (await review()) setOpen("review");
-  }
+  const start = () => {
+    void review().then((ready) => ready && setOpen("review"));
+  };
 
   /** True when it worked (the dialog then closes); a changed impact shows the new lists. */
   async function commit(action: Action): Promise<boolean> {
@@ -116,81 +107,111 @@ export function DeletionWizard({
       }`
     : undefined;
 
+  return {
+    start,
+    dialogs: (
+      <>
+        {plan && (
+          <DeletionReview
+            open={open === "review"}
+            onOpenChange={(next) => {
+              if (!next) request.current++;
+              setOpen(next ? "review" : null);
+            }}
+            title={`刪除${name}？`}
+            removed={plan.removed}
+            changed={plan.changed}
+            kept={plan.kept}
+            notice={notice || undefined}
+            hold={deletionFriction(plan) === "hold"}
+            summary={summary}
+            confirmLabel="刪除"
+            onDelete={() => commit("delete")}
+          >
+            {plan.note && <p className="text-sm text-muted-foreground">{plan.note}</p>}
+            {plan.alternative && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="justify-self-start"
+                onClick={() => setOpen("hide")}
+              >
+                {plan.alternative.label}
+              </Button>
+            )}
+          </DeletionReview>
+        )}
+        {plan?.alternative && (
+          <ConfirmDialog
+            open={open === "hide"}
+            onOpenChange={(next) => setOpen(next ? "hide" : "review")}
+            title={`把${name}改為不公開？`}
+            description={plan.alternative.summary}
+            confirmLabel={plan.alternative.label}
+            busy={hiding}
+            onConfirm={() =>
+              void (async () => {
+                setHiding(true);
+                const done = await commit("hide");
+                setHiding(false);
+                // Changed meanwhile: back to the review, which shows the new lists.
+                setOpen(done ? null : "review");
+              })()
+            }
+          />
+        )}
+      </>
+    ),
+  };
+}
+
+/**
+ * Deleting with what goes along (DESIGN.md §7: deletion is never blocked). The feature reads the
+ * impact (`load`), the shared `DeletionReview` shows what goes, what changes and what stays — one
+ * confirmation for a record alone, press and hold for a cascade — and `execute` deletes. The
+ * server re-reads the impact and refuses only if it changed since the review, which then shows
+ * the new lists.
+ *
+ * The trigger: `menu` puts 刪除… in a ⋯ menu (`NavMoreMenu`), `trigger` is the caller's own
+ * element, and the default is a quiet button.
+ */
+export function DeletionWizard({
+  menu = false,
+  trigger,
+  label,
+  triggerLabel = "刪除…",
+  ...flow
+}: DeletionFlow & {
+  menu?: boolean;
+  trigger?: ReactElement;
+  label?: string;
+  triggerLabel?: string;
+}) {
+  const { start, dialogs } = useDeletion(flow);
   return (
     <>
       {menu ? (
         <NavMoreMenu label={label ? `${label}的選項` : "更多選項"}>
-          <DropdownMenuItem
-            variant="destructive"
-            className="min-h-11"
-            onSelect={() => void start()}
-          >
+          <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => start()}>
             <Trash2 aria-hidden />
             {triggerLabel}
           </DropdownMenuItem>
         </NavMoreMenu>
       ) : trigger ? (
-        <Slot.Root onClick={() => void start()}>{trigger}</Slot.Root>
+        <Slot.Root onClick={() => start()}>{trigger}</Slot.Root>
       ) : (
         <Button
           type="button"
           variant="ghost"
           size="sm"
           className="rounded-full max-sm:size-11 max-sm:p-0"
-          onClick={() => void start()}
+          onClick={() => start()}
         >
           <Trash2 aria-hidden />
           <span className="max-sm:sr-only">{triggerLabel}</span>
         </Button>
       )}
-      {plan && (
-        <DeletionReview
-          open={open === "review"}
-          onOpenChange={(next) => {
-            if (!next) request.current++;
-            setOpen(next ? "review" : null);
-          }}
-          title={`刪除${name}？`}
-          removed={plan.removed}
-          changed={plan.changed}
-          kept={plan.kept}
-          notice={notice || undefined}
-          hold={deletionFriction(plan) === "hold"}
-          summary={summary}
-          confirmLabel="刪除"
-          onDelete={() => commit("delete")}
-        >
-          {plan.note && <p className="text-sm text-muted-foreground">{plan.note}</p>}
-          {plan.alternative && (
-            <Button
-              type="button"
-              variant="secondary"
-              className="justify-self-start"
-              onClick={() => setOpen("hide")}
-            >
-              {plan.alternative.label}
-            </Button>
-          )}
-        </DeletionReview>
-      )}
-      {plan?.alternative && (
-        <ConfirmDialog
-          open={open === "hide"}
-          onOpenChange={(next) => setOpen(next ? "hide" : "review")}
-          title={`把${name}改為不公開？`}
-          description={plan.alternative.summary}
-          confirmLabel={plan.alternative.label}
-          busy={hiding}
-          onConfirm={() =>
-            void (async () => {
-              setHiding(true);
-              const done = await commit("hide");
-              setHiding(false);
-              if (done) setOpen(null);
-            })()
-          }
-        />
-      )}
+      {dialogs}
     </>
   );
 }

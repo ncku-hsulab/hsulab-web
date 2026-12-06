@@ -3,8 +3,8 @@ import type { VitalsReport, VitalsSummary } from "@/features/analytics/lib/insig
 import { glossary } from "@/features/analytics/lib/glossary";
 import { status } from "@/features/analytics/lib/chart-colors";
 import { deviceName } from "@/features/analytics/lib/dimension-labels";
-import { InfoTip } from "@/features/booking/components/info-tip";
-import { Segmented } from "@/features/workspace/components/segmented";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { PageLabel, pageText } from "./page-label";
 import { ViewGroup } from "./report-parts";
 import { Term } from "./charts/hint";
@@ -113,10 +113,10 @@ export function VitalsView({
   return (
     <div className="grid grid-cols-1 gap-y-14">
       <section aria-label="整體速度" className="min-w-0">
-        <div className="mb-6 flex items-center gap-1">
-          <h3 className="text-sm font-semibold">整體速度（p75）</h3>
+        <h3 className="mb-6 text-sm font-semibold">
+          整體速度（p75）
           <SpeedExplainer />
-        </div>
+        </h3>
         <VitalTiles summary={report.summary} />
       </section>
       {report.summary.count > 0 && (

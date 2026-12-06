@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { agentPrompt } from "@/features/cli/lib/agent-prompt";
 
 /** The sheets behind the prompt, fanned out once the stack scrolls into view. */
@@ -16,7 +16,7 @@ export function AgentPromptBlock() {
   return (
     <div className="relative isolate">
       {sheets.map((sheet, index) => (
-        <motion.div
+        <m.div
           key={index}
           aria-hidden
           className="absolute inset-0 -z-10 rounded-[18px] bg-card shadow-soft max-sm:hidden"

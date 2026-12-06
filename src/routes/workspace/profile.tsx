@@ -8,6 +8,7 @@ import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 export const Route = createFileRoute("/workspace/profile")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/profile", "member"),
+  staticData: { pageWidth: "narrow" },
   validateSearch: (search: Record<string, unknown>): { section?: ProfileSection } => {
     const section = parseProfileSection(search.section);
     return section ? { section } : {};

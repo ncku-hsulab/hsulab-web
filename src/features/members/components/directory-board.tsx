@@ -33,7 +33,7 @@ import {
   RotateCw,
   Trash2,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@ncku-hsulab/ui/button";
@@ -45,10 +45,11 @@ import {
 } from "@ncku-hsulab/ui/dropdown-menu";
 import { Input } from "@ncku-hsulab/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
-import { Skeleton } from "@ncku-hsulab/ui/skeleton";
 import { Switch } from "@ncku-hsulab/ui/switch";
 import { useConfirm } from "@/features/workspace/components/confirm";
-import { ErrorState } from "@/features/workspace/components/page-layout";
+import { ActionRow, Section, sectionSurface } from "@ncku-hsulab/ui/list";
+import { DataState } from "@ncku-hsulab/ui/page-layout";
+import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
 import { setMemberListed } from "@/features/members/server/member-admin.functions";
 import {
@@ -258,7 +259,8 @@ function PeopleBox({
       <ul
         ref={setNodeRef}
         className={cn(
-          "min-h-16 divide-y divide-border overflow-hidden rounded-2xl bg-card shadow-soft transition-shadow",
+          sectionSurface,
+          "min-h-16 transition-shadow [&>li+li]:border-t [&>li+li]:border-border/80",
           isOver && ids.length === 0 && "ring-2 ring-primary/40",
         )}
       >
@@ -622,15 +624,17 @@ export function DirectoryBoard({
     }
   }
 
-  if (state === "loading")
+  if (state !== "ready")
     return (
-      <div className="grid gap-3">
-        {[0, 1, 2].map((key) => (
-          <Skeleton key={key} className="h-20 rounded-2xl" />
-        ))}
-      </div>
+      <DataState
+        status={state}
+        message="排列暫時無法讀取。"
+        onRetry={() => {
+          setState("loading");
+          void load();
+        }}
+      />
     );
-  if (state === "error") return <ErrorState title="排列暫時無法讀取" onRetry={() => void load()} />;
 
   const row = (person: Person) => (
     <SortablePerson
@@ -651,25 +655,23 @@ export function DirectoryBoard({
           {listedCount} 位公開 · 拖曳{" "}
           <GripVertical className="inline size-3.5 align-[-2px]" aria-hidden /> 調整順序與組別
         </p>
-        <span
-          aria-live="polite"
-          className={cn(
-            "inline-flex items-center gap-1.5 text-[13px]",
-            save === "failed" ? "text-destructive" : "text-muted-foreground",
+        {/* Saved is the normal state and says nothing; saving shows a small spinner. */}
+        <span aria-live="polite" className="inline-flex min-h-5 items-center gap-1.5 text-[13px]">
+          {save === "saving" && (
+            <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label="儲存中" />
           )}
-        >
-          {save === "saving" && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
-          {save === "saved" && <Check className="size-3.5" aria-hidden />}
-          {save === "saving" ? "儲存中…" : save === "saved" ? "已儲存" : "未儲存"}
           {save === "failed" && (
-            <button
-              type="button"
-              onClick={() => void flush()}
-              className="inline-flex items-center gap-1 font-medium underline-offset-4 hover:underline"
-            >
-              <RotateCw className="size-3.5" aria-hidden />
-              重試
-            </button>
+            <>
+              <StatusText label="未儲存" tone="bad" />
+              <button
+                type="button"
+                onClick={() => void flush()}
+                className="inline-flex min-h-11 items-center gap-1 font-medium text-link underline-offset-4 hover:underline"
+              >
+                <RotateCw className="size-3.5" aria-hidden />
+                重試
+              </button>
+            </>
           )}
         </span>
         <a
@@ -717,7 +719,7 @@ export function DirectoryBoard({
         >
           <AnimatePresence initial={false}>
             {board.order.map((key) => (
-              <motion.div
+              <m.div
                 key={key}
                 initial={reduced ? false : { opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -746,20 +748,19 @@ export function DirectoryBoard({
                     render={row}
                   />
                 </SortableGroup>
-              </motion.div>
+              </m.div>
             ))}
           </AnimatePresence>
         </SortableContext>
 
-        <Button
-          variant="ghost"
-          className="mb-8 h-12 w-full justify-start rounded-2xl px-4 text-muted-foreground hover:text-foreground"
-          onClick={addGroup}
-          disabled={board.order.length >= 30}
-        >
-          <Plus />
-          新增組別
-        </Button>
+        <Section label="新增組別" className="mb-8">
+          <ActionRow
+            icon={Plus}
+            label="新增組別"
+            onClick={addGroup}
+            disabled={board.order.length >= 30}
+          />
+        </Section>
 
         <section aria-label="未分組" className="mb-6">
           <header className="mb-2 flex min-h-10 items-center gap-2 px-1">

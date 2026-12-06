@@ -1,5 +1,5 @@
 import { ChevronLeft, Loader2, X } from "lucide-react";
-import { AnimatePresence, motion, useDragControls, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useDragControls, useReducedMotion } from "motion/react";
 import { Dialog } from "radix-ui";
 import {
   createContext,
@@ -14,10 +14,11 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { keepOpenForTour, usePanelModal } from "@/features/tour/hooks/use-tour-running";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { keyboardTransition } from "@/lib/keyboard-viewport";
+import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { InfoTip } from "@ncku-hsulab/ui/info-tip";
+import { keyboardTransition } from "@ncku-hsulab/ui/lib/keyboard-viewport";
+import { overlayClose } from "@ncku-hsulab/ui/surface";
 import { cn } from "@/lib/utils";
-import { InfoTip } from "./info-tip";
 
 const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
 
@@ -182,7 +183,7 @@ export function Panel({
   const title = page && (
     <div className="relative min-w-0 overflow-hidden">
       <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-        <motion.div
+        <m.div
           key={page.key}
           custom={direction}
           initial={{ opacity: 0, x: direction * (offset / 2) }}
@@ -191,7 +192,7 @@ export function Panel({
           transition={spring}
         >
           <Dialog.Title className="truncate text-[15px] font-semibold">{page.title}</Dialog.Title>
-        </motion.div>
+        </m.div>
       </AnimatePresence>
     </div>
   );
@@ -202,7 +203,7 @@ export function Panel({
         {open && page && (
           <Dialog.Portal forceMount>
             <Dialog.Overlay asChild forceMount>
-              <motion.div
+              <m.div
                 className="fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px]"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -226,10 +227,10 @@ export function Panel({
                 (field ?? surface.current)?.focus({ preventScroll: true });
               }}
             >
-              <motion.div
+              <m.div
                 ref={surface}
                 className={cn(
-                  "fixed z-50 flex flex-col overflow-hidden bg-background shadow-[0_24px_80px_-20px_rgb(16_26_16/0.35)] outline-none",
+                  "fixed z-50 flex flex-col overflow-hidden bg-background shadow-(--shadow-float) outline-none",
                   desktop
                     ? "inset-y-3 right-3 w-[26rem] rounded-3xl"
                     : "inset-x-0 max-h-(--sheet-max) rounded-t-3xl pb-(--sheet-pb)",
@@ -297,7 +298,7 @@ export function Panel({
                     >
                       <AnimatePresence initial={false} mode="popLayout">
                         {pages.length > 1 && (
-                          <motion.button
+                          <m.button
                             key="back"
                             type="button"
                             onClick={onBack}
@@ -310,10 +311,10 @@ export function Panel({
                             className="-ml-2 grid size-9 shrink-0 place-items-center rounded-full hover:bg-muted"
                           >
                             <ChevronLeft className="size-5" aria-hidden />
-                          </motion.button>
+                          </m.button>
                         )}
                       </AnimatePresence>
-                      <motion.div
+                      <m.div
                         layout="position"
                         transition={spring}
                         className="flex min-w-0 flex-1 items-center gap-0.5"
@@ -325,12 +326,12 @@ export function Panel({
                             {page.info}
                           </InfoTip>
                         )}
-                      </motion.div>
+                      </m.div>
                       <Dialog.Close
                         aria-label="關閉"
                         data-tour="panel-close"
                         onPointerDown={(event) => event.stopPropagation()}
-                        className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-muted/80 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        className={cn(overlayClose, "static -mr-1 shrink-0")}
                       >
                         <X className="size-4" aria-hidden />
                       </Dialog.Close>
@@ -338,7 +339,7 @@ export function Panel({
                   )}
                   <AutoHeight disabled={desktop}>
                     <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-                      <motion.div
+                      <m.div
                         key={page.key}
                         custom={direction}
                         initial={{ opacity: 0, x: direction * offset }}
@@ -348,11 +349,11 @@ export function Panel({
                         className="flex min-h-0 w-full flex-auto flex-col"
                       >
                         <PageBody page={page} />
-                      </motion.div>
+                      </m.div>
                     </AnimatePresence>
                   </AutoHeight>
                 </NavSlot>
-              </motion.div>
+              </m.div>
             </Dialog.Content>
           </Dialog.Portal>
         )}
@@ -395,7 +396,7 @@ function AutoHeight({ children, disabled }: { children: ReactNode; disabled: boo
   if (disabled)
     return <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">{children}</div>;
   return (
-    <motion.div
+    <m.div
       ref={outer}
       initial={false}
       animate={{ height: size.height }}
@@ -413,7 +414,7 @@ function AutoHeight({ children, disabled }: { children: ReactNode; disabled: boo
       >
         {children}
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 

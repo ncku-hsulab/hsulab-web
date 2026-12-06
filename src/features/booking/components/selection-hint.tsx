@@ -1,8 +1,8 @@
 import { X } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 import { useTourRunning } from "@/features/tour/hooks/use-tour-running";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 
 const storageKey = "hsulab-calendar-select-hint";
 
@@ -39,7 +39,7 @@ export function SelectionHint({ learned }: { learned: boolean }) {
   return (
     <AnimatePresence>
       {visible && (
-        <motion.div
+        <m.div
           initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0, transition: { delay: reduced ? 0 : 0.4 } }}
           exit={{ opacity: 0, transition: { duration: 0.15 } }}
@@ -59,7 +59,7 @@ export function SelectionHint({ learned }: { learned: boolean }) {
               <X className="size-3.5" aria-hidden />
             </button>
           </p>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

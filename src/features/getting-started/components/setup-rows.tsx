@@ -12,7 +12,7 @@ import {
   Smartphone,
   type LucideIcon,
 } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
@@ -68,8 +68,8 @@ function Row({
   const line = done && doneText ? doneText : reason;
   const fade = reduced ? { duration: 0 } : { duration: 0.2, ease };
   return (
-    <li>
-      <div className="flex min-h-16 items-center gap-3 px-5 py-3 sm:px-4">
+    <li className="pl-4">
+      <div className="flex min-h-16 items-center gap-3 py-3 pr-4 [li+li_&]:border-t [li+li_&]:border-border/80">
         <span
           aria-hidden
           className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-muted text-foreground"
@@ -79,7 +79,7 @@ function Row({
         <div className="min-w-0 flex-1">
           <p className="text-[15px] font-medium">{title}</p>
           <AnimatePresence mode="wait" initial={false}>
-            <motion.p
+            <m.p
               key={done ? "done" : "todo"}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
@@ -91,12 +91,12 @@ function Row({
               )}
             >
               {line}
-            </motion.p>
+            </m.p>
           </AnimatePresence>
         </div>
         <AnimatePresence mode="popLayout" initial={false}>
           {done ? (
-            <motion.span
+            <m.span
               key="done"
               initial={reduced ? { opacity: 1 } : { opacity: 0, scale: 0.6 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -107,9 +107,9 @@ function Row({
             >
               <Check className="size-4" strokeWidth={3} aria-hidden />
               <span className="sr-only">已完成</span>
-            </motion.span>
+            </m.span>
           ) : action ? (
-            <motion.span
+            <m.span
               key="action"
               initial={false}
               exit={{ opacity: 0 }}
@@ -117,19 +117,19 @@ function Row({
               className="shrink-0"
             >
               {action}
-            </motion.span>
+            </m.span>
           ) : null}
         </AnimatePresence>
       </div>
       {!done && children && (
-        <motion.div
+        <m.div
           initial={reduced ? false : { opacity: 0, y: -4 }}
           animate={{ opacity: 1, y: 0 }}
           transition={fade}
-          className="px-5 pb-5 sm:pr-4 sm:pl-16"
+          className="pr-4 pb-5 sm:pl-12"
         >
           {children}
-        </motion.div>
+        </m.div>
       )}
     </li>
   );

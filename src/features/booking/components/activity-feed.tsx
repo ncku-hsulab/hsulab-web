@@ -1,10 +1,12 @@
-import { CheckCheck, ChevronRight, Loader2 } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { CheckCheck, Inbox } from "lucide-react";
+import { useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
-import { Button } from "@ncku-hsulab/ui/button";
+import { GroupAction, Row, Section } from "@ncku-hsulab/ui/list";
+import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
+import { DataState, EmptyState } from "@ncku-hsulab/ui/page-layout";
+import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { useNextPage } from "@/hooks/use-next-page";
-import { cn } from "@/lib/utils";
 import { rangeLabel } from "@/features/booking/lib/calendar-view";
 import type { Subject, SubjectRecord } from "@/features/booking/lib/calendar-subject";
 import {
@@ -13,9 +15,7 @@ import {
   markBookingNotificationReadFn,
 } from "@/features/booking/server/notification.functions";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
-import { workspaceLinkProps } from "@/features/workspace/lib/nav";
 import { categories, isCategory } from "@/features/notifications/lib/topic";
-import { Link } from "@tanstack/react-router";
 import { CategoryTag } from "./category-tag";
 
 type Page = Awaited<ReturnType<typeof getBookingNotificationsFn>>;
@@ -113,6 +113,7 @@ export function ActivityFeed({
   onOpenSubject: (key: string, subject: Subject, record: SubjectRecord) => void;
 }) {
   const reduced = useReducedMotion();
+  const navigate = useNavigate();
   const [feed, setFeed] = useState<Feed | null>(null);
   const [failed, setFailed] = useState(false);
   const more = useNextPage();
@@ -182,30 +183,15 @@ export function ActivityFeed({
   };
 
   if (failed && !feed)
-    return (
-      <div className="grid place-items-center gap-3 py-12 text-center">
-        <p className="text-[13px] text-muted-foreground">動態暫時無法讀取。</p>
-        <Button size="sm" variant="outline" onClick={() => void reload()}>
-          重試
-        </Button>
-      </div>
-    );
-  if (!feed)
-    return (
-      <div className="grid gap-2" aria-busy="true" aria-label="讀取中">
-        {[0, 1, 2].map((index) => (
-          <div key={index} className="h-[72px] animate-pulse rounded-2xl bg-muted/60" />
-        ))}
-      </div>
-    );
+    return <DataState status="error" message="動態暫時無法讀取。" onRetry={() => void reload()} />;
+  if (!feed) return <DataState status="loading" onRetry={() => void reload()} />;
   if (feed.items.length === 0)
     return (
-      <div className="grid place-items-center gap-2 px-6 py-14 text-center">
-        <p className="text-[14px] font-medium">沒有新的動態</p>
-        <p className="max-w-xs text-[13px] text-muted-foreground">
-          30 天內、還沒結束的邀請、回覆、提醒與其他通知會出現在這裡；結束的會議在「紀錄」。
-        </p>
-      </div>
+      <EmptyState
+        icon={<Inbox />}
+        title="沒有新的動態"
+        info="30 天內、還沒結束的邀請、回覆、提醒與其他通知會出現在這裡；結束的會議在「紀錄」。"
+      />
     );
 
   const unread = feed.items.filter((item) => feed.fresh.has(item.id));
@@ -214,125 +200,121 @@ export function ActivityFeed({
     { key: "new", title: "新的", items: unread },
     { key: "earlier", title: unread.length ? "較早" : "", items: read },
   ].filter((section) => section.items.length);
+  const markAll = async () => {
+    setFeed({
+      ...feed,
+      unreadCount: 0,
+      items: feed.items.map((item) => ({
+        ...item,
+        readAt: item.readAt ?? new Date().toISOString(),
+      })),
+    });
+    onUnread(0);
+    await markAllNotificationsReadFn().catch(() => undefined);
+    notifyWorkspaceBadgesChanged();
+  };
   let order = 0;
   return (
-    <div className="grid gap-4">
-      {sections.map((section) => (
-        <section key={section.key} aria-label={section.title || "動態"} className="grid gap-2">
-          <div className="flex min-h-8 items-center justify-between px-1">
-            {section.title && (
-              <h3 className="text-[12px] font-medium text-muted-foreground">{section.title}</h3>
-            )}
-            {section.key === "new" && feed.unreadCount > 0 && (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto"
-                onClick={async () => {
-                  setFeed({
-                    ...feed,
-                    unreadCount: 0,
-                    items: feed.items.map((item) => ({
-                      ...item,
-                      readAt: item.readAt ?? new Date().toISOString(),
-                    })),
-                  });
-                  onUnread(0);
-                  await markAllNotificationsReadFn().catch(() => undefined);
-                  notifyWorkspaceBadgesChanged();
-                }}
-              >
-                <CheckCheck />
+    <>
+      {sections.map((section, index) => (
+        <Section
+          key={section.key}
+          caption={section.title || undefined}
+          label={section.title || "動態"}
+          action={
+            section.key === "new" &&
+            feed.unreadCount > 0 && (
+              <GroupAction icon={CheckCheck} onClick={() => void markAll()}>
                 全部標為已讀
-              </Button>
-            )}
-          </div>
-          <ul className="grid gap-2">
-            {section.items.map((item) => {
-              const target = itemSubject(item);
-              const delay = reduced ? 0 : Math.min(order++, 8) * 0.03;
-              if (!target)
-                return (
-                  <motion.li
-                    key={item.id}
-                    layout={!reduced}
-                    initial={reduced ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay, type: "spring", stiffness: 420, damping: 38 }}
-                  >
-                    <OtherItem item={item} onOpen={() => markRead(item)} />
-                  </motion.li>
-                );
-              const { subject, record } = target;
-              const closed = item.booking ? closedNames[item.booking.status ?? ""] : undefined;
+              </GroupAction>
+            )
+          }
+          footer={
+            index === sections.length - 1 && !feed.next
+              ? "顯示 30 天內、還沒結束的通知。"
+              : undefined
+          }
+        >
+          {section.items.map((item) => {
+            const at = (
+              <time dateTime={item.createdAt} className="text-[13px] tabular-nums">
+                {sentLabel(item.createdAt)}
+              </time>
+            );
+            const marker = item.readAt ? null : (
+              <span className="block size-2.5 rounded-full bg-primary" />
+            );
+            const unreadLabel = (title: string) => (
+              <span className={item.readAt ? "font-normal" : "font-semibold"}>
+                {!item.readAt && <span className="sr-only">未讀，</span>}
+                {title}
+              </span>
+            );
+            const target = itemSubject(item);
+            if (!target)
               return (
-                <motion.li
+                <Row
                   key={item.id}
-                  layout={!reduced}
-                  initial={reduced ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay, type: "spring", stiffness: 420, damping: 38 }}
-                >
-                  <button
-                    type="button"
-                    disabled={opening === item.id}
-                    onClick={() => {
-                      markRead(item);
-                      onOpenSubject(item.id, subject, record);
-                    }}
-                    className="flex w-full items-center gap-3 rounded-2xl bg-card p-3.5 text-left shadow-soft transition-transform active:scale-[0.99] motion-reduce:transition-none"
-                  >
-                    <span
-                      className={cn(
-                        "mt-1.5 size-2.5 shrink-0 self-start rounded-full transition-colors",
-                        item.readAt ? "bg-transparent" : "bg-primary",
-                      )}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted-foreground">
-                        {!item.readAt && <span className="sr-only">未讀，</span>}
-                        {record.category && (
-                          <CategoryTag category={record.category} className="text-foreground" />
-                        )}
-                        {(item.kind && kinds[item.kind]) ?? item.kind}
-                        {item.actor ? ` · ${item.actor}` : ""}
-                        <span className="ml-auto tabular-nums">{sentLabel(item.createdAt)}</span>
-                      </span>
-                      <span
-                        className={cn(
-                          "mt-0.5 block truncate text-[14.5px]",
-                          item.readAt ? "font-normal" : "font-semibold",
-                        )}
-                      >
-                        {record.title}
-                      </span>
-                      <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground tabular-nums">
-                        <span className="truncate">
-                          {rangeLabel(record.startsAt, record.endsAt, record.allDay)}
-                        </span>
-                        {closed && (
-                          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px]">
-                            {closed}
-                          </span>
-                        )}
-                        {item.booking?.awaitingMe && (
-                          <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-[11px] text-warning">
-                            等你回覆
-                          </span>
-                        )}
-                      </span>
+                  appear={!reduced}
+                  index={order++}
+                  marker={marker}
+                  label={unreadLabel(item.title)}
+                  detail={
+                    <span className="line-clamp-2">
+                      {isCategory(item.category) ? categories[item.category].label : "通知"}
+                      {item.body ? ` · ${item.body}` : ""}
                     </span>
-                    {opening === item.id ? (
-                      <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" />
-                    ) : (
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    )}
-                  </button>
-                </motion.li>
+                  }
+                  value={at}
+                  tone="muted"
+                  stack={false}
+                  href={item.url}
+                  onNavigate={() => {
+                    markRead(item);
+                    navigate(item.url);
+                  }}
+                />
               );
-            })}
-          </ul>
-        </section>
+            const { subject, record } = target;
+            const closed = item.booking ? closedNames[item.booking.status ?? ""] : undefined;
+            return (
+              <Row
+                key={item.id}
+                appear={!reduced}
+                index={order++}
+                marker={marker}
+                label={unreadLabel(record.title)}
+                badges={
+                  <>
+                    {closed && <StatusText tone="quiet" label={closed} />}
+                    {item.booking?.awaitingMe && <StatusText tone="pending" label={"等你回覆"} />}
+                  </>
+                }
+                detail={
+                  <span className="flex flex-wrap items-center gap-x-2">
+                    {record.category && <CategoryTag category={record.category} />}
+                    <span>
+                      {(item.kind && kinds[item.kind]) ?? item.kind}
+                      {item.actor ? ` · ${item.actor}` : ""}
+                    </span>
+                    <span className="tabular-nums">
+                      {rangeLabel(record.startsAt, record.endsAt, record.allDay)}
+                    </span>
+                  </span>
+                }
+                value={at}
+                tone="muted"
+                stack={false}
+                busy={opening === item.id}
+                chevron={opening !== item.id}
+                onClick={() => {
+                  markRead(item);
+                  onOpenSubject(item.id, subject, record);
+                }}
+              />
+            );
+          })}
+        </Section>
       ))}
       <AutoLoadRow
         hasMore={Boolean(feed.next)}
@@ -346,44 +328,6 @@ export function ActivityFeed({
       <output aria-live="polite" className="sr-only">
         {more.status === "loading" ? "正在載入更早的動態…" : `已載入 ${feed.items.length} 則動態`}
       </output>
-      <p className="px-1 text-center text-[12px] text-muted-foreground">
-        顯示 30 天內、還沒結束的通知；結束的會議在「紀錄」。
-      </p>
-    </div>
-  );
-}
-
-/** Collaboration, membership and system notices: their own words and a link to the page. */
-function OtherItem({ item, onOpen }: { item: Item; onOpen: () => void }) {
-  return (
-    <Link
-      {...workspaceLinkProps(item.url)}
-      onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-2xl bg-card p-3.5 text-left shadow-soft transition-transform active:scale-[0.99] motion-reduce:transition-none"
-    >
-      <span
-        className={cn(
-          "mt-1.5 size-2.5 shrink-0 self-start rounded-full transition-colors",
-          item.readAt ? "bg-transparent" : "bg-primary",
-        )}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2.5 text-[12px] text-muted-foreground">
-          {!item.readAt && <span className="sr-only">未讀，</span>}
-          {isCategory(item.category) ? categories[item.category].label : "通知"}
-          <span className="ml-auto tabular-nums">{sentLabel(item.createdAt)}</span>
-        </span>
-        <span
-          className={cn(
-            "mt-0.5 block truncate text-[14.5px]",
-            item.readAt ? "font-normal" : "font-semibold",
-          )}
-        >
-          {item.title}
-        </span>
-        <span className="block truncate text-[12.5px] text-muted-foreground">{item.body}</span>
-      </span>
-      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-    </Link>
+    </>
   );
 }

@@ -2,7 +2,7 @@ import { type CalendarPreload } from "@/features/booking/hooks/use-calendar";
 import type { WorkspaceSummary } from "@/features/workspace/server/workspace-summary.functions";
 import { CalendarApp } from "@/features/booking/components/calendar-app";
 import { Button } from "@ncku-hsulab/ui/button";
-import { EmptyState, Page } from "@/features/workspace/components/page-layout";
+import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
 
 /** Calendar and bookings, once the member is signed in and linked. */
@@ -32,11 +32,12 @@ export function CalendarPage({
           : null;
   if (!state) return <CalendarApp preloaded={preloaded} />;
   return (
-    <Page width="wide">
+    <>
+      <PageHeader title="行事曆" />
       {state && (
         <EmptyState
           title={state.title}
-          description={state.description}
+          info={state.description}
           action={
             "login" in state && (
               <Button asChild>
@@ -46,6 +47,6 @@ export function CalendarPage({
           }
         />
       )}
-    </Page>
+    </>
   );
 }

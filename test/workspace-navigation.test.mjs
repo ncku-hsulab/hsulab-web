@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { workspaceLinkProps } from "../src/features/workspace/lib/nav.ts";
-import {
-  phoneTabs,
-  storedTabs,
-  validTabChoice,
-} from "../src/features/workspace/lib/tab-bar.ts";
+import { phoneTabs, storedTabs, validTabChoice } from "../src/features/workspace/lib/tab-bar.ts";
 
 test("workspace navigation keeps content filters in router search params", () => {
   assert.deepEqual(workspaceLinkProps("/workspace/calendar"), {

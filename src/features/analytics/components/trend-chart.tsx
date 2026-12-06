@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { m, useReducedMotion } from "motion/react";
 import { useId, useState, type KeyboardEvent } from "react";
 import { cn } from "@/lib/utils";
 import { ChartTip } from "./charts/chart-tip";
@@ -99,7 +99,7 @@ export function TrendChart({
                     className="absolute inset-x-0 inset-y-0 rounded-[4px] bg-foreground/[0.04]"
                   />
                 )}
-                <motion.div
+                <m.div
                   className={cn(
                     "w-full origin-bottom rounded-t-[4px] transition-colors",
                     point.value
@@ -122,7 +122,7 @@ export function TrendChart({
           })}
         </div>
         {hasLine && (
-          <motion.svg
+          <m.svg
             aria-hidden
             initial={reduced ? false : { clipPath: "inset(0 100% 0 0)" }}
             animate={{ clipPath: "inset(0 0% 0 0)" }}
@@ -147,7 +147,7 @@ export function TrendChart({
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
-          </motion.svg>
+          </m.svg>
         )}
         {current && active !== null && (
           <ChartTip

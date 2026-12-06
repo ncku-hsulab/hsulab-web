@@ -1,9 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import { AnimatePresence } from "motion/react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { FocusScreen } from "@ncku-hsulab/ui/focus-screen";
 import { Button } from "@ncku-hsulab/ui/button";
+import { Section } from "@ncku-hsulab/ui/list";
 import { progress as progressOf, type ItemGroup } from "@/features/getting-started/lib/plan";
 import type { SetupState } from "@/features/getting-started/hooks/use-setup-state";
 import type { TourId } from "@/features/tour/lib/model";
@@ -136,15 +137,15 @@ function Screen({
             )}
           </header>
 
-          <div className="mt-8 grid gap-8">
+          <div className="mt-8">
             {groups.map(({ group, items }) => (
-              <InsetGroup key={group} caption={groupCaptions[group]}>
+              <Section key={group} caption={groupCaptions[group]}>
                 <SetupRows items={items} setup={setup} memberId={memberId} onLeave={go} />
-              </InsetGroup>
+              </Section>
             ))}
-            <InsetGroup>
+            <Section label="導覽">
               <TourRows onTour={onTour} />
-            </InsetGroup>
+            </Section>
           </div>
         </div>
       </FocusScreen>
@@ -168,17 +169,5 @@ function Progress({ done, total }: { done: number; total: number }) {
         {all ? "都設定好了" : `已完成 ${done}／${total}`}
       </p>
     </div>
-  );
-}
-
-/** iOS Settings' inset group: edge to edge on phones, rounded from sm; hairlines between rows. */
-function InsetGroup({ caption, children }: { caption?: string; children: ReactNode }) {
-  return (
-    <section className="grid gap-1.5" aria-label={caption}>
-      {caption && (
-        <h2 className="px-5 text-[13px] font-medium text-muted-foreground sm:px-4">{caption}</h2>
-      )}
-      <ul className="divide-y divide-border/60 bg-card sm:rounded-2xl">{children}</ul>
-    </section>
   );
 }

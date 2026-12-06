@@ -1,11 +1,11 @@
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId, useState, type FormEvent } from "react";
 import { Switch } from "@ncku-hsulab/ui/switch";
 import { addDays, alertLabel, dayKey, dayStart } from "@/features/booking/lib/calendar-view";
 import { createEventFn, updateEventFn } from "@/features/booking/server/booking.functions";
 import type { ActionResult, CalendarEvent } from "@/features/booking/hooks/use-calendar";
-import { Segmented } from "@/features/workspace/components/segmented";
-import { FieldRow, Group, Row, inputClass } from "./form-rows";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
+import { FieldRow, Group, ItemRow, Row, inputClass } from "./form-rows";
 import { PanelNavActions, PanelNavButton } from "./panel";
 
 type Repeat = "none" | "daily" | "weekly" | "biweekly" | "monthly" | "yearly";
@@ -235,14 +235,14 @@ export function EventForm({
   }
 
   return (
-    <form id={`${id}-form`} onSubmit={(form) => void submit(form)} className="grid gap-4 pt-1">
+    <form id={`${id}-form`} onSubmit={(form) => void submit(form)} className="pt-1">
       {bookingOnly ? (
-        <p className="rounded-2xl bg-muted/45 px-3.5 py-3 text-[13px] leading-relaxed text-muted-foreground">
+        <p className="mb-4 px-4 text-[13px] leading-relaxed text-muted-foreground">
           預約的時間與內容由發起人管理；你可以設定自己的提醒。
         </p>
       ) : (
         <>
-          <Group>
+          <Group label="標題與地點">
             <FieldRow
               id={`${id}-title`}
               label="標題"
@@ -260,7 +260,7 @@ export function EventForm({
               maxLength={300}
             />
           </Group>
-          <Group>
+          <Group label="時間">
             <Row label="全天" htmlFor={`${id}-allday`}>
               <Switch
                 id={`${id}-allday`}
@@ -286,7 +286,7 @@ export function EventForm({
               />
               <AnimatePresence initial={false}>
                 {!draft.allDay && (
-                  <motion.input
+                  <m.input
                     key="start-time"
                     initial={reduced ? false : { opacity: 0, width: 0 }}
                     animate={{ opacity: 1, width: "auto" }}
@@ -314,7 +314,7 @@ export function EventForm({
               />
               <AnimatePresence initial={false}>
                 {!draft.allDay && (
-                  <motion.input
+                  <m.input
                     key="end-time"
                     initial={reduced ? false : { opacity: 0, width: 0 }}
                     animate={{ opacity: 1, width: "auto" }}
@@ -331,7 +331,7 @@ export function EventForm({
               </AnimatePresence>
             </Row>
           </Group>
-          <Group>
+          <Group label="重複">
             <Row label="重複" htmlFor={`${id}-repeat`}>
               <select
                 id={`${id}-repeat`}
@@ -346,56 +346,46 @@ export function EventForm({
                 ))}
               </select>
             </Row>
-            <AnimatePresence initial={false}>
-              {draft.repeat !== "none" && (
-                <motion.div
-                  key="repeat-end"
-                  initial={reduced ? false : { height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="overflow-hidden"
+            {draft.repeat !== "none" && (
+              <Row label="結束重複" htmlFor={`${id}-repeat-end`}>
+                <select
+                  id={`${id}-repeat-end`}
+                  value={draft.repeatEnd}
+                  onChange={(e) => set("repeatEnd", e.target.value as Draft["repeatEnd"])}
+                  className={inputClass}
                 >
-                  <Row label="結束重複" htmlFor={`${id}-repeat-end`}>
-                    <select
-                      id={`${id}-repeat-end`}
-                      value={draft.repeatEnd}
-                      onChange={(e) => set("repeatEnd", e.target.value as Draft["repeatEnd"])}
-                      className={inputClass}
-                    >
-                      <option value="never">永不</option>
-                      <option value="date">於日期</option>
-                      <option value="count">重複次數</option>
-                    </select>
-                    {draft.repeatEnd === "date" && (
-                      <input
-                        aria-label="重複結束日期"
-                        type="date"
-                        required
-                        min={draft.startDate}
-                        value={draft.until}
-                        onChange={(e) => set("until", e.target.value)}
-                        className={inputClass}
-                      />
-                    )}
-                    {draft.repeatEnd === "count" && (
-                      <input
-                        aria-label="重複次數"
-                        type="number"
-                        min={2}
-                        max={1000}
-                        value={draft.count}
-                        onChange={(e) => set("count", Number(e.target.value))}
-                        className={`${inputClass} w-20`}
-                      />
-                    )}
-                  </Row>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                  <option value="never">永不</option>
+                  <option value="date">於日期</option>
+                  <option value="count">重複次數</option>
+                </select>
+                {draft.repeatEnd === "date" && (
+                  <input
+                    aria-label="重複結束日期"
+                    type="date"
+                    required
+                    min={draft.startDate}
+                    value={draft.until}
+                    onChange={(e) => set("until", e.target.value)}
+                    className={inputClass}
+                  />
+                )}
+                {draft.repeatEnd === "count" && (
+                  <input
+                    aria-label="重複次數"
+                    type="number"
+                    min={2}
+                    max={1000}
+                    value={draft.count}
+                    onChange={(e) => set("count", Number(e.target.value))}
+                    className={`${inputClass} w-20`}
+                  />
+                )}
+              </Row>
+            )}
           </Group>
         </>
       )}
-      <Group>
+      <Group label="提醒">
         {[0, 1].map((index) => {
           if (index === 1 && draft.alerts.length === 0) return null;
           const value = draft.alerts[index];
@@ -438,10 +428,11 @@ export function EventForm({
       </Group>
       {!bookingOnly && (
         <>
-          <Group>
+          <Group label="顯示與公開">
             <Row label="顯示為" info="「空閒」的行程不會擋住別人預約你。">
               <Segmented
                 label="顯示為"
+                size="sm"
                 value={draft.showAs}
                 options={[
                   { value: "BUSY", label: "忙碌" },
@@ -462,7 +453,7 @@ export function EventForm({
               />
             </Row>
           </Group>
-          <Group>
+          <Group label="網址與備註">
             <FieldRow
               id={`${id}-url`}
               label="網址（例如會議連結）"
@@ -472,7 +463,7 @@ export function EventForm({
               onChange={(v) => set("url", v)}
               maxLength={2000}
             />
-            <div className="px-3.5 py-2">
+            <ItemRow>
               <label htmlFor={`${id}-notes`} className="sr-only">
                 備註
               </label>
@@ -485,12 +476,12 @@ export function EventForm({
                 rows={4}
                 className="w-full resize-y bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
               />
-            </div>
+            </ItemRow>
           </Group>
         </>
       )}
       {error && (
-        <p role="alert" className="text-[13px] text-destructive">
+        <p role="alert" className="mt-3 px-4 text-[13px] text-destructive">
           {error}
         </p>
       )}

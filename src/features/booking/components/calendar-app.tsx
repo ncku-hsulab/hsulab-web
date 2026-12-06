@@ -12,11 +12,20 @@ import {
   UsersRound,
   X,
 } from "lucide-react";
-import { Link } from "@tanstack/react-router";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
-import { useMediaQuery } from "@/hooks/use-media-query";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@ncku-hsulab/ui/dropdown-menu";
+import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
+import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
+import { DataState, NavButton, PageHeader } from "@ncku-hsulab/ui/page-layout";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { dayKey, dayStart, viewWindow } from "@/features/booking/lib/calendar-view";
 import { mergeRanges, type TimeRange } from "@/features/booking/lib/booking-availability";
 import {
@@ -30,8 +39,6 @@ import {
   type CalendarPreload,
 } from "@/features/booking/hooks/use-calendar";
 import { meetingTitle } from "@/features/booking/lib/booking-categories";
-import { ErrorState } from "@/features/workspace/components/page-layout";
-import { Segmented } from "@/features/workspace/components/segmented";
 import { Skeleton } from "@ncku-hsulab/ui/skeleton";
 import { BookingCenter } from "./booking-center";
 import { lengthLabel, useBookingComposer, type ComposerStep } from "./booking-composer";
@@ -39,6 +46,7 @@ import { settingsDeepLink, useCalendarSettings, type SettingsStep } from "./cale
 import { EventDetails, type Detail } from "./event-details";
 import { findSubject } from "@/features/booking/lib/calendar-subject";
 import { useSubjectOpener } from "@/features/booking/hooks/use-subject-opener";
+import { useFillContent } from "@/features/booking/hooks/use-fill-content";
 import { CalendarSearch } from "./calendar-search";
 import { EventForm } from "./event-form";
 import { MonthView } from "./month-view";
@@ -55,24 +63,27 @@ const overlaps = (a: TimeRange, b: { startsAt: string | Date; endsAt: string | D
   a.startsAt < new Date(b.endsAt) && a.endsAt > new Date(b.startsAt);
 const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
 
-/** The workspace calendar: personal events and group bookings in one place. */
-/** Resolves when the route's own entrance (view transition or CSS) has finished. */
+/** Resolves when the page's own entrance (the shell's ViewTransition) has finished. */
 function afterPageSettles(): Promise<void> {
-  const transition = (document as Document & { activeViewTransition?: { finished: Promise<void> } })
-    .activeViewTransition;
-  const view = document.querySelector(".workspace-route-view");
-  const running = [
-    transition?.finished,
-    ...(view?.getAnimations() ?? []).map((animation) => animation.finished),
-  ].filter(Boolean) as Promise<unknown>[];
-  const settled = Promise.allSettled(running).then(() => undefined);
+  const view = document.querySelector("[data-view-key]");
+  const running = (view?.getAnimations({ subtree: true }) ?? []).map(
+    (animation) => animation.finished,
+  );
+  // The entrance runs 0.26 s on Motion's own timer when it shows no Web Animation.
+  const settled = running.length
+    ? Promise.allSettled(running).then(() => undefined)
+    : new Promise<void>((resolve) => setTimeout(resolve, 280));
   // Never wait long: a missed or endless animation must not hold the sheet back.
   return Promise.race([settled, new Promise<void>((resolve) => setTimeout(resolve, 450))]);
 }
 
+/** The workspace calendar: personal events and group bookings in one place. */
 export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }) {
   const state = useCalendar(preloaded);
   const { calendar, view, date, direction } = state;
+  const navigate = useNavigate();
+  const frame = useRef<HTMLDivElement>(null);
+  useFillContent(frame);
   const reduced = useReducedMotion();
   const desktop = useMediaQuery("(min-width: 1024px)");
   const [mode, setMode] = useState<Mode>("calendar");
@@ -567,419 +578,334 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
   }
   const invitations = calendar?.invitations.length ?? 0;
 
+  const openSettings = () => {
+    settings.load();
+    open("settings");
+  };
+  const headerTitle = arranging ? "約時間" : mode === "calendar" ? title : "預約";
+
   return (
-    <div className="flex h-[calc(100dvh-8rem-env(safe-area-inset-bottom))] flex-col overflow-hidden lg:h-dvh">
-      <header className="flex shrink-0 flex-wrap items-center gap-x-1 gap-y-2 px-4 pt-3 pb-2 sm:gap-x-3 lg:px-6 lg:pt-5">
-        <motion.h1
-          key={title}
-          initial={reduced ? false : { opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="text-[17px] font-semibold tabular-nums sm:text-[20px] lg:text-[22px]"
-        >
-          {arranging ? "約時間" : mode === "calendar" ? title : "預約"}
-        </motion.h1>
-        {(mode === "calendar" || arranging) && (
-          <div className="flex items-center">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`上一${unit}`}
-              aria-keyshortcuts="ArrowLeft"
-              className="max-sm:w-9!"
-              title={`上一${unit}（←）`}
-              onClick={() => state.step(-1)}
-            >
-              <ChevronLeft />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-keyshortcuts="T"
-              title="今天（T）"
-              className="max-sm:px-2"
-              onClick={state.today}
-            >
-              今天
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={`下一${unit}`}
-              aria-keyshortcuts="ArrowRight"
-              className="max-sm:w-9!"
-              title={`下一${unit}（→）`}
-              onClick={() => state.step(1)}
-            >
-              <ChevronRight />
-            </Button>
-          </div>
-        )}
-        <div className="ml-auto flex items-center sm:gap-2">
-          {!arranging && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="搜尋行程"
-              aria-keyshortcuts="/"
-              className="max-sm:w-9!"
-              title="搜尋行程（/）"
-              onClick={() => open("search")}
-            >
-              <Search />
-            </Button>
-          )}
-          {!arranging && (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              title="查看其他成員的行事曆"
-              className="max-sm:size-9 max-sm:px-0"
-            >
-              <Link to="/workspace/calendar/members">
-                <UsersRound />
-                <span className="max-sm:sr-only">成員行事曆</span>
-              </Link>
-            </Button>
-          )}
-          {!arranging && (
-            // Subscription and notifications matter, so the way in says so.
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="行事曆設定"
-              data-tour="calendar-sync"
-              title="訂閱同步、通知與可被預約的時段"
-              className="max-sm:size-9 max-sm:px-0"
-              onClick={() => {
-                settings.load();
-                open("settings");
-              }}
-            >
-              <Settings />
-              <span className="max-sm:sr-only">同步與通知</span>
-            </Button>
-          )}
-          {arranging && (
-            <Button variant="ghost" size="sm" onClick={endArranging}>
-              <X />
+    <>
+      <PageHeader
+        title={<span className="tabular-nums">{headerTitle}</span>}
+        navTitle={headerTitle}
+        actions={
+          arranging ? (
+            <NavButton onClick={endArranging} strong={false}>
               結束
-            </Button>
-          )}
-          {desktop && !arranging && (
+            </NavButton>
+          ) : (
             <>
-              <Button
-                variant="outline"
-                size="sm"
-                data-tour="calendar-find-time booking-start"
-                onClick={findTime}
-              >
-                <Users />
-                找人約時間
-              </Button>
-              <Button size="sm" data-tour="calendar-new-event" onClick={newEvent}>
-                <Plus />
-                新增行程
-              </Button>
+              {/* One ＋ for both ways to add; non-modal so a tour can point into it. */}
+              <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild>
+                  <NavIconButton icon={Plus} label="新增" tour="calendar-add booking-start" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem data-tour="calendar-add-event" onSelect={newEvent}>
+                    <CalendarPlus />
+                    新增行程
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    data-tour="calendar-add-booking calendar-find-time"
+                    onSelect={findTime}
+                  >
+                    <Users />
+                    找人約時間
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <NavMoreMenu tour="calendar-sync">
+                <DropdownMenuItem onSelect={() => open("search")}>
+                  <Search />
+                  搜尋行程
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigate("/workspace/calendar/members")}>
+                  <UsersRound />
+                  成員行事曆
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={openSettings}>
+                  <Settings />
+                  同步與通知
+                </DropdownMenuItem>
+              </NavMoreMenu>
             </>
-          )}
-        </div>
-        {arranging ? (
-          // One line: who (scrolls sideways when many), add, and on wide screens day/week.
-          <div className="flex w-full min-w-0 items-center gap-2">
-            <div className="-my-1.5 -ml-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1.5 pl-4 [scrollbar-width:none] [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] lg:-ml-1.5 lg:pl-1.5">
-              {composer.chosen.map((person) => (
-                <button
-                  key={person.id}
-                  type="button"
-                  aria-label={`移除 ${person.displayName}`}
-                  onClick={() => {
-                    if (composer.chosen.length === 1) return endArranging();
-                    composer.remove(person.id);
-                  }}
-                  className="flex shrink-0 items-center gap-1.5 rounded-full bg-card py-1 pr-2 pl-1 text-[13px] shadow-soft"
-                >
-                  <MemberAvatar
-                    memberId={person.id}
-                    name={person.displayName}
-                    hasPhoto={person.hasPhoto}
-                    className="size-6 text-[10px]"
-                  />
-                  <span className="max-w-[7.5rem] truncate">{person.displayName}</span>
-                  <X className="size-3.5 text-muted-foreground" aria-hidden />
-                </button>
-              ))}
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="shrink-0 rounded-full"
-              aria-label="加人"
-              onClick={() => {
-                composer.editPeople();
-                open("people");
-              }}
-            >
-              <UserPlus />
-              <span className="hidden sm:inline">加人</span>
-            </Button>
-            {desktop && (
-              <Segmented
-                label="檢視"
-                value={view}
-                options={[
-                  { value: "day", label: "日" },
-                  { value: "week", label: "週" },
-                ]}
-                onChange={state.setView}
-              />
-            )}
-          </div>
-        ) : (
-          <div className="flex w-full flex-wrap items-center gap-2">
+          )
+        }
+      />
+      <div
+        ref={frame}
+        className="-mx-4 flex h-[calc(100dvh-12rem)] flex-col overflow-hidden sm:-mx-6 lg:mx-0"
+      >
+        <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-2 px-4 pb-2 sm:px-6 lg:px-0">
+          {!arranging && (
             <Segmented
               label="行事曆模式"
               value={mode}
               options={[
-                { value: "calendar", label: "行事曆", tour: "calendar-mode-calendar" },
-                {
-                  value: "booking",
-                  label: invitations ? `預約 · ${invitations}` : "預約",
-                  tour: "calendar-mode-booking",
-                },
+                { value: "calendar", label: "行事曆" },
+                { value: "booking", label: invitations ? `預約 · ${invitations}` : "預約" },
               ]}
               onChange={setMode}
             />
-            {otherZone && mode === "calendar" && (
-              <span
-                className="flex items-center gap-1 text-[12px] text-muted-foreground"
-                title={`你的行事曆時區是 ${calendar?.timeZone}`}
-              >
-                <Globe className="size-3.5" aria-hidden />
-                以裝置時區 {otherZone} 顯示
-              </span>
-            )}
-            {mode === "calendar" && (
-              <Segmented
-                label="檢視"
-                className="ml-auto"
-                tour="calendar-views"
-                value={view}
-                options={[
-                  { value: "day", label: "日", tour: "calendar-view-day" },
-                  { value: "week", label: "週", tour: "calendar-view-week" },
-                  { value: "month", label: "月", tour: "calendar-view-month" },
-                ]}
-                onChange={state.setView}
-              />
-            )}
-          </div>
-        )}
-      </header>
-
-      <div className="relative flex min-h-0 flex-1 flex-col lg:px-5 lg:pb-5">
-        {!calendar ? (
-          state.failed ? (
-            <ErrorState
-              title="行事曆暫時無法讀取"
-              description="請確認登入狀態後重試。"
-              onRetry={() => void state.refresh()}
-              retrying={state.loading}
-            />
-          ) : (
-            <div className="grid flex-1 gap-3">
-              <Skeleton className="h-full rounded-2xl" />
-            </div>
-          )
-        ) : (
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.div
-              key={mode}
-              initial={reduced ? false : { opacity: 0, y: 10, filter: "blur(2px)" }}
-              animate={{ opacity: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
-              exit={
-                reduced ? { opacity: 0 } : { opacity: 0, y: -6, transition: { duration: 0.12 } }
-              }
-              transition={spring}
-              className="flex min-h-0 flex-1 flex-col"
-            >
-              {mode === "booking" && !arranging ? (
-                <BookingCenter
-                  calendar={calendar}
-                  run={state.run}
-                  opening={opener.opening}
-                  onOpenSubject={(key, subject, record) => void opener.open(key, subject, record)}
-                  onCompose={findTime}
-                  onOpen={(next) => {
-                    setDetail(next);
-                    open("detail");
-                  }}
-                />
-              ) : (
-                <>
-                  {view === "day" && (
-                    <WeekStrip
-                      date={date}
-                      weekStart={state.weekStart}
-                      now={now}
-                      direction={direction}
-                      onPick={(day) => state.goTo(day, "day")}
-                    />
-                  )}
-                  <motion.div
-                    className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
-                    style={{ touchAction: view === "week" ? "auto" : "pan-y" }}
-                    onPanEnd={(_, info) => {
-                      // Swipe sideways to change day or month (the week scrolls instead).
-                      if (
-                        view === "week" ||
-                        Math.abs(info.offset.x) < 80 ||
-                        Math.abs(info.offset.x) < Math.abs(info.offset.y) * 1.5
-                      )
-                        return;
-                      state.step(info.offset.x < 0 ? 1 : -1);
+          )}
+          {arranging && (
+            // Who (scrolls sideways when many) and add.
+            <div className="flex w-full min-w-0 items-center gap-2">
+              <div className="rail -my-1.5 -ml-4 flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pl-4 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] lg:-ml-1.5 lg:pl-1.5">
+                {composer.chosen.map((person) => (
+                  <button
+                    key={person.id}
+                    type="button"
+                    aria-label={`移除 ${person.displayName}`}
+                    onClick={() => {
+                      if (composer.chosen.length === 1) return endArranging();
+                      composer.remove(person.id);
                     }}
+                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-card py-1 pr-2 pl-1 text-[13px]"
                   >
-                    <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-                      <motion.div
-                        key={`${view}:${days[0]}`}
-                        custom={direction}
-                        initial={reduced ? false : { opacity: 0, x: direction * 40 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={
-                          reduced
-                            ? { opacity: 0 }
-                            : { opacity: 0, x: -direction * 40, transition: { duration: 0.14 } }
-                        }
-                        transition={spring}
-                        className="flex min-h-0 flex-1 flex-col"
-                      >
-                        {view === "month" ? (
-                          <MonthView
-                            days={days}
-                            weekStart={state.weekStart}
-                            month={date}
-                            items={items}
-                            now={now}
-                            onOpen={openItem}
-                            onPickDay={(key) => state.goTo(key, "day")}
-                          />
-                        ) : (
-                          <TimeGrid
-                            days={days}
-                            items={arrangingItems}
-                            shade={shade}
-                            now={now}
-                            busy={state.loading}
-                            showDayHeader={view !== "day"}
-                            focus={focus}
-                            selected={arranging ? draft : undefined}
-                            selectionLabel={arranging ? "新會議" : "新行程"}
-                            onOpenSelection={proceed}
-                            hint={!arranging}
-                            slotMinutes={calendar?.slotMinutes}
-                            onOpen={openItem}
-                            onCreate={(selected) => {
-                              if (arranging) return setDraft(selected);
-                              setRange(selected);
-                              setEditing(null);
-                              open("form");
-                            }}
-                          />
-                        )}
-                      </motion.div>
-                    </AnimatePresence>
-                  </motion.div>
-                </>
+                    <MemberAvatar
+                      memberId={person.id}
+                      name={person.displayName}
+                      hasPhoto={person.hasPhoto}
+                      className="size-6 text-[10px]"
+                    />
+                    <span className="max-w-[7.5rem] truncate">{person.displayName}</span>
+                    <X className="size-3.5 text-muted-foreground" aria-hidden />
+                  </button>
+                ))}
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shrink-0 rounded-full"
+                aria-label="加人"
+                onClick={() => {
+                  composer.editPeople();
+                  open("people");
+                }}
+              >
+                <UserPlus />
+                <span className="hidden sm:inline">加人</span>
+              </Button>
+            </div>
+          )}
+          {(mode === "calendar" || arranging) && (
+            <div className="ml-auto flex items-center gap-2">
+              <div className="flex items-center">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`上一${unit}`}
+                  aria-keyshortcuts="ArrowLeft"
+                  title={`上一${unit}（←）`}
+                  onClick={() => state.step(-1)}
+                >
+                  <ChevronLeft />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-keyshortcuts="T"
+                  title="今天（T）"
+                  className="px-2"
+                  onClick={state.today}
+                >
+                  今天
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`下一${unit}`}
+                  aria-keyshortcuts="ArrowRight"
+                  title={`下一${unit}（→）`}
+                  onClick={() => state.step(1)}
+                >
+                  <ChevronRight />
+                </Button>
+              </div>
+              {(!arranging || desktop) && (
+                <div data-tour="calendar-views">
+                  <Segmented
+                    label="檢視"
+                    value={view}
+                    options={
+                      arranging
+                        ? [
+                            { value: "day", label: "日" },
+                            { value: "week", label: "週" },
+                          ]
+                        : [
+                            { value: "day", label: "日" },
+                            { value: "week", label: "週" },
+                            { value: "month", label: "月" },
+                          ]
+                    }
+                    onChange={state.setView}
+                  />
+                </div>
               )}
-            </motion.div>
-          </AnimatePresence>
+            </div>
+          )}
+          {otherZone && mode === "calendar" && !arranging && (
+            <p
+              className="flex w-full items-center gap-1 text-[12px] text-muted-foreground"
+              title={`你的行事曆時區是 ${calendar?.timeZone}`}
+            >
+              <Globe className="size-3.5" aria-hidden />
+              以裝置時區 {otherZone} 顯示
+            </p>
+          )}
+        </div>
+
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          {!calendar ? (
+            state.failed ? (
+              <div className="px-4 sm:px-6 lg:px-0">
+                <DataState
+                  status="error"
+                  message="行事曆暫時無法讀取，請確認登入狀態後重試。"
+                  onRetry={() => void state.refresh()}
+                />
+              </div>
+            ) : (
+              <div className="grid flex-1 gap-3">
+                <Skeleton className="h-full rounded-2xl" />
+              </div>
+            )
+          ) : (
+            <AnimatePresence mode="popLayout" initial={false}>
+              <m.div
+                key={mode}
+                initial={reduced ? false : { opacity: 0, y: 10, filter: "blur(2px)" }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                  filter: "blur(0px)",
+                  transitionEnd: { filter: "none" },
+                }}
+                exit={
+                  reduced ? { opacity: 0 } : { opacity: 0, y: -6, transition: { duration: 0.12 } }
+                }
+                transition={spring}
+                className="flex min-h-0 flex-1 flex-col"
+              >
+                {mode === "booking" && !arranging ? (
+                  <BookingCenter
+                    calendar={calendar}
+                    run={state.run}
+                    opening={opener.opening}
+                    onOpenSubject={(key, subject, record) => void opener.open(key, subject, record)}
+                    onCompose={findTime}
+                    onOpen={(next) => {
+                      setDetail(next);
+                      open("detail");
+                    }}
+                  />
+                ) : (
+                  <>
+                    {view === "day" && (
+                      <WeekStrip
+                        date={date}
+                        weekStart={state.weekStart}
+                        now={now}
+                        direction={direction}
+                        onPick={(day) => state.goTo(day, "day")}
+                      />
+                    )}
+                    <m.div
+                      className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+                      style={{ touchAction: view === "week" ? "auto" : "pan-y" }}
+                      onPanEnd={(_, info) => {
+                        // Swipe sideways to change day or month (the week scrolls instead).
+                        if (
+                          view === "week" ||
+                          Math.abs(info.offset.x) < 80 ||
+                          Math.abs(info.offset.x) < Math.abs(info.offset.y) * 1.5
+                        )
+                          return;
+                        state.step(info.offset.x < 0 ? 1 : -1);
+                      }}
+                    >
+                      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                        <m.div
+                          key={`${view}:${days[0]}`}
+                          custom={direction}
+                          initial={reduced ? false : { opacity: 0, x: direction * 40 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={
+                            reduced
+                              ? { opacity: 0 }
+                              : { opacity: 0, x: -direction * 40, transition: { duration: 0.14 } }
+                          }
+                          transition={spring}
+                          className="flex min-h-0 flex-1 flex-col"
+                        >
+                          {view === "month" ? (
+                            <MonthView
+                              days={days}
+                              weekStart={state.weekStart}
+                              month={date}
+                              items={items}
+                              now={now}
+                              onOpen={openItem}
+                              onPickDay={(key) => state.goTo(key, "day")}
+                            />
+                          ) : (
+                            <TimeGrid
+                              days={days}
+                              items={arrangingItems}
+                              shade={shade}
+                              now={now}
+                              busy={state.loading}
+                              showDayHeader={view !== "day"}
+                              focus={focus}
+                              selected={arranging ? draft : undefined}
+                              selectionLabel={arranging ? "新會議" : "新行程"}
+                              onOpenSelection={proceed}
+                              hint={!arranging}
+                              slotMinutes={calendar?.slotMinutes}
+                              onOpen={openItem}
+                              onCreate={(selected) => {
+                                if (arranging) return setDraft(selected);
+                                setRange(selected);
+                                setEditing(null);
+                                open("form");
+                              }}
+                            />
+                          )}
+                        </m.div>
+                      </AnimatePresence>
+                    </m.div>
+                  </>
+                )}
+              </m.div>
+            </AnimatePresence>
+          )}
+        </div>
+
+        {arranging && (
+          <ArrangeBar
+            draft={draft}
+            check={check}
+            onShow={() => draft && show(draft.startsAt)}
+            suggestions={suggested?.key === suggestKey ? suggested.times : undefined}
+            onSuggestion={(time) => {
+              setDraft(time);
+              show(time.startsAt);
+            }}
+            onRetry={() => {
+              setAttempt((value) => value + 1);
+              if (state.stale) void state.refresh();
+            }}
+            onClear={() => setDraft(null)}
+            onNext={proceed}
+          />
         )}
       </div>
 
-      {arranging && (
-        <ArrangeBar
-          draft={draft}
-          check={check}
-          onShow={() => draft && show(draft.startsAt)}
-          suggestions={suggested?.key === suggestKey ? suggested.times : undefined}
-          onSuggestion={(time) => {
-            setDraft(time);
-            show(time.startsAt);
-          }}
-          onRetry={() => {
-            setAttempt((value) => value + 1);
-            if (state.stale) void state.refresh();
-          }}
-          onClear={() => setDraft(null)}
-          onNext={proceed}
-        />
-      )}
-
-      {!desktop && calendar && !arranging && (
-        <FloatingAdd onEvent={newEvent} onBooking={findTime} />
-      )}
-
       <Panel open={pages.length > 0} pages={pages} onBack={back} onClose={close} label="行事曆" />
-    </div>
-  );
-}
-
-/** Phones: one "+" that opens into the two ways to add something. */
-function FloatingAdd({ onEvent, onBooking }: { onEvent: () => void; onBooking: () => void }) {
-  const reduced = useReducedMotion();
-  const [open, setOpen] = useState(false);
-  return (
-    <div
-      data-floating-dock=""
-      className="fixed right-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 flex flex-col items-end gap-2"
-    >
-      <AnimatePresence>
-        {open &&
-          [
-            { label: "找人約時間", icon: Users, action: onBooking, tour: "calendar-add-booking" },
-            { label: "新增行程", icon: CalendarPlus, action: onEvent, tour: "calendar-add-event" },
-          ].map((item, index) => (
-            <motion.button
-              key={item.label}
-              type="button"
-              data-tour={item.tour}
-              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.9 }}
-              animate={{
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                transition: { ...spring, delay: reduced ? 0 : index * 0.04 },
-              }}
-              exit={
-                reduced
-                  ? { opacity: 0 }
-                  : { opacity: 0, y: 8, scale: 0.9, transition: { duration: 0.12 } }
-              }
-              onClick={() => {
-                setOpen(false);
-                item.action();
-              }}
-              className="flex h-11 items-center gap-2 rounded-full bg-card px-4 text-[14px] font-medium shadow-[0_10px_30px_-10px_rgb(16_26_16/0.4)]"
-            >
-              <item.icon className="size-4" aria-hidden />
-              {item.label}
-            </motion.button>
-          ))}
-      </AnimatePresence>
-      <motion.button
-        type="button"
-        aria-label={open ? "收合" : "新增"}
-        data-tour="calendar-add booking-start"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-        animate={{ rotate: open ? 45 : 0 }}
-        transition={spring}
-        className="grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-[0_14px_36px_-10px_rgb(16_26_16/0.55)]"
-      >
-        <Plus className="size-6" aria-hidden />
-      </motion.button>
-    </div>
+    </>
   );
 }
 
@@ -1029,17 +955,18 @@ function ArrangeBar({
   const time = (at: Date) =>
     at.toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   return (
-    <motion.div
+    <m.div
       initial={reduced ? false : { opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={spring}
       data-tour="booking-arrange"
-      className="shrink-0 bg-background/95 px-4 py-2.5 backdrop-blur lg:mx-5 lg:mb-5 lg:rounded-2xl lg:bg-card lg:shadow-soft"
+      data-scroll-inset=""
+      className="shrink-0 bg-background/95 px-4 py-2.5 backdrop-blur lg:mt-3 lg:rounded-2xl lg:bg-card"
     >
       {!draft ? (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
           {suggestions && suggestions.length > 0 && (
-            <div className="no-scrollbar -mx-4 -my-1 flex min-w-0 items-center gap-2 overflow-x-auto px-4 py-1">
+            <div className="rail -mx-4 -my-1 flex min-w-0 items-center gap-2 px-4 py-1">
               <span className="shrink-0 text-[13px] font-medium">最近大家都有空</span>
               {suggestions.map((item) => (
                 <Button
@@ -1120,6 +1047,6 @@ function ArrangeBar({
           </div>
         </div>
       )}
-    </motion.div>
+    </m.div>
   );
 }

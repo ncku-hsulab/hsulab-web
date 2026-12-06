@@ -1,5 +1,3 @@
-import { Group } from "./form-rows";
-
 /** In one line, for places that mention the subscription in passing. */
 export const syncDelayNote =
   "外部行事曆不會即時更新：Google 通常數小時、最長約一天，Apple 依裝置設定。";
@@ -20,16 +18,19 @@ const timings = [
   },
 ];
 
-/** How soon a change shows up where, so nobody waits on the wrong screen. */
+/** How soon a change shows up where (inside an ⓘ), so nobody waits on the wrong screen. */
 export function SyncTiming() {
   return (
-    <Group title="變更多久會出現">
-      {timings.map((item) => (
-        <div key={item.where} className="grid gap-0.5 px-3.5 py-2.5 text-[13px] leading-relaxed">
-          <span className="text-[14px] text-foreground">{item.where}</span>
-          <span className="text-muted-foreground">{item.when}</span>
-        </div>
-      ))}
-    </Group>
+    <div>
+      <p className="font-medium">變更多久會出現</p>
+      <dl className="mt-1 grid gap-1.5">
+        {timings.map((item) => (
+          <div key={item.where}>
+            <dt>{item.where}</dt>
+            <dd className="text-muted-foreground">{item.when}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }

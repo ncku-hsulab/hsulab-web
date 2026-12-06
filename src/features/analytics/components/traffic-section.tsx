@@ -3,7 +3,7 @@ import type { TrafficReport } from "@/features/analytics/lib/report";
 import type { PageDetailReport, TrafficView } from "@/features/analytics/lib/insights";
 import type { ReportResult, TrafficInsight } from "@/features/analytics/server/analytics.functions";
 import { glossary } from "@/features/analytics/lib/glossary";
-import { Segmented } from "@/features/workspace/components/segmented";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { cn } from "@/lib/utils";
 import { formatCount, formatDuration, formatPercent, MetricRow } from "./report-parts";
 import { TrendChart } from "./trend-chart";
@@ -61,7 +61,6 @@ export function TrafficSection({
           <TrafficOverview report={result.report} />
           <Segmented
             label="流量明細"
-            variant="plain"
             className="mt-12 mb-8"
             value={view}
             options={viewOptions}

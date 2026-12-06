@@ -1,13 +1,13 @@
-import { Link, useBlocker } from "@tanstack/react-router";
-import { ChevronLeft, Loader2 } from "lucide-react";
-import { useState, type FormEvent, type MouseEvent, type ReactNode } from "react";
+import { useBlocker } from "@tanstack/react-router";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Button } from "@ncku-hsulab/ui/button";
-import { cn } from "@/lib/utils";
+import { Notice } from "@ncku-hsulab/ui/page-layout";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
+import { SaveBar } from "@ncku-hsulab/ui/settings-page";
+import { TabIntro } from "@ncku-hsulab/ui/tab-intro";
 import { changeOwnProfile, getOwnProfile } from "@/features/members/server/member-admin.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
-import { LanguageSwitch, type EditLanguage } from "@/features/workspace/components/language-switch";
-import { Notice } from "@/features/workspace/components/page-layout";
+import type { EditLanguage } from "@/features/workspace/components/language-switch";
 import { profileDraft, profilePayload, type ProfileDraft } from "./profile-parts";
 
 export type Item = Extract<Awaited<ReturnType<typeof getOwnProfile>>, { state: "ready" }>["item"];
@@ -73,11 +73,10 @@ export function useProfileSave(item: Item, onSaved: (item: Item) => void) {
 }
 
 /**
- * One category's page: a sticky bar with the way back (phones), its name, save state, the
- * editing language and save. Leaving with unsaved changes asks first.
+ * One category's page: its ⓘ, the editing language where it has English fields, the form, and
+ * 儲存 on the nav bar (SaveBar). Leaving with unsaved changes asks first.
  */
 export function SectionPage({
-  title,
   note,
   lang,
   onLang,
@@ -89,7 +88,7 @@ export function SectionPage({
   onSave,
   children,
 }: {
-  title: string;
+  /** The page's explanation, behind its ⓘ. */
   note?: ReactNode;
   lang?: EditLanguage;
   onLang?: (lang: EditLanguage) => void;
@@ -114,124 +113,55 @@ export function SectionPage({
       })),
     enableBeforeUnload: dirty,
   });
-  const status = busy ? "儲存中…" : (blockedReason ?? (dirty ? "尚未儲存" : "已儲存"));
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (dirty && !busy && !blockedReason) onSave?.();
   };
   return (
-    <form onSubmit={submit} className="flex min-h-full flex-col pb-28 lg:pb-12">
-      <div className="sticky top-14 z-20 bg-background/90 backdrop-blur lg:top-0">
-        <div className="flex h-14 items-center gap-2 px-2 lg:px-0">
-          <Link
-            to="/workspace/profile"
-            search={{}}
-            aria-label="回到我的公開頁"
-            data-tour="profile-back"
-            className="grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
-          >
-            <ChevronLeft className="size-5" aria-hidden />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[17px] leading-tight font-semibold lg:text-xl">{title}</h1>
-            {onSave && (
-              <p
-                className={cn(
-                  "flex items-center gap-1.5 text-[12px]",
-                  dirty || blockedReason ? "text-warning" : "text-muted-foreground",
-                )}
-              >
-                <span
-                  className={cn(
-                    "size-1.5 shrink-0 rounded-full",
-                    dirty || blockedReason ? "bg-warning" : "bg-success",
+    <form onSubmit={submit}>
+      <TabIntro info={note} />
+      {lang && onLang && (
+        <Segmented
+          label="編輯語言"
+          size="sm"
+          className="mb-5"
+          value={lang}
+          disabled={Boolean(blockedReason)}
+          onChange={onLang}
+          options={[
+            { value: "zh", label: "中文" },
+            {
+              value: "en",
+              label: (
+                <span className="flex items-center gap-1.5">
+                  English
+                  {englishMissing && (
+                    <span
+                      className="size-1.5 rounded-full bg-muted-foreground/40"
+                      aria-label="尚未填寫"
+                    />
                   )}
-                />
-                <span className="truncate">{status}</span>
-              </p>
-            )}
-          </div>
-          {lang && onLang && (
-            <LanguageSwitch
-              value={lang}
-              onChange={onLang}
-              disabled={Boolean(blockedReason)}
-              status={{ en: englishMissing ? "未填" : undefined }}
-            />
-          )}
-          {onSave && (
-            <Button
-              type="submit"
-              size="sm"
-              data-tour="profile-save"
-              disabled={!dirty || busy || Boolean(blockedReason)}
-              className="mr-1 lg:mr-0"
-            >
-              {busy && <Loader2 className="animate-spin" />}
-              儲存
-            </Button>
-          )}
-        </div>
-      </div>
-      <div className="grid flex-1 content-start gap-5 px-4 pt-3 lg:px-0 lg:pt-4">
-        {error && <Notice tone="error">{error}</Notice>}
-        {note && <p className="-mt-1 text-[13px] text-pretty text-muted-foreground">{note}</p>}
-        {children}
-      </div>
+                </span>
+              ),
+            },
+          ]}
+        />
+      )}
+      {blockedReason && (
+        <Notice tone="warning" className="mb-5">
+          {blockedReason}
+        </Notice>
+      )}
+      {children}
+      {onSave && (
+        <SaveBar
+          label="儲存"
+          tour="profile-save"
+          busy={busy}
+          disabled={!dirty || Boolean(blockedReason)}
+          error={error}
+        />
+      )}
     </form>
   );
 }
-
-/**
- * Clicking anywhere on a field's soft surface (its padding included) focuses the field, as if
- * the whole surface were the input. Clicks on the control itself or on links keep their own
- * behaviour.
- */
-export function focusFieldFromSurface(event: MouseEvent<HTMLElement>, id: string) {
-  const target = event.target as HTMLElement;
-  if (target.closest("input, textarea, select, button, a, label, [contenteditable='true']")) return;
-  const field = document.getElementById(id);
-  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) {
-    field?.focus();
-    return;
-  }
-  if (field.disabled) return;
-  field.focus();
-  // Caret at the end, where a person clicking beside the text expects it.
-  const end = field.value.length;
-  try {
-    field.setSelectionRange(end, end);
-  } catch {
-    // Some input types (email, number) do not support selection ranges.
-  }
-}
-
-/** A labelled field on a soft surface; no frames. */
-export function FieldCard({
-  id,
-  label,
-  hint,
-  children,
-}: {
-  id: string;
-  label: string;
-  hint?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- pointer convenience only; the labelled field stays keyboard-focusable.
-    <div
-      className="grid cursor-text gap-1 rounded-2xl bg-muted/45 px-4 pt-3 pb-2 focus-within:bg-muted/70"
-      onClick={(event) => focusFieldFromSurface(event, id)}
-    >
-      <label htmlFor={id} className="text-[12.5px] font-medium text-muted-foreground">
-        {label}
-      </label>
-      {children}
-      {hint && <p className="pb-1 text-[12px] text-muted-foreground">{hint}</p>}
-    </div>
-  );
-}
-
-export const fieldInput =
-  "w-full bg-transparent py-1.5 text-[16px] outline-none placeholder:text-muted-foreground/70 disabled:opacity-60";

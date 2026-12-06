@@ -1,13 +1,15 @@
 import { isStandalone } from "@/lib/display-mode";
 import { BellRing, ChevronDown, MonitorSmartphone, type LucideIcon } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@ncku-hsulab/ui/button";
+import { Row as ListRow } from "@ncku-hsulab/ui/list";
+import { Segmented } from "@ncku-hsulab/ui/segmented";
+import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { cn } from "@/lib/utils";
-import { Group, SettingsBlock } from "@/features/booking/components/form-rows";
+import { Group } from "@/features/booking/components/form-rows";
 import { CalendarFeedSettings } from "@/features/booking/components/calendar-feed-settings";
-import { Segmented } from "@/features/workspace/components/segmented";
 import { installPlatform, isIosSafari } from "@/features/workspace/lib/install";
 import {
   deviceLabel,
@@ -63,76 +65,63 @@ export function PermissionSettings({
   }, []);
 
   return (
-    <div className="grid gap-9">
-      <SettingsBlock
+    <>
+      <Group
         title="這台裝置"
-        summary={device ? device.label : "讀取中…"}
-        info={
-          <div className="grid gap-2">
-            <p>這裡的設定只對目前這個瀏覽器有效；每台手機或電腦要各自開啟。</p>
-            <p>推播上的「接受」「婉拒」會直接完成；iPhone 不顯示這些按鈕，點通知會打開對應頁面。</p>
-          </div>
-        }
+        hint="這裡的設定只對目前這個瀏覽器有效；每台手機或電腦要各自開啟。推播上的「接受」「婉拒」會直接完成；iPhone 不顯示這些按鈕，點通知會打開對應頁面。"
+        footer={device?.label}
       >
-        <Group>
-          <PushRow
-            settings={settings}
-            thisDevice={thisDevice}
-            reload={reload}
-            support={device?.support ?? null}
-            onRefresh={() =>
-              setDevice((current) => current && { ...current, support: pushSupport() })
-            }
-            onShowGuide={() => setGuideOpen(true)}
-          />
-          <InstallRow
-            device={device}
-            open={guideOpen}
-            onToggle={() => setGuideOpen((current) => !current)}
-          />
-        </Group>
-      </SettingsBlock>
+        <PushRow
+          settings={settings}
+          thisDevice={thisDevice}
+          reload={reload}
+          support={device?.support ?? null}
+          onRefresh={() =>
+            setDevice((current) => current && { ...current, support: pushSupport() })
+          }
+          onShowGuide={() => setGuideOpen(true)}
+        />
+        <InstallRow
+          device={device}
+          open={guideOpen}
+          onToggle={() => setGuideOpen((current) => !current)}
+        />
+      </Group>
 
       <CalendarFeedSettings />
-    </div>
+    </>
   );
 }
 
 /** One setting of this device: an icon, its name, its state, and at most one action. */
 function DeviceRow({
-  icon: Icon,
+  icon,
   label,
   state,
-  on,
   warn,
   action,
 }: {
   icon: LucideIcon;
   label: string;
   state: ReactNode;
-  on?: boolean;
   warn?: boolean;
   action?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-14 items-center gap-3 px-3.5 py-2 text-[14px]">
-      <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-background text-foreground">
-        <Icon className="size-4" aria-hidden />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block">{label}</span>
-        <span
-          aria-live="polite"
-          className={cn(
-            "block text-[12px] text-pretty",
-            on ? "text-success" : warn ? "text-warning" : "text-muted-foreground",
+    <ListRow
+      icon={icon}
+      label={label}
+      detail={
+        <span aria-live="polite">
+          {warn && typeof state === "string" ? (
+            <StatusText label={state} tone="warn" wrap />
+          ) : (
+            state
           )}
-        >
-          {state}
         </span>
-      </span>
-      {action && <span className="shrink-0">{action}</span>}
-    </div>
+      }
+      trailing={action}
+    />
   );
 }
 
@@ -198,7 +187,6 @@ function PushRow({
       icon={BellRing}
       label="推播通知"
       state={state}
-      on={ready && subscribed}
       warn={support === "denied"}
       action={
         ready ? (
@@ -240,7 +228,7 @@ function InstallRow({
   const [shown, setShown] = useState<Platform | null>(null);
   const platform = shown ?? device?.platform ?? "other";
   return (
-    <div>
+    <>
       <DeviceRow
         icon={MonitorSmartphone}
         label="安裝成 App"
@@ -251,7 +239,6 @@ function InstallRow({
               ? "正在使用主畫面 App"
               : "從主畫面開啟，像 App 一樣"
         }
-        on={device?.installed}
         action={
           device &&
           !device.installed && (
@@ -273,7 +260,7 @@ function InstallRow({
       />
       <AnimatePresence initial={false}>
         {open && device && !device.installed && (
-          <motion.div
+          <m.li
             id={guideId}
             key="guide"
             initial={reduced ? false : { height: 0, opacity: 0 }}
@@ -282,20 +269,20 @@ function InstallRow({
             transition={reduced ? { duration: 0 } : { type: "spring", stiffness: 420, damping: 40 }}
             className="overflow-hidden"
           >
-            <div className="grid gap-3 px-3.5 pt-1 pb-4 sm:pl-[3.625rem]">
+            <div className="grid gap-3 px-4 pt-1 pb-4 sm:pl-[3.75rem]">
               <Segmented
                 label="裝置類型"
-                variant="plain"
+                size="sm"
                 value={platform}
                 options={platforms}
                 onChange={setShown}
               />
               <InstallSteps platform={platform} safari={device.safari} />
             </div>
-          </motion.div>
+          </m.li>
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }
 
@@ -319,12 +306,12 @@ function InstallSteps({ platform, safari }: { platform: Platform; safari: boolea
             "之後從 Dock、工作列或應用程式清單開啟",
           ];
   return (
-    <ol className="grid gap-1.5 text-[13px] leading-relaxed">
+    <ol className="grid gap-1.5 text-[14px] leading-relaxed">
       {steps.map((step, index) => (
         <li key={step} className="flex gap-2.5">
           <span
             aria-hidden
-            className="grid size-5 shrink-0 place-items-center rounded-full bg-background text-[11px] font-medium tabular-nums"
+            className="grid size-5 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-medium tabular-nums"
           >
             {index + 1}
           </span>

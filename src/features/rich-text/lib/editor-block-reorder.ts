@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/react";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { SCROLL_ROOT_ID } from "@ncku-hsulab/ui/lib/scroll-root";
 
 const ease = "cubic-bezier(0.22, 1, 0.36, 1)";
 /** Pointer travel before a press on the handle becomes a drag. */
@@ -57,7 +58,12 @@ function scrollParent(element: HTMLElement): HTMLElement {
     if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight)
       return node;
   }
-  return (document.scrollingElement as HTMLElement) ?? document.documentElement;
+  // The workspace scrolls its content area (#app-scroll), never the document.
+  return (
+    document.getElementById(SCROLL_ROOT_ID) ??
+    (document.scrollingElement as HTMLElement | null) ??
+    document.documentElement
+  );
 }
 
 /**
@@ -232,7 +238,7 @@ function createBlockReorder(editor: Editor) {
     if (!session) return;
     const { scroller, lastY } = session;
     const box =
-      scroller === document.scrollingElement
+      scroller === document.scrollingElement || scroller === document.documentElement
         ? { top: 0, bottom: window.innerHeight }
         : scroller.getBoundingClientRect();
     const top = Math.max(box.top, 0) + edge;
