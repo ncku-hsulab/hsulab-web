@@ -1,6 +1,8 @@
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate as useAppNavigate } from "@ncku-hsulab/ui/navigation/link";
 import { PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import {
   rangeOptions,
   type AnalyticsTab,
@@ -43,7 +45,9 @@ export function AnalyticsPage({
   search: ReportResult<SearchReport>;
   detail: TrafficDetail;
 }) {
+  const router = useRouter();
   const navigate = useNavigate({ from: "/workspace/analytics" });
+  const appNavigate = useAppNavigate();
   const go = (next: {
     days?: RangeDays;
     tab?: AnalyticsTab;
@@ -55,14 +59,21 @@ export function AnalyticsPage({
       replace: true,
       resetScroll: false,
     });
-  // Opening a page is a step forward (its own history entry, from the top); 「所有頁面」
-  // replaces it, so Back then leaves the analytics page as usual.
-  const openPage = (path: string | null) =>
-    void navigate({
-      search: (current) => ({ ...current, page: path ?? undefined }),
-      replace: path === null,
-      resetScroll: true,
-    });
+  // Opening a page is a step forward (its own history entry, from the top); 「所有頁面」 is the
+  // app's back to the list it came from (a new entry only when the page was opened directly).
+  const openPage = (path: string | null) => {
+    if (path !== null)
+      return void navigate({
+        search: (current) => ({ ...current, page: path }),
+        resetScroll: true,
+      });
+    const list = router.buildLocation({
+      from: "/workspace/analytics",
+      to: ".",
+      search: (current) => ({ ...current, page: undefined }),
+    }).href;
+    appNavigate(list, { back: true });
+  };
   return (
     <>
       <PageHeader
@@ -88,19 +99,22 @@ export function AnalyticsPage({
         options={tabs}
         onChange={(value) => go({ tab: value })}
       />
-      <div role="tabpanel" id={segmentedPanelId("analytics-source", tab)}>
-        {tab === "traffic" ? (
-          <TrafficSection
-            result={traffic}
-            detail={detail}
-            view={view}
-            onView={(next) => go({ view: next, page: undefined })}
-            onPage={openPage}
-          />
-        ) : (
-          <SearchSection result={search} />
-        )}
-      </div>
+      {/* Each source is a sibling: one rises in place of the other. */}
+      <ViewTransition viewKey={tab} depth={0}>
+        <div role="tabpanel" id={segmentedPanelId("analytics-source", tab)}>
+          {tab === "traffic" ? (
+            <TrafficSection
+              result={traffic}
+              detail={detail}
+              view={view}
+              onView={(next) => go({ view: next, page: undefined })}
+              onPage={openPage}
+            />
+          ) : (
+            <SearchSection result={search} />
+          )}
+        </div>
+      </ViewTransition>
     </>
   );
 }

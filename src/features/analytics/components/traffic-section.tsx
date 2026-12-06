@@ -4,6 +4,7 @@ import type { PageDetailReport, TrafficView } from "@/features/analytics/lib/ins
 import type { ReportResult, TrafficInsight } from "@/features/analytics/server/analytics.functions";
 import { glossary } from "@/features/analytics/lib/glossary";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
+import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
 import { cn } from "@/lib/utils";
 import { formatCount, formatDuration, formatPercent, MetricRow } from "./report-parts";
 import { TrendChart } from "./trend-chart";
@@ -28,7 +29,8 @@ export type TrafficDetail =
 
 /**
  * The 流量 tab: the range's supporting numbers and daily chart stay mounted while the
- * views below change, so only the view animates in; then one detailed view, or one page.
+ * views below change, so only the view animates in; then one detailed view, or one page a
+ * level below them (a stage: the page slides in, 所有頁面 slides back).
  */
 export function TrafficSection({
   result,
@@ -54,27 +56,35 @@ export function TrafficSection({
     );
   return (
     <section aria-label="流量">
-      {detail.kind === "page" ? (
-        <PageDetailView result={detail.result} onBack={() => onPage(null)} />
-      ) : (
-        <>
-          <TrafficOverview report={result.report} />
-          <Segmented
-            label="流量明細"
-            className="mt-12 mb-8"
-            value={view}
-            options={viewOptions}
-            onChange={onView}
-          />
-          <div
-            className={cn("transition-opacity duration-200", loading && "opacity-60")}
-            aria-busy={loading}
-          >
-            <InsightView key={view} result={detail.result} onPage={onPage} />
-          </div>
-          <TrafficPrivacyNote />
-        </>
-      )}
+      <ViewTransition
+        viewKey={detail.kind === "page" ? "page" : "views"}
+        depth={detail.kind === "page" ? 1 : 0}
+      >
+        {detail.kind === "page" ? (
+          <PageDetailView result={detail.result} onBack={() => onPage(null)} />
+        ) : (
+          <>
+            <TrafficOverview report={result.report} />
+            <Segmented
+              label="流量明細"
+              className="mt-12 mb-8"
+              value={view}
+              options={viewOptions}
+              onChange={onView}
+            />
+            <div
+              className={cn("transition-opacity duration-200", loading && "opacity-60")}
+              aria-busy={loading}
+            >
+              {/* Every view is a sibling: one rises in place of another. */}
+              <ViewTransition viewKey={view} depth={0}>
+                <InsightView result={detail.result} onPage={onPage} />
+              </ViewTransition>
+            </div>
+            <TrafficPrivacyNote />
+          </>
+        )}
+      </ViewTransition>
     </section>
   );
 }
