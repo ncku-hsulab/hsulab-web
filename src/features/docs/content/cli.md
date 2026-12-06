@@ -12,11 +12,9 @@ keywords:
 
 ## 快速理解
 
-**是什麼**：`hsulab` 是 HsuLab 的指令列工具。`hsulab site` 開頭的指令操作網站：用 Markdown 檔寫文章與頁面、建立研究成果、更新個人公開頁、上傳圖片。
+`hsulab` 是 HsuLab 的指令列工具。`hsulab site` 開頭的指令操作網站：用 Markdown 檔寫文章、建立研究成果、更新個人頁、上傳圖片。適合習慣在編輯器寫作、一次處理很多筆，或想交給 AI 助理代勞的人。
 
-**什麼時候用**：習慣在編輯器寫 Markdown、要一次處理很多筆，或想交給 AI agent 代你操作時。
-
-**怎麼開始**：
+**安裝**：
 
 ```sh title="macOS／Linux"
 curl -fsSL https://raw.githubusercontent.com/ncku-hsulab/hsulab-cli/main/install.sh | sh
@@ -26,16 +24,11 @@ curl -fsSL https://raw.githubusercontent.com/ncku-hsulab/hsulab-cli/main/install
 irm https://raw.githubusercontent.com/ncku-hsulab/hsulab-cli/main/install.ps1 | iex
 ```
 
-接著執行 `hsulab auth login`，在瀏覽器核准這台電腦。之後用 `hsulab update` 更新。步驟也在 **hsulab-cli** 頁面。
+**登入**：執行 `hsulab auth login`，在瀏覽器核准這台電腦。沒有瀏覽器時（例如經 SSH），會改成顯示網址與代碼，在任何已登入的裝置打開核准。
+
+CLI 以你的身分操作，能做的事和你在網站上一樣，見 [誰能做什麼](doc:posts#authors)。之後用 `hsulab update` 更新。
 
 ## 技術細節
-
-### 登入 {#sign-in}
-
-- `hsulab auth login` 會開啟瀏覽器，請你核准這台電腦。
-- 沒有瀏覽器時加上 `--device`，到單一入口輸入畫面上的代碼。
-- `hsulab auth status` 可以確認目前登入的帳號。
-- CLI 以你的身分操作，能做的事和你在網站上一樣，見 [誰能做什麼](doc:posts#authors)。
 
 ### 網站指令 {#commands}
 
@@ -52,7 +45,7 @@ irm https://raw.githubusercontent.com/ncku-hsulab/hsulab-cli/main/install.ps1 | 
 
 ### 寫文章與頁面 {#content}
 
-一篇內容是一個檔案：開頭寫標題與作者，下面是 Markdown。
+一篇內容是一個檔案：開頭寫標題與作者，下面是 Markdown。作者的成員 ID 用 `hsulab site taxonomy options` 查。
 
 ```markdown title="post.md"
 ---
@@ -70,20 +63,16 @@ authors:
 內文用 **Markdown**。
 ```
 
-依序執行：
+1. `hsulab site validate post.md --remote`：檢查內容，網站會告訴你哪裡會被改掉或拒絕。
+2. `hsulab site content create --file post.md`：建立草稿，畫面會顯示它的 ID。加上 `--publish` 就直接發布。
+3. `hsulab site content publish blog <id>`：發布草稿。
 
-1. `hsulab site validate post.md --remote`：先在本機檢查格式，再請網站確認內容不會被改動。
-2. `hsulab site content create --file post.md`：建立草稿，畫面會顯示它的 ID。
-3. `hsulab site content publish blog <id>`：發布；建立時加上 `--publish` 也可以。
-4. `hsulab site content get blog <id> --export post.html`：把網站上的版本匯出成內容檔，含 ID 與版本。
-5. `hsulab site content update --file post.html`：依檔案裡的 ID 更新。網站上已有人改過時會拒絕，請重新匯出再改。
+要修改網站上已有的內容：
 
-規則：
+1. `hsulab site content get blog <id> --export post.html`：匯出成內容檔。
+2. 修改後執行 `hsulab site content update --file post.html`。如果這段時間有人在網站上改過，會被拒絕，請重新匯出再改。
 
-- 成員只能寫自己的部落格文章；編輯與管理員可以管理所有內容。
-- 新內容預設是草稿，加上 `--publish` 才會公開。
-- 圖片放在內容檔旁，用 `![說明](./fig.png)` 引用，建立或更新時會自動上傳。發布前每張圖都要有說明文字。
-- 網站需要刪改才能接受的內容，會整筆拒絕並列出問題。
+圖片放在內容檔旁邊，用 `![說明](./fig.png)` 引用，建立或更新時會自動上傳。方括號裡的說明就是替代文字，發布前每張都要有。
 
 內容檔的完整格式見 [CONTENT.md](https://github.com/ncku-hsulab/hsulab-cli/blob/main/docs/CONTENT.md)。
 
@@ -111,8 +100,8 @@ authors:
 | `hsulab site publication create --file paper.md` | 以檔案建立成果草稿                                 |
 | `hsulab site publication doi <doi>`              | 向 Crossref 查詢書目資料；只知道標題時用 `--title` |
 
-### 交給 AI agent {#agents}
+### 交給 AI 助理 {#agents}
 
-- `hsulab agent guide` 讓 agent 讀取使用指南。**hsulab-cli** 頁面也有可以直接貼給 agent 的提示詞。
-- `hsulab agent skill install` 安裝 skill，讓 Claude Code、Codex 等 agent 代你操作，之後不用再貼提示詞。
-- agent 在發布或刪除前會先問你。
+- `hsulab agent skill install` 讓 Claude Code、Codex 等助理學會使用 hsulab，之後直接請它代你操作。
+- 不想安裝時，**hsulab-cli** 頁面有可以直接貼給助理的提示詞。
+- 助理發布或刪除前會先問你。
