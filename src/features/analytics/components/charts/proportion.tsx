@@ -40,7 +40,7 @@ function Legend({
               onFocus={() => onActive(slice.key)}
               onBlur={() => onActive(null)}
               className={cn(
-                "flex min-h-8 w-full min-w-0 cursor-default items-center gap-2 rounded-md px-1.5 text-left transition-opacity focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                "flex min-h-8 w-full min-w-0 cursor-default items-center gap-2 rounded-md px-1.5 text-left transition-opacity focus-inset",
                 active && active !== slice.key && "opacity-45",
               )}
             >

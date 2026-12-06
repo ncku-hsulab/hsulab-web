@@ -30,6 +30,7 @@ import { crumbsFor } from "@/features/workspace/lib/nav";
 import { useArticleDeletion } from "./draft-deletion";
 import { usePostOptions } from "./post-settings";
 import { TaxonomyManager } from "./taxonomy-manager";
+import { ValueText } from "@ncku-hsulab/ui/value-text";
 
 type Entry = ContentStudio["items"][number];
 
@@ -308,14 +309,12 @@ function ContentRow({
   const deletion = useArticleDeletion(entry.kind, entry.id, onDeleted);
   const subtitle =
     entry.kind === "page" ? (
-      <span className="block truncate font-mono text-[12px]">
-        /{entry.locale ?? "zh"}/{kindPaths[entry.kind]}/{entry.slug}
-      </span>
-    ) : entry.excerpt ? (
-      <span className={entry.kind === "news" ? "line-clamp-2" : "line-clamp-1"}>
-        {entry.excerpt}
-      </span>
-    ) : undefined;
+      <ValueText truncate="middle" mono reveal={false} className="text-[12px]">
+        {`/${entry.locale ?? "zh"}/${kindPaths[entry.kind]}/${entry.slug}`}
+      </ValueText>
+    ) : (
+      entry.excerpt || undefined
+    );
   return (
     <ul role="none" className="contents">
       <SwipeRow
@@ -331,6 +330,7 @@ function ContentRow({
           title={entry.title}
           badges={<States entry={entry} />}
           subtitle={subtitle}
+          detailLines={entry.kind === "news" ? 2 : 1}
           value={
             <time dateTime={entry.updatedAt} className="text-[13px] tabular-nums">
               {shortDate(entry.updatedAt)}

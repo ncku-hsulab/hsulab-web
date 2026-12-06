@@ -128,7 +128,7 @@ export function CalendarSearch({
                       },
                     )
                   }
-                  className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  className="flex min-h-12 w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-inset"
                 >
                   <span
                     aria-hidden

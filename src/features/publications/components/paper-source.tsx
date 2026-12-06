@@ -154,16 +154,14 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
             result.papers.map((candidate) => (
               <ValueRow
                 key={candidate.doi}
-                label={<span className="[overflow-wrap:anywhere]">{candidate.title}</span>}
-                detail={
-                  <>
-                    <span className="block">
-                      {candidate.year} · {candidate.venue}
-                    </span>
-                    <span className="block">{candidate.authors.join(", ")}</span>
-                    <span className="block font-mono text-xs">{candidate.doi}</span>
-                  </>
-                }
+                label={candidate.title}
+                detail={[candidate.year, candidate.venue, candidate.authors.join(", ")]
+                  .filter(Boolean)
+                  .join(" · ")}
+                detailLines={2}
+                value={candidate.doi}
+                mono
+                truncate="middle"
                 trailing={
                   <RowButton
                     label={`採用 DOI ${candidate.doi}`}
@@ -194,23 +192,18 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
           }
         >
           <ValueRow
-            label={<span className="[overflow-wrap:anywhere]">{paper.title}</span>}
-            detail={
-              <>
-                <span className="block">
-                  {[
-                    paper.year,
-                    paper.venue,
-                    paper.volume && `卷 ${paper.volume}`,
-                    paper.issue && `期 ${paper.issue}`,
-                    paper.pages && `頁 ${paper.pages}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-                <span className="block">{paper.authors.join(", ")}</span>
-              </>
-            }
+            label={paper.title}
+            detail={[
+              paper.year,
+              paper.venue,
+              paper.volume && `卷 ${paper.volume}`,
+              paper.issue && `期 ${paper.issue}`,
+              paper.pages && `頁 ${paper.pages}`,
+              paper.authors.join(", "),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            detailLines={2}
           />
           {item?.status !== "PUBLISHED" && (
             <ActionRow

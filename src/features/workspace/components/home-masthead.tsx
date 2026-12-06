@@ -195,7 +195,7 @@ function AgentPill() {
     <Link
       to="/workspace/cli"
       hash="agent"
-      className="group inline-flex h-11 items-center gap-3 rounded-full border border-foreground/15 bg-background pr-2 pl-5 text-[14.5px] font-medium shadow-[0_1px_2px_rgb(25_28_24/0.05)] transition-[border-color,box-shadow] hover:border-foreground/30 hover:shadow-[0_4px_14px_-6px_rgb(25_28_24/0.25)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="group inline-flex h-11 items-center gap-3 rounded-full border border-foreground/15 bg-background pr-2 pl-5 text-[14.5px] font-medium shadow-[0_1px_2px_rgb(25_28_24/0.05)] transition-[border-color,box-shadow] hover:border-foreground/30 hover:shadow-[0_4px_14px_-6px_rgb(25_28_24/0.25)] focus-inset"
     >
       讓你的 AI agent 加入 HsuLab
       <span className="flex items-center" aria-hidden>

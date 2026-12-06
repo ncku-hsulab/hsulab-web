@@ -73,7 +73,7 @@ export function ColumnChart({
             >
               <button
                 type="button"
-                className="group flex h-full min-w-0 flex-1 cursor-default flex-col items-center justify-end gap-1.5 rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                className="group flex h-full min-w-0 flex-1 cursor-default flex-col items-center justify-end gap-1.5 rounded-lg focus-inset"
               >
                 <span className="text-xs font-medium tabular-nums">
                   {Math.round((column.value / total) * 100)}%

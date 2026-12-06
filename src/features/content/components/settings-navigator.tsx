@@ -147,11 +147,10 @@ export function SettingsNavigator({
         <NavigationRow
           icon={Link2}
           title="網址"
-          value={
-            <span className={cn("font-mono text-[12px]", !slugValid && "text-destructive")}>
-              {fields.slug || "尚未設定"}
-            </span>
-          }
+          value={fields.slug || "尚未設定"}
+          mono={Boolean(fields.slug)}
+          truncate="middle"
+          tone={slugValid ? "default" : "bad"}
           onClick={() => open("slug")}
         />
         {isPost && (
@@ -177,7 +176,7 @@ export function SettingsNavigator({
           <NavigationRow
             icon={NotebookText}
             title="摘要"
-            value={<span className="line-clamp-1">{post.summary || "取正文開頭"}</span>}
+            value={post.summary || "取正文開頭"}
             onClick={() => open("summary")}
           />
           <NavigationRow
@@ -195,17 +194,13 @@ export function SettingsNavigator({
           <NavigationRow
             icon={Tags}
             title="標籤"
-            value={
-              <span className="line-clamp-1">
-                {post.tags.length ? post.tags.map((tag) => `#${tag}`).join(" ") : "無"}
-              </span>
-            }
+            value={post.tags.length ? post.tags.map((tag) => `#${tag}`).join(" ") : "無"}
             onClick={() => open("tags")}
           />
           <NavigationRow
             icon={UsersRound}
             title="作者"
-            value={<span className="line-clamp-1">{authorNames || (item ? "未指定" : "你")}</span>}
+            value={authorNames || (item ? "未指定" : "你")}
             onClick={() => open("authors")}
           />
           <NavigationRow
@@ -290,11 +285,10 @@ export function SettingsNavigator({
               }
             >
               <ValueRow
-                label={
-                  <span data-selectable className="font-mono text-[13px] break-all">
-                    {publicPath(kind, fields.slug || "…", post.locale)}
-                  </span>
-                }
+                label="路徑"
+                value={publicPath(kind, fields.slug || "…", post.locale)}
+                mono
+                stack
               />
             </Section>
           </>
@@ -332,7 +326,7 @@ export function SettingsNavigator({
                 maxLength={400}
                 rows={6}
                 disabled={locked}
-                className="min-h-32 resize-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
+                className="min-h-32 resize-none border-0 bg-transparent px-0 shadow-none"
                 onChange={(event) => fields.updatePost({ summary: event.target.value })}
               />
             </li>

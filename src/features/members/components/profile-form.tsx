@@ -90,7 +90,7 @@ function IdentityCard({ item, lang }: { item: Item; lang: EditLanguage }) {
             href={`/${lang}${memberPagePath(item.slug)}`}
             target="_blank"
             rel="noreferrer"
-            className="absolute top-3 right-3 inline-flex h-8 items-center gap-1 rounded-full bg-white/15 px-3 text-[12.5px] font-medium text-white backdrop-blur transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white pointer-coarse:h-9"
+            className="absolute top-3 right-3 inline-flex h-8 items-center gap-1 rounded-full bg-white/15 px-3 text-[12.5px] font-medium text-white backdrop-blur transition-colors hover:bg-white/25 focus-inset [--focus-color:white] pointer-coarse:h-9"
           >
             查看公開頁
             <ArrowUpRight className="size-3.5" aria-hidden />
@@ -102,7 +102,7 @@ function IdentityCard({ item, lang }: { item: Item; lang: EditLanguage }) {
           to="/workspace/profile"
           search={{ section: "photos" }}
           aria-label="更換照片"
-          className="group relative -mt-10 mb-2.5 inline-block rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="group relative -mt-10 mb-2.5 inline-block rounded-full focus-inset"
         >
           <MemberAvatar
             memberId={item.id}
@@ -169,7 +169,7 @@ function CategoryLink({
         aria-current={active ? "page" : undefined}
         data-tour={`profile-section-${section}`}
         className={cn(
-          "group flex min-h-16 items-center gap-3.5 rounded-2xl px-3 py-2.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          "group flex min-h-16 items-center gap-3.5 rounded-2xl px-3 py-2.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-inset",
           active && "md:bg-muted",
         )}
       >

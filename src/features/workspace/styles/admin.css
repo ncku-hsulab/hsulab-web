@@ -40,14 +40,6 @@
   --color-paper-soft: var(--paper-soft);
 }
 
-/* Reading and writing content is selectable (the package covers fields, code and article). */
-@layer base {
-  :is([contenteditable]:not([contenteditable="false"]) *, .rich-text, .rich-text *) {
-    -webkit-user-select: text;
-    user-select: text;
-  }
-}
-
 /* Rich text shared by the Tiptap canvas and server-rendered previews. */
 @layer components {
   .rich-text {
@@ -199,7 +191,6 @@
     background: var(--muted);
     color: var(--muted-foreground);
     font-size: 13px;
-    user-select: none;
   }
   .editor-image-upload__bar {
     position: relative;
@@ -280,7 +271,6 @@
     justify-content: space-between;
     gap: 8px;
     padding: 6px 8px 0 10px;
-    user-select: none;
   }
   .rich-text .code-block__language {
     position: relative;
@@ -402,6 +392,7 @@
       0 22px 44px -18px rgb(16 26 16 / 0.42),
       0 2px 8px -2px rgb(16 26 16 / 0.12);
   }
+  /* A drag surface: moving a block never selects the text it passes over. */
   .is-block-dragging,
   .is-block-dragging * {
     cursor: grabbing !important;
@@ -456,27 +447,6 @@
   }
   [data-readonly="true"] .rich-text .tiptap-html-block > button {
     display: none;
-  }
-}
-
-@keyframes calendar-progress {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(300%);
-  }
-}
-
-/* Workspace charts: bars grow from their baseline once on load. */
-@keyframes grow {
-  from {
-    transform: scaleX(0);
-  }
-}
-@keyframes rise {
-  from {
-    transform: scaleY(0);
   }
 }
 

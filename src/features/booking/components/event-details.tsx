@@ -146,9 +146,7 @@ function Notes({ text }: { text: string }) {
   return (
     <Group label="備註">
       <ItemRow className="text-[15px] leading-relaxed">
-        <p data-selectable className={cn("whitespace-pre-wrap", !open && "line-clamp-5")}>
-          {text}
-        </p>
+        <p className={cn("whitespace-pre-wrap", !open && "line-clamp-5")}>{text}</p>
         {!open && (
           <button
             type="button"
@@ -361,7 +359,7 @@ export function EventDetails({
                 href={view.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="block truncate text-primary underline-offset-4 hover:underline"
+                className="text-primary underline-offset-4 hover:underline"
               >
                 {linkLabel(view.url)}
               </a>

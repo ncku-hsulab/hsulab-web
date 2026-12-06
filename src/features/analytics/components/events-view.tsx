@@ -101,7 +101,7 @@ export function EventsView({
                 >
                   <button
                     type="button"
-                    className="grid w-full cursor-default gap-1 rounded-xl text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    className="grid w-full cursor-default gap-1 rounded-xl text-left focus-inset"
                   >
                     <span className="text-[12.5px] text-muted-foreground underline decoration-current/30 decoration-dotted underline-offset-4">
                       {action.label}
@@ -219,7 +219,7 @@ function ReadingList({ report, onPage }: { report: EventsReport; onPage: (path: 
                   <button
                     type="button"
                     onClick={() => onPage(row.page.path)}
-                    className="group relative flex min-h-9 w-full min-w-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    className="group relative flex min-h-9 w-full min-w-0 items-center gap-3 rounded-lg px-2.5 text-left text-sm focus-inset"
                   >
                     <InlineBar
                       share={rate}

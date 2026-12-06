@@ -1,4 +1,5 @@
 import { Link2, Link2Off, Loader2, Search } from "lucide-react";
+import { ValueText } from "@ncku-hsulab/ui/value-text";
 import { Button } from "@ncku-hsulab/ui/button";
 import { ChoiceRows } from "@ncku-hsulab/ui/choice-rows";
 import { ActionRow, FieldRow, Section, ValueRow, insetControl } from "@ncku-hsulab/ui/list";
@@ -92,9 +93,9 @@ function AccountSummary({ details }: { details: AccountDetails | null }) {
         label={account ? account.displayName || account.username : "單一入口帳號"}
         detail={
           account ? (
-            <>
-              <span className="font-mono">{account.username}</span> · {account.email}
-            </>
+            <ValueText truncate="middle" label="帳號">
+              {`${account.username} · ${account.email}`}
+            </ValueText>
           ) : details.lookup === "unavailable" ? (
             "暫時讀不到帳號資料"
           ) : undefined
