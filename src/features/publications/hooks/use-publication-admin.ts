@@ -16,6 +16,7 @@ import { changePublicationAuthorLink } from "@/features/publications/server/publ
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { useSignInAgain } from "@/features/auth/hooks/use-sign-in-again";
 import { useNextPage } from "@/hooks/use-next-page";
+import { extendedBeyond, useLoaderSeed } from "@/hooks/use-loader-seed";
 import type {
   PublicationFilters,
   PublicationSort,
@@ -102,6 +103,14 @@ function englishFrom(item: Item): PublicationEnglish {
   };
 }
 
+const sameFilters = (a: PublicationFilters, b: PublicationFilters) =>
+  a.query === b.query &&
+  a.status === b.status &&
+  a.type === b.type &&
+  a.showcase === b.showcase &&
+  a.mine === b.mine &&
+  a.sort === b.sort;
+
 type Listing = Awaited<ReturnType<typeof getAdminPublications>>;
 type People = Awaited<ReturnType<typeof getPublicationMembers>>;
 
@@ -186,6 +195,17 @@ export function usePublicationAdmin(
   const [previewDraft, setPreviewDraft] = useState("");
   const requestNumber = useRef(0);
   const more = useNextPage();
+  // A newer read for the filters on screen (a revisit's background reload, a refresh after a
+  // write) replaces the shown list while it is idle and not extended by more pages. The open
+  // editor's draft is separate and never touched.
+  useLoaderSeed(
+    initial,
+    !loading &&
+      more.status !== "loading" &&
+      sameFilters(applied, initialFilters) &&
+      !extendedBeyond(listing, initial),
+    (source) => setListing(source),
+  );
   const members = people.state === "ready" ? people.members : [];
   /** Who is listing: members see and edit only outputs they author. */
   const viewer = listing.state === "ready" ? listing.viewer : null;

@@ -13,6 +13,7 @@ import {
 } from "@/features/members/server/member-accounts.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { useNextPage } from "@/hooks/use-next-page";
+import { extendedBeyond, useLoaderSeed } from "@/hooks/use-loader-seed";
 import { profileDraft, profilePayload } from "@/features/members/components/profile-parts";
 
 export type MemberItem = Extract<
@@ -63,8 +64,25 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
   const [selectedAccount, setSelectedAccount] = useState("");
   const [accountBusy, setAccountBusy] = useState(false);
   const [isListed, setIsListed] = useState(false);
+  const [toggling, setToggling] = useState<string | null>(null);
   const requestNumber = useRef(0);
   const more = useNextPage();
+  // A newer read of the unfiltered directory replaces the shown list while that list is idle
+  // (no search or filter applied, no row being switched, no more pages loaded). The open
+  // profile draft is separate and never touched.
+  useLoaderSeed(
+    initial,
+    !loading &&
+      toggling === null &&
+      more.status !== "loading" &&
+      applied.query === "" &&
+      applied.visibility === "all" &&
+      !extendedBeyond(listing, initial),
+    (source) => {
+      setListing(source);
+      setError("");
+    },
+  );
   const succeed = (text: string) => {
     setError("");
     toast.success(text);
@@ -97,8 +115,6 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
   async function confirmLeave() {
     return !dirty || (await confirm("還沒儲存的資料會遺失。", leaveOptions));
   }
-
-  const [toggling, setToggling] = useState<string | null>(null);
 
   /** Public or not, straight from the directory tab; the row updates at once. */
   async function setListed(id: string, next: boolean) {

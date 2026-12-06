@@ -1,5 +1,12 @@
 import { useBlocker } from "@tanstack/react-router";
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { toast } from "sonner";
 import { Notice } from "@ncku-hsulab/ui/page-layout";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
@@ -73,6 +80,12 @@ export function useProfileSave(item: Item, onSaved: (item: Item) => void) {
 }
 
 /**
+ * Told whether the category on screen holds unsaved or saving changes, so the profile page takes
+ * a newer read of the profile only when nothing would be lost.
+ */
+export const ProfileEditingContext = createContext<((editing: boolean) => void) | null>(null);
+
+/**
  * One category's page: its ⓘ, the editing language where it has English fields, the form, and
  * 儲存 on the nav bar (SaveBar). Leaving with unsaved changes asks first.
  */
@@ -102,6 +115,12 @@ export function SectionPage({
   children: ReactNode;
 }) {
   const confirm = useConfirm();
+  const reportEditing = useContext(ProfileEditingContext);
+  const editing = dirty || busy || Boolean(blockedReason);
+  useEffect(() => {
+    reportEditing?.(editing);
+    return () => reportEditing?.(false);
+  }, [reportEditing, editing]);
   useBlocker({
     shouldBlockFn: async () =>
       dirty &&

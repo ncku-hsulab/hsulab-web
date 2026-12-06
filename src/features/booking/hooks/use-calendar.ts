@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { SPLIT_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useRealtimeRefresh } from "@/features/realtime/hooks/use-realtime";
+import { useLoaderSeed } from "@/hooks/use-loader-seed";
 import { notifyWorkspaceBadgesChanged } from "@/features/workspace/lib/badge-events";
 import { toast } from "sonner";
 import { getCalendar } from "@/features/booking/server/calendar.functions";
@@ -33,6 +34,9 @@ export type CalendarPreload = {
   fetchedAt: number;
 };
 
+const weekStartOf = (snapshot: { calendar: Calendar } | null): WeekStart =>
+  snapshot?.calendar.preferences.weekStart ?? 1;
+
 /** Phones (below the split breakpoint) open on a day. */
 const narrow = () => !window.matchMedia(SPLIT_QUERY).matches;
 
@@ -63,7 +67,11 @@ export function useCalendar(preloaded: CalendarPreload | null) {
   const [ready, setReady] = useState(Boolean(preloaded));
   const [snapshot, setSnapshot] = useState(() =>
     preloaded
-      ? { calendar: preloaded.calendar, window: `${preloaded.view}:${preloaded.date}:1` }
+      ? {
+          calendar: preloaded.calendar,
+          window: `${preloaded.view}:${preloaded.date}:1`,
+          at: preloaded.fetchedAt,
+        }
       : null,
   );
   const [loading, setLoading] = useState(!preloaded);
@@ -80,6 +88,25 @@ export function useCalendar(preloaded: CalendarPreload | null) {
       : null,
   );
   const skip = useRef(fresh);
+  // A newer read of the opening window (a revisit's background reload) replaces what is shown
+  // when that window is still on screen, nothing is loading over it and it is newer than what
+  // is shown. Bookings are changed
+  // through actions that reload on their own, so there is no local edit to keep.
+  useLoaderSeed(preloaded, !loading, (source) => {
+    if (
+      source &&
+      source.fetchedAt > (snapshot?.at ?? 0) &&
+      source.calendar.preferences.weekStart === 1 &&
+      `${source.view}:${source.date}:1` === `${view}:${date}:${weekStartOf(snapshot)}`
+    ) {
+      setSnapshot({
+        calendar: source.calendar,
+        window: `${source.view}:${source.date}:1`,
+        at: source.fetchedAt,
+      });
+      setFailed(false);
+    }
+  });
   const preloadedOnce = useRef(Boolean(preloaded));
 
   useEffect(() => {
@@ -91,9 +118,10 @@ export function useCalendar(preloaded: CalendarPreload | null) {
   }, []);
 
   // The member's week start arrives with the calendar; Monday until then.
-  const weekStart: WeekStart = snapshot?.calendar.preferences.weekStart ?? 1;
+  const weekStart = weekStartOf(snapshot);
   const load = useCallback(async () => {
     const current = ++generation.current;
+    const startedAt = Date.now();
     setLoading(true);
     const { startsAt, endsAt } = viewWindow(view, date, weekStart);
     try {
@@ -101,7 +129,7 @@ export function useCalendar(preloaded: CalendarPreload | null) {
         data: { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
       });
       if (current !== generation.current) return false;
-      setSnapshot({ calendar, window: `${view}:${date}:${weekStart}` });
+      setSnapshot({ calendar, window: `${view}:${date}:${weekStart}`, at: startedAt });
       setFailed(false);
       return true;
     } catch {

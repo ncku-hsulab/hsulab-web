@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
@@ -9,6 +9,8 @@ import { SeoKeywordsSection } from "@/features/site/components/seo-keywords-sect
 import { SeoAffiliationSection } from "@/features/site/components/seo-affiliation-section";
 import { SeoImageSection } from "@/features/site/components/seo-image-section";
 import { displayHost } from "@/features/site/components/seo-previews";
+import { SeoEditingContext } from "@/features/site/hooks/use-seo-section";
+import { useLoaderSeed } from "@/hooks/use-loader-seed";
 
 type Settings = Awaited<ReturnType<typeof getSiteSeoSettingsFn>>;
 type Ready = Extract<Settings, { ok: true }>;
@@ -30,6 +32,22 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
   const origin = root.useLoaderData()?.origin ?? null;
   const [settings, setSettings] = useState(initial);
   const [tab, setTab] = useState<Tab>("home");
+  // Sections with unsaved or saving changes; a newer read waits until there are none.
+  const [editing, setEditing] = useState<readonly string[]>([]);
+  const reportEditing = useCallback(
+    (section: string, on: boolean) =>
+      setEditing((current) =>
+        on === current.includes(section)
+          ? current
+          : on
+            ? [...current, section]
+            : current.filter((name) => name !== section),
+      ),
+    [],
+  );
+  // A newer read (a revisit's background reload, a refresh after a write) replaces the shown
+  // settings while no section is being edited or saved.
+  useLoaderSeed(initial, editing.length === 0, setSettings);
   const reload = async () => {
     const next = await getSiteSeoSettingsFn().catch(() => null);
     if (next) setSettings(next);
@@ -54,7 +72,7 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
   const host = displayHost(origin);
   const imageUrl = ready.seo.shareImage.path;
   return (
-    <>
+    <SeoEditingContext.Provider value={reportEditing}>
       <PageHeader
         title="搜尋與分享"
         info="首頁在搜尋結果與分享連結中的樣子：標題與描述、分享圖片、關鍵字與所屬單位。儲存後公開網站約一分鐘內更新。"
@@ -110,6 +128,6 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
           reload={reload}
         />
       </div>
-    </>
+    </SeoEditingContext.Provider>
   );
 }

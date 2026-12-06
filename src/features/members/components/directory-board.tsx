@@ -73,6 +73,7 @@ import {
   type GroupMeta,
 } from "@/features/members/lib/directory-board";
 import { cn } from "@/lib/utils";
+import { useLoaderSeed } from "@/hooks/use-loader-seed";
 
 /*
  * 公開頁面: the public member directory as a board. Featured people lead the page; groups
@@ -468,6 +469,21 @@ export function DirectoryBoard({
   // The board as last set, for saves that start before React re-renders.
   const boardRef = useRef(board);
   const dragStart = useRef<Board | null>(null);
+  // A newer read (a revisit's background reload, a refresh after a write) replaces the board
+  // while nothing is being dragged, renamed, switched or saved, and only when it is not older
+  // than the board this page last saved.
+  useLoaderSeed(
+    initial,
+    active === null && save === "saved" && toggling === null && editingGroup === null,
+    (source) => {
+      if (source?.state !== "ready" || source.revision < revision.current) return;
+      revision.current = source.revision;
+      boardRef.current = boardOf(source);
+      setPeople(new Map(source.members.map((member) => [member.id, member])));
+      setBoard(boardRef.current);
+      setState("ready");
+    },
+  );
 
   const load = useCallback(async () => {
     const data = await getMemberDirectory();

@@ -25,7 +25,8 @@ import {
   textLength,
   type ProfileSection,
 } from "@/features/members/lib/profile-sections";
-import type { Item, SectionProps } from "./profile-section-page";
+import { ProfileEditingContext, type Item, type SectionProps } from "./profile-section-page";
+import { useLoaderSeed } from "@/hooks/use-loader-seed";
 import {
   BasicSection,
   BioSection,
@@ -210,6 +211,13 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
   // its 儲存 in the nav bar.
   const wide = useMediaQuery(SPLIT_QUERY);
   const [item, setItem] = useState<Item>(initial);
+  // A newer read of the profile (a revisit's background reload, a refresh after a write)
+  // replaces the shown one while the category on screen has nothing unsaved or saving; the
+  // category then starts again from it (it is keyed by the version).
+  const [editing, setEditing] = useState(false);
+  useLoaderSeed(initial, !editing, (source) => {
+    if (source.version > item.version) setItem(source);
+  });
   const [lang, setLang] = useState<EditLanguage>("zh");
   // Wide screens always show a category; phones show the overview until one is chosen.
   const shown = section ?? "basic";
@@ -267,13 +275,15 @@ export function ProfileForm({ initial, section }: { initial: Item; section?: Pro
         {(section || wide) && (
           // Every category is a sibling: one rises in place of another.
           <ViewTransition viewKey={`section/${shown}`} depth={1}>
-            <Current
-              key={`${shown}:${item.version}`}
-              item={item}
-              onSaved={setItem}
-              lang={lang}
-              onLang={setLang}
-            />
+            <ProfileEditingContext.Provider value={setEditing}>
+              <Current
+                key={`${shown}:${item.version}`}
+                item={item}
+                onSaved={setItem}
+                lang={lang}
+                onLang={setLang}
+              />
+            </ProfileEditingContext.Provider>
           </ViewTransition>
         )}
       </div>

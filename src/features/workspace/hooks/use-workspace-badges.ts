@@ -15,7 +15,9 @@ export const useWorkspaceBadgeCounts = () => useContext(WorkspaceBadgesContext);
 
 /**
  * Keep navigation counts fresh without invalidating the page or replaying transitions:
- * realtime events refresh them; every 15 s only while the event stream is down.
+ * realtime events refresh them; every 15 s only while the event stream is down. A newer read
+ * from the layout's loader (`initial`, e.g. a background reload) wins over counts polled for an
+ * older one: polled counts are tied to the read they followed.
  */
 export function useWorkspaceBadges(initial: Badges | null) {
   const [snapshot, setSnapshot] = useState<{ seed: Badges; badges: Badges } | null>(null);

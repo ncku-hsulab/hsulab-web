@@ -28,12 +28,13 @@ export const Route = createFileRoute("/workspace/members")({
         : {}),
     };
   },
-  // The member list loads further pages itself; moving between members and sub-pages only
-  // changes the address, so the loader runs again only when the list (tab) changes.
-  shouldReload: false,
   headers: () => ({ "Cache-Control": "private, no-store" }),
   head: () => ({ meta: [{ title: "成員與帳號 — HsuLab 網站管理" }] }),
   loaderDeps: ({ search }) => ({ tab: search.tab }),
+  // The member list loads further pages itself; moving between members and sub-pages only
+  // changes the address, so the loader runs again only on entering the page (a revisit shows
+  // the cached list and reloads it in the background) or when the list (tab) changes.
+  shouldReload: ({ cause }) => cause !== "stay",
   loader: async ({ deps }) => {
     const [listing, directory] = await Promise.all([
       getAdminMembers({ data: { query: "", visibility: "all", cursor: null } }),
