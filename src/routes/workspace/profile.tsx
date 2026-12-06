@@ -5,6 +5,7 @@ import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { ProfilePage } from "@/features/members/pages/profile-page";
 import { parseProfileSection, type ProfileSection } from "@/features/members/lib/profile-sections";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
+import { profilePending } from "@/features/workspace/components/route-pending";
 
 export const Route = createFileRoute("/workspace/profile")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/profile", "member"),
@@ -25,6 +26,7 @@ export const Route = createFileRoute("/workspace/profile")({
       });
     return { profile, signedIn };
   },
+  pendingComponent: profilePending,
   component: ProfileRoute,
 });
 

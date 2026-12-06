@@ -4,6 +4,7 @@ import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { defaultMine, type ContentKind } from "@/features/content/hooks/use-content-studio";
 import { ContentStudioPage } from "@/features/content/pages/content-studio-page";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
+import { contentPending } from "@/features/workspace/components/route-pending";
 
 export const Route = createFileRoute("/workspace/content")({
   // Members write blog posts; news and custom pages belong to editors.
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/workspace/content")({
       });
     return { result, kind };
   },
+  pendingComponent: contentPending,
   component: ContentRoute,
 });
 

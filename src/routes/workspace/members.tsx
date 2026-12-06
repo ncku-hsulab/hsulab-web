@@ -6,6 +6,7 @@ import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { MembersAdminPage, type MembersSearch } from "@/features/members/pages/members-admin-page";
 import { parseMemberSection } from "@/features/members/components/member-editor";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
+import { membersPending } from "@/features/workspace/components/route-pending";
 
 export const Route = createFileRoute("/workspace/members")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/members", "admin"),
@@ -49,6 +50,7 @@ export const Route = createFileRoute("/workspace/members")({
       });
     return { listing, directory, signedIn };
   },
+  pendingComponent: membersPending,
   component: MembersRoute,
 });
 

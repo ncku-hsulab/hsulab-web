@@ -10,6 +10,7 @@ import {
   parsePublicationSearch,
 } from "@/features/publications/lib/publication-list-params";
 import { workspaceSignInPath } from "@/features/auth/lib/sign-in-path";
+import { publicationsPending } from "@/features/workspace/components/route-pending";
 
 export const Route = createFileRoute("/workspace/publications")({
   beforeLoad: () => requireWorkspaceAccess("/workspace/publications", "member"),
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/workspace/publications")({
       });
     return { listing, people, filters };
   },
+  pendingComponent: publicationsPending,
   component: PublicationsRoute,
 });
 

@@ -1,6 +1,7 @@
 import { createFileRoute, getRouteApi, useNavigate } from "@tanstack/react-router";
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { MemberCalendarPage } from "@/features/booking/pages/member-calendar-page";
+import { memberCalendarPending } from "@/features/workspace/components/route-pending";
 
 const layout = getRouteApi("/workspace");
 
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/workspace/calendar_/members")({
   headers: () => ({ "Cache-Control": "private, no-store" }),
   staticData: { pageWidth: "wide" },
   head: () => ({ meta: [{ title: "成員行事曆 — HsuLab 網站管理" }] }),
+  pendingComponent: memberCalendarPending,
   component: MemberCalendarRoute,
 });
 

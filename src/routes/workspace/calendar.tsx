@@ -2,6 +2,7 @@ import { createFileRoute, getRouteApi } from "@tanstack/react-router";
 import { requireWorkspaceAccess } from "@/features/auth/lib/workspace-access";
 import { CalendarPage } from "@/features/booking/pages/calendar-page";
 import { preloadCalendar } from "@/features/booking/hooks/use-calendar";
+import { calendarPending } from "@/features/workspace/components/route-pending";
 
 const layout = getRouteApi("/workspace");
 
@@ -15,6 +16,7 @@ export const Route = createFileRoute("/workspace/calendar")({
   loader: () => preloadCalendar(),
   // Clearing a deep link (?booking=…) stays on the page: its data is already on screen.
   shouldReload: ({ cause }) => cause !== "stay",
+  pendingComponent: calendarPending,
   component: CalendarRoute,
 });
 
