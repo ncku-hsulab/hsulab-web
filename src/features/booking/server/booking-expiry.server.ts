@@ -4,6 +4,19 @@ import { notify } from "@/features/notifications/server/notify.server";
 import { calendarChanged } from "./calendar-changed.server";
 import { bookingTopics } from "./booking-topics";
 
+/**
+ * Milliseconds (database time) until the next pending invitation runs out, 0 when one already
+ * has, or null when none is pending. The worker sleeps until then instead of polling.
+ */
+export async function msUntilNextExpiry(): Promise<number | null> {
+  const [row] = await websiteDb().$queryRaw<{ ms: number | null }[]>`
+    SELECT (EXTRACT(EPOCH FROM min(p."expiresAt") - CURRENT_TIMESTAMP) * 1000)::float8 AS ms
+    FROM "BookingParticipant" p JOIN "Booking" b ON b.id = p."bookingId"
+    WHERE p.response = 'PENDING' AND b.status IN ('PENDING', 'CONFIRMED')`;
+  const ms = row?.ms;
+  return typeof ms === "number" && Number.isFinite(ms) ? Math.max(0, ms) : null;
+}
+
 // Trusted maintenance worker only; never expire bookings as a side effect of GET.
 // Each pending invitation expires on its own deadline; a request nobody accepted then
 // ends as EXPIRED (or DECLINED if everyone else said no). Confirmed meetings stay on.

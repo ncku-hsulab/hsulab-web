@@ -240,27 +240,40 @@ test("expiry workers commit notices atomically, skip locked rows and never race 
   assert.equal(cli("--once").status, 0);
   assert.equal((await notifications(cliDue.id)).length, 2);
   assert.equal(cli("--invalid").status, 1);
+  // The worker logs an expiry only when it expired something.
+  const startDue = await create();
   worker = spawn("bun", ["dist/workers/booking-expiry.mjs"], {
     env,
     stdio: ["ignore", "pipe", "pipe"],
   });
-  await new Promise((resolve, reject) => {
-    const timer = globalThis.setTimeout(
-      () => reject(new Error("worker first tick timed out")),
-      10000,
-    );
-    worker.stdout.on("data", (chunk) => {
-      if (String(chunk).includes('"event":"booking.expiry"')) {
-        clearTimeout(timer);
-        resolve();
-      }
+  let output = "";
+  worker.stdout.on("data", (chunk) => (output += String(chunk)));
+  /** Waits for the worker's `count`-th expiry line. */
+  const expiryLine = (count, ms) =>
+    new Promise((resolve, reject) => {
+      const started = Date.now();
+      const poll = globalThis.setInterval(() => {
+        if (output.split('"event":"booking.expiry"').length - 1 >= count) {
+          globalThis.clearInterval(poll);
+          resolve(Date.now() - started);
+        } else if (worker.exitCode !== null || Date.now() - started > ms) {
+          globalThis.clearInterval(poll);
+          reject(new Error(`no expiry line ${count} (exit ${worker.exitCode})`));
+        }
+      }, 50);
     });
-    worker.on("exit", (code) => {
-      clearTimeout(timer);
-      reject(new Error(`worker exited: ${code}`));
-    });
-  });
+  await expiryLine(1, 10000);
+  assert.equal((await notifications(startDue.id)).length, 2);
   assert.equal(cli("--healthcheck").status, 0);
+  // An invitation written already past its deadline wakes the worker (NOTIFY), well inside
+  // the minute it would otherwise wait.
+  const woken = await create();
+  assert.ok((await expiryLine(2, 5000)) < 5000);
+  assert.equal((await notifications(woken.id)).length, 2);
+  // A deadline a moment away: the worker sleeps until it, not until its next minute.
+  const soon = await create({ expiresAt: new Date(Date.now() + 1500) });
+  await expiryLine(3, 6000);
+  assert.equal((await notifications(soon.id)).length, 2);
   const heartbeat = join(temporary, "hsulab-booking-expiry-heartbeat");
   utimesSync(heartbeat, new Date(Date.now() + 3600000), new Date(Date.now() + 3600000));
   assert.equal(cli("--healthcheck").status, 1, "future clock values cannot claim health");

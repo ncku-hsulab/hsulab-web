@@ -182,6 +182,16 @@ async function alertAdmins(delivery: Delivery, now: Date) {
   });
 }
 
+/**
+ * When the earliest pending delivery is due (a retry, quiet hours or a lease running out), or
+ * null when nothing is pending. New deliveries wake the worker on their own (WORKER_CHANNEL).
+ */
+export async function nextDeliveryAt(): Promise<Date | null> {
+  const [row] = await websiteDb().$queryRaw<{ at: Date | null }[]>`
+    SELECT min("nextAt") AS at FROM "NotificationDelivery" WHERE state = 'PENDING'`;
+  return row?.at ?? null;
+}
+
 /** One delivery pass over up to `limit` due email and push deliveries. */
 export async function deliverNotifications(
   now = new Date(),

@@ -348,8 +348,8 @@ test("delivery honours preferences, records each channel and queues reminders on
     showAs: "BUSY",
   });
   const now = new Date(soon.getTime() - 10 * 60_000 + 1000);
-  assert.equal(await queueReminders(now), 1, "only the 10-minute alert is due");
-  assert.equal(await queueReminders(now), 0, "deduplicated");
+  assert.equal((await queueReminders(now)).created, 1, "only the 10-minute alert is due");
+  assert.equal((await queueReminders(now)).created, 0, "deduplicated");
   const reminder = await db.notification.findFirstOrThrow({
     where: { subjectType: "event", subjectId: reminded.id, topic: "reminder.event" },
   });

@@ -78,9 +78,31 @@ export function reminderMinutesOf(dedupeKey: string): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-/** Only events that can have an occurrence starting inside the reminder window. */
-export function reminderEventsWhere(now: Date): Prisma.MemberEventWhereInput {
-  const window = reminderWindow(now);
+/**
+ * The alert that fires next after `now` and no later than `until` (epoch ms), or null. The
+ * worker sleeps until then rather than polling.
+ */
+export function nextReminderAt(event: ReminderEvent, now: Date, until: Date): number | null {
+  if (!event.alerts.length || until <= now) return null;
+  // Starts whose alerts fire in (now, until]: fireAt = start - minutes.
+  const from = new Date(now.getTime() + Math.min(...event.alerts) * 60_000);
+  const to = new Date(until.getTime() + Math.max(...event.alerts) * 60_000 + 1);
+  let next: number | null = null;
+  for (const occurrence of occurrences(event, from, to, 50))
+    for (const minutes of event.alerts) {
+      const fireAt = occurrence.startsAt.getTime() - minutes * 60_000;
+      if (fireAt > now.getTime() && fireAt <= until.getTime() && (next === null || fireAt < next))
+        next = fireAt;
+    }
+  return next;
+}
+
+/**
+ * Only events that can have an occurrence starting inside the reminder window at `now`, or at
+ * any moment up to `until` (the look-ahead for the next alert).
+ */
+export function reminderEventsWhere(now: Date, until = now): Prisma.MemberEventWhereInput {
+  const window = { from: reminderWindow(now).from, to: reminderWindow(until).to };
   return {
     status: EventStatus.CONFIRMED,
     alerts: { isEmpty: false },
@@ -98,11 +120,16 @@ export function reminderEventsWhere(now: Date): Prisma.MemberEventWhereInput {
   };
 }
 
-/** Turns event alerts that have come due into reminder notifications (deduplicated). */
-export async function queueReminders(now = new Date()) {
+/**
+ * Turns event alerts that have come due into reminder notifications (deduplicated). Also
+ * returns when the next alert fires within `lookaheadMs`, read in the same query, or null.
+ */
+export async function queueReminders(now = new Date(), lookaheadMs = 0) {
   const db = websiteDb();
-  const where = reminderEventsWhere(now);
+  const until = new Date(now.getTime() + lookaheadMs);
+  const where = reminderEventsWhere(now, until);
   let created = 0;
+  let nextAt: number | null = null;
   let cursor: string | undefined;
   // Keyset pages in id order: every matching event is visited, none twice.
   for (;;) {
@@ -126,7 +153,9 @@ export async function queueReminders(now = new Date()) {
         booking: { select: { purpose: true, location: true } },
       },
     });
-    for (const event of events)
+    for (const event of events) {
+      const next = nextReminderAt(event, now, until);
+      if (next !== null && (nextAt === null || next < nextAt)) nextAt = next;
       for (const reminder of dueReminders(event, now))
         created += await notify(db, reminderTopic, {
           recipients: [reminder.recipientId],
@@ -144,7 +173,8 @@ export async function queueReminders(now = new Date()) {
           // 動態 keeps a reminder until its occurrence ends.
           activeUntil: reminder.occurrenceEnd,
         });
-    if (events.length < reminderPage) return created;
+    }
+    if (events.length < reminderPage) return { created, nextAt };
     cursor = events.at(-1)!.id;
   }
 }

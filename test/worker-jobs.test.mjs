@@ -18,7 +18,7 @@ test("a failing job is logged safely and does not stop the other jobs", async ()
         runs.push("expire");
         if (expireFails)
           throw Object.assign(new Error(`connect ${secret}`), { code: "ECONNREFUSED" });
-        return { event: "booking.expiry", expired: 0 };
+        return { log: { event: "booking.expiry", expired: 0 } };
       },
     },
     {
@@ -27,7 +27,7 @@ test("a failing job is logged safely and does not stop the other jobs", async ()
       failureEvent: "notification.delivery.failed",
       run: async () => {
         runs.push("deliver");
-        return null;
+        return { log: null };
       },
     },
     {
@@ -80,6 +80,105 @@ test("a failing job is logged safely and does not stop the other jobs", async ()
   runs.length = 0;
   await scheduler.tick({ once: true, now });
   assert.deepEqual(runs, ["expire", "deliver"], "--once runs every job except pruning");
+});
+
+test("due times, wakes and leases decide when a job runs", async () => {
+  let clock = 0;
+  const now = () => clock;
+  const runs = [];
+  let dueAt = null;
+  const held = new Set();
+  const lease = {
+    acquire: async (name) => !held.has(name),
+    release: async () => undefined,
+  };
+  const scheduler = createJobScheduler(
+    [
+      {
+        name: "deliver",
+        everyMs: 60_000,
+        wakeable: true,
+        failureEvent: "notification.delivery.failed",
+        run: async () => {
+          runs.push("deliver");
+          return { log: null, nextDueAt: dueAt };
+        },
+      },
+      {
+        name: "prune",
+        everyMs: 3_600_000,
+        failureEvent: "history.prune.failed",
+        run: async () => {
+          runs.push("prune");
+          return { log: null };
+        },
+      },
+    ],
+    { lease, now, minGapMs: 1_000 },
+  );
+  await scheduler.tick();
+  assert.deepEqual(runs, ["deliver", "prune"]);
+  assert.equal(scheduler.msUntilNext(), 60_000, "nothing due: the fallback minute");
+
+  runs.length = 0;
+  dueAt = 10_000;
+  scheduler.wake("deliver");
+  scheduler.wake("prune");
+  assert.equal(scheduler.msUntilNext(), 0, "a wake runs the job at once");
+  await scheduler.tick();
+  assert.deepEqual(runs, ["deliver"], "only wakeable jobs wake");
+  assert.equal(scheduler.msUntilNext(), 10_000, "then at the due time it reported");
+
+  runs.length = 0;
+  dueAt = -5;
+  clock = 10_000;
+  await scheduler.tick();
+  assert.equal(scheduler.msUntilNext(), 1_000, "an overdue time waits the minimum gap");
+  dueAt = 999_999;
+  clock = 11_000;
+  await scheduler.tick();
+  assert.equal(scheduler.msUntilNext(), 60_000, "a far due time still runs within the minute");
+
+  runs.length = 0;
+  held.add("deliver");
+  scheduler.wakeAll();
+  const result = await scheduler.tick();
+  assert.deepEqual(runs, [], "another worker holds the lease");
+  assert.equal(result.healthy, true, "a held lease is not a failure");
+  assert.equal(scheduler.msUntilNext(), 60_000);
+
+  // A wake resolves a pending wait at once.
+  const started = Date.now();
+  const waiting = scheduler.wait(30_000);
+  scheduler.wake("deliver");
+  await waiting;
+  assert.ok(Date.now() - started < 1_000);
+  const aborted = new AbortController();
+  const stopped = scheduler.wait(30_000, aborted.signal);
+  aborted.abort();
+  await stopped;
+});
+
+test("a wake during a run runs the job again after it", async () => {
+  let scheduler;
+  let runs = 0;
+  scheduler = createJobScheduler([
+    {
+      name: "deliver",
+      everyMs: 60_000,
+      wakeable: true,
+      failureEvent: "notification.delivery.failed",
+      run: async () => {
+        if (++runs === 1) scheduler.wake("deliver");
+        return { log: null, nextDueAt: null };
+      },
+    },
+  ]);
+  await scheduler.tick();
+  assert.equal(scheduler.msUntilNext(), 0);
+  await scheduler.tick();
+  assert.equal(runs, 2);
+  assert.ok(scheduler.msUntilNext() > 59_000);
 });
 
 test("error fields keep only a safe class and code", () => {

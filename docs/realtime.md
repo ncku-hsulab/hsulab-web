@@ -50,7 +50,9 @@ the usual permissions.
   waits 30 s before trying again.
 - **Idle cost.** No work per idle stream beyond the heartbeat; one indexed read per commit
   burst per replica. `RealtimeEvent` rows older than 15 minutes are deleted in batches by the hourly
-  `pruneHistory`, so the table never grows with time.
+  `pruneHistory`, so the table never grows with time. The table is UNLOGGED (no WAL): a
+  database crash empties it and open pages get one `resync`; its id sequence stays logged, so ids
+  never repeat.
 
 ## Why not Redis
 
@@ -59,3 +61,13 @@ never after rollback" comes for free, where Redis pub/sub would need an outbox a
 The table gives resume across replicas, which Redis pub/sub does not keep. Two replicas and a
 lab's members are far below what one LISTEN connection and one indexed read per commit can
 serve, and the cluster has no Redis to operate, back up or secure.
+
+## The background worker uses the same bus
+
+The worker (`booking-expiry-worker.ts`) keeps its own `PgBus` on the `website_worker` channel.
+Statement triggers notify it at commit: `deliver` when email or push deliveries are queued,
+`reminders` when calendar entries are written, `expire` when invitations are written. Each job
+then sleeps until its next due time (the earliest pending delivery, invitation deadline or alert)
+and runs at least once a minute in case a wake is lost; after the listener reconnects every woken
+job runs once. A lease per job (`WorkerLease`, UNLOGGED) keeps a second worker, as during a
+rollout, from running the same job at the same time.

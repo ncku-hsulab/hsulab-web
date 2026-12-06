@@ -18,6 +18,8 @@ type BusOptions = {
   maxBackoffMs?: number;
   /** A dead TCP peer can look connected for minutes; a failed round trip ends it sooner. */
   heartbeatMs?: number;
+  /** How the connection shows in pg_stat_activity. */
+  applicationName?: string;
   log?: (line: string) => void;
 };
 
@@ -46,6 +48,7 @@ export class PgBus implements NotificationBus {
       minBackoffMs: 500,
       maxBackoffMs: 30_000,
       heartbeatMs: 30_000,
+      applicationName: "website-change-listener",
       log: (line) => console.warn(line),
       ...options,
     };
@@ -85,7 +88,7 @@ export class PgBus implements NotificationBus {
       connectionString: this.url,
       keepAlive: true,
       query_timeout: 10_000,
-      application_name: "website-change-listener",
+      application_name: this.options.applicationName,
     });
     this.client = client;
     client.on("notification", (message) => {

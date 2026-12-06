@@ -166,7 +166,7 @@ test("reminders carry their occurrence end; deleting one occurrence hides its re
     alerts: [10],
   });
   const at = new Date(soon.getTime() - 10 * 60_000 + 1000);
-  assert.equal(await queueReminders(at), 1);
+  assert.equal((await queueReminders(at)).created, 1);
   const row = await db.notification.findFirstOrThrow({
     where: { subjectType: "event", subjectId: series.id, topic: "reminder.event" },
   });

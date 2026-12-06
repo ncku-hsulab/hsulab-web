@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   dueReminders,
+  nextReminderAt,
   reminderEventsWhere,
   reminderMinutesOf,
   reminderWindow,
@@ -98,4 +99,28 @@ test("reminder text uses the alert from the dedupe key, not when it was queued",
   assert.equal(reminderMinutesOf(`event:${now.getTime()}:reminder:10`), 10);
   assert.equal(reminderMinutesOf(`event:${now.getTime()}:reminder:-540`), -540);
   assert.equal(reminderMinutesOf("booking:requested:member"), undefined);
+});
+
+test("the worker learns when the next alert fires within its look-ahead", () => {
+  const until = new Date(now.getTime() + 75_000);
+  // Starts in 10 min 30 s: the 10-minute alert fires in 30 s; the 60-minute one has passed.
+  const soon = event({ startsAt: new Date(now.getTime() + 10.5 * minute), alerts: [60, 10] });
+  assert.equal(nextReminderAt(soon, now, until), now.getTime() + 30_000);
+  assert.equal(nextReminderAt(event(), now, until), null, "due now is not next");
+  assert.equal(
+    nextReminderAt(event({ startsAt: new Date(now.getTime() + 20 * minute) }), now, until),
+    null,
+    "beyond the look-ahead",
+  );
+  // A daily series: tomorrow's 08:01 UTC occurrence is a day away, today's fires in 30 s.
+  const first = new Date("2022-01-01T08:11:00.000Z");
+  const series = event({
+    startsAt: first,
+    endsAt: new Date(first.getTime() + 30 * minute),
+    timeZone: "UTC",
+    recurrence: "FREQ=DAILY",
+  });
+  assert.equal(nextReminderAt(series, now, until), Date.parse("2026-11-27T08:01:00.000Z"));
+  // The query covers starts up to the look-ahead's own window.
+  assert.deepEqual(reminderEventsWhere(now, until).startsAt, { lte: reminderWindow(until).to });
 });
