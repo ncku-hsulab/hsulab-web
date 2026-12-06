@@ -1,6 +1,5 @@
 import {
   BookOpenText,
-  ChevronLeft,
   FolderTree,
   Globe2,
   History,
@@ -11,10 +10,8 @@ import {
   Tags,
   UsersRound,
   Eye,
-  X,
 } from "lucide-react";
-import { AnimatePresence, m, useReducedMotion, type Variants } from "motion/react";
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 import { ChoiceRows } from "@ncku-hsulab/ui/choice-rows";
 import { Input } from "@ncku-hsulab/ui/input";
 import {
@@ -26,6 +23,7 @@ import {
   Section,
   ValueRow,
 } from "@ncku-hsulab/ui/list";
+import { StackPanel, type NavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
 import { NumberInput, wholeNumber } from "@ncku-hsulab/ui/number-input";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { Textarea } from "@ncku-hsulab/ui/textarea";
@@ -88,7 +86,8 @@ export function publicPath(kind: ContentStudio["kind"], slug: string, locale: "z
 
 /**
  * The editor's settings, iOS Settings style: grouped rows with their values, each opening its
- * own page that slides in. The same component fills the desktop panel and the phone sheet.
+ * own page that slides in. The same component fills the desktop panel and the phone sheet; the
+ * editor owns the page stack (`useNavStack`), so a property row can open a page in either.
  */
 export function SettingsNavigator({
   studio,
@@ -96,10 +95,13 @@ export function SettingsNavigator({
   onManageTaxonomy,
   formId,
   onClose,
-  request,
+  stack,
+  scroller,
 }: {
-  /** A property row asked for this page: open it, or start on it when mounting. */
-  request?: { view: SettingsView | null; n: number };
+  /** The open settings page (empty: the list). */
+  stack: NavStack<SettingsView>;
+  /** The panel or sheet that scrolls the pages, so each keeps its position. */
+  scroller?: RefObject<HTMLElement | null>;
   studio: ContentStudio;
   options: PostOptions | null;
   /** Omitted for members, who may choose categories and series but not manage them. */
@@ -108,17 +110,7 @@ export function SettingsNavigator({
   onClose?: () => void;
 }) {
   const { kind, item, fields, status } = studio;
-  const [stack, setStack] = useState<{ view: SettingsView | null; direction: 1 | -1 }>({
-    view: request?.view ?? null,
-    direction: 1,
-  });
-  const open = (view: SettingsView) => setStack({ view, direction: 1 });
-  const back = () => setStack({ view: null, direction: -1 });
-  const [seen, setSeen] = useState(request?.n);
-  if (request && request.n !== seen) {
-    setSeen(request.n);
-    setStack(request.view ? { view: request.view, direction: 1 } : { view: null, direction: -1 });
-  }
+  const open = stack.push;
   const locked = status.busy;
   const published = item?.published ?? null;
   const changes = item?.status === "PUBLISHED" && (item.revision !== null || status.dirty);
@@ -569,124 +561,18 @@ export function SettingsNavigator({
     }
   };
 
+  const view = stack.top ?? null;
   return (
-    <PanelStack
+    <StackPanel
       title={`${kindNames[kind]}設定`}
-      pageTitle={stack.view ? titles[stack.view] : null}
-      pageKey={stack.view ?? "root"}
-      direction={stack.direction}
-      onBack={back}
+      pageTitle={view ? titles[view] : null}
+      pageKey={view ?? "root"}
+      motion={stack.motion}
+      onBack={stack.back}
       onClose={onClose}
+      scroller={scroller}
     >
-      {stack.view ? detail(stack.view) : root}
-    </PanelStack>
-  );
-}
-
-const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
-
-/**
- * A panel with one level of pages: a bar whose title turns into ‹ and the page's name, and pages
- * that slide sideways while the panel's height follows. Package candidate (a sheet or side
- * panel with its own drill-in, which `SectionLayout` does with URLs).
- */
-function PanelStack({
-  title,
-  pageTitle,
-  pageKey,
-  direction,
-  onBack,
-  onClose,
-  children,
-}: {
-  title: string;
-  pageTitle: string | null;
-  pageKey: string;
-  direction: 1 | -1;
-  onBack: () => void;
-  /** Shown in sheets; the desktop panel has its own toggle. */
-  onClose?: () => void;
-  children: ReactNode;
-}) {
-  const reduced = useReducedMotion();
-  const offset = reduced ? 0 : 40;
-  const slide: Variants = {
-    enter: (d: number) => ({ x: d * offset, opacity: 0 }),
-    center: { x: 0, opacity: 1 },
-    exit: (d: number) => ({ x: -d * offset, opacity: 0 }),
-  };
-  return (
-    <div>
-      <div className="sticky top-0 z-10 flex h-14 items-center gap-1 bg-inherit">
-        {pageTitle && (
-          <button
-            type="button"
-            onClick={onBack}
-            aria-label={`返回${title}`}
-            className="-ml-2 grid size-11 shrink-0 place-items-center rounded-full text-(--link) active:opacity-60"
-          >
-            <ChevronLeft className="size-6" aria-hidden />
-          </button>
-        )}
-        <h2
-          className={cn("min-w-0 flex-1 truncate text-[17px] font-semibold", !pageTitle && "px-1")}
-        >
-          {pageTitle ?? title}
-        </h2>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="關閉"
-            className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground active:opacity-60"
-          >
-            <X className="size-4" aria-hidden />
-          </button>
-        )}
-      </div>
-      <AutoHeight>
-        <AnimatePresence initial={false} mode="popLayout" custom={direction}>
-          <m.div
-            key={pageKey}
-            custom={direction}
-            variants={slide}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={spring}
-            className="w-full"
-          >
-            {children}
-          </m.div>
-        </AnimatePresence>
-      </AutoHeight>
-    </div>
-  );
-}
-
-/** Follows its content's height with a spring, so switching pages resizes smoothly. */
-function AutoHeight({ children }: { children: ReactNode }) {
-  const inner = useRef<HTMLDivElement>(null);
-  const [height, setHeight] = useState<number | "auto">("auto");
-  const reduced = useReducedMotion();
-  useLayoutEffect(() => {
-    const element = inner.current;
-    if (!element || typeof ResizeObserver !== "function") return;
-    const observer = new ResizeObserver(() => setHeight(element.offsetHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <m.div
-      initial={false}
-      animate={{ height }}
-      transition={reduced ? { duration: 0 } : spring}
-      // Clip the sliding pages sideways; the padding keeps focus rings visible.
-      className="-mx-1 overflow-hidden px-1"
-    >
-      <div ref={inner} className="relative pb-1">
-        {children}
-      </div>
-    </m.div>
+      {view ? detail(view) : root}
+    </StackPanel>
   );
 }

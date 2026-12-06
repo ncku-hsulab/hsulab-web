@@ -18,6 +18,8 @@ import { Button } from "@ncku-hsulab/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator } from "@ncku-hsulab/ui/dropdown-menu";
 import { useFocusLayout } from "@ncku-hsulab/ui/focus-layout";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
+import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
+import { useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
 import { Input } from "@ncku-hsulab/ui/input";
 import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import { Notice } from "@ncku-hsulab/ui/page-layout";
@@ -52,14 +54,14 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
     () =>
       admin.openSection === "authors" &&
       typeof window !== "undefined" &&
-      !window.matchMedia("(min-width: 1024px)").matches,
+      !window.matchMedia(PANES_QUERY).matches,
   );
   const [panelOpen, setPanelOpen] = useState(true);
-  // A property row asks the settings panel to open one page; the nonce repeats a request.
-  const [request, setRequest] = useState<{ view: View; nonce: number } | null>(() =>
-    admin.openSection === "authors" ? { view: "authors", nonce: 1 } : null,
-  );
-  const desktop = useMediaQuery("(min-width: 1024px)");
+  // The settings page that is open, shared by the desktop panel and the phone sheet.
+  const settings = useNavStack<View>(admin.openSection === "authors" ? ["authors"] : []);
+  const panelScroller = useRef<HTMLDivElement>(null);
+  const sheetScroller = useRef<HTMLDivElement>(null);
+  const desktop = useMediaQuery(PANES_QUERY);
   const reduced = useReducedMotion();
   const deleteTrigger = useRef<HTMLButtonElement>(null);
   useFocusLayout(true);
@@ -92,7 +94,10 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
     fields.english.titleEn || fields.english.summaryEn || fields.english.bodyEn,
   );
   const openSettings = (view: View) => {
-    setRequest((previous) => ({ view, nonce: (previous?.nonce ?? 0) + 1 }));
+    // A panel already on screen moves to the page; one that opens shows it still.
+    const shown = desktop ? panelOpen : sheetOpen;
+    if (settings.top !== view)
+      settings.reset([view], !shown ? "still" : settings.top ? "sibling" : "forward");
     if (desktop) setPanelOpen(true);
     else setSheetOpen(true);
   };
@@ -173,7 +178,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
           onClick={() => {
             if (desktop) setPanelOpen((open) => !open);
             else {
-              setRequest(null);
+              settings.reset([]);
               setSheetOpen(true);
             }
           }}
@@ -541,9 +546,10 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                 animate={{ opacity: 1, x: 0 }}
                 exit={{ opacity: 0, x: 12 }}
                 transition={{ duration: 0.2 }}
+                ref={panelScroller}
                 className="no-scrollbar sticky top-16 max-h-[calc(100dvh-4rem)] w-[320px] overflow-y-auto pb-6"
               >
-                <PublicationSettings admin={admin} request={request} />
+                <PublicationSettings admin={admin} stack={settings} scroller={panelScroller} />
               </m.div>
             )}
           </AnimatePresence>
@@ -553,6 +559,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
       {/* Phone settings sheet */}
       <Sheet open={sheetOpen && !desktop} onOpenChange={setSheetOpen}>
         <SheetContent
+          ref={sheetScroller}
           side="bottom"
           showCloseButton={false}
           className="gap-0 [--sheet-max:88dvh] overflow-y-auto overscroll-contain px-4 pb-[calc(1rem+max(0px,env(safe-area-inset-bottom)-var(--dialog-viewport-bottom,0px)))]"
@@ -563,7 +570,8 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
           </SheetDescription>
           <PublicationSettings
             admin={admin}
-            request={request}
+            stack={settings}
+            scroller={sheetScroller}
             onClose={() => setSheetOpen(false)}
           />
         </SheetContent>
