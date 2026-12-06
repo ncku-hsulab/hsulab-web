@@ -62,7 +62,15 @@ const draftFlow = (
   },
   execute: async (_: unknown, { version, impactKey }: DeletionPlan) => {
     const result = await changeAdminContent({
-      data: { action: "delete", kind, id, version, impactKey: impactKey ?? "", scope },
+      data: {
+        action: "delete",
+        kind,
+        id,
+        version,
+        impactKey: impactKey ?? "",
+        // One version is the default; only the whole article names its scope.
+        ...(scope === "article" ? { scope } : {}),
+      },
     });
     if (result.ok) notifyWorkspaceBadgesChanged();
     return result;
