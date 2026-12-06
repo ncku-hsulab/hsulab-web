@@ -31,7 +31,7 @@ export const errorMessages: Record<string, string> = {
 };
 
 const fieldClass =
-  "w-full rounded-xl bg-muted/45 px-3.5 py-2.5 text-[15px] text-foreground outline-none inset-ring inset-ring-transparent transition-shadow placeholder:text-muted-foreground focus-visible:inset-ring-ring/60";
+  "w-full rounded-xl bg-muted/45 px-3.5 py-2.5 text-[15px] text-foreground outline-none inset-ring inset-ring-transparent transition-shadow placeholder:text-muted-foreground focus:inset-ring-ring/60";
 
 /**
  * A labelled text field with a live count. Past the recommended length the count turns to the

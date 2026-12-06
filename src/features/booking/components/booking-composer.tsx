@@ -213,7 +213,7 @@ export function useBookingComposer({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="搜尋成員"
-            className="h-10 w-full rounded-xl bg-muted/60 pr-3 pl-9 text-[14px] outline-none focus-visible:inset-ring focus-visible:inset-ring-ring/60"
+            className="h-10 w-full rounded-xl bg-muted/60 pr-3 pl-9 text-[14px] outline-none focus:inset-ring focus:inset-ring-ring/60"
           />
         </div>
         <AnimatePresence initial={false}>
