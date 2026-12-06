@@ -75,7 +75,7 @@ export function TagInput({
     <div
       className={cn(
         sectionSurface,
-        "flex min-h-12 flex-wrap items-center gap-1.5 px-3 py-2 focus-within:ring-2 focus-within:ring-ring/40",
+        "flex min-h-12 flex-wrap items-center gap-1.5 px-3 py-2 focus-within:inset-ring focus-within:inset-ring-ring/60",
       )}
     >
       {tags.map((tag) => (

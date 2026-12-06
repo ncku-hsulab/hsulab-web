@@ -574,9 +574,13 @@
 .floating-filter__search input::-webkit-search-cancel-button {
   appearance: none;
 }
+.floating-filter__search input {
+  transition: border-color 0.15s ease;
+}
+/* No ring (the sheet clipped it): the caret and the field's own edge. */
 .floating-filter__search input:focus {
-  outline: 2px solid #426334;
-  outline-offset: 2px;
+  outline: none;
+  border-color: #426334;
 }
 .floating-filter__search .floating-filter__field-clear {
   position: absolute;
@@ -1205,7 +1209,7 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
-    /* Room for focus rings inside the scroll box. */
+    /* Room for the outline's edge inside the scroll box. */
     padding: 4px;
     margin: -4px;
   }

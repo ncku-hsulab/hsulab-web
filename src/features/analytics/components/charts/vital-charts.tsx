@@ -127,7 +127,7 @@ export function VitalTrack({
       <button
         type="button"
         aria-label={summary}
-        className="relative block h-3 w-full cursor-default rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="relative block h-3 w-full cursor-default rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <span
           className="absolute inset-y-[3px] flex w-full gap-[2px] overflow-hidden rounded-full"

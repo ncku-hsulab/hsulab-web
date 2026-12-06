@@ -44,6 +44,18 @@
 .footer-bar__nav a:focus-visible {
   text-decoration-color: currentColor;
 }
+/* Text links: a heavier underline on a marker tint, inside the text's own box (home.css). */
+.site-nav a:focus-visible,
+.section-archive-link:focus-visible,
+.inner-header nav a:focus-visible,
+.footer-bar__nav a:focus-visible,
+.footer-bar__minor:focus-visible,
+.cookie-settings-link:focus-visible,
+.public-page-links a:focus-visible {
+  outline: none;
+  text-decoration-thickness: 2px;
+  background: rgb(209 250 85 / 0.5);
+}
 .section-archive-link {
   display: inline-block;
   position: relative;
@@ -242,10 +254,6 @@
   font-weight: 700;
   text-underline-offset: 4px;
 }
-.public-page-links a:focus-visible {
-  outline: 2px solid #527333;
-  outline-offset: 3px;
-}
 .public-page-links {
   display: flex;
   gap: 24px;
@@ -372,6 +380,15 @@
 .footer-bar__top:hover svg,
 .footer-bar__top:focus-visible svg {
   transform: translateY(-3px);
+}
+.footer-bar__top:focus-visible {
+  outline: none;
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+.footer-bar__top:focus-visible svg {
+  outline: 2px solid #d1fa55;
+  outline-offset: -4px;
 }
 .inner-more {
   display: inline-block;

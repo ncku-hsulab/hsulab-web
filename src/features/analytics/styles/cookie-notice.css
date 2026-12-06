@@ -21,7 +21,7 @@
 }
 .cookie-notice:focus-visible {
   box-shadow:
-    0 0 0 3px #d1fa55,
+    inset 0 0 0 2px #d1fa55,
     0 12px 32px #0b0d0b33;
 }
 .cookie-notice p {
@@ -61,7 +61,7 @@
 }
 .cookie-notice__actions button:focus-visible {
   outline: 2px solid #d1fa55;
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .cookie-notice__actions button[data-current]::before {
   content: "";

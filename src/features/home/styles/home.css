@@ -31,9 +31,14 @@ a {
 [hidden] {
   display: none !important;
 }
+/* Focus is drawn inside the element, never around it (hsulab-ui DESIGN.md §10), so a sheet,
+   a scroller or a clipped section can't cut it off: a 2 px line in the control's own text
+   colour, just inside its edge (it reads on light and dark grounds alike). Text links in a
+   line of text underline with a marker tint instead; fields show the caret and their own
+   edge. Keyboard only: a click or a tap shows nothing. */
 :is(a, button):focus-visible {
-  outline: 3px solid #a2e235;
-  outline-offset: 4px;
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
 }
 :is(main, section):focus {
   outline: none;
@@ -261,6 +266,11 @@ a {
 .hero-panel__eyebrow a:hover,
 .hero-panel__eyebrow a:focus-visible {
   text-decoration: underline;
+}
+.hero-panel__eyebrow a:focus-visible {
+  outline: none;
+  text-decoration-thickness: 2px;
+  background: rgb(209 250 85 / 0.5);
 }
 .hero-panel h1 {
   margin: 0;
@@ -765,6 +775,11 @@ a {
 }
 .publication h3 a:is(:hover, :focus-visible) {
   text-decoration-color: #b5d64a;
+}
+.publication h3 a:focus-visible {
+  outline: none;
+  text-decoration-color: currentColor;
+  background: rgb(209 250 85 / 0.5);
 }
 .publication__authors {
   margin: 0;

@@ -66,7 +66,7 @@ function TitleBar({
               role="tab"
               aria-selected={item.value === tab}
               onClick={() => onTab?.(item.value)}
-              className="rounded-full px-2.5 py-1 font-mono text-[12px] text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-foreground/40 focus-visible:outline-none aria-selected:bg-foreground/10 aria-selected:text-foreground"
+              className="rounded-full px-2.5 py-1 font-mono text-[12px] text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current aria-selected:bg-foreground/10 aria-selected:text-foreground"
             >
               {item.label}
             </button>

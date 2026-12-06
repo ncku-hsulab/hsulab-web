@@ -203,8 +203,14 @@ body {
   text-transform: uppercase;
 }
 .login :focus-visible {
-  outline: 2px solid #426334;
-  outline-offset: 3px;
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+.login__back:focus-visible {
+  outline: none;
+  color: #171915;
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
 }
 
 @keyframes login-fade {

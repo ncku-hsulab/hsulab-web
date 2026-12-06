@@ -467,7 +467,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                       placeholder={fields.progress}
                       maxLength={200}
                       disabled={readOnly}
-                      className="h-11 rounded-xl border-0 bg-muted/40 px-3.5 text-[15px] shadow-none focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-100"
+                      className="h-11 rounded-xl border-0 bg-muted/40 px-3.5 text-[15px] shadow-none focus-visible:bg-muted/60 focus-visible:inset-ring focus-visible:inset-ring-ring/60 disabled:opacity-100"
                     />
                   </div>
                 )}
@@ -493,7 +493,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                     rows={2}
                     disabled={readOnly}
                     placeholder={english ? "Optional" : "一段話說明這項成果"}
-                    className="w-full resize-none rounded-xl bg-muted/40 px-3.5 py-3 text-[15px] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted-foreground/50 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring/30 disabled:opacity-100"
+                    className="w-full resize-none rounded-xl bg-muted/40 px-3.5 py-3 text-[15px] leading-relaxed outline-none [field-sizing:content] placeholder:text-muted-foreground/50 focus-visible:bg-muted/60 focus-visible:inset-ring focus-visible:inset-ring-ring/60 disabled:opacity-100"
                   />
                 </label>
 

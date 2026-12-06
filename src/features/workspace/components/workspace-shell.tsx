@@ -159,7 +159,7 @@ export function WorkspaceShell({
                     <div className="flex h-16 items-center px-4">
                       <Link
                         to="/workspace"
-                        className="rounded-md outline-offset-4"
+                        className="rounded-md"
                         aria-label="HsuLab 網站管理，回到總覽"
                       >
                         <BrandLockup />

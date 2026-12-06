@@ -77,7 +77,7 @@ export function ItemRow({ children, className }: { children: ReactNode; classNam
 
 /** A small control at a row's end (a time, a number): a soft field, no frame. */
 export const inputClass =
-  "h-9 min-w-0 rounded-lg bg-muted/70 px-2.5 text-[15px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 tabular-nums";
+  "h-9 min-w-0 rounded-lg bg-muted/70 px-2.5 text-[15px] text-foreground outline-none focus-visible:inset-ring focus-visible:inset-ring-ring/60 disabled:opacity-60 tabular-nums";
 
 /** A full-width text field inside a group, label as placeholder (as the iPhone does). */
 export function FieldRow({

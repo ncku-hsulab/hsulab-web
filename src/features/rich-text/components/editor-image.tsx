@@ -74,7 +74,7 @@ export function ImageView({ node, updateAttributes, deleteNode, selected, editor
               }
             }}
             className={cn(
-              "h-9 w-full rounded-lg bg-muted/60 px-3 text-center text-sm outline-none placeholder:text-muted-foreground/80 focus:bg-muted focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11",
+              "h-9 w-full rounded-lg bg-muted/60 px-3 text-center text-sm outline-none placeholder:text-muted-foreground/80 focus:bg-muted focus-visible:inset-ring focus-visible:inset-ring-ring/60 pointer-coarse:h-11",
               missing && "bg-warning-soft/70 placeholder:text-warning",
             )}
           />

@@ -31,7 +31,7 @@ export const errorMessages: Record<string, string> = {
 };
 
 const fieldClass =
-  "w-full rounded-xl bg-muted/45 px-3.5 py-2.5 text-[15px] text-foreground outline-none ring-1 ring-transparent transition-shadow placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring";
+  "w-full rounded-xl bg-muted/45 px-3.5 py-2.5 text-[15px] text-foreground outline-none inset-ring inset-ring-transparent transition-shadow placeholder:text-muted-foreground focus-visible:inset-ring-ring/60";
 
 /**
  * A labelled text field with a live count. Past the recommended length the count turns to the
@@ -176,7 +176,7 @@ export function TermsField({
           {values.length}／{max}
         </span>
       </div>
-      <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl bg-muted/45 px-2 py-1.5 focus-within:ring-2 focus-within:ring-ring">
+      <div className="flex min-h-11 flex-wrap items-center gap-1.5 rounded-xl bg-muted/45 px-2 py-1.5 focus-within:inset-ring focus-within:inset-ring-ring/60">
         {values.map((value) => (
           <span
             key={value}
@@ -187,7 +187,7 @@ export function TermsField({
               type="button"
               aria-label={`移除「${value}」`}
               onClick={() => onChange(values.filter((item) => item !== value))}
-              className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="grid size-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
             >
               <X className="size-3.5" aria-hidden />
             </button>

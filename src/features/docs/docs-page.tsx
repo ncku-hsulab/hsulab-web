@@ -46,7 +46,7 @@ function SearchField({ value, className }: { value: string; className?: string }
         onChange={(event) => setQuery(event.target.value)}
         placeholder="搜尋說明"
         aria-label="搜尋說明"
-        className="h-10 w-full rounded-xl border border-border bg-card pr-9 pl-9 text-[15px] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-xl border border-border bg-card pr-9 pl-9 text-[15px] outline-none transition-colors placeholder:text-muted-foreground focus:border-ring [&::-webkit-search-cancel-button]:hidden"
       />
       {value && (
         <button

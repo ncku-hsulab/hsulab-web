@@ -350,8 +350,17 @@
 }
 .public-menu :focus-visible,
 .public-menu__dialog :focus-visible {
-  outline: 2px solid #426334;
-  outline-offset: 3px;
+  /* Inside the element: the menu's scroll area clipped a ring drawn around it. */
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.public-menu__secondary a:focus-visible {
+  outline: none;
+}
+.public-menu__secondary a:focus-visible > span {
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+  background: rgb(209 250 85 / 0.5);
 }
 .public-menu__fallback {
   display: flex;

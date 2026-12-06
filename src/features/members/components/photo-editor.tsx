@@ -171,7 +171,7 @@ function PhotoTile({
           onClick={() => input.current?.click()}
           aria-label={`${src ? "更換" : "上傳"}${config.label}`}
           className={cn(
-            "group relative grid place-items-center overflow-hidden bg-muted text-muted-foreground transition-shadow hover:ring-2 hover:ring-ring/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+            "group relative grid place-items-center overflow-hidden bg-muted text-muted-foreground hover:outline-2 hover:-outline-offset-2 hover:outline-ring/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
             kind === "avatar" ? "size-24 rounded-full" : "h-32 w-24 rounded-2xl",
           )}
         >

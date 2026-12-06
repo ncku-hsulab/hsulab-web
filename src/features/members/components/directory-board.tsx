@@ -125,7 +125,7 @@ function Handle({
       {...attributes}
       {...listeners}
       aria-label={label}
-      className="-ml-1.5 grid size-10 shrink-0 cursor-grab touch-none place-items-center rounded-full text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:cursor-grabbing"
+      className="-ml-1.5 grid size-10 shrink-0 cursor-grab touch-none place-items-center rounded-full text-muted-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:cursor-grabbing"
     >
       <GripVertical className="size-4" aria-hidden />
     </button>

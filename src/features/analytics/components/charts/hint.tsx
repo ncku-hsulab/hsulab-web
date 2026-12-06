@@ -47,7 +47,7 @@ export function Term({
     <Hint content={explain}>
       <button
         type="button"
-        className={`cursor-help rounded-sm underline decoration-current/30 decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${className ?? ""}`}
+        className={`cursor-help rounded-sm underline decoration-current/30 decoration-dotted underline-offset-4 focus-visible:outline-none focus-visible:underline focus-visible:decoration-current focus-visible:decoration-solid focus-visible:decoration-2 focus-visible:underline-offset-4 ${className ?? ""}`}
       >
         {label}
       </button>

@@ -81,7 +81,7 @@ export function TrendChart({
         onPointerLeave={(event) => {
           if (event.pointerType !== "touch") setActive(null);
         }}
-        className="relative h-40 rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background focus-visible:outline-none"
+        className="relative h-40 rounded-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <div className={cn("flex h-full items-end", width > 45 ? "gap-px" : "gap-[3px] sm:gap-1")}>
           {points.map((point, index) => {
