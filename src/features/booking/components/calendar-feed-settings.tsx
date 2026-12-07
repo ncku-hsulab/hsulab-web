@@ -14,7 +14,6 @@ import { messages } from "@/features/booking/hooks/use-calendar";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { DocLink } from "@/features/docs/doc-link";
 import { Group } from "./form-rows";
-import { SyncTiming } from "./sync-timing";
 
 type Feed = Awaited<ReturnType<typeof getCalendarFeedFn>>;
 
@@ -92,13 +91,9 @@ export function CalendarFeedSettings() {
   };
 
   const info = (
-    <span className="grid gap-2">
-      <span>外部行事曆會定期抓取你已確認的行程；待回覆的邀請不會出現。</span>
-      <span>{privacy}</span>
-      <span>為了安全，建立後的連結只顯示一次；之後要再加入行事曆，請重新產生。</span>
-      <SyncTiming />
-      <DocLink topic="booking" section="ics" variant="info" />
-    </span>
+    <>
+      {privacy} <DocLink topic="booking" section="ics" variant="info" />
+    </>
   );
 
   const skeleton = (

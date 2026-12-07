@@ -247,7 +247,7 @@ export function MemberCalendar({
           info={
             result?.state === "shared" || !ref ? (
               <>
-                公開的行程顯示標題、時間與地點；不公開的行程只顯示為「忙碌」，看不到內容。標為「空閒」的行程與尚未回覆的邀請不會出現。進度報告公開主題、地點與參加者；其他會議只顯示「會議」。備註與連結永遠不會給別人看。{" "}
+                不公開的行程只顯示為「忙碌」，備註與連結永遠不會給別人看。{" "}
                 <DocLink topic="booking" section="availability" variant="info" />
               </>
             ) : undefined

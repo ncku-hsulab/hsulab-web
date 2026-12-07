@@ -75,6 +75,23 @@ export function SidebarNav({
             {group.items.map((item) => {
               const Icon = item.icon;
               const active = item.key === section;
+              if (item.external)
+                return (
+                  <li key={item.key}>
+                    <a
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-tour={`nav-${item.key}`}
+                      className="flex h-9 items-center gap-3 rounded-full px-3 text-[13.5px] text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-foreground"
+                    >
+                      <Icon className="size-4 shrink-0" aria-hidden />
+                      <span className="min-w-0 truncate">{item.label}</span>
+                      <ArrowUpRight className="ml-auto size-3.5 shrink-0 opacity-60" aria-hidden />
+                      <span className="sr-only">（新分頁）</span>
+                    </a>
+                  </li>
+                );
               return (
                 <li key={item.key}>
                   <Link

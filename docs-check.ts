@@ -1,20 +1,18 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vite";
-import { categories } from "./src/features/docs/content/categories";
-import { EMBED_NAMES } from "./src/features/docs/embed-names";
-import { createDocsSource } from "./src/features/docs/source";
-import { TOUR_IDS } from "./src/features/docs/tours";
-import { docsProblems, findDocLinks } from "./src/features/docs/validate";
+import { DOC_TOPICS } from "./src/features/docs/config";
+import { docLinkProblem, findDocLinks } from "./src/features/docs/links";
 
 /**
- * 說明's checks over the files on disk, for the tests and the build: every topic parses, sits in a
- * known category, links only to topics and sections that exist, places only known diagrams and
- * starts only known tours; and every `<DocLink>` in src/ resolves. The Portal has the same file.
+ * 說明 lives on the docs site; the workspace only links to it. These checks, for the tests and
+ * the build: every `<DocLink>` in src/ names a topic and section the workspace knows
+ * (`DOC_TOPICS`), and, when the docs repository is checked out beside this one, those topics and
+ * sections exist there.
  */
-const src = fileURLToPath(new URL("./src", import.meta.url));
-const content = join(src, "features/docs/content");
+const root = dirname(fileURLToPath(import.meta.url));
+const src = join(root, "src");
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -24,38 +22,51 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-export function loadDocs() {
-  const files = Object.fromEntries(
-    readdirSync(content)
-      .filter((name) => name.endsWith(".md"))
-      .map((name) => [`./content/${name}`, readFileSync(join(content, name), "utf8")]),
-  );
-  return createDocsSource(files, categories);
-}
-
 export function docLinkUses() {
   return sourceFiles(src).flatMap((path) =>
     findDocLinks(relative(src, path), readFileSync(path, "utf8")),
   );
 }
 
-/** Every problem; a topic that does not parse is one too. */
-export function checkDocs(): string[] {
-  try {
-    return docsProblems(loadDocs(), { embeds: EMBED_NAMES, tours: TOUR_IDS, uses: docLinkUses() });
-  } catch (error) {
-    return [error instanceof Error ? error.message : String(error)];
-  }
+/** Every `<DocLink>` that does not resolve against `DOC_TOPICS`. */
+export function checkDocLinks(): string[] {
+  return docLinkUses().flatMap((use) => docLinkProblem(use) ?? []);
 }
 
-/** Fails `vite build` on any problem; in dev, logs them and carries on. */
+/**
+ * The docs repository's `content/site/`, from `HSULAB_DOCS_CONTENT` or a sibling `hsulab-docs`
+ * checkout found upward from here (worktrees included); null when there is none.
+ */
+export function docsSiteContent(): string | null {
+  const configured = process.env.HSULAB_DOCS_CONTENT;
+  if (configured) return existsSync(configured) ? join(configured, "site") : null;
+  for (let dir = root; dir !== dirname(dir); dir = dirname(dir)) {
+    const candidate = join(dir, "hsulab-docs", "content", "site");
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+/** `DOC_TOPICS` entries the docs repository does not have: a missing file or `{#section}`. */
+export function checkAgainstDocsSite(dir: string): string[] {
+  return Object.entries(DOC_TOPICS).flatMap(([topic, sections]) => {
+    const file = join(dir, `${topic}.md`);
+    if (!existsSync(file)) return [`文件站沒有 site/${topic}.md`];
+    const ids = new Set(
+      [...readFileSync(file, "utf8").matchAll(/\{#([a-z0-9-]+)\}/g)].map((m) => m[1]),
+    );
+    return sections.filter((id) => !ids.has(id)).map((id) => `文件站的 ${topic} 沒有段落 ${id}`);
+  });
+}
+
+/** Fails `vite build` on a broken `<DocLink>`; in dev, logs it and carries on. */
 export function docsCheck(): Plugin {
   return {
-    name: "hsulab-docs-check",
+    name: "hsulab-docs-links-check",
     buildStart() {
-      const problems = checkDocs();
+      const problems = checkDocLinks();
       if (problems.length === 0) return;
-      const message = `說明有 ${problems.length} 個問題：\n${problems.join("\n")}`;
+      const message = `說明連結有 ${problems.length} 個問題：\n${problems.join("\n")}`;
       if (this.meta.watchMode) this.warn(message);
       else this.error(message);
     },

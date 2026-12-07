@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import type { Crumb } from "@ncku-hsulab/ui/breadcrumbs";
 import { hasLevel, type WebsiteLevel } from "@/features/auth/lib/website-level";
+import { DOCS_HOME } from "@/features/docs/config";
 
 export type NavKey =
   | "home"
@@ -38,8 +39,7 @@ export type NavKey =
   | "cli"
   | "cli-content"
   | "cli-publications"
-  | "docs"
-  | "docs-topic";
+  | "docs";
 
 export type NavItem = {
   key: NavKey;
@@ -53,6 +53,8 @@ export type NavItem = {
   minLevel?: WebsiteLevel;
   /** One line under the label in the phone's 「更多」 sheet. */
   description?: string;
+  /** Another site (`href` is absolute): opens in a new tab, never the workspace's page. */
+  external?: boolean;
 };
 
 export type NavGroup = { label: string; items: NavItem[] };
@@ -131,12 +133,14 @@ export const navGroups: NavGroup[] = [
         description: "在終端機寫內容",
       },
       {
+        // 2026-12-07: 說明 lives on the docs site; this entry opens it in a new tab.
         key: "docs",
-        label: "說明",
+        label: "說明文件",
         short: "說明",
         icon: BookOpen,
-        href: "/workspace/docs",
-        description: "功能說明與操作方式",
+        href: DOCS_HOME,
+        description: "在文件站開啟",
+        external: true,
       },
     ],
   },
@@ -205,14 +209,6 @@ export const subPages: NavItem[] = [
     href: "/workspace/cli/publications",
   },
   {
-    // One 說明 topic; the phone's top bar shows the topic's own title.
-    key: "docs-topic",
-    label: "說明",
-    short: "說明",
-    icon: BookOpen,
-    href: "/workspace/docs",
-  },
-  {
     key: "seo",
     label: "搜尋與分享",
     short: "搜尋",
@@ -232,7 +228,6 @@ export const parentOf: Partial<Record<NavKey, NavKey>> = {
   seo: "system",
   "cli-content": "cli",
   "cli-publications": "cli",
-  "docs-topic": "docs",
 };
 
 const allItems = [...navGroups.flatMap((group) => group.items), ...subPages];
@@ -264,7 +259,6 @@ export function activeNavKey(pathname: string, search: string): NavKey {
   }
   const segment = path.split("/")[2];
   if (segment === "publish") return "content";
-  if (segment === "docs") return path.split("/")[3] ? "docs-topic" : "docs";
   if (segment === "cli") {
     const sub = path.split("/")[3];
     if (sub === "content") return "cli-content";

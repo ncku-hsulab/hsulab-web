@@ -32,6 +32,9 @@ import {
 import { phoneTabs, tabPriorityFor, toTabItem } from "@/features/workspace/lib/tab-bar";
 import { AccountMenu, BrandLockup, NavBadge, SidebarNav } from "./sidebar";
 
+/** An absolute address: another site, not a workspace page. */
+const isExternal = (href: string) => /^https?:\/\//.test(href);
+
 export type ShellUser = {
   /** The member's id: 開始使用 remembers this device per account. */
   id: string;
@@ -98,9 +101,11 @@ export function WorkspaceShell({
   useEffect(() => {
     // `href` is read by the router at run time (buildLocation); its types only list `to`.
     type PreloadOptions = Parameters<typeof router.preloadRoute>[0];
-    setPrefetch(
-      (url) => void router.preloadRoute({ href: url } as PreloadOptions).catch(() => undefined),
-    );
+    setPrefetch((url) => {
+      // Another site (說明文件) has nothing to load ahead here.
+      if (isExternal(url)) return;
+      void router.preloadRoute({ href: url } as PreloadOptions).catch(() => undefined);
+    });
     return () => setPrefetch(undefined);
   }, [router]);
   // The workspace service worker makes the app installable and carries push notifications.
@@ -147,6 +152,11 @@ export function WorkspaceShell({
 
   /** Any workspace href; toward a parent (‹) it pops back when that is the previous entry. */
   function navigate(href: string, options: NavigateOptions = {}) {
+    // Another site (說明文件, from the tab bar or 更多): a new tab, the workspace stays.
+    if (isExternal(href)) {
+      window.open(href, "_blank", "noopener,noreferrer");
+      return;
+    }
     if (options.back && previousIs(href)) return appBack();
     void router.navigate({ href });
   }

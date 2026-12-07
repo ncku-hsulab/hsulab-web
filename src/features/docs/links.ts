@@ -1,46 +1,43 @@
-import { DOCS_BASE } from "./config";
-import type { DocTarget, DocTopic } from "./model";
+import { DOC_TOPICS, DOCS_HOME, DOCS_SITE, RENAMED_TOPICS, type DocTopicId } from "./config";
 
-/** `doc:topic#section` in a topic's Markdown. */
-const DOC_SCHEME = "doc:";
+/** Where a DocLink points: a topic, and optionally one of that topic's sections. */
+export type DocTarget = {
+  [T in DocTopicId]: { topic: T; section?: (typeof DOC_TOPICS)[T][number] };
+}[DocTopicId];
 
-export const isDocHref = (href: string) => href.startsWith(DOC_SCHEME);
-
-export function parseDocHref(href: string): DocTarget | null {
-  if (!isDocHref(href)) return null;
-  const [topic = "", section] = href.slice(DOC_SCHEME.length).split("#");
-  return topic ? { topic, section: section || undefined } : null;
+/** A topic (and section) on the docs site, by its stable id. */
+export function docUrl({ topic, section }: { topic: string; section?: string }): string {
+  return `${DOCS_SITE}/t/${encodeURIComponent(topic)}${section ? `#${encodeURIComponent(section)}` : ""}`;
 }
 
-/** The app path of a topic (and section). */
-export function docPath({ topic, section }: DocTarget): string {
-  return `${DOCS_BASE}/${encodeURIComponent(topic)}${section ? `#${section}` : ""}`;
+/**
+ * Where an old in-app 說明 address goes now: `/workspace/docs` to the docs site's 網站管理
+ * section, `/workspace/docs/<id>` to that topic. The browser keeps `#段落` across the redirect.
+ */
+export function movedDocUrl(topic?: string): string {
+  if (!topic) return DOCS_HOME;
+  return docUrl({ topic: RENAMED_TOPICS[topic] ?? topic });
 }
 
-/** Why a target does not resolve, or null when it does. */
-export function targetProblem(
-  target: DocTarget,
-  topic: (id: string) => DocTopic | undefined,
-): string | null {
-  const found = topic(target.topic);
-  if (!found) return `沒有「${target.topic}」這個說明`;
-  if (
-    target.section &&
-    target.section !== "quick" &&
-    target.section !== "details" &&
-    !found.sections.some((section) => section.id === target.section)
-  )
-    return `「${target.topic}」沒有段落「${target.section}」`;
+/** The DocLink uses (their topic and section) in a source file, for the checks. */
+export function findDocLinks(file: string, code: string) {
+  const uses: { file: string; topic: string; section?: string }[] = [];
+  for (const match of code.matchAll(/<DocLink\b([^>]*)>/g)) {
+    const props = match[1] ?? "";
+    const topic = /\btopic="([^"]+)"/.exec(props)?.[1];
+    if (!topic) continue;
+    uses.push({ file, topic, section: /\bsection="([^"]+)"/.exec(props)?.[1] });
+  }
+  return uses;
+}
+
+/** Why a use does not resolve against the known topics, or null when it does. */
+export function docLinkProblem(use: { file: string; topic: string; section?: string }) {
+  const sections: readonly string[] | undefined = (DOC_TOPICS as Record<string, readonly string[]>)[
+    use.topic
+  ];
+  if (!sections) return `${use.file}：文件站沒有「${use.topic}」這個主題`;
+  if (use.section && !sections.includes(use.section))
+    return `${use.file}：「${use.topic}」沒有段落「${use.section}」`;
   return null;
-}
-
-/** The topic id and section of a docs path, e.g. /docs/tokens#compare. */
-export function readDocPath(pathname: string, hash = ""): DocTarget | null {
-  if (pathname !== DOCS_BASE && !pathname.startsWith(`${DOCS_BASE}/`)) return null;
-  const rest = pathname.slice(DOCS_BASE.length + 1);
-  if (!rest) return null;
-  return {
-    topic: decodeURIComponent(rest.split("/")[0] ?? ""),
-    section: hash.slice(1) || undefined,
-  };
 }

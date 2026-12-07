@@ -203,7 +203,7 @@ export function CalendarPreferences() {
           label="讓成員查看我的行事曆"
           info={
             <>
-              公開的行程顯示標題、時間與地點；不公開的只顯示為「忙碌」；標為「空閒」的不顯示。備註與連結永遠不給別人看。關閉後，別人找你約時間時仍會看到你哪些時段忙碌。{" "}
+              備註與連結永遠不給別人看；關閉後，別人約你時仍看得到忙碌時段。{" "}
               <DocLink topic="booking" section="availability" variant="info" />
             </>
           }
