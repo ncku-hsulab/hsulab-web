@@ -123,26 +123,29 @@ export function MembersAdminPage({
         />
       </>
     );
-  if (admin.listing.state !== "ready")
-    return (
-      <>
-        <PageHeader title="成員與帳號" breadcrumbs={crumbsFor("members")} />
-        <PageState
-          status={admin.loading ? "loading" : "error"}
-          skeleton={<ListSkeleton variant="profile" rows={skeletonRows} />}
-          message="成員資料暫時無法讀取。"
-          onRetry={() => void admin.actions.loadFirst(admin.filters.applied)}
-        />
-      </>
-    );
+  const ready = admin.listing.state === "ready";
   const editing = admin.mode !== "list";
+  // One PageState in the same place whether or not the list is there, so a retried list fades
+  // in over the placeholder. The list draws its own header.
   return (
-    <ViewTransition viewKey={editing ? "editor" : "list"} depth={editing ? 1 : 0}>
-      {editing ? (
-        <MemberEditor admin={admin} section={search.section} listHref={listHref} />
-      ) : (
-        <MemberList admin={admin} tab={tab} directory={directory} />
-      )}
-    </ViewTransition>
+    <>
+      {!ready && <PageHeader title="成員與帳號" breadcrumbs={crumbsFor("members")} />}
+      <PageState
+        status={ready ? "ready" : admin.loading ? "loading" : "error"}
+        skeleton={<ListSkeleton variant="profile" rows={skeletonRows} />}
+        message="成員資料暫時無法讀取。"
+        onRetry={() => void admin.actions.loadFirst(admin.filters.applied)}
+      >
+        {ready && (
+          <ViewTransition viewKey={editing ? "editor" : "list"} depth={editing ? 1 : 0}>
+            {editing ? (
+              <MemberEditor admin={admin} section={search.section} listHref={listHref} />
+            ) : (
+              <MemberList admin={admin} tab={tab} directory={directory} />
+            )}
+          </ViewTransition>
+        )}
+      </PageState>
+    </>
   );
 }

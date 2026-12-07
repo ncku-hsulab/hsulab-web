@@ -10,7 +10,7 @@ import { NavigationRow, sectionSurface } from "@ncku-hsulab/ui/list";
 import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
 import { NavAddButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import { currentEntryKey } from "@ncku-hsulab/ui/navigation/history";
-import { PageState, useRememberedCount } from "@ncku-hsulab/ui/loading";
+import { PageState, useDelayedPending, useRememberedCount } from "@ncku-hsulab/ui/loading";
 import { EmptyState, Notice, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { StatusBadge } from "@ncku-hsulab/ui/status-badge";
@@ -74,6 +74,8 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
   const skeletonRows = useRememberedCount(`content:${kind}`, ready ? items.length : undefined, 8);
   const skeleton = <ListSkeleton variant="two-line" rows={skeletonRows} />;
   const hasMore = ready && Boolean(listing.nextCursor);
+  // A refresh dims the rows in place, only once it has taken 300 ms (DESIGN.md §6.1).
+  const refreshing = useDelayedPending(list.loading);
   useReturnPosition(restoreKey, {
     count: items.length,
     hasMore,
@@ -209,70 +211,74 @@ export function ContentList({ studio }: { studio: ContentStudio }) {
             {list.loading ? "正在更新…" : list.error || `已載入 ${items.length} 筆`}
           </output>
 
-          {items.length === 0 && list.loading ? (
-            <PageState status="loading" skeleton={skeleton} />
-          ) : items.length === 0 ? (
-            <EmptyState
-              title={
-                filtered
-                  ? "沒有符合條件的內容"
-                  : onlyMine
-                    ? `還沒有你寫的${kindNames[kind]}`
-                    : `還沒有${kindNames[kind]}`
-              }
-              info={
-                filtered
-                  ? "試試其他關鍵字或狀態。"
-                  : onlyMine
-                    ? "切到「全部」看其他人寫的。"
-                    : "先存成草稿，完成後再發布到公開網站。"
-              }
-              action={
-                filtered ? undefined : kind === "blog" ? (
-                  <TourLink id="post.write" />
-                ) : (
-                  <Button variant="outline" onClick={create}>
-                    <Plus />
-                    {addLabels[kind]}
-                  </Button>
-                )
-              }
-            />
-          ) : (
-            <div
-              aria-busy={list.loading}
-              className={cn("transition-opacity", list.loading && "opacity-60")}
-            >
-              <VirtualList
-                items={items}
-                getKey={(entry) => `${entry.kind}:${entry.id}`}
-                estimateSize={kind === "news" ? 92 : 68}
-                label={`${kindNames[kind]}，已載入 ${items.length} 筆`}
-                complete={!hasMore}
-                handle={memory.handle}
-                initialSizes={memory.initialSizes}
-                className={sectionSurface}
-                itemClassName="min-w-0"
-                renderItem={(entry) => (
-                  <ContentRow
-                    entry={entry}
-                    disabled={busy}
-                    onOpen={() => actions.openItem(entry.id)}
-                    onDeleted={() => actions.afterListDeletion(entry)}
-                  />
-                )}
+          {/* One PageState for the placeholder, the empty state and the list: either fades in. */}
+          <PageState
+            status={items.length === 0 && list.loading ? "loading" : "ready"}
+            skeleton={skeleton}
+          >
+            {items.length === 0 && list.loading ? null : items.length === 0 ? (
+              <EmptyState
+                title={
+                  filtered
+                    ? "沒有符合條件的內容"
+                    : onlyMine
+                      ? `還沒有你寫的${kindNames[kind]}`
+                      : `還沒有${kindNames[kind]}`
+                }
+                info={
+                  filtered
+                    ? "試試其他關鍵字或狀態。"
+                    : onlyMine
+                      ? "切到「全部」看其他人寫的。"
+                      : "先存成草稿，完成後再發布到公開網站。"
+                }
+                action={
+                  filtered ? undefined : kind === "blog" ? (
+                    <TourLink id="post.write" />
+                  ) : (
+                    <Button variant="outline" onClick={create}>
+                      <Plus />
+                      {addLabels[kind]}
+                    </Button>
+                  )
+                }
               />
-              <AutoLoadRow
-                className="mt-3"
-                hasMore={hasMore}
-                status={list.more}
-                count={items.length}
-                onLoad={() => list.loadMore()}
-                onRetry={() => list.loadMore({ retry: true })}
-                errorText="無法載入更多內容，請再試一次。"
-              />
-            </div>
-          )}
+            ) : (
+              <div
+                aria-busy={list.loading}
+                className={cn("transition-opacity", refreshing && "opacity-60")}
+              >
+                <VirtualList
+                  items={items}
+                  getKey={(entry) => `${entry.kind}:${entry.id}`}
+                  estimateSize={kind === "news" ? 92 : 68}
+                  label={`${kindNames[kind]}，已載入 ${items.length} 筆`}
+                  complete={!hasMore}
+                  handle={memory.handle}
+                  initialSizes={memory.initialSizes}
+                  className={sectionSurface}
+                  itemClassName="min-w-0"
+                  renderItem={(entry) => (
+                    <ContentRow
+                      entry={entry}
+                      disabled={busy}
+                      onOpen={() => actions.openItem(entry.id)}
+                      onDeleted={() => actions.afterListDeletion(entry)}
+                    />
+                  )}
+                />
+                <AutoLoadRow
+                  className="mt-3"
+                  hasMore={hasMore}
+                  status={list.more}
+                  count={items.length}
+                  onLoad={() => list.loadMore()}
+                  onRetry={() => list.loadMore({ retry: true })}
+                  errorText="無法載入更多內容，請再試一次。"
+                />
+              </div>
+            )}
+          </PageState>
         </>
       )}
       {isPost && editor && (

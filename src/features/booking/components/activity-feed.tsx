@@ -29,6 +29,7 @@ export type Feed = {
   next: Page["nextCursor"];
   fresh: Set<string>;
 };
+const feedSkeleton = <ListSkeleton variant="two-line" rows={5} />;
 const freshOf = (items: Item[]) => new Set(items.filter((item) => !item.readAt).map((i) => i.id));
 
 const kinds: Record<string, string> = {
@@ -186,15 +187,18 @@ export function ActivityFeed({
 
   if (failed && !feed)
     return <LoadError message="動態暫時無法讀取。" onRetry={() => void reload()} />;
-  if (!feed)
-    return <PageState status="loading" skeleton={<ListSkeleton variant="two-line" rows={5} />} />;
+  // One PageState at the root of every return below, so a placeholder that showed stays its
+  // minimum and the feed fades in over it.
+  if (!feed) return <PageState status="loading" skeleton={feedSkeleton} />;
   if (feed.items.length === 0)
     return (
-      <EmptyState
-        icon={<Inbox />}
-        title="沒有新的動態"
-        info="30 天內、還沒結束的邀請、回覆、提醒與其他通知會出現在這裡；結束的會議在「紀錄」。"
-      />
+      <PageState status="ready" skeleton={feedSkeleton}>
+        <EmptyState
+          icon={<Inbox />}
+          title="沒有新的動態"
+          info="30 天內、還沒結束的邀請、回覆、提醒與其他通知會出現在這裡；結束的會議在「紀錄」。"
+        />
+      </PageState>
     );
 
   const unread = feed.items.filter((item) => feed.fresh.has(item.id));
@@ -218,7 +222,7 @@ export function ActivityFeed({
   };
   let order = 0;
   return (
-    <>
+    <PageState status="ready" skeleton={feedSkeleton}>
       {sections.map((section, index) => (
         <Section
           key={section.key}
@@ -329,6 +333,6 @@ export function ActivityFeed({
       <output aria-live="polite" className="sr-only">
         {more.status === "loading" ? "正在載入更早的動態…" : `已載入 ${feed.items.length} 則動態`}
       </output>
-    </>
+    </PageState>
   );
 }

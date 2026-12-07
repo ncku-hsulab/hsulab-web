@@ -27,7 +27,7 @@ import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
 import { useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
 import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
-import { LoadError, useDelayedPending } from "@ncku-hsulab/ui/loading";
+import { LoadError, PageState } from "@ncku-hsulab/ui/loading";
 import { NavButton, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { dayKey, dayStart, viewWindow } from "@/features/booking/lib/calendar-view";
@@ -90,9 +90,6 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
   const frame = useRef<HTMLDivElement>(null);
   useFillContent(frame);
   const reduced = useReducedMotion();
-  // The first read of a calendar that did not come with the page: the grid's place fills only
-  // after 300 ms (the route's loader usually brings it, so this is rare).
-  const placeholder = useDelayedPending(!state.calendar && !state.failed);
   const desktop = useMediaQuery(PANES_QUERY);
   const [mode, setMode] = useState<Mode>("calendar");
   // The panel's pages (not history entries: browser back leaves the calendar, as for a sheet).
@@ -776,127 +773,139 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
         </div>
 
         <div className="relative flex min-h-0 flex-1 flex-col">
-          {!calendar ? (
-            state.failed ? (
-              <div className="px-4 sm:px-6 lg:px-0">
-                <LoadError
-                  message="行事曆暫時無法讀取，請確認登入狀態後重試。"
-                  onRetry={() => void state.refresh()}
-                />
-              </div>
-            ) : (
-              <div className="grid flex-1 gap-3" aria-busy="true">
-                {placeholder && <Skeleton className="hsl-fade h-full rounded-2xl" />}
-              </div>
-            )
+          {!calendar && state.failed ? (
+            <div className="px-4 sm:px-6 lg:px-0">
+              <LoadError
+                message="行事曆暫時無法讀取，請確認登入狀態後重試。"
+                onRetry={() => void state.refresh()}
+              />
+            </div>
           ) : (
-            <AnimatePresence mode="popLayout" initial={false}>
-              <m.div
-                key={mode}
-                initial={reduced ? false : { opacity: 0, y: 10, filter: "blur(2px)" }}
-                animate={{
-                  opacity: 1,
-                  y: 0,
-                  filter: "blur(0px)",
-                  transitionEnd: { filter: "none" },
-                }}
-                exit={
-                  reduced ? { opacity: 0 } : { opacity: 0, y: -6, transition: { duration: 0.12 } }
-                }
-                transition={spring}
-                className="flex min-h-0 flex-1 flex-col"
-              >
-                {mode === "booking" && !arranging ? (
-                  <BookingCenter
-                    calendar={calendar}
-                    run={state.run}
-                    opening={opener.opening}
-                    onOpenSubject={(key, subject, record) => void opener.open(key, subject, record)}
-                    onCompose={findTime}
-                    onOpen={(next) => {
-                      setDetail(next);
-                      open("detail");
+            // The first read of a calendar that did not come with the page (the route's loader
+            // usually brings it): the grid's place fills after 300 ms, then the calendar fades in.
+            <PageState
+              status={calendar ? "ready" : "loading"}
+              skeleton={<Skeleton className="h-[60vh] rounded-2xl" />}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              {calendar && (
+                <AnimatePresence mode="popLayout" initial={false}>
+                  <m.div
+                    key={mode}
+                    initial={reduced ? false : { opacity: 0, y: 10, filter: "blur(2px)" }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      filter: "blur(0px)",
+                      transitionEnd: { filter: "none" },
                     }}
-                  />
-                ) : (
-                  <>
-                    {view === "day" && (
-                      <WeekStrip
-                        date={date}
-                        weekStart={state.weekStart}
-                        now={now}
-                        direction={direction}
-                        onPick={(day) => state.goTo(day, "day")}
+                    exit={
+                      reduced
+                        ? { opacity: 0 }
+                        : { opacity: 0, y: -6, transition: { duration: 0.12 } }
+                    }
+                    transition={spring}
+                    className="flex min-h-0 flex-1 flex-col"
+                  >
+                    {mode === "booking" && !arranging ? (
+                      <BookingCenter
+                        calendar={calendar}
+                        run={state.run}
+                        opening={opener.opening}
+                        onOpenSubject={(key, subject, record) =>
+                          void opener.open(key, subject, record)
+                        }
+                        onCompose={findTime}
+                        onOpen={(next) => {
+                          setDetail(next);
+                          open("detail");
+                        }}
                       />
-                    )}
-                    <m.div
-                      className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
-                      style={{ touchAction: view === "week" ? "auto" : "pan-y" }}
-                      onPanEnd={(_, info) => {
-                        // Swipe sideways to change day or month (the week scrolls instead).
-                        if (
-                          view === "week" ||
-                          Math.abs(info.offset.x) < 80 ||
-                          Math.abs(info.offset.x) < Math.abs(info.offset.y) * 1.5
-                        )
-                          return;
-                        state.step(info.offset.x < 0 ? 1 : -1);
-                      }}
-                    >
-                      <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                    ) : (
+                      <>
+                        {view === "day" && (
+                          <WeekStrip
+                            date={date}
+                            weekStart={state.weekStart}
+                            now={now}
+                            direction={direction}
+                            onPick={(day) => state.goTo(day, "day")}
+                          />
+                        )}
                         <m.div
-                          key={`${view}:${days[0]}`}
-                          custom={direction}
-                          initial={reduced ? false : { opacity: 0, x: direction * 40 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          exit={
-                            reduced
-                              ? { opacity: 0 }
-                              : { opacity: 0, x: -direction * 40, transition: { duration: 0.14 } }
-                          }
-                          transition={spring}
-                          className="flex min-h-0 flex-1 flex-col"
+                          className="relative flex min-h-0 flex-1 flex-col overflow-hidden"
+                          style={{ touchAction: view === "week" ? "auto" : "pan-y" }}
+                          onPanEnd={(_, info) => {
+                            // Swipe sideways to change day or month (the week scrolls instead).
+                            if (
+                              view === "week" ||
+                              Math.abs(info.offset.x) < 80 ||
+                              Math.abs(info.offset.x) < Math.abs(info.offset.y) * 1.5
+                            )
+                              return;
+                            state.step(info.offset.x < 0 ? 1 : -1);
+                          }}
                         >
-                          {view === "month" ? (
-                            <MonthView
-                              days={days}
-                              weekStart={state.weekStart}
-                              month={date}
-                              items={items}
-                              now={now}
-                              onOpen={openItem}
-                              onPickDay={(key) => state.goTo(key, "day")}
-                            />
-                          ) : (
-                            <TimeGrid
-                              days={days}
-                              items={arrangingItems}
-                              shade={shade}
-                              now={now}
-                              busy={state.loading}
-                              showDayHeader={view !== "day"}
-                              focus={focus}
-                              selected={arranging ? draft : undefined}
-                              selectionLabel={arranging ? "新會議" : "新行程"}
-                              onOpenSelection={proceed}
-                              hint={!arranging}
-                              slotMinutes={calendar?.slotMinutes}
-                              onOpen={openItem}
-                              onCreate={(selected) => {
-                                if (arranging) return setDraft(selected);
-                                setRange(selected);
-                                setEditing(null);
-                                open("form");
-                              }}
-                            />
-                          )}
+                          <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                            <m.div
+                              key={`${view}:${days[0]}`}
+                              custom={direction}
+                              initial={reduced ? false : { opacity: 0, x: direction * 40 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              exit={
+                                reduced
+                                  ? { opacity: 0 }
+                                  : {
+                                      opacity: 0,
+                                      x: -direction * 40,
+                                      transition: { duration: 0.14 },
+                                    }
+                              }
+                              transition={spring}
+                              className="flex min-h-0 flex-1 flex-col"
+                            >
+                              {view === "month" ? (
+                                <MonthView
+                                  days={days}
+                                  weekStart={state.weekStart}
+                                  month={date}
+                                  items={items}
+                                  now={now}
+                                  onOpen={openItem}
+                                  onPickDay={(key) => state.goTo(key, "day")}
+                                />
+                              ) : (
+                                <TimeGrid
+                                  days={days}
+                                  items={arrangingItems}
+                                  shade={shade}
+                                  now={now}
+                                  busy={state.loading}
+                                  showDayHeader={view !== "day"}
+                                  focus={focus}
+                                  selected={arranging ? draft : undefined}
+                                  selectionLabel={arranging ? "新會議" : "新行程"}
+                                  onOpenSelection={proceed}
+                                  hint={!arranging}
+                                  slotMinutes={calendar?.slotMinutes}
+                                  onOpen={openItem}
+                                  onCreate={(selected) => {
+                                    if (arranging) return setDraft(selected);
+                                    setRange(selected);
+                                    setEditing(null);
+                                    open("form");
+                                  }}
+                                />
+                              )}
+                            </m.div>
+                          </AnimatePresence>
                         </m.div>
-                      </AnimatePresence>
-                    </m.div>
-                  </>
-                )}
-              </m.div>
-            </AnimatePresence>
+                      </>
+                    )}
+                  </m.div>
+                </AnimatePresence>
+              )}
+            </PageState>
           )}
         </div>
 

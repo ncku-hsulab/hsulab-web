@@ -199,74 +199,75 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
       <output aria-live="polite" className="sr-only">
         {loading ? "正在更新…" : `已載入 ${items.length} 筆`}
       </output>
-      {items.length === 0 && loading ? (
-        <PageState
-          status="loading"
-          skeleton={<ListSkeleton variant="two-line" rows={skeletonRows} />}
-        />
-      ) : items.length === 0 ? (
-        <EmptyState
-          icon={<FlaskConical />}
-          title={filtered ? "沒有符合的成果" : "還沒有研究成果"}
-          info={
-            searchEverything
-              ? "目前只搜尋你列名的成果；別人的論文在「全部」裡。"
-              : filtered
-                ? editor
-                  ? "試試其他關鍵字或類別。"
-                  : "這裡只列出把你關聯為作者的成果；公開網站上的論文若還沒關聯到你，請編輯或管理員協助。"
-                : "新增論文時可貼上 DOI，從 Crossref 帶入標題與作者。"
-          }
-          action={
-            searchEverything ? (
-              <Button className="rounded-full" onClick={() => setMine(false)}>
-                <Search aria-hidden />
-                搜尋全部成果
-              </Button>
-            ) : (
-              !filtered && (
-                <Button
-                  className="rounded-full"
-                  disabled={busy}
-                  onClick={() => void actions.create()}
-                >
-                  <Plus aria-hidden />
-                  新增成果
+      {/* One PageState for the placeholder, the empty state and the list, so either fades in. */}
+      <PageState
+        status={items.length === 0 && loading ? "loading" : "ready"}
+        skeleton={<ListSkeleton variant="two-line" rows={skeletonRows} />}
+      >
+        {items.length === 0 && loading ? null : items.length === 0 ? (
+          <EmptyState
+            icon={<FlaskConical />}
+            title={filtered ? "沒有符合的成果" : "還沒有研究成果"}
+            info={
+              searchEverything
+                ? "目前只搜尋你列名的成果；別人的論文在「全部」裡。"
+                : filtered
+                  ? editor
+                    ? "試試其他關鍵字或類別。"
+                    : "這裡只列出把你關聯為作者的成果；公開網站上的論文若還沒關聯到你，請編輯或管理員協助。"
+                  : "新增論文時可貼上 DOI，從 Crossref 帶入標題與作者。"
+            }
+            action={
+              searchEverything ? (
+                <Button className="rounded-full" onClick={() => setMine(false)}>
+                  <Search aria-hidden />
+                  搜尋全部成果
                 </Button>
+              ) : (
+                !filtered && (
+                  <Button
+                    className="rounded-full"
+                    disabled={busy}
+                    onClick={() => void actions.create()}
+                  >
+                    <Plus aria-hidden />
+                    新增成果
+                  </Button>
+                )
               )
-            )
-          }
-        />
-      ) : (
-        <div aria-busy={loading}>
-          <Section label="研究與成果">
-            {items.map((entry) => (
-              <PublicationRow key={entry.id} entry={entry} admin={admin} />
-            ))}
-          </Section>
-          <AutoLoadRow
-            className="mt-3"
-            hasMore={hasMore}
-            status={moreStatus}
-            count={items.length}
-            onLoad={() => void actions.loadMore()}
-            onRetry={() => void actions.loadMore({ retry: true })}
-            errorText="無法載入更多成果，請再試一次。"
+            }
           />
-          {searchEverything && !hasMore && (
-            <Footnote className="mt-3">
-              只搜尋了你列名的成果。
-              <button
-                type="button"
-                onClick={() => setMine(false)}
-                className="ml-1 font-medium text-(--link)"
-              >
-                改搜尋全部
-              </button>
-            </Footnote>
-          )}
-        </div>
-      )}
+        ) : (
+          <div aria-busy={loading}>
+            <Section label="研究與成果">
+              {items.map((entry) => (
+                <PublicationRow key={entry.id} entry={entry} admin={admin} />
+              ))}
+            </Section>
+            <AutoLoadRow
+              className="mt-3"
+              hasMore={hasMore}
+              status={moreStatus}
+              count={items.length}
+              onLoad={() => void actions.loadMore()}
+              onRetry={() => void actions.loadMore({ retry: true })}
+              errorText="無法載入更多成果，請再試一次。"
+            />
+            {searchEverything && !hasMore && (
+              <Footnote className="mt-3">
+                只搜尋了你列名的成果。
+                <button
+                  type="button"
+                  onClick={() => setMine(false)}
+                  className="ml-1 font-medium text-(--link)"
+                >
+                  改搜尋全部
+                </button>
+              </Footnote>
+            )}
+          </div>
+        )}
+      </PageState>
     </>
   );
 }

@@ -277,55 +277,66 @@ export function BookingCenter({
           {tab === "history" &&
             (!history && historyError ? (
               <LoadError message="無法載入預約紀錄。" onRetry={() => setAttempt((n) => n + 1)} />
-            ) : !history ? (
-              <PageState status="loading" skeleton={<ListSkeleton variant="two-line" rows={4} />} />
-            ) : history.rows.length === 0 ? (
-              <EmptyState
-                icon={<Inbox />}
-                title="還沒有預約紀錄"
-                info="結束、取消或婉拒的會議會留在這裡。"
-              />
             ) : (
-              <Section label="預約紀錄">
-                {history.rows.map((entry, index) => {
-                  const key = `history:${entry.id}`;
-                  const status = closedNames[entry.status] ?? entry.status;
-                  return (
-                    <Row
-                      key={entry.id}
-                      appear
-                      index={index}
-                      label={entry.purpose}
-                      badges={<CategoryTag category={entry.category} />}
-                      detail={
-                        <span className="tabular-nums">
-                          {entry.otherMember} · {rangeLabel(entry.startsAt, entry.endsAt, false)}
-                        </span>
-                      }
-                      value={<StatusText tone="quiet" label={status} />}
-                      stack={false}
-                      busy={opening === key}
-                      chevron={opening !== key}
-                      onClick={() =>
-                        onOpenSubject(
-                          key,
-                          { bookingId: entry.id, startsAt: entry.startsAt, endsAt: entry.endsAt },
-                          {
-                            title: entry.purpose,
-                            category: entry.category,
-                            startsAt: entry.startsAt,
-                            endsAt: entry.endsAt,
-                            allDay: false,
-                            location: entry.location,
-                            people: entry.otherMember,
-                            status,
-                          },
-                        )
-                      }
-                    />
-                  );
-                })}
-              </Section>
+              <PageState
+                status={history ? "ready" : "loading"}
+                skeleton={<ListSkeleton variant="two-line" rows={4} />}
+              >
+                {history && history.rows.length === 0 && (
+                  <EmptyState
+                    icon={<Inbox />}
+                    title="還沒有預約紀錄"
+                    info="結束、取消或婉拒的會議會留在這裡。"
+                  />
+                )}
+                {history && history.rows.length > 0 && (
+                  <Section label="預約紀錄">
+                    {history.rows.map((entry, index) => {
+                      const key = `history:${entry.id}`;
+                      const status = closedNames[entry.status] ?? entry.status;
+                      return (
+                        <Row
+                          key={entry.id}
+                          appear
+                          index={index}
+                          label={entry.purpose}
+                          badges={<CategoryTag category={entry.category} />}
+                          detail={
+                            <span className="tabular-nums">
+                              {entry.otherMember} ·{" "}
+                              {rangeLabel(entry.startsAt, entry.endsAt, false)}
+                            </span>
+                          }
+                          value={<StatusText tone="quiet" label={status} />}
+                          stack={false}
+                          busy={opening === key}
+                          chevron={opening !== key}
+                          onClick={() =>
+                            onOpenSubject(
+                              key,
+                              {
+                                bookingId: entry.id,
+                                startsAt: entry.startsAt,
+                                endsAt: entry.endsAt,
+                              },
+                              {
+                                title: entry.purpose,
+                                category: entry.category,
+                                startsAt: entry.startsAt,
+                                endsAt: entry.endsAt,
+                                allDay: false,
+                                location: entry.location,
+                                people: entry.otherMember,
+                                status,
+                              },
+                            )
+                          }
+                        />
+                      );
+                    })}
+                  </Section>
+                )}
+              </PageState>
             ))}
         </StackStage>
       </div>

@@ -5,12 +5,7 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { ListSkeleton, Skeleton } from "@ncku-hsulab/ui/skeleton";
-import {
-  LoadError,
-  PageState,
-  useDelayedPending,
-  useRememberedCount,
-} from "@ncku-hsulab/ui/loading";
+import { LoadError, PageState, useRememberedCount } from "@ncku-hsulab/ui/loading";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { NavigationRow, Row, Section } from "@ncku-hsulab/ui/list";
 import { ListToolbar } from "@ncku-hsulab/ui/list-toolbar";
@@ -143,8 +138,6 @@ export function MemberCalendar({
   }, [ref, windowKey, attempt]);
   // The previous window stays on screen (same person) while the next one loads.
   const result = loaded && loaded.key.split("|")[0] === ref ? loaded.result : null;
-  // The grid keeps its frame; its fill appears only when a read takes longer than 300 ms.
-  const gridPlaceholder = useDelayedPending(!result && !failed);
   const loading = Boolean(ref) && loaded?.key !== windowKey && !failed;
 
   const items = useMemo(
@@ -394,60 +387,66 @@ export function MemberCalendar({
                     />
                   </div>
                   <div className="relative flex min-h-0 flex-1 flex-col">
-                    {!result ? (
-                      <div className="flex flex-1" aria-busy="true">
-                        {gridPlaceholder && (
-                          <Skeleton className="hsl-fade h-full flex-1 rounded-2xl" />
-                        )}
-                      </div>
-                    ) : (
-                      <>
-                        {view === "day" && (
-                          <WeekStrip
-                            date={date}
-                            weekStart={weekStart}
-                            now={now}
-                            direction={direction}
-                            onPick={(day) => move.goTo(day, "day")}
-                          />
-                        )}
-                        <AnimatePresence mode="popLayout" initial={false} custom={direction}>
-                          <m.div
-                            key={`${view}:${days[0]}`}
-                            initial={reduced ? false : { opacity: 0, x: direction * 40 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={
-                              reduced
-                                ? { opacity: 0 }
-                                : { opacity: 0, x: -direction * 40, transition: { duration: 0.14 } }
-                            }
-                            transition={spring}
-                            className="flex min-h-0 flex-1 flex-col"
-                          >
-                            {view === "month" ? (
-                              <MonthView
-                                days={days}
-                                weekStart={weekStart}
-                                month={date}
-                                items={items}
-                                now={now}
-                                onOpen={openItem}
-                                onPickDay={(key) => move.goTo(key, "day")}
-                              />
-                            ) : (
-                              <TimeGrid
-                                days={days}
-                                items={items}
-                                now={now}
-                                busy={loading}
-                                showDayHeader={view !== "day"}
-                                onOpen={openItem}
-                              />
-                            )}
-                          </m.div>
-                        </AnimatePresence>
-                      </>
-                    )}
+                    {/* The grid keeps its frame; its fill appears only when a read takes
+                        longer than 300 ms, and the week fades in over it. */}
+                    <PageState
+                      status={result ? "ready" : "loading"}
+                      skeleton={<Skeleton className="h-[60vh] rounded-2xl" />}
+                      className="flex min-h-0 flex-1 flex-col"
+                    >
+                      {result && (
+                        <>
+                          {view === "day" && (
+                            <WeekStrip
+                              date={date}
+                              weekStart={weekStart}
+                              now={now}
+                              direction={direction}
+                              onPick={(day) => move.goTo(day, "day")}
+                            />
+                          )}
+                          <AnimatePresence mode="popLayout" initial={false} custom={direction}>
+                            <m.div
+                              key={`${view}:${days[0]}`}
+                              initial={reduced ? false : { opacity: 0, x: direction * 40 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              exit={
+                                reduced
+                                  ? { opacity: 0 }
+                                  : {
+                                      opacity: 0,
+                                      x: -direction * 40,
+                                      transition: { duration: 0.14 },
+                                    }
+                              }
+                              transition={spring}
+                              className="flex min-h-0 flex-1 flex-col"
+                            >
+                              {view === "month" ? (
+                                <MonthView
+                                  days={days}
+                                  weekStart={weekStart}
+                                  month={date}
+                                  items={items}
+                                  now={now}
+                                  onOpen={openItem}
+                                  onPickDay={(key) => move.goTo(key, "day")}
+                                />
+                              ) : (
+                                <TimeGrid
+                                  days={days}
+                                  items={items}
+                                  now={now}
+                                  busy={loading}
+                                  showDayHeader={view !== "day"}
+                                  onOpen={openItem}
+                                />
+                              )}
+                            </m.div>
+                          </AnimatePresence>
+                        </>
+                      )}
+                    </PageState>
                   </div>
                 </>
               )}
@@ -542,40 +541,50 @@ function MemberPicker({
     { label: "老師", people: people.filter((person) => person.teacher) },
     { label: "成員", people: people.filter((person) => !person.teacher) },
   ].filter((group) => group.people.length > 0);
+  const skeleton = <ListSkeleton variant="profile" caption groups={2} rows={skeletonRows} />;
+  // Every return has the same PageState at its root, so the people fade in over a placeholder.
   if (!directory)
     return (
       <PageState
         status={failed ? "error" : "loading"}
-        skeleton={<ListSkeleton variant="profile" caption groups={2} rows={skeletonRows} />}
+        skeleton={skeleton}
         message="暫時讀不到成員。"
         onRetry={onRetry}
       />
     );
   if (groups.length === 0)
-    return <EmptyState title={query ? "沒有符合的成員" : "目前沒有其他成員"} />;
-  return groups.map((group) => (
-    <Section key={group.label} caption={group.label}>
-      {group.people.map((person) => (
-        <NavigationRow
-          key={person.id}
-          leading={
-            <MemberAvatar
-              memberId={person.id}
-              name={person.displayName}
-              hasPhoto={person.hasPhoto}
-              className="size-9 text-[13px]"
+    return (
+      <PageState status="ready" skeleton={skeleton}>
+        <EmptyState title={query ? "沒有符合的成員" : "目前沒有其他成員"} />
+      </PageState>
+    );
+  return (
+    <PageState status="ready" skeleton={skeleton}>
+      {groups.map((group) => (
+        <Section key={group.label} caption={group.label}>
+          {group.people.map((person) => (
+            <NavigationRow
+              key={person.id}
+              leading={
+                <MemberAvatar
+                  memberId={person.id}
+                  name={person.displayName}
+                  hasPhoto={person.hasPhoto}
+                  className="size-9 text-[13px]"
+                />
+              }
+              title={
+                <span className={cn(person.id === current && "font-semibold")}>
+                  {person.displayName}
+                </span>
+              }
+              subtitle={person.shares ? person.title || "成員" : "未開放行事曆"}
+              value={person.shares ? undefined : <Lock className="size-3.5" aria-label="未開放" />}
+              onClick={() => onPick(person)}
             />
-          }
-          title={
-            <span className={cn(person.id === current && "font-semibold")}>
-              {person.displayName}
-            </span>
-          }
-          subtitle={person.shares ? person.title || "成員" : "未開放行事曆"}
-          value={person.shares ? undefined : <Lock className="size-3.5" aria-label="未開放" />}
-          onClick={() => onPick(person)}
-        />
+          ))}
+        </Section>
       ))}
-    </Section>
-  ));
+    </PageState>
+  );
 }

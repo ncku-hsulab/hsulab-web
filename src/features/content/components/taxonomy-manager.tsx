@@ -76,31 +76,34 @@ export function TaxonomyManager({
           role="tabpanel"
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-6 sm:px-6"
         >
-          {!options ? (
-            <PageState status="loading" skeleton={<ListSkeleton variant="plain" rows={3} />} />
-          ) : tab === "categories" ? (
-            <>
-              {options.categories.length > 0 && (
-                <Section label="分類" footer="英文名稱留空時，英文網站顯示中文。">
-                  {options.categories.map((category) => (
-                    <CategoryRow key={category.id} category={category} onChanged={onChanged} />
-                  ))}
-                </Section>
-              )}
-              <CategoryForm onChanged={onChanged} />
-            </>
-          ) : (
-            <>
-              {options.series.length > 0 && (
-                <Section label="系列">
-                  {options.series.map((series) => (
-                    <SeriesRow key={series.id} series={series} onChanged={onChanged} />
-                  ))}
-                </Section>
-              )}
-              <SeriesForm onChanged={onChanged} />
-            </>
-          )}
+          <PageState
+            status={options ? "ready" : "loading"}
+            skeleton={<ListSkeleton variant="plain" rows={3} />}
+          >
+            {!options ? null : tab === "categories" ? (
+              <>
+                {options.categories.length > 0 && (
+                  <Section label="分類" footer="英文名稱留空時，英文網站顯示中文。">
+                    {options.categories.map((category) => (
+                      <CategoryRow key={category.id} category={category} onChanged={onChanged} />
+                    ))}
+                  </Section>
+                )}
+                <CategoryForm onChanged={onChanged} />
+              </>
+            ) : (
+              <>
+                {options.series.length > 0 && (
+                  <Section label="系列">
+                    {options.series.map((series) => (
+                      <SeriesRow key={series.id} series={series} onChanged={onChanged} />
+                    ))}
+                  </Section>
+                )}
+                <SeriesForm onChanged={onChanged} />
+              </>
+            )}
+          </PageState>
         </div>
       </SheetContent>
     </Sheet>

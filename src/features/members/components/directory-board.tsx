@@ -91,6 +91,7 @@ type Person = {
   isListed: boolean;
   version: number;
 };
+const boardSkeleton = <ListSkeleton variant="profile" caption groups={2} rows={4} />;
 const spring = { type: "spring" as const, stiffness: 420, damping: 40, mass: 0.9 };
 
 const errorText: Record<string, string> = {
@@ -641,11 +642,12 @@ export function DirectoryBoard({
     }
   }
 
+  // Every return has the same PageState at its root, so the board fades in over a placeholder.
   if (state !== "ready")
     return (
       <PageState
         status={state}
-        skeleton={<ListSkeleton variant="profile" caption groups={2} rows={4} />}
+        skeleton={boardSkeleton}
         message="排列暫時無法讀取。"
         onRetry={() => {
           setState("loading");
@@ -667,7 +669,7 @@ export function DirectoryBoard({
   const listedCount = [...people.values()].filter((person) => person.isListed).length;
 
   return (
-    <>
+    <PageState status="ready" skeleton={boardSkeleton}>
       <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 px-1">
         <p className="text-[13px] text-muted-foreground">
           {listedCount} 位公開 · 拖曳{" "}
@@ -808,6 +810,6 @@ export function DirectoryBoard({
           )}
         </DragOverlay>
       </DndContext>
-    </>
+    </PageState>
   );
 }

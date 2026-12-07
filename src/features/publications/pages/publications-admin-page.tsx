@@ -122,34 +122,37 @@ export function PublicationsAdminPage({
         />
       </>
     );
-  if (admin.listing.state !== "ready")
-    return (
-      <>
-        {header}
-        <PageState
-          status={admin.loading ? "loading" : "error"}
-          skeleton={<ListSkeleton variant="two-line" rows={skeletonRows} />}
-          message="成果暫時無法讀取。"
-          onRetry={() => void admin.actions.loadFirst(admin.filters.applied)}
-        />
-      </>
-    );
+  const ready = admin.listing.state === "ready";
+  // One PageState in the same place whether or not the list is there, so a retried list fades
+  // in over the placeholder instead of replacing it at once. The list draws its own header.
   return (
-    <ViewTransition
-      viewKey={editing ? "editor" : "list"}
-      depth={editing ? 1 : 0}
-      // The list reads as a column of rows; the editor keeps the room for its settings panel.
-      width={editing ? undefined : "narrow"}
-    >
-      {editing ? (
-        <PublicationEditor admin={admin} />
-      ) : (
-        <>
-          <RememberScroll memory={listScroll} />
-          <PublicationList admin={admin} />
-        </>
-      )}
-    </ViewTransition>
+    <>
+      {!ready && header}
+      <PageState
+        status={ready ? "ready" : admin.loading ? "loading" : "error"}
+        skeleton={<ListSkeleton variant="two-line" rows={skeletonRows} />}
+        message="成果暫時無法讀取。"
+        onRetry={() => void admin.actions.loadFirst(admin.filters.applied)}
+      >
+        {ready && (
+          <ViewTransition
+            viewKey={editing ? "editor" : "list"}
+            depth={editing ? 1 : 0}
+            // The list reads as a column of rows; the editor keeps the room for its settings panel.
+            width={editing ? undefined : "narrow"}
+          >
+            {editing ? (
+              <PublicationEditor admin={admin} />
+            ) : (
+              <>
+                <RememberScroll memory={listScroll} />
+                <PublicationList admin={admin} />
+              </>
+            )}
+          </ViewTransition>
+        )}
+      </PageState>
+    </>
   );
 }
 
