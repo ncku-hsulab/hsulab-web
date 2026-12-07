@@ -1,4 +1,4 @@
-import { useLocation, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
+import { useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { StatusScreen } from "@/app/components/status-screen";
 import { useI18n } from "@/lib/i18n/use-i18n";
 import { sections, type Kind } from "@/features/content/lib/post-view";
@@ -12,15 +12,15 @@ export function PublicContentError({
   kind,
 }: Pick<ErrorComponentProps, "reset"> & { kind: Kind | "page" }) {
   const router = useRouter();
-  const { pathname } = useLocation();
-  const { t, format, path } = useI18n();
+  const { t, format, path, locale } = useI18n();
   const post = kind !== "page";
   return (
     <StatusScreen
       code="500"
       title={post ? t.posts.errorTitle : t.pages.errorTitle}
       description={post ? t.posts.errorDescription : t.pages.unavailable}
-      detail={`ERR_LOAD · ${pathname}`}
+      reference="ERR_LOAD"
+      referenceLabel={locale === "en" ? "Code" : "代碼"}
       home={{ href: path("/"), label: t.site.homeLabel }}
       actions={[
         {

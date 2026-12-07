@@ -18,7 +18,7 @@ export function NotFoundScreen() {
           ? "網址可能輸入錯誤，或頁面已移動。"
           : "網址可能輸入錯誤，或內容已移動、下架。可以回到首頁，或搜尋網站內容。"
       }
-      detail={`ERR_NOT_FOUND · ${location.pathname}`}
+      reference="ERR_NOT_FOUND"
       home={workspace ? workspaceHome : undefined}
       actions={
         workspace
@@ -44,7 +44,7 @@ export function ErrorScreen({ reset }: ErrorComponentProps) {
       code="500"
       title="頁面暫時無法顯示"
       description="載入時發生錯誤，已經寫入的資料不受影響。請重新整理；若持續發生，請聯絡網站管理員。"
-      detail={`ERR_RENDER · ${location.pathname}`}
+      reference="ERR_RENDER"
       home={workspace ? workspaceHome : undefined}
       actions={[
         {

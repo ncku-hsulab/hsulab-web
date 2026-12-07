@@ -179,12 +179,53 @@
   position: relative;
   margin: 0;
   display: flex;
-  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+/* ⓘ: a 22 px ring inside a 44 px target, aligned with the page's left edge. */
+.status-screen__info {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin-left: -11px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.status-screen__info span {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font:
+    600 12px/1 "IBM Plex Mono",
+    monospace;
+  letter-spacing: 0;
+  text-transform: none;
+  transition: color 0.2s ease;
+}
+.status-screen__info:hover,
+.status-screen__info[aria-expanded="true"] {
+  color: #ecebe5;
+}
+.status-screen__info:focus-visible {
+  outline: none;
+}
+.status-screen__info:focus-visible span {
+  background: #ecebe5;
+  color: #0b0d0b;
 }
 .status-screen__detail {
   overflow-wrap: anywhere;
   text-transform: none;
   letter-spacing: 0.06em;
+  user-select: text;
 }
 @media (max-width: 640px) {
   .status-screen__actions :is(a, button) {

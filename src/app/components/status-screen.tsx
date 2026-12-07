@@ -1,14 +1,7 @@
-import { gsap } from "gsap";
-import { ScrambleTextPlugin } from "gsap/ScrambleTextPlugin";
-import { SplitText } from "gsap/SplitText";
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { PixelSwipeText } from "./pixel-swipe-text";
 import "@/app/styles/status-screen.css";
 import { Logo } from "@/features/brand/components/logo";
-
-gsap.registerPlugin(SplitText, ScrambleTextPlugin);
-
-const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export type StatusAction = {
   label: string;
@@ -19,12 +12,18 @@ export type StatusAction = {
   external?: boolean;
 };
 
-/** Full-viewport status page in the public homepage language (dark, display type, lime). */
+/**
+ * Full-viewport status page in the public homepage language (dark, display type, lime). The
+ * status code's pixel wipe is the one brand moment (design.md); it is decorative (the code is
+ * aria-hidden), skipped with reduced motion, and the title, description and actions are
+ * readable from the server HTML on, never held back by it.
+ */
 export function StatusScreen({
   code,
   title,
   description,
-  detail,
+  reference,
+  referenceLabel = "代碼",
   actions,
   children,
   home = { href: "/", label: "HsuLab，回到首頁" },
@@ -34,61 +33,18 @@ export function StatusScreen({
   code: string;
   title: string;
   description: ReactNode;
-  /** Short technical line (mono) such as the path or reference. */
-  detail?: string;
+  /**
+   * A code to quote to support (`ERR_AUTH_UNAVAILABLE`). Not on the page (DESIGN.md §6: no
+   * internal codes); behind an ⓘ in the corner.
+   */
+  reference?: string;
+  /** The word before the code: 代碼, or Code on English pages. */
+  referenceLabel?: string;
   actions: StatusAction[];
   children?: ReactNode;
 }) {
-  const root = useRef<HTMLElement>(null);
-
-  useIsomorphicLayoutEffect(() => {
-    const scope = root.current;
-    if (!scope) return;
-    const context = gsap.context(() => {
-      const motion = gsap.matchMedia();
-      motion.add("(prefers-reduced-motion: no-preference)", () => {
-        gsap.set(".status-screen__title, .status-screen__reveal", { autoAlpha: 0 });
-        let split: SplitText | null = null;
-        let cancelled = false;
-        void document.fonts.ready.then(() => {
-          if (cancelled) return;
-          split = SplitText.create(".status-screen__title", { type: "chars", mask: "chars" });
-          const timeline = gsap.timeline({ defaults: { ease: "expo.out" } });
-          timeline
-            .set(".status-screen__title", { autoAlpha: 1 })
-            .from(split.chars, { yPercent: 110, duration: 1, stagger: 0.035 }, 0.35)
-            .to(
-              ".status-screen__reveal",
-              { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.08, startAt: { y: 16 } },
-              0.6,
-            );
-          const detailLine = scope.querySelector<HTMLElement>(".status-screen__detail");
-          if (detailLine?.dataset.text)
-            timeline.to(
-              detailLine,
-              {
-                duration: 1.2,
-                scrambleText: {
-                  text: detailLine.dataset.text,
-                  chars: "01/_-#",
-                  speed: 0.6,
-                  revealDelay: 0.2,
-                },
-              },
-              0.75,
-            );
-        });
-        return () => {
-          cancelled = true;
-          split?.revert();
-        };
-      });
-    }, scope);
-    return () => context.revert();
-  }, []);
-
   return (
-    <main className="status-screen" ref={root} aria-labelledby="status-screen-title">
+    <main className="status-screen" aria-labelledby="status-screen-title">
       <div className="status-screen__glow" aria-hidden="true" />
       <div className="status-screen__orb" aria-hidden="true" />
       <header className="status-screen__top">
@@ -134,13 +90,30 @@ export function StatusScreen({
           )}
         </nav>
       </div>
-      {detail && (
-        <p className="status-screen__foot">
-          <span className="status-screen__detail" data-text={detail}>
-            {detail}
-          </span>
-        </p>
-      )}
+      {reference && <Reference label={referenceLabel} code={reference} />}
     </main>
+  );
+}
+
+/** ⓘ in the corner: opens 「代碼 ERR_…」, selectable, for a support request. */
+function Reference({ label, code }: { label: string; code: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <p className="status-screen__foot">
+      <button
+        type="button"
+        className="status-screen__info"
+        aria-label={label}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((current) => !current)}
+      >
+        <span aria-hidden="true">i</span>
+      </button>
+      <span id={id} className="status-screen__detail" hidden={!open}>
+        {label} {code}
+      </span>
+    </p>
   );
 }
