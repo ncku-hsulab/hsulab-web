@@ -48,7 +48,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover
 import { Switch } from "@ncku-hsulab/ui/switch";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { ActionRow, Section, sectionSurface } from "@ncku-hsulab/ui/list";
-import { PageState } from "@ncku-hsulab/ui/loading";
+import { PageState, useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
@@ -150,6 +150,7 @@ function PersonRow({
   toggling?: boolean;
   lifted?: boolean;
 }) {
+  const showToggling = useDelayedPending(Boolean(toggling));
   return (
     <div
       className={cn(
@@ -187,7 +188,7 @@ function PersonRow({
       )}
       {onListed && (
         <span className="flex shrink-0 items-center gap-2">
-          {toggling && (
+          {showToggling && (
             <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
           )}
           <Switch
@@ -463,6 +464,7 @@ export function DirectoryBoard({
   );
   const [active, setActive] = useState<string | null>(null);
   const [save, setSave] = useState<"saved" | "saving" | "failed">("saved");
+  const showSaving = useDelayedPending(save === "saving");
   const [toggling, setToggling] = useState<string | null>(null);
   const [editingGroup, setEditingGroup] = useState<string | null>(null);
   const revision = useRef(ready?.revision ?? 1);
@@ -677,7 +679,7 @@ export function DirectoryBoard({
         </p>
         {/* Saved is the normal state and says nothing; saving shows a small spinner. */}
         <span aria-live="polite" className="inline-flex min-h-5 items-center gap-1.5 text-[13px]">
-          {save === "saving" && (
+          {showSaving && (
             <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label="儲存中" />
           )}
           {save === "failed" && (

@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@ncku-hsulab/ui/button";
@@ -373,7 +374,8 @@ function WorkingHours({
               }
             }}
           >
-            {busy ? "儲存中…" : "儲存每週時段"}
+            {busy && <Loader2 className="animate-spin" aria-hidden />}
+            儲存每週時段
           </Button>
         </ItemRow>
       )}

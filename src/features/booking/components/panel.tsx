@@ -15,6 +15,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { keepOpenForTour, usePanelModal } from "@/features/tour/hooks/use-tour-running";
+import { Button } from "@ncku-hsulab/ui/button";
 import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { InfoTip } from "@ncku-hsulab/ui/info-tip";
 import { keyboardTransition } from "@ncku-hsulab/ui/lib/keyboard-viewport";
@@ -63,7 +64,10 @@ export function PanelNavActions({ cancel, confirm }: { cancel: ReactNode; confir
   );
 }
 
-/** A text button on the panel's title line: 取消 is plain, the confirming action is bold. */
+/**
+ * A text button on the panel's title line: 取消 is plain, the confirming action is bold. The
+ * shared Button underneath, so its busy spinner follows the package's timing.
+ */
 export function PanelNavButton({
   strong,
   busy,
@@ -73,21 +77,22 @@ export function PanelNavButton({
   ...props
 }: ComponentProps<"button"> & { strong?: boolean; busy?: boolean }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="ghost"
       {...props}
       disabled={disabled || busy}
       aria-busy={busy || undefined}
       onPointerDown={(event) => event.stopPropagation()}
       className={cn(
-        "inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-[16px] text-primary transition-colors hover:bg-muted focus-visible:bg-muted focus-inset disabled:text-muted-foreground/60 disabled:hover:bg-transparent dark:text-foreground",
+        "h-auto min-h-10 gap-1.5 rounded-full px-2 text-[16px] font-normal text-primary hover:bg-muted hover:text-primary focus-visible:bg-muted disabled:text-muted-foreground/60 disabled:opacity-100 disabled:hover:bg-transparent has-[>svg]:px-2 pointer-coarse:h-auto dark:text-foreground dark:hover:bg-muted",
         strong && "font-semibold",
         className,
       )}
     >
-      {busy && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />}
+      {busy && <Loader2 className="animate-spin" aria-hidden />}
       {children}
-    </button>
+    </Button>
   );
 }
 

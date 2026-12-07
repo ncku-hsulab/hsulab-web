@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { ImageUp } from "lucide-react";
+import { ImageUp, Loader2 } from "lucide-react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { Notice } from "@ncku-hsulab/ui/page-layout";
 import { useSeoSection } from "@/features/site/hooks/use-seo-section";
@@ -88,8 +88,12 @@ export function SeoImageSection({
           disabled={section.busy || !canUpload}
           onClick={() => input.current?.click()}
         >
-          <ImageUp aria-hidden />
-          {section.busy ? "處理中…" : custom ? "更換圖片" : "上傳圖片"}
+          {section.busy ? (
+            <Loader2 className="animate-spin" aria-hidden />
+          ) : (
+            <ImageUp aria-hidden />
+          )}
+          {custom ? "更換圖片" : "上傳圖片"}
         </Button>
       </div>
     </div>

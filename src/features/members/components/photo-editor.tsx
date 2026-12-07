@@ -2,6 +2,7 @@ import { Camera, ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { toast } from "sonner";
+import { useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { Button } from "@ncku-hsulab/ui/button";
 import {
   Dialog,
@@ -120,6 +121,7 @@ function PhotoTile({
   const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const showBusy = useDelayedPending(busy);
   const config = kinds[kind];
   // The query only defeats this browser's cached copy while editing; public URLs have none.
   const src = stamp ? `/media/members/${encodeURIComponent(memberId)}/${kind}?t=${stamp}` : null;
@@ -190,7 +192,7 @@ function PhotoTile({
           <span className="absolute inset-x-0 bottom-0 bg-black/45 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             {src ? "更換" : "上傳"}
           </span>
-          {busy && <Loader2 className="absolute size-5 animate-spin text-white" />}
+          {showBusy && <Loader2 className="absolute size-5 animate-spin text-white" />}
         </button>
         <span className="text-[12px] text-muted-foreground">{config.label}</span>
         {src && (
@@ -326,6 +328,8 @@ function CropDialog({
 }) {
   const frame = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  // The picked image is decoding: a spinner in the frame only once it takes 300 ms.
+  const decoding = useDelayedPending(!natural);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
@@ -467,7 +471,7 @@ function CropDialog({
             {kind === "avatar" && (
               <div className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_999px_rgb(0_0_0/0.45)]" />
             )}
-            {!natural && (
+            {decoding && (
               <Loader2 className="absolute inset-0 m-auto size-6 animate-spin text-muted-foreground" />
             )}
           </div>

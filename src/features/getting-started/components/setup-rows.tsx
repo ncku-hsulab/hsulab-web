@@ -7,10 +7,11 @@ import {
   Compass,
   Copy,
   Link2,
+  Loader2,
+  type LucideIcon,
   PenLine,
   Signpost,
   Smartphone,
-  type LucideIcon,
 } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
@@ -408,7 +409,8 @@ function NotifyRow({
         setBusy(false);
       }}
     >
-      {busy ? "開啟中…" : "開啟"}
+      {busy && <Loader2 className="animate-spin" aria-hidden />}
+      開啟
     </Button>
   );
 

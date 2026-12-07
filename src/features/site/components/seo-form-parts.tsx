@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@ncku-hsulab/ui/info-tip";
@@ -273,8 +273,9 @@ export function SectionActions({
               取消變更
             </Button>
           )}
-          <Button disabled={!dirty || busy} onClick={onSave}>
-            {busy ? "儲存中…" : "儲存"}
+          <Button disabled={!dirty || busy} aria-busy={busy || undefined} onClick={onSave}>
+            {busy && <Loader2 className="animate-spin" aria-hidden />}
+            儲存
           </Button>
         </div>
       </div>

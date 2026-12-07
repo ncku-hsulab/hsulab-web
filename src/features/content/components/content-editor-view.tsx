@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { Bleed } from "@ncku-hsulab/ui/bleed";
 import { Button } from "@ncku-hsulab/ui/button";
 import {
@@ -534,7 +535,9 @@ const saveInfo: Partial<Record<SaveState, string>> = {
 };
 
 function SaveIndicator({ state }: { state: SaveState }) {
-  const copy = saveCopy[state];
+  // An autosave that finishes within 300 ms shows nothing (DESIGN.md §6.1).
+  const slowSave = useDelayedPending(state === "saving");
+  const copy = state === "saving" && !slowSave ? null : saveCopy[state];
   return (
     <output aria-live="polite" className="flex justify-center sm:justify-start">
       {copy &&
