@@ -22,4 +22,3 @@ export const DOC_TOPICS = {
 } as const satisfies Record<string, readonly string[]>;
 
 export type DocTopicId = keyof typeof DOC_TOPICS;
-
