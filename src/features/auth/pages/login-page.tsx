@@ -59,9 +59,9 @@ export function LoginPage({
               </span>
             </a>
           )}
-          <p className="login__status" role="status">
+          <output className="login__status" aria-live="polite">
             {status}
-          </p>
+          </output>
         </div>
         <p className="login__foot">HsuLab · Workspace</p>
       </section>

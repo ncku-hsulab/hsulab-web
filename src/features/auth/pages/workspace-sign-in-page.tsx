@@ -80,7 +80,7 @@ export function WorkspaceSignInPage({
       action={{ label: "以 HsuLab 帳號登入", href: loginHref, onClick: signIn }}
       status={
         state === "waiting"
-          ? "在新視窗完成登入…"
+          ? "請在新開的視窗完成登入。"
           : state === "blocked"
             ? "瀏覽器擋下了登入視窗。請允許這個網站開啟彈出式視窗，再試一次。"
             : null

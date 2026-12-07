@@ -21,6 +21,8 @@ body {
   --lime: #d1fa55;
   display: grid;
   min-height: 100svh;
+  /* The arrival fade's 8 px rise must not make the page scroll for a moment. */
+  overflow: clip;
   grid-template-columns: minmax(0, 1.1fr) minmax(360px, 1fr);
   background: #ecebe5;
   color: #171915;
@@ -98,6 +100,15 @@ body {
   padding: clamp(24px, 4vw, 48px);
   /* Installed on an iPhone, the foot stays above the home indicator. */
   padding-bottom: max(clamp(24px, 4vw, 48px), calc(env(safe-area-inset-bottom) + 16px));
+}
+/*
+ * The back link, the form and the foot share one 360 px column, so they start on the same line;
+ * the link itself stays as wide as its text.
+ */
+.login__back,
+.login__foot {
+  --column-start: max(0px, calc((100% - 360px) / 2));
+  margin-left: var(--column-start);
 }
 .login__back {
   display: inline-flex;
@@ -185,6 +196,7 @@ body {
   scale: 0.985;
 }
 .login__status {
+  display: block;
   min-height: 1.6em;
   margin: 0;
   color: #5b6155;
@@ -194,7 +206,7 @@ body {
   visibility: hidden;
 }
 .login__foot {
-  margin: 0;
+  margin: 0 0 0 var(--column-start);
   color: #8a8f84;
   font:
     500 11px "IBM Plex Mono",
