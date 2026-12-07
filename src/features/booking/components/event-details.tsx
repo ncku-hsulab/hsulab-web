@@ -207,11 +207,14 @@ export function EventDetails({
   onClose: () => void;
 }) {
   const confirm = useConfirm();
-  const [busy, setBusy] = useState(false);
-  const act = async (action: () => Promise<ActionResult>, success: string) => {
-    setBusy(true);
+  // Which answer is being sent; one action at a time.
+  const [acting, setActing] = useState<string | null>(null);
+  const busy = acting !== null;
+  const act = async (action: () => Promise<ActionResult>, success: string, key = "other") => {
+    if (acting) return;
+    setActing(key);
     const ok = await run(action, success);
-    setBusy(false);
+    setActing(null);
     if (ok) onClose();
   };
 
@@ -561,24 +564,29 @@ export function EventDetails({
       {detail.kind === "invitation" && (
         <PanelFooter>
           <div className="grid grid-cols-2 gap-2">
+            {/* The pressed answer refuses presses and spins after 300 ms; the other is held. */}
             <Button
               variant="outline"
-              disabled={busy}
+              pending={acting === "decline"}
+              aria-disabled={acting === "accept" || undefined}
               onClick={() =>
                 void act(
                   () => declineBookingFn({ data: { bookingId: detail.invitation.bookingId } }),
                   "已婉拒邀請",
+                  "decline",
                 )
               }
             >
               婉拒
             </Button>
             <Button
-              disabled={busy}
+              pending={acting === "accept"}
+              aria-disabled={acting === "decline" || undefined}
               onClick={() =>
                 void act(
                   () => acceptBookingFn({ data: { bookingId: detail.invitation.bookingId } }),
                   "已接受邀請",
+                  "accept",
                 )
               }
             >

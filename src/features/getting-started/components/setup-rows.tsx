@@ -7,7 +7,6 @@ import {
   Compass,
   Copy,
   Link2,
-  Loader2,
   type LucideIcon,
   PenLine,
   Signpost,
@@ -329,8 +328,9 @@ function InstallRow({
   const action = blockedReason ? undefined : method === "prompt" ? (
     <Button
       className={actionClass}
-      disabled={busy}
+      pending={busy}
       onClick={async () => {
+        if (busy) return;
         setBusy(true);
         await device.promptInstall().catch(() => false);
         setBusy(false);
@@ -398,14 +398,13 @@ function NotifyRow({
   ) : (
     <Button
       className={actionClass}
-      disabled={busy}
+      pending={busy}
       onClick={async () => {
         setBusy(true);
         setResult(await device.enableNotifications());
         setBusy(false);
       }}
     >
-      {busy && <Loader2 className="animate-spin" aria-hidden />}
       開啟
     </Button>
   );

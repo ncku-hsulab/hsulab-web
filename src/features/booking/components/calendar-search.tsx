@@ -1,5 +1,5 @@
-import { Loader2, Repeat, Search } from "lucide-react";
-import { useDelayedPending } from "@ncku-hsulab/ui/loading";
+import { Repeat, Search } from "lucide-react";
+import { DelayedSpinner } from "@ncku-hsulab/ui/loading";
 import { m, useReducedMotion } from "motion/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
@@ -46,9 +46,6 @@ export function CalendarSearch({
 
   const current = trimmed && found?.query === trimmed ? found : null;
   const searching = Boolean(trimmed) && !current;
-  // Spinners only once the wait passes 300 ms (DESIGN.md §6.1).
-  const showSearching = useDelayedPending(searching);
-  const showOpening = useDelayedPending(opening !== null);
   const now = new Date().toISOString();
   const firstPast = current?.results?.findIndex((item) => item.endsAt <= now) ?? -1;
 
@@ -70,9 +67,12 @@ export function CalendarSearch({
           onChange={(event) => setQuery(event.target.value)}
           className="min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground"
         />
-        {showSearching && (
-          <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="搜尋中" />
-        )}
+        {/* Only once the wait passes 300 ms (DESIGN.md §6.1). */}
+        <DelayedSpinner
+          pending={searching}
+          label="搜尋中"
+          className="size-4 text-muted-foreground"
+        />
       </div>
       <div aria-live="polite" className="sr-only">
         {current?.results ? `找到 ${current.results.length} 筆` : ""}
@@ -156,9 +156,10 @@ export function CalendarSearch({
                       {item.people ? ` · ${item.people}` : ""}
                     </span>
                   </span>
-                  {showOpening && opening === item.key && (
-                    <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
-                  )}
+                  <DelayedSpinner
+                    pending={opening === item.key}
+                    className="size-4 text-muted-foreground"
+                  />
                 </button>
               </m.li>
             );

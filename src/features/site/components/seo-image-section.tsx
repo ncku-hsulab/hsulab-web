@@ -1,6 +1,7 @@
 import { useRef } from "react";
-import { ImageUp, Loader2 } from "lucide-react";
+import { ImageUp } from "lucide-react";
 import { Button } from "@ncku-hsulab/ui/button";
+import { useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { Notice } from "@ncku-hsulab/ui/page-layout";
 import { useSeoSection } from "@/features/site/hooks/use-seo-section";
 import { uploadShareImageFn } from "@/features/site/server/site-seo.functions";
@@ -24,6 +25,7 @@ export function SeoImageSection({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const section = useSeoSection(reload);
+  const slowUpload = useDelayedPending(section.busy);
 
   const upload = (file: File) => {
     if (!types.includes(file.type)) return section.setError(errorMessages.UNSUPPORTED!);
@@ -64,8 +66,9 @@ export function SeoImageSection({
         {custom && (
           <Button
             variant="ghost"
-            disabled={section.busy}
-            onClick={() => void section.reset("image", "分享圖片")}
+            // Held while an upload runs (it would race it), with no change in look.
+            aria-disabled={section.busy || undefined}
+            onClick={section.busy ? undefined : () => void section.reset("image", "分享圖片")}
           >
             恢復預設
           </Button>
@@ -85,14 +88,12 @@ export function SeoImageSection({
         />
         <Button
           className="ml-auto"
-          disabled={section.busy || !canUpload}
+          disabled={!canUpload}
+          pending={section.busy}
           onClick={() => input.current?.click()}
         >
-          {section.busy ? (
-            <Loader2 className="animate-spin" aria-hidden />
-          ) : (
-            <ImageUp aria-hidden />
-          )}
+          {/* The icon gives way to the Button's spinner only when that appears (300 ms). */}
+          {!slowUpload && <ImageUp aria-hidden />}
           {custom ? "更換圖片" : "上傳圖片"}
         </Button>
       </div>

@@ -501,6 +501,8 @@ export function usePublicationAdmin(
    * refusal, which is shown. `retry` runs when the save waits for signing in again.
    */
   async function saveDraft(retry: () => void): Promise<Item | null> {
+    // One write at a time: a second press while one runs does nothing.
+    if (busy) return null;
     if (sourceOpen) {
       fail("請先套用或取消 HTML 來源編輯。");
       return null;
@@ -563,7 +565,7 @@ export function usePublicationAdmin(
 
   /** Publishing with unsaved changes saves them first: one step, 「儲存並發布」. */
   async function changeStatus(action: "publish" | "unpublish", confirmed = false) {
-    if (!item) return;
+    if (!item || busy) return;
     const saveFirst = action === "publish" && dirty;
     if (
       !confirmed &&

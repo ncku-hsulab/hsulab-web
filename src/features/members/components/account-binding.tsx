@@ -1,4 +1,5 @@
-import { Link2, Link2Off, Loader2, Search } from "lucide-react";
+import { Link2, Link2Off, Search } from "lucide-react";
+import { useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { ValueText } from "@ncku-hsulab/ui/value-text";
 import { Button } from "@ncku-hsulab/ui/button";
 import { ChoiceRows } from "@ncku-hsulab/ui/choice-rows";
@@ -114,6 +115,9 @@ function AccountSearch({ admin, locked }: { admin: MemberAdmin; locked: boolean 
   if (!item) return null;
   const results = account.results?.state === "ready" ? account.results.items : null;
   const selected = results?.find((candidate) => candidate.subject === account.selected);
+  // A search keeps the field as it is; the button refuses presses and spins after 300 ms.
+  const searching = account.busy;
+  const slowSearch = useDelayedPending(searching);
   return (
     <>
       <Section caption="綁定帳號" footer="綁定單一入口帳號後，這位成員才能登入工作區。">
@@ -128,7 +132,7 @@ function AccountSearch({ admin, locked }: { admin: MemberAdmin; locked: boolean 
               maxLength={100}
               minLength={2}
               required
-              disabled={locked}
+              disabled={admin.busy}
               placeholder="帳號、姓名或 Email"
               onChange={(event) => account.setQuery(event.target.value)}
               className={insetControl}
@@ -139,10 +143,11 @@ function AccountSearch({ admin, locked }: { admin: MemberAdmin; locked: boolean 
               variant="ghost"
               size="sm"
               className="shrink-0 rounded-full"
-              disabled={locked || account.query.trim().length < 2}
+              disabled={admin.busy || account.query.trim().length < 2}
+              pending={searching}
               aria-label="搜尋帳號"
             >
-              {account.busy ? <Loader2 className="animate-spin" /> : <Search />}
+              {!slowSearch && <Search />}
             </Button>
           </div>
         </FieldRow>
@@ -200,7 +205,8 @@ function AccountSearch({ admin, locked }: { admin: MemberAdmin; locked: boolean 
             <ActionRow
               icon={Link2}
               label="綁定所選帳號"
-              disabled={locked || dirty || !account.selected}
+              disabled={admin.busy || dirty || !account.selected}
+              busy={account.busy}
               onClick={() => void account.bind(account.selected)}
             />
           </Section>

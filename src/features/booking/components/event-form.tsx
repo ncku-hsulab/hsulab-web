@@ -181,6 +181,8 @@ export function EventForm({
 
   async function submit(form: FormEvent) {
     form.preventDefault();
+    // Enter in a field while a save runs: nothing.
+    if (saving) return;
     setError("");
     const { startsAt, endsAt } = draftRange(draft);
     if (!bookingOnly && (!draft.title.trim() || endsAt <= startsAt))

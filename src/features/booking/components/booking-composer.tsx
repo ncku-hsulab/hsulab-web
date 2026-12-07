@@ -116,7 +116,7 @@ export function useBookingComposer({
     );
 
   async function send() {
-    if (!slot || !category || !details.purpose.trim()) return;
+    if (sending || !slot || !category || !details.purpose.trim()) return;
     setSending(true);
     const ok = await run(
       () =>
@@ -144,7 +144,7 @@ export function useBookingComposer({
   }
 
   async function invite() {
-    if (!inviteTo || !selected.length) return;
+    if (sending || !inviteTo || !selected.length) return;
     setSending(true);
     const ok = await run(
       () =>

@@ -1,4 +1,3 @@
-import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@ncku-hsulab/ui/button";
@@ -360,7 +359,7 @@ function WorkingHours({
         <ItemRow>
           <Button
             className="w-full"
-            disabled={busy}
+            pending={busy}
             onClick={async () => {
               setBusy(true);
               const ok = await report(
@@ -374,7 +373,6 @@ function WorkingHours({
               }
             }}
           >
-            {busy && <Loader2 className="animate-spin" aria-hidden />}
             儲存每週時段
           </Button>
         </ItemRow>
@@ -391,7 +389,7 @@ function TimeOff({
   onChanged: () => Promise<void>;
 }) {
   const id = useId();
-  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState<string | null>(null);
   const today = dayKey(new Date());
   const [custom, setCustom] = useState({ from: today, to: today, note: "" });
   const monthStart = dayKey(
@@ -404,8 +402,9 @@ function TimeOff({
     { label: "這個月", from: today, to: addDays(monthStart, -1) },
     { label: "下個月", from: monthStart, to: addDays(addMonths(monthStart, 1), -1) },
   ];
-  const add = async (from: string, to: string, note: string) => {
-    setBusy(true);
+  const add = async (key: string, from: string, to: string, note: string) => {
+    if (adding) return;
+    setAdding(key);
     const ok = await report(
       await addTimeOffFn({
         data: {
@@ -416,7 +415,7 @@ function TimeOff({
       }),
       "已加入休假",
     );
-    setBusy(false);
+    setAdding(null);
     if (ok) await onChanged();
   };
   return (
@@ -431,8 +430,9 @@ function TimeOff({
               key={preset.label}
               size="sm"
               variant="outline"
-              disabled={busy}
-              onClick={() => void add(preset.from, preset.to, preset.label)}
+              pending={adding === preset.label}
+              aria-disabled={(adding !== null && adding !== preset.label) || undefined}
+              onClick={() => void add(preset.label, preset.from, preset.to, preset.label)}
             >
               {preset.label}
             </Button>
@@ -476,8 +476,9 @@ function TimeOff({
         <ItemRow className="flex justify-end py-2">
           <Button
             size="sm"
-            disabled={busy}
-            onClick={() => void add(custom.from, custom.to, custom.note)}
+            pending={adding === "custom"}
+            aria-disabled={(adding !== null && adding !== "custom") || undefined}
+            onClick={() => void add("custom", custom.from, custom.to, custom.note)}
           >
             加入
           </Button>

@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { Loader2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { cn } from "@/lib/utils";
 import { InfoTip } from "@ncku-hsulab/ui/info-tip";
@@ -263,18 +263,26 @@ export function SectionActions({
       {error && <Notice tone="error">{error}</Notice>}
       <div className="flex flex-wrap items-center gap-2">
         {canReset && (
-          <Button variant="ghost" disabled={busy} onClick={onReset}>
+          // Held while a save runs (it would race it), with no change in look.
+          <Button
+            variant="ghost"
+            aria-disabled={busy || undefined}
+            onClick={busy ? undefined : onReset}
+          >
             恢復預設
           </Button>
         )}
         <div className="ml-auto flex gap-2">
           {dirty && (
-            <Button variant="ghost" disabled={busy} onClick={onRevert}>
+            <Button
+              variant="ghost"
+              aria-disabled={busy || undefined}
+              onClick={busy ? undefined : onRevert}
+            >
               取消變更
             </Button>
           )}
-          <Button disabled={!dirty || busy} aria-busy={busy || undefined} onClick={onSave}>
-            {busy && <Loader2 className="animate-spin" aria-hidden />}
+          <Button disabled={!dirty && !busy} pending={busy} onClick={onSave}>
             儲存
           </Button>
         </div>

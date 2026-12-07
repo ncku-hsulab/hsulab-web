@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { resetSiteSeoFn, saveSiteSeoFn } from "@/features/site/server/site-seo.functions";
@@ -31,17 +31,25 @@ type Result = { ok: true } | { ok: false; error: string };
 export function useSeoSection(reload: () => Promise<void>) {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
+  // One write per section at a time, even before React re-renders.
+  const running = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
   const run = async (action: () => Promise<Result>, success: string) => {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setError(null);
-    const result = await action().catch((): Result => ({ ok: false, error: "UNAVAILABLE" }));
-    if (result.ok) {
-      toast.success(success);
-      await reload();
-    } else setError(errorMessages[result.error] ?? errorMessages.UNAVAILABLE!);
-    setBusy(false);
+    try {
+      const result = await action().catch((): Result => ({ ok: false, error: "UNAVAILABLE" }));
+      if (result.ok) {
+        toast.success(success);
+        await reload();
+      } else setError(errorMessages[result.error] ?? errorMessages.UNAVAILABLE!);
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
   };
 
   const save = (input: SeoGroupInput, success = "已儲存，公開網站約一分鐘內更新") => {

@@ -26,7 +26,6 @@ import {
   Check,
   Crown,
   GripVertical,
-  Loader2,
   MoreHorizontal,
   PenLine,
   Plus,
@@ -48,7 +47,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover
 import { Switch } from "@ncku-hsulab/ui/switch";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { ActionRow, Section, sectionSurface } from "@ncku-hsulab/ui/list";
-import { PageState, useDelayedPending } from "@ncku-hsulab/ui/loading";
+import { DelayedSpinner, PageState } from "@ncku-hsulab/ui/loading";
 import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { MemberAvatar } from "@/features/workspace/components/member-avatar";
@@ -150,7 +149,6 @@ function PersonRow({
   toggling?: boolean;
   lifted?: boolean;
 }) {
-  const showToggling = useDelayedPending(Boolean(toggling));
   return (
     <div
       className={cn(
@@ -188,13 +186,12 @@ function PersonRow({
       )}
       {onListed && (
         <span className="flex shrink-0 items-center gap-2">
-          {showToggling && (
-            <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
-          )}
+          <DelayedSpinner pending={Boolean(toggling)} className="size-4 text-muted-foreground" />
           <Switch
             checked={person.isListed}
-            disabled={toggling}
-            onCheckedChange={onListed}
+            // A second flip while one saves does nothing; the switch keeps its look.
+            aria-disabled={toggling || undefined}
+            onCheckedChange={(next) => !toggling && onListed(next)}
             aria-label={`${person.displayName}公開顯示`}
           />
         </span>
@@ -464,7 +461,6 @@ export function DirectoryBoard({
   );
   const [active, setActive] = useState<string | null>(null);
   const [save, setSave] = useState<"saved" | "saving" | "failed">("saved");
-  const showSaving = useDelayedPending(save === "saving");
   const [toggling, setToggling] = useState<string | null>(null);
   const [editingGroup, setEditingGroup] = useState<string | null>(null);
   const revision = useRef(ready?.revision ?? 1);
@@ -626,6 +622,7 @@ export function DirectoryBoard({
   }
 
   async function setListed(person: Person, next: boolean) {
+    if (toggling === person.id) return;
     setToggling(person.id);
     const update = (fields: Partial<Person>) =>
       setPeople((current) => new Map(current).set(person.id, { ...person, ...fields }));
@@ -679,9 +676,11 @@ export function DirectoryBoard({
         </p>
         {/* Saved is the normal state and says nothing; saving shows a small spinner. */}
         <span aria-live="polite" className="inline-flex min-h-5 items-center gap-1.5 text-[13px]">
-          {showSaving && (
-            <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label="儲存中" />
-          )}
+          <DelayedSpinner
+            pending={save === "saving"}
+            label="儲存中"
+            className="size-3.5 text-muted-foreground"
+          />
           {save === "failed" && (
             <>
               <StatusText label="未儲存" tone="bad" />

@@ -401,12 +401,19 @@ const hasChanges = (studio: ContentStudio) =>
 /** The one main action: 建立草稿, 發布, or 發布更新 (only once there are changes). */
 function PrimaryAction({ studio }: { studio: ContentStudio }) {
   const { item, status, actions } = studio;
-  const blocked = status.busy || status.autoSaving || status.sourceOpen;
-  const spinner = status.busy && <Loader2 className="animate-spin" aria-hidden />;
+  // While a write runs the action refuses presses (pending); an autosave or the HTML source
+  // editor would race it, so those still disable it.
+  const blocked = status.autoSaving || status.sourceOpen;
+  const pending = status.busy;
   if (!item)
     return (
-      <Button type="submit" size="sm" className="ml-1 rounded-full" disabled={blocked}>
-        {spinner}
+      <Button
+        type="submit"
+        size="sm"
+        className="ml-1 rounded-full"
+        disabled={blocked}
+        pending={pending}
+      >
         建立草稿
       </Button>
     );
@@ -417,10 +424,10 @@ function PrimaryAction({ studio }: { studio: ContentStudio }) {
         size="sm"
         className="ml-1 rounded-full"
         disabled={blocked || status.dirty || !item.revision}
+        pending={pending}
         onClick={() => void actions.changeStatus("publish-update")}
         title={status.dirty ? "請等待變更儲存後再發布" : undefined}
       >
-        {spinner}
         發布更新
       </Button>
     );
@@ -431,10 +438,10 @@ function PrimaryAction({ studio }: { studio: ContentStudio }) {
       className="ml-1 rounded-full"
       data-tour="post-publish"
       disabled={blocked || status.dirty}
+      pending={pending}
       onClick={() => void actions.changeStatus("publish")}
       title={status.dirty ? "請等待變更儲存後再發布" : undefined}
     >
-      {spinner}
       發布
     </Button>
   );

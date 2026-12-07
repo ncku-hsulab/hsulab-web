@@ -3,7 +3,6 @@ import {
   BadgeCheck,
   ChevronLeft,
   Eye,
-  Loader2,
   PanelRightClose,
   PanelRightOpen,
   SlidersHorizontal,
@@ -245,7 +244,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
             size="sm"
             variant="ghost"
             className="rounded-full max-sm:hidden"
-            disabled={blocked}
+            disabled={fields.sourceOpen}
           >
             儲存
           </Button>
@@ -256,9 +255,9 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
             size="sm"
             data-tour="publication-create"
             className="ml-1 rounded-full"
-            disabled={blocked}
+            disabled={fields.sourceOpen}
+            pending={busy}
           >
-            {busy && <Loader2 className="animate-spin" aria-hidden />}
             建立草稿
           </Button>
         )}
@@ -268,7 +267,8 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
             size="sm"
             data-tour="publication-publish"
             className="ml-1 rounded-full"
-            disabled={blocked}
+            disabled={fields.sourceOpen}
+            pending={busy}
             onClick={(event) => {
               // Saving first needs the same fields a save does; the form checks the rest.
               const missing = dirty ? missingSetting() : null;
@@ -277,7 +277,6 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
               void actions.changeStatus("publish");
             }}
           >
-            {busy && <Loader2 className="animate-spin" aria-hidden />}
             {dirty ? "儲存並發布" : "發布"}
           </Button>
         )}

@@ -307,6 +307,7 @@ export function useMemberAdmin(initial: MemberListing, selfMemberId: string | nu
 
   async function searchAccounts(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (accountBusy) return;
     setAccountBusy(true);
     setSelectedAccount("");
     try {

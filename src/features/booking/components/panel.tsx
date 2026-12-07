@@ -1,4 +1,4 @@
-import { ChevronLeft, Loader2, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import { AnimatePresence, m, useDragControls, useReducedMotion } from "motion/react";
 import { Dialog } from "radix-ui";
 import {
@@ -66,7 +66,7 @@ export function PanelNavActions({ cancel, confirm }: { cancel: ReactNode; confir
 
 /**
  * A text button on the panel's title line: 取消 is plain, the confirming action is bold. The
- * shared Button underneath, so its busy spinner follows the package's timing.
+ * shared Button underneath: `busy` refuses presses at once and spins only after 300 ms.
  */
 export function PanelNavButton({
   strong,
@@ -81,8 +81,8 @@ export function PanelNavButton({
       type="button"
       variant="ghost"
       {...props}
-      disabled={disabled || busy}
-      aria-busy={busy || undefined}
+      disabled={disabled}
+      pending={busy}
       onPointerDown={(event) => event.stopPropagation()}
       className={cn(
         "h-auto min-h-10 gap-1.5 rounded-full px-2 py-0 text-[16px] font-normal text-primary hover:bg-muted hover:text-primary focus-visible:bg-muted disabled:text-muted-foreground/60 disabled:opacity-100 disabled:hover:bg-transparent has-[>svg]:px-2 pointer-coarse:h-auto dark:text-foreground dark:hover:bg-muted dark:hover:text-foreground",
@@ -90,7 +90,6 @@ export function PanelNavButton({
         className,
       )}
     >
-      {busy && <Loader2 className="animate-spin" aria-hidden />}
       {children}
     </Button>
   );

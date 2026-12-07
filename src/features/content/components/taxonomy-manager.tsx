@@ -1,11 +1,11 @@
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@ncku-hsulab/ui/button";
 import { useSheetSide } from "@ncku-hsulab/ui/edit-sheet";
 import { Input } from "@ncku-hsulab/ui/input";
 import { FieldRow, insetControl, Row, Section } from "@ncku-hsulab/ui/list";
-import { PageState } from "@ncku-hsulab/ui/loading";
+import { PageState, useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
 import {
@@ -257,11 +257,15 @@ function FormShell({
   onCancel?: () => void;
   children: ReactNode;
 }) {
+  // ＋ gives way to the Button's spinner only when that appears (300 ms).
+  const slow = useDelayedPending(busy);
   return (
     <form
       onSubmit={(event) => {
         // The sheet sits inside the editor's form in React's tree: keep the submit here.
         event.stopPropagation();
+        // Enter in a field while a save runs: nothing (the button refuses presses itself).
+        if (busy) return event.preventDefault();
         onSubmit(event);
       }}
       className={editing ? "bg-muted/40" : undefined}
@@ -283,8 +287,8 @@ function FormShell({
             取消
           </Button>
         )}
-        <Button type="submit" size="sm" className="rounded-full" disabled={busy}>
-          {busy ? <Loader2 className="animate-spin" /> : editing ? null : <Plus />}
+        <Button type="submit" size="sm" className="rounded-full" pending={busy}>
+          {!slow && !editing && <Plus />}
           {editing ? "儲存" : "新增"}
         </Button>
       </div>

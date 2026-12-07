@@ -1,7 +1,7 @@
 import { LogIn } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@ncku-hsulab/ui/button";
-import { PendingIndicator } from "@ncku-hsulab/ui/loading";
+import { DelayedSpinner } from "@ncku-hsulab/ui/loading";
 import type { SignInAgain } from "@/features/auth/hooks/use-sign-in-again";
 
 /**
@@ -38,7 +38,7 @@ export function SignInAgainNotice({
       </p>
       <Button type="button" size="sm" className="rounded-full" onClick={signIn.signIn}>
         {/* Waiting on the sign-in window: a spinner only once it lasts past 300 ms. */}
-        {waiting ? <PendingIndicator pending label="等待登入" /> : <LogIn />}
+        <DelayedSpinner pending={waiting} fallback={<LogIn />} label="等待登入" />
         {waiting ? "重新開啟登入視窗" : "重新登入"}
       </Button>
     </div>

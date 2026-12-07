@@ -598,7 +598,7 @@ export function useContentStudio(
 
   async function save(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    if (sourceOpen || autoSaving) return;
+    if (busy || sourceOpen || autoSaving) return;
     setBusy(true);
     setNotice(null);
     let committed = false;
@@ -678,7 +678,7 @@ export function useContentStudio(
   }
 
   async function changeStatus(action: StatusAction, confirmed = false) {
-    if (!item || sourceOpen || autoSaving) return;
+    if (!item || busy || sourceOpen || autoSaving) return;
     // Discarding also drops edits that were not saved yet; everything else needs them saved.
     if (dirty && action !== "discard") return;
     const pending = item.revision !== null || dirty;

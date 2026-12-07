@@ -1,8 +1,8 @@
-import { Camera, ImageUp, Loader2, Minus, Plus, Trash2 } from "lucide-react";
+import { Camera, ImageUp, Minus, Plus, Trash2 } from "lucide-react";
 import { AnimatePresence, m } from "motion/react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { toast } from "sonner";
-import { useDelayedPending } from "@ncku-hsulab/ui/loading";
+import { DelayedSpinner, useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { Button } from "@ncku-hsulab/ui/button";
 import {
   Dialog,
@@ -121,6 +121,7 @@ function PhotoTile({
   const confirm = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  // When the Button's own spinner appears (300 ms), the trash icon gives way to it.
   const showBusy = useDelayedPending(busy);
   const config = kinds[kind];
   // The query only defeats this browser's cached copy while editing; public URLs have none.
@@ -169,8 +170,10 @@ function PhotoTile({
         {picker}
         <button
           type="button"
-          disabled={disabled || busy}
-          onClick={() => input.current?.click()}
+          disabled={disabled}
+          // Held while the photo is being removed, with no change in look.
+          aria-disabled={busy || undefined}
+          onClick={() => !busy && input.current?.click()}
           aria-label={`${src ? "更換" : "上傳"}${config.label}`}
           className={cn(
             "group relative grid place-items-center overflow-hidden bg-muted text-muted-foreground hover:outline-2 hover:-outline-offset-2 hover:outline-ring/40 focus-inset",
@@ -192,7 +195,7 @@ function PhotoTile({
           <span className="absolute inset-x-0 bottom-0 bg-black/45 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
             {src ? "更換" : "上傳"}
           </span>
-          {showBusy && <Loader2 className="absolute size-5 animate-spin text-white" />}
+          <DelayedSpinner pending={busy} className="absolute size-5 text-white" />
         </button>
         <span className="text-[12px] text-muted-foreground">{config.label}</span>
         {src && (
@@ -235,8 +238,10 @@ function PhotoTile({
             variant="outline"
             size="sm"
             data-tour={kind === "avatar" ? "profile-avatar-upload" : undefined}
-            disabled={disabled || busy}
-            onClick={() => input.current?.click()}
+            disabled={disabled}
+            // Held while the photo is being removed (it would race it), with no change in look.
+            aria-disabled={busy || undefined}
+            onClick={() => !busy && input.current?.click()}
           >
             <ImageUp />
             {src ? "更換" : "上傳"}
@@ -246,7 +251,8 @@ function PhotoTile({
               type="button"
               variant="ghost"
               size="sm"
-              disabled={disabled || busy}
+              disabled={disabled}
+              pending={busy}
               aria-label={`移除${config.label}`}
               onClick={async () => {
                 if (
@@ -271,7 +277,8 @@ function PhotoTile({
                 }
               }}
             >
-              {busy ? <Loader2 className="animate-spin" /> : <Trash2 />}
+              {/* The icon gives way to the Button's spinner only when that appears. */}
+              {!showBusy && <Trash2 />}
             </Button>
           )}
         </div>
@@ -329,7 +336,6 @@ function CropDialog({
   const frame = useRef<HTMLDivElement>(null);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   // The picked image is decoding: a spinner in the frame only once it takes 300 ms.
-  const decoding = useDelayedPending(!natural);
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
@@ -404,7 +410,7 @@ function CropDialog({
   };
 
   async function upload() {
-    if (!crop || !natural) return;
+    if (busy || !crop || !natural) return;
     setBusy(true);
     try {
       const region = {
@@ -471,9 +477,10 @@ function CropDialog({
             {kind === "avatar" && (
               <div className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_999px_rgb(0_0_0/0.45)]" />
             )}
-            {decoding && (
-              <Loader2 className="absolute inset-0 m-auto size-6 animate-spin text-muted-foreground" />
-            )}
+            <DelayedSpinner
+              pending={!natural}
+              className="absolute inset-0 m-auto size-6 text-muted-foreground"
+            />
           </div>
           <div className="mt-4 flex items-center gap-3">
             <Button
@@ -507,16 +514,22 @@ function CropDialog({
           </div>
         </div>
         <DialogFooter className="px-5 pt-3 pb-5">
-          <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
+          {/* Held while the upload runs, with no change in look. */}
+          <Button
+            type="button"
+            variant="ghost"
+            aria-disabled={busy || undefined}
+            onClick={busy ? undefined : onClose}
+          >
             取消
           </Button>
           <Button
             type="button"
             data-tour="profile-photo-apply"
             onClick={() => void upload()}
-            disabled={busy || !natural}
+            disabled={!natural}
+            pending={busy}
           >
-            {busy && <Loader2 className="animate-spin" />}
             套用並上傳
           </Button>
         </DialogFooter>

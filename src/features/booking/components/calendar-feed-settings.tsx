@@ -29,7 +29,7 @@ export function CalendarFeedSettings() {
   const confirm = useConfirm();
   const [feed, setFeed] = useState<Feed | undefined>(undefined);
   const [failed, setFailed] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [acting, setActing] = useState<"rotate" | "revoke" | null>(null);
   const load = useCallback(async () => {
     try {
       setFeed(await getCalendarFeedFn());
@@ -49,15 +49,17 @@ export function CalendarFeedSettings() {
   }, []);
 
   const rotate = async (success: string) => {
-    setBusy(true);
+    if (acting) return;
+    setActing("rotate");
     const result = await rotateCalendarFeedFn().catch(() => ({ ok: false as const }));
-    setBusy(false);
+    setActing(null);
     if (result.ok) {
       toast.success(success);
       await load();
     } else toast.error(messages.UNAVAILABLE);
   };
   const regenerate = async () => {
+    if (acting) return;
     if (
       await confirm("舊的連結會立刻失效，已訂閱的裝置需要重新加入。", {
         title: "重新產生連結？",
@@ -68,6 +70,7 @@ export function CalendarFeedSettings() {
       await rotate("已產生新連結");
   };
   const revoke = async () => {
+    if (acting) return;
     if (
       !(await confirm("已訂閱的行事曆之後抓不到新變更；已顯示的行程要在那邊移除訂閱才會消失。", {
         title: "停止訂閱？",
@@ -76,12 +79,12 @@ export function CalendarFeedSettings() {
       }))
     )
       return;
-    setBusy(true);
+    setActing("revoke");
     const result = await revokeCalendarFeedFn().catch(() => ({
       ok: false as const,
       error: "UNAVAILABLE",
     }));
-    setBusy(false);
+    setActing(null);
     if (result.ok) {
       toast.success("已停止訂閱");
       await load();
@@ -134,7 +137,7 @@ export function CalendarFeedSettings() {
             label="訂閱連結"
             detail="同步到 iPhone、Mac、Google 或 Outlook 行事曆"
             trailing={
-              <RowButton busy={busy} onClick={() => void rotate("已建立訂閱連結")}>
+              <RowButton busy={acting === "rotate"} onClick={() => void rotate("已建立訂閱連結")}>
                 建立
               </RowButton>
             }
@@ -147,7 +150,7 @@ export function CalendarFeedSettings() {
             label="訂閱連結"
             detail={<StatusText label="無法再次顯示" tone="warn" />}
             trailing={
-              <RowButton busy={busy} onClick={() => void rotate("已產生新連結")}>
+              <RowButton busy={acting === "rotate"} onClick={() => void rotate("已產生新連結")}>
                 重新產生
               </RowButton>
             }
@@ -161,7 +164,7 @@ export function CalendarFeedSettings() {
               icon={RefreshCw}
               label="重新產生連結"
               detail="連結外流時使用；舊連結會立刻失效"
-              disabled={busy}
+              busy={acting === "rotate"}
               onClick={() => void regenerate()}
             />
           )}
@@ -169,7 +172,7 @@ export function CalendarFeedSettings() {
             icon={Unlink}
             label="停止訂閱"
             destructive
-            disabled={busy}
+            busy={acting === "revoke"}
             onClick={() => void revoke()}
           />
         </Group>
