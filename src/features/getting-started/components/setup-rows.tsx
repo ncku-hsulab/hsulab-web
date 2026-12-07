@@ -16,7 +16,6 @@ import {
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
-import { cn } from "@/lib/utils";
 import {
   deniedGuide,
   inAppGuide,
@@ -86,10 +85,7 @@ function Row({
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={fade}
-              className={cn(
-                "text-[13px] text-pretty",
-                done ? "text-success" : "text-muted-foreground",
-              )}
+              className="text-[13px] text-pretty text-muted-foreground"
             >
               {line}
             </m.p>
@@ -104,7 +100,7 @@ function Row({
               transition={
                 reduced ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 28 }
               }
-              className="grid size-7 shrink-0 place-items-center rounded-full bg-success text-white"
+              className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-foreground"
             >
               <Check className="size-4" strokeWidth={3} aria-hidden />
               <span className="sr-only">已完成</span>

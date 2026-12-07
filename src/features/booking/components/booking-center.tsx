@@ -250,7 +250,7 @@ export function BookingCenter({
                       }
                       value={
                         <StatusText
-                          tone={confirmed ? "good" : "pending"}
+                          tone={confirmed ? "quiet" : "pending"}
                           label={
                             confirmed
                               ? `已成立 · ${accepted}/${booking.participants.length}`

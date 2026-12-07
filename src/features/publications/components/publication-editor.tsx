@@ -152,7 +152,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
             ) : published ? (
               <StatusText
                 label="已發布"
-                tone="good"
+                tone="quiet"
                 info="作者可以關聯到成員；其他修改要先下架。"
                 className="text-[12px] font-normal"
               />
@@ -377,12 +377,9 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                 <dl className="mt-4 mb-6 grid gap-0.5 text-[13px] sm:mb-8">
                   <PropertyRow label="狀態">
                     <span className="flex items-center gap-2">
-                      <StatusText
-                        label={published ? "已發布" : "草稿"}
-                        tone={published ? "good" : "quiet"}
-                      />
+                      <StatusText label={published ? "已發布" : "草稿"} tone="quiet" />
                       {item?.doiVerified && (
-                        <span className="inline-flex items-center gap-1 text-success">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
                           <BadgeCheck className="size-3.5" aria-hidden />
                           DOI 已核對
                         </span>

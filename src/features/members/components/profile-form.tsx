@@ -127,17 +127,11 @@ function IdentityCard({ item, lang }: { item: Item; lang: EditLanguage }) {
         </p>
         <p
           className={cn(
-            "mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium",
-            item.isListed ? "bg-success-soft text-success" : "bg-muted text-muted-foreground",
+            "mt-3 inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[12px] font-medium text-muted-foreground",
           )}
         >
-          <span
-            aria-hidden
-            className={cn(
-              "size-1.5 rounded-full",
-              item.isListed ? "bg-success" : "bg-muted-foreground/60",
-            )}
-          />
+          {/* Listed or not, a fact about the page, not good or bad news (DESIGN.md §6). */}
+          <span aria-hidden className="size-1.5 rounded-full bg-muted-foreground/60" />
           <span>
             {item.isListed ? "已列在成員名錄" : "未列在成員名錄"}
             <InfoTip label="成員名錄">是否列在公開成員名錄由網站管理員設定。</InfoTip>

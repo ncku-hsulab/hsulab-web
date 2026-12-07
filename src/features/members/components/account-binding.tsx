@@ -163,11 +163,7 @@ function AccountSearch({ admin, locked }: { admin: MemberAdmin; locked: boolean 
                     <span className="font-mono">{candidate.username}</span> · {candidate.email}
                     {candidate.holder && (
                       <span
-                        className={
-                          candidate.holder.id === item.id
-                            ? "block text-success"
-                            : "block text-warning"
-                        }
+                        className={candidate.holder.id === item.id ? "block" : "block text-warning"}
                       >
                         已綁定在「{candidate.holder.displayName}」
                         {candidate.holder.isListed ? "（公開）" : "（不公開）"}
