@@ -23,5 +23,3 @@ export const DOC_TOPICS = {
 
 export type DocTopicId = keyof typeof DOC_TOPICS;
 
-/** Old in-app 說明 ids that the docs site names differently. */
-export const RENAMED_TOPICS: Record<string, DocTopicId> = { cli: "site-cli" };

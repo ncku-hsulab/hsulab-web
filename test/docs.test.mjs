@@ -6,7 +6,7 @@ import {
   docLinkUses,
   docsSiteContent,
 } from "../docs-check.ts";
-import { docLinkProblem, docUrl, movedDocUrl } from "../src/features/docs/links.ts";
+import { docLinkProblem, docUrl } from "../src/features/docs/links.ts";
 
 test("every <DocLink> names a known topic and section", () => {
   assert.ok(docLinkUses().length > 0);
@@ -21,12 +21,9 @@ test("the known topics exist on the docs site (when hsulab-docs is checked out b
   assert.deepEqual(checkAgainstDocsSite(dir), []);
 });
 
-test("links go to the docs site by stable id; old 說明 addresses move there", () => {
+test("links go to the docs site by stable id", () => {
   assert.equal(
     docUrl({ topic: "booking", section: "ics" }),
     "https://docs.hsulab.net/t/booking#ics",
   );
-  assert.equal(movedDocUrl(), "https://docs.hsulab.net/site");
-  assert.equal(movedDocUrl("profile"), "https://docs.hsulab.net/t/profile");
-  assert.equal(movedDocUrl("cli"), "https://docs.hsulab.net/t/site-cli");
 });

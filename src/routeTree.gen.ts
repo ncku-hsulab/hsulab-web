@@ -60,8 +60,6 @@ import { Route as MediaSiteShareImageRouteImport } from './routes/media/site/sha
 import { Route as WorkspaceCalendarMembersRouteImport } from './routes/workspace/calendar_.members'
 import { Route as WorkspaceCliContentRouteImport } from './routes/workspace/cli_.content'
 import { Route as WorkspaceCliPublicationsRouteImport } from './routes/workspace/cli_.publications'
-import { Route as WorkspaceDocsIndexRouteImport } from './routes/workspace/docs.index'
-import { Route as WorkspaceDocsTopicRouteImport } from './routes/workspace/docs.$topic'
 import { Route as LangBlogsSeriesIndexRouteImport } from './routes/$lang/blogs/series/index'
 import { Route as LangBlogsSeriesSlugRouteImport } from './routes/$lang/blogs/series/$slug'
 import { Route as ApiV1DocsFileRouteImport } from './routes/api/v1/docs.$file'
@@ -324,16 +322,6 @@ const WorkspaceCliPublicationsRoute =
     path: '/cli/publications',
     getParentRoute: () => WorkspaceRouteRoute,
   } as any)
-const WorkspaceDocsIndexRoute = WorkspaceDocsIndexRouteImport.update({
-  id: '/docs/',
-  path: '/docs/',
-  getParentRoute: () => WorkspaceRouteRoute,
-} as any)
-const WorkspaceDocsTopicRoute = WorkspaceDocsTopicRouteImport.update({
-  id: '/docs/$topic',
-  path: '/docs/$topic',
-  getParentRoute: () => WorkspaceRouteRoute,
-} as any)
 const LangBlogsSeriesIndexRoute = LangBlogsSeriesIndexRouteImport.update({
   id: '/series/',
   path: '/series/',
@@ -404,11 +392,9 @@ export interface FileRoutesByFullPath {
   '/workspace/calendar/members': typeof WorkspaceCalendarMembersRoute
   '/workspace/cli/content': typeof WorkspaceCliContentRoute
   '/workspace/cli/publications': typeof WorkspaceCliPublicationsRoute
-  '/workspace/docs/$topic': typeof WorkspaceDocsTopicRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
-  '/workspace/docs/': typeof WorkspaceDocsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
   '/api/v1/docs/$file': typeof ApiV1DocsFileRoute
   '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
@@ -458,11 +444,9 @@ export interface FileRoutesByTo {
   '/workspace/calendar/members': typeof WorkspaceCalendarMembersRoute
   '/workspace/cli/content': typeof WorkspaceCliContentRoute
   '/workspace/cli/publications': typeof WorkspaceCliPublicationsRoute
-  '/workspace/docs/$topic': typeof WorkspaceDocsTopicRoute
   '/$lang/blogs': typeof LangBlogsIndexRoute
   '/$lang/members': typeof LangMembersIndexRoute
   '/$lang/news': typeof LangNewsIndexRoute
-  '/workspace/docs': typeof WorkspaceDocsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
   '/api/v1/docs/$file': typeof ApiV1DocsFileRoute
   '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
@@ -518,11 +502,9 @@ export interface FileRoutesById {
   '/workspace/calendar_/members': typeof WorkspaceCalendarMembersRoute
   '/workspace/cli_/content': typeof WorkspaceCliContentRoute
   '/workspace/cli_/publications': typeof WorkspaceCliPublicationsRoute
-  '/workspace/docs/$topic': typeof WorkspaceDocsTopicRoute
   '/$lang/blogs/': typeof LangBlogsIndexRoute
   '/$lang/members/': typeof LangMembersIndexRoute
   '/$lang/news/': typeof LangNewsIndexRoute
-  '/workspace/docs/': typeof WorkspaceDocsIndexRoute
   '/$lang/blogs/series/$slug': typeof LangBlogsSeriesSlugRoute
   '/api/v1/docs/$file': typeof ApiV1DocsFileRoute
   '/media/members/$id/$kind': typeof MediaMembersIdKindRoute
@@ -579,11 +561,9 @@ export interface FileRouteTypes {
     | '/workspace/calendar/members'
     | '/workspace/cli/content'
     | '/workspace/cli/publications'
-    | '/workspace/docs/$topic'
     | '/$lang/blogs/'
     | '/$lang/members/'
     | '/$lang/news/'
-    | '/workspace/docs/'
     | '/$lang/blogs/series/$slug'
     | '/api/v1/docs/$file'
     | '/media/members/$id/$kind'
@@ -633,11 +613,9 @@ export interface FileRouteTypes {
     | '/workspace/calendar/members'
     | '/workspace/cli/content'
     | '/workspace/cli/publications'
-    | '/workspace/docs/$topic'
     | '/$lang/blogs'
     | '/$lang/members'
     | '/$lang/news'
-    | '/workspace/docs'
     | '/$lang/blogs/series/$slug'
     | '/api/v1/docs/$file'
     | '/media/members/$id/$kind'
@@ -692,11 +670,9 @@ export interface FileRouteTypes {
     | '/workspace/calendar_/members'
     | '/workspace/cli_/content'
     | '/workspace/cli_/publications'
-    | '/workspace/docs/$topic'
     | '/$lang/blogs/'
     | '/$lang/members/'
     | '/$lang/news/'
-    | '/workspace/docs/'
     | '/$lang/blogs/series/$slug'
     | '/api/v1/docs/$file'
     | '/media/members/$id/$kind'
@@ -1084,20 +1060,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WorkspaceCliPublicationsRouteImport
       parentRoute: typeof WorkspaceRouteRoute
     }
-    '/workspace/docs/': {
-      id: '/workspace/docs/'
-      path: '/docs'
-      fullPath: '/workspace/docs/'
-      preLoaderRoute: typeof WorkspaceDocsIndexRouteImport
-      parentRoute: typeof WorkspaceRouteRoute
-    }
-    '/workspace/docs/$topic': {
-      id: '/workspace/docs/$topic'
-      path: '/docs/$topic'
-      fullPath: '/workspace/docs/$topic'
-      preLoaderRoute: typeof WorkspaceDocsTopicRouteImport
-      parentRoute: typeof WorkspaceRouteRoute
-    }
     '/$lang/blogs/series/': {
       id: '/$lang/blogs/series/'
       path: '/series'
@@ -1223,8 +1185,6 @@ interface WorkspaceRouteRouteChildren {
   WorkspaceCalendarMembersRoute: typeof WorkspaceCalendarMembersRoute
   WorkspaceCliContentRoute: typeof WorkspaceCliContentRoute
   WorkspaceCliPublicationsRoute: typeof WorkspaceCliPublicationsRoute
-  WorkspaceDocsTopicRoute: typeof WorkspaceDocsTopicRoute
-  WorkspaceDocsIndexRoute: typeof WorkspaceDocsIndexRoute
 }
 
 const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
@@ -1244,8 +1204,6 @@ const WorkspaceRouteRouteChildren: WorkspaceRouteRouteChildren = {
   WorkspaceCalendarMembersRoute: WorkspaceCalendarMembersRoute,
   WorkspaceCliContentRoute: WorkspaceCliContentRoute,
   WorkspaceCliPublicationsRoute: WorkspaceCliPublicationsRoute,
-  WorkspaceDocsTopicRoute: WorkspaceDocsTopicRoute,
-  WorkspaceDocsIndexRoute: WorkspaceDocsIndexRoute,
 }
 
 const WorkspaceRouteRouteWithChildren = WorkspaceRouteRoute._addFileChildren(

@@ -687,7 +687,7 @@ export function DirectoryBoard({
               <button
                 type="button"
                 onClick={() => void flush()}
-                className="inline-flex min-h-11 items-center gap-1 font-medium text-link underline-offset-4 hover:underline"
+                className="inline-flex min-h-11 items-center gap-1 font-medium text-link underline decoration-current/30 underline-offset-4 hover:decoration-current"
               >
                 <RotateCw className="size-3.5" aria-hidden />
                 重試

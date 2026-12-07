@@ -1,4 +1,4 @@
-import { DOC_TOPICS, DOCS_HOME, DOCS_SITE, RENAMED_TOPICS, type DocTopicId } from "./config";
+import { DOC_TOPICS, DOCS_SITE, type DocTopicId } from "./config";
 
 /** Where a DocLink points: a topic, and optionally one of that topic's sections. */
 export type DocTarget = {
@@ -8,15 +8,6 @@ export type DocTarget = {
 /** A topic (and section) on the docs site, by its stable id. */
 export function docUrl({ topic, section }: { topic: string; section?: string }): string {
   return `${DOCS_SITE}/t/${encodeURIComponent(topic)}${section ? `#${encodeURIComponent(section)}` : ""}`;
-}
-
-/**
- * Where an old in-app 說明 address goes now: `/workspace/docs` to the docs site's 網站管理
- * section, `/workspace/docs/<id>` to that topic. The browser keeps `#段落` across the redirect.
- */
-export function movedDocUrl(topic?: string): string {
-  if (!topic) return DOCS_HOME;
-  return docUrl({ topic: RENAMED_TOPICS[topic] ?? topic });
 }
 
 /** The DocLink uses (their topic and section) in a source file, for the checks. */
