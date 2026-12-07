@@ -52,6 +52,7 @@ export const toTabItem = (item: NavItem): TabItem => ({
   label: item.short,
   title: item.label,
   icon: item.icon,
+  ...(item.external ? { external: true } : {}),
 });
 
 /** The pages this member may have as tabs. */

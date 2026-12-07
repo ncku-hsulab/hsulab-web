@@ -361,7 +361,7 @@ export function Panel({
                         aria-label="關閉"
                         data-tour="panel-close"
                         onPointerDown={(event) => event.stopPropagation()}
-                        className={cn(overlayClose, "static -mr-1 shrink-0")}
+                        className={cn(overlayClose, "relative top-auto right-auto -mr-1 shrink-0")}
                       >
                         <X className="size-4" aria-hidden />
                       </Dialog.Close>
