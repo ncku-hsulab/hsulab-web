@@ -2,6 +2,8 @@ import { Check, ChevronRight, Search } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useCallback, useId, useState } from "react";
 import { keyboardTransition } from "@ncku-hsulab/ui/lib/keyboard-viewport";
+import { PageState } from "@ncku-hsulab/ui/loading";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import { cn } from "@/lib/utils";
 import {
   bookingCategories,
@@ -245,79 +247,83 @@ export function useBookingComposer({
             </m.div>
           )}
         </AnimatePresence>
-        {loading && !options ? (
-          <p className="py-6 text-center text-[13px] text-muted-foreground">正在讀取成員…</p>
-        ) : filtered.length === 0 ? (
-          <p className="py-6 text-center text-[13px] text-muted-foreground">沒有可邀請的成員。</p>
-        ) : (
-          groups.map((group) => (
-            <section key={group.label} className="grid gap-0.5">
-              {groups.length > 1 && (
-                <h3 className="px-2 pt-1 text-[12px] font-medium text-muted-foreground">
-                  {group.label}
-                </h3>
-              )}
-              <ul className="grid gap-0.5">
-                {group.people.map((person) => {
-                  const on = selected.includes(person.id);
-                  // One tap on a teacher goes straight to the calendar.
-                  const straight = direct && !selected.length && person.teacher;
-                  return (
-                    <li key={person.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          toggle(person.id);
-                          if (straight) pick([person]);
-                        }}
-                        aria-pressed={straight ? undefined : on}
-                        disabled={!on && (selected.length >= maxPeople || !person.accepting)}
-                        className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-muted disabled:opacity-50"
-                      >
-                        <MemberAvatar
-                          memberId={person.id}
-                          name={person.displayName}
-                          hasPhoto={person.hasPhoto}
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[14px] font-medium">
-                            {person.displayName}
+        <PageState
+          status={loading && !options ? "loading" : "ready"}
+          skeleton={<ListSkeleton variant="profile" rows={5} />}
+          className="grid content-start gap-3"
+        >
+          {loading && !options ? null : filtered.length === 0 ? (
+            <p className="py-6 text-center text-[13px] text-muted-foreground">沒有可邀請的成員。</p>
+          ) : (
+            groups.map((group) => (
+              <section key={group.label} className="grid gap-0.5">
+                {groups.length > 1 && (
+                  <h3 className="px-2 pt-1 text-[12px] font-medium text-muted-foreground">
+                    {group.label}
+                  </h3>
+                )}
+                <ul className="grid gap-0.5">
+                  {group.people.map((person) => {
+                    const on = selected.includes(person.id);
+                    // One tap on a teacher goes straight to the calendar.
+                    const straight = direct && !selected.length && person.teacher;
+                    return (
+                      <li key={person.id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            toggle(person.id);
+                            if (straight) pick([person]);
+                          }}
+                          aria-pressed={straight ? undefined : on}
+                          disabled={!on && (selected.length >= maxPeople || !person.accepting)}
+                          className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 text-left transition-colors hover:bg-muted disabled:opacity-50"
+                        >
+                          <MemberAvatar
+                            memberId={person.id}
+                            name={person.displayName}
+                            hasPhoto={person.hasPhoto}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[14px] font-medium">
+                              {person.displayName}
+                            </span>
+                            <span className="block truncate text-[12px] text-muted-foreground">
+                              {[
+                                person.title,
+                                person.accepting ? statusLabel(person) : "目前不開放別人約",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ") || "成員"}
+                            </span>
                           </span>
-                          <span className="block truncate text-[12px] text-muted-foreground">
-                            {[
-                              person.title,
-                              person.accepting ? statusLabel(person) : "目前不開放別人約",
-                            ]
-                              .filter(Boolean)
-                              .join(" · ") || "成員"}
-                          </span>
-                        </span>
-                        {straight ? (
-                          <span className="flex items-center gap-0.5 text-[13px] font-medium text-primary">
-                            選時間
-                            <ChevronRight className="size-4" aria-hidden />
-                          </span>
-                        ) : (
-                          <span
-                            className={cn(
-                              "grid size-6 place-items-center rounded-full ring-1 transition-colors",
-                              on
-                                ? "bg-primary text-primary-foreground ring-primary"
-                                : "ring-border",
-                            )}
-                            aria-hidden
-                          >
-                            {on && <Check className="size-3.5" />}
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))
-        )}
+                          {straight ? (
+                            <span className="flex items-center gap-0.5 text-[13px] font-medium text-primary">
+                              選時間
+                              <ChevronRight className="size-4" aria-hidden />
+                            </span>
+                          ) : (
+                            <span
+                              className={cn(
+                                "grid size-6 place-items-center rounded-full ring-1 transition-colors",
+                                on
+                                  ? "bg-primary text-primary-foreground ring-primary"
+                                  : "ring-border",
+                              )}
+                              aria-hidden
+                            >
+                              {on && <Check className="size-3.5" />}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))
+          )}
+        </PageState>
         <PanelNavActions
           cancel={<PanelNavButton onClick={onCancel}>取消</PanelNavButton>}
           confirm={

@@ -76,7 +76,8 @@ function LinkedAccount({
 }
 
 function AccountSummary({ details }: { details: AccountDetails | null }) {
-  if (!details) return <ValueRow icon={Link2} label="讀取綁定的帳號…" busy />;
+  // The row's own frame while the account is read; the spinner shows only past 300 ms.
+  if (!details) return <ValueRow icon={Link2} label="單一入口帳號" busy />;
   if (details.state !== "linked") return <ValueRow icon={Link2} label="單一入口帳號" />;
   const { account } = details;
   const when = details.at ? dateFormat.format(new Date(details.at)) : null;

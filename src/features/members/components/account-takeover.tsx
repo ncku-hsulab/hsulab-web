@@ -1,6 +1,8 @@
 import { ArrowRightLeft } from "lucide-react";
 import { ActionRow, Section, ValueRow } from "@ncku-hsulab/ui/list";
+import { PageState } from "@ncku-hsulab/ui/loading";
 import { Notice } from "@ncku-hsulab/ui/page-layout";
+import { ListSkeleton } from "@ncku-hsulab/ui/skeleton";
 import type { MemberAdmin } from "@/features/members/hooks/use-member-admin";
 import {
   useTakeoverPreview,
@@ -12,6 +14,8 @@ const settingLabels: Record<TakeoverPreview["replaced"][number], string> = {
   notificationPreference: "通知設定",
   calendarFeed: "行事曆訂閱網址",
 };
+
+const takeoverSkeleton = <ListSkeleton variant="plain" caption rows={3} />;
 
 /**
  * Shown when the chosen account already belongs to another profile (usually the one
@@ -32,12 +36,9 @@ export function AccountTakeover({
   const takeover = useTakeoverPreview(item?.id ?? "", holderId, item?.version ?? 0);
   if (!item) return null;
   if (holderId === item.id) return <Notice className="mt-4">這個帳號已經綁定在這位成員。</Notice>;
+  // The preview's shape while it is read, past 300 ms; the same PageState then fades it in.
   if (takeover.state === "idle" || takeover.state === "loading")
-    return (
-      <Section label="接手帳號">
-        <ValueRow label="檢查那份檔案的資料…" busy />
-      </Section>
-    );
+    return <PageState status="loading" skeleton={takeoverSkeleton} label="正在檢查那份檔案" />;
   if (takeover.state === "error")
     return (
       <Notice tone="error" className="mt-4">
@@ -70,23 +71,25 @@ export function AccountTakeover({
     `最後永久刪除「${holder.displayName}」那份${holder.isListed ? "公開" : "不公開"}檔案。`,
   ].filter((point): point is string => Boolean(point));
   return (
-    <Section caption={`這個帳號目前綁在「${holder.displayName}」`}>
-      {points.map((point) => (
-        <ValueRow key={point} label={point} />
-      ))}
-      <ActionRow
-        icon={ArrowRightLeft}
-        label="接手帳號並合併"
-        destructive
-        disabled={disabled}
-        onClick={() =>
-          void account.bind(subject, {
-            holderId: holder.id,
-            holderVersion: holder.version,
-            holderName: holder.displayName,
-          })
-        }
-      />
-    </Section>
+    <PageState status="ready" skeleton={takeoverSkeleton}>
+      <Section caption={`這個帳號目前綁在「${holder.displayName}」`}>
+        {points.map((point) => (
+          <ValueRow key={point} label={point} />
+        ))}
+        <ActionRow
+          icon={ArrowRightLeft}
+          label="接手帳號並合併"
+          destructive
+          disabled={disabled}
+          onClick={() =>
+            void account.bind(subject, {
+              holderId: holder.id,
+              holderVersion: holder.version,
+              holderName: holder.displayName,
+            })
+          }
+        />
+      </Section>
+    </PageState>
   );
 }

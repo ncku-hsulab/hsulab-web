@@ -27,7 +27,7 @@ import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
 import { useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
 import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
-import { LoadError, PageState } from "@ncku-hsulab/ui/loading";
+import { LoadError, PageState, PendingIndicator } from "@ncku-hsulab/ui/loading";
 import { NavButton, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { dayKey, dayStart, viewWindow } from "@/features/booking/lib/calendar-view";
@@ -1046,9 +1046,6 @@ function ArrangeBar({
                   讀不到大家的行程，還不能確認空檔
                 </p>
               )}
-              {check.state === "checking" && (
-                <p className="mt-0.5 text-[13px] text-muted-foreground">正在確認大家的空檔…</p>
-              )}
               {hints && (
                 <p className="mt-0.5 text-[13px] text-warning">{hints}，對方仍可決定是否接受</p>
               )}
@@ -1071,8 +1068,13 @@ function ArrangeBar({
                 size="sm"
                 data-tour="booking-next"
                 disabled={check.state !== "ready"}
+                aria-busy={check.state === "checking" || undefined}
                 onClick={onNext}
               >
+                {/* Checking everyone's calendars: a spinner only once it takes 300 ms. */}
+                {check.state === "checking" && (
+                  <PendingIndicator pending label="正在確認大家的空檔" />
+                )}
                 下一步
               </Button>
             )}

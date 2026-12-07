@@ -40,17 +40,17 @@ export function PaperSource({ admin }: { admin: PublicationAdmin }) {
   }
   // Sample values only where they can be typed; a locked empty field must not look filled.
   const sample = (value: string) => (locked ? undefined : value);
+  // While Crossref is asked, the search row's own spinner is the only sign (DESIGN.md §6.1).
   const resultLine =
     result &&
-    (result.state === "searching"
-      ? "正在查詢 Crossref…"
-      : result.state === "ready"
-        ? result.papers.length
-          ? "比對標題、作者與出處後再採用。"
-          : "Crossref 找不到可用的候選。"
-        : result.state === "NOT_FOUND"
-          ? "Crossref 找不到可用的候選。"
-          : messages[result.state]);
+    result.state !== "searching" &&
+    (result.state === "ready"
+      ? result.papers.length
+        ? "比對標題、作者與出處後再採用。"
+        : "Crossref 找不到可用的候選。"
+      : result.state === "NOT_FOUND"
+        ? "Crossref 找不到可用的候選。"
+        : messages[result.state]);
   const short = cn(insetControl, "text-right font-mono text-sm");
 
   return (

@@ -4,6 +4,7 @@ import { AnimatePresence, m, useReducedMotion } from "motion/react";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@ncku-hsulab/ui/button";
+import { PendingIndicator } from "@ncku-hsulab/ui/loading";
 import { Row as ListRow } from "@ncku-hsulab/ui/list";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
 import { StatusText } from "@ncku-hsulab/ui/status-text";
@@ -30,6 +31,8 @@ import {
 type Platform = "ios" | "android" | "other";
 
 const standalone = () => isStandalone();
+/** Not known yet: a small spinner in the state's place, only once it takes 300 ms. */
+const reading = <PendingIndicator pending label="正在讀取" />;
 
 /**
  * 個人設定 › 權限授予: what this browser is allowed to do (push, the home-screen app), then
@@ -170,7 +173,7 @@ function PushRow({
   const ready = Boolean(settings?.pushKey) && support === "supported";
   const state =
     !settings || !support
-      ? "讀取中…"
+      ? reading
       : !settings.pushKey
         ? "此環境尚未設定推播金鑰"
         : support === "install-first"
@@ -233,11 +236,7 @@ function InstallRow({
         icon={MonitorSmartphone}
         label="安裝成 App"
         state={
-          !device
-            ? "讀取中…"
-            : device.installed
-              ? "正在使用主畫面 App"
-              : "從主畫面開啟，像 App 一樣"
+          !device ? reading : device.installed ? "正在使用主畫面 App" : "從主畫面開啟，像 App 一樣"
         }
         action={
           device &&

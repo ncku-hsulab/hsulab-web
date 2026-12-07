@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Bell, CalendarClock, Link2, UsersRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { PendingIndicator } from "@ncku-hsulab/ui/loading";
 import { getCalendarFeedFn } from "@/features/booking/server/notification.functions";
 import { getNotificationSettingsFn } from "@/features/notifications/server/notifications.functions";
 import {
@@ -93,14 +93,13 @@ function Section({
     <section data-tour={tour} className="grid gap-2">
       <div className="px-1">
         <h3 className="text-[15px] font-semibold">{title}</h3>
+        {/* One quiet line either way (DESIGN.md §6): being on is normal, not good news. While
+            it is read, a small spinner in the same place, only past 300 ms. */}
         <p
           aria-live="polite"
-          className={cn(
-            "mt-0.5 min-h-5 text-[13px]",
-            status?.on ? "text-success" : "text-muted-foreground",
-          )}
+          className="mt-0.5 flex min-h-5 items-center text-[13px] text-muted-foreground"
         >
-          {status?.text ?? "讀取中…"}
+          {status ? status.text : <PendingIndicator pending label="正在讀取" />}
         </p>
       </div>
       <div className="overflow-hidden rounded-2xl bg-muted/45">{children}</div>
