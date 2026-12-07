@@ -85,7 +85,7 @@ export function PanelNavButton({
       aria-busy={busy || undefined}
       onPointerDown={(event) => event.stopPropagation()}
       className={cn(
-        "h-auto min-h-10 gap-1.5 rounded-full px-2 text-[16px] font-normal text-primary hover:bg-muted hover:text-primary focus-visible:bg-muted disabled:text-muted-foreground/60 disabled:opacity-100 disabled:hover:bg-transparent has-[>svg]:px-2 pointer-coarse:h-auto dark:text-foreground dark:hover:bg-muted",
+        "h-auto min-h-10 gap-1.5 rounded-full px-2 py-0 text-[16px] font-normal text-primary hover:bg-muted hover:text-primary focus-visible:bg-muted disabled:text-muted-foreground/60 disabled:opacity-100 disabled:hover:bg-transparent has-[>svg]:px-2 pointer-coarse:h-auto dark:text-foreground dark:hover:bg-muted dark:hover:text-foreground",
         strong && "font-semibold",
         className,
       )}
