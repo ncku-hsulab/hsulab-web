@@ -92,7 +92,15 @@ async function assertLogoutEndsInWorkspace(origin) {
     assert.ok([302, 303, 307].includes(response.status), `${next.href}: redirects on`);
     next = new URL(response.headers.get("location"), origin);
   }
-  assert.equal(next.pathname + next.search, "/workspace/sign-in?state=workspace-signed-out");
+  // Portal's sign-out returns to `state=workspace-signed-out`. Without Portal configured (CI),
+  // the logout goes straight to the fallback sign-in page, which reads as 已登出 too.
+  assert.ok(
+    [
+      "/workspace/sign-in?state=workspace-signed-out",
+      "/workspace/sign-in?returnTo=%2Fworkspace&signedOut=1",
+    ].includes(next.pathname + next.search),
+    next.pathname + next.search,
+  );
   await assertWorkspacePage(next, "已登出");
   // Older sign-outs (registered home address) still arrive on the signed-out page.
   const legacy = await fetch(origin + "/?state=workspace-signed-out", { redirect: "manual" });
