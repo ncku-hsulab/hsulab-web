@@ -108,6 +108,7 @@ export function PublicationSettings({
             title="出處"
             value={fields.venue || "未填"}
             onClick={() => open("source")}
+            tour="publication-source"
           />
         )}
       </Section>

@@ -27,7 +27,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@ncku-hsulab/
 import { StatusText } from "@ncku-hsulab/ui/status-text";
 import { Switch } from "@ncku-hsulab/ui/switch";
 import { ContentEditor } from "@/features/rich-text/components/content-editor";
-import { PropertyButton, PropertyRow } from "@/features/content/components/content-editor-view";
+import { PropertyRow } from "@/features/content/components/content-editor-view";
 import { SignInAgainNotice } from "@/features/workspace/components/sign-in-again";
 import {
   typeLabels,
@@ -37,6 +37,7 @@ import { outputPagePath } from "@/features/publications/lib/output-links";
 import { hasLevel } from "@/features/auth/lib/website-level";
 import { PreviewDialog } from "./preview-dialog";
 import { PublicationSettings, type View } from "./publication-settings";
+import { PublicationSummary } from "./publication-summary";
 import { PublicationDeletion } from "./publication-deletion";
 
 /**
@@ -74,21 +75,6 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
       : fields.type === "PROJECT"
         ? "計畫內容"
         : "研究內容";
-  const links = [
-    fields.fullTextUrl && "全文",
-    fields.codeUrl && "程式碼",
-    fields.projectUrl && "網站",
-    fields.progress,
-  ]
-    .filter(Boolean)
-    .join("、");
-  const authorNames = fields.authors
-    .map((author) =>
-      author.memberId
-        ? (admin.memberNames.get(author.memberId) ?? "成員")
-        : author.externalName || "",
-    )
-    .filter(Boolean);
   const englishFilled = Boolean(
     fields.english.titleEn || fields.english.summaryEn || fields.english.bodyEn,
   );
@@ -97,6 +83,11 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
     const shown = desktop ? panelOpen : sheetOpen;
     if (settings.top !== view)
       settings.reset([view], !shown ? "still" : settings.top ? "sibling" : "forward");
+    if (desktop) setPanelOpen(true);
+    else setSheetOpen(true);
+  };
+  const openPanel = () => {
+    settings.reset([]);
     if (desktop) setPanelOpen(true);
     else setSheetOpen(true);
   };
@@ -112,6 +103,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
         : null;
 
   const published = item?.status === "PUBLISHED";
+  const panelShown = desktop && panelOpen;
 
   return (
     <form
@@ -373,7 +365,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                   <p className="mt-1 text-[13px] text-muted-foreground">沒填的欄位顯示中文原文。</p>
                 )}
 
-                <dl className="mt-4 mb-6 grid gap-0.5 text-[13px] sm:mb-8">
+                <dl className={cn("mt-4 grid gap-0.5 text-[13px]", panelShown && "mb-6 sm:mb-8")}>
                   <PropertyRow label="狀態">
                     <span className="flex items-center gap-2">
                       <StatusText label={published ? "已發布" : "草稿"} tone="quiet" />
@@ -413,45 +405,9 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                       </span>
                     </PropertyRow>
                   )}
-                  <PropertyRow label="類型">
-                    <PropertyButton onClick={() => openSettings("type")}>
-                      {typeLabels[fields.type]}
-                    </PropertyButton>
-                  </PropertyRow>
-                  <PropertyRow label={isPaper ? "發表年份" : "年度"}>
-                    <PropertyButton onClick={() => openSettings("year")} muted={!fields.year}>
-                      {fields.year || "未填"}
-                    </PropertyButton>
-                  </PropertyRow>
-                  {(isPaper || fields.venue || fields.doi) && (
-                    <PropertyRow label="出處">
-                      <PropertyButton
-                        onClick={() => openSettings("source")}
-                        muted={!fields.venue}
-                        tour="publication-source"
-                      >
-                        {[fields.venue, fields.doi].filter(Boolean).join(" · ") ||
-                          "期刊、會議或 DOI"}
-                      </PropertyButton>
-                    </PropertyRow>
-                  )}
-                  <PropertyRow label={isPaper ? "連結" : "連結與進度"}>
-                    <PropertyButton onClick={() => openSettings("progress")} muted={!links}>
-                      {links || (isPaper ? "全文、程式碼或網站" : "填寫目前階段")}
-                    </PropertyButton>
-                  </PropertyRow>
-                  <PropertyRow label={isPaper ? "作者" : "參與者"}>
-                    <PropertyButton
-                      onClick={() => openSettings("authors")}
-                      muted={!authorNames.length}
-                    >
-                      {authorNames.length
-                        ? authorNames.slice(0, 3).join("、") +
-                          (authorNames.length > 3 ? ` 等 ${authorNames.length} 位` : "")
-                        : "尚未加入"}
-                    </PropertyButton>
-                  </PropertyRow>
                 </dl>
+                {/* The panel (or its sheet) is the one place to edit these; a summary stands in while it is closed. */}
+                {!panelShown && <PublicationSummary admin={admin} onEdit={openPanel} />}
 
                 {english && (!isPaper || fields.progress) && (
                   <div className="mb-5">
