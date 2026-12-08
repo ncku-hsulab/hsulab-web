@@ -347,13 +347,17 @@
   outline-offset: -2px;
 }
 
-/* Rows blur into focus as they scroll in (browsers with scroll-driven animations). */
+/* Rows rise into place as they scroll in. Opacity and transform only: no filter, so the
+   compositor never leaves a blurred frame behind. The sticky group heading is never
+   animated (a sticky element must stay sharp while pinned). Without scroll-driven
+   animations or with reduced motion, rows are simply visible. */
 @supports (animation-timeline: view()) {
-  .roster__list > li,
-  .roster__group {
-    animation: focus-in linear both;
-    animation-range: entry 0% entry 70%;
-    animation-timeline: view();
+  @media (prefers-reduced-motion: no-preference) {
+    .roster__list > li {
+      animation: roster-rise linear both;
+      animation-range: entry 0% entry 50%;
+      animation-timeline: view();
+    }
   }
 }
 /* Portraits unveil from the bottom as they scroll in. */
@@ -374,11 +378,14 @@
     transform: none;
   }
 }
-@keyframes focus-in {
+@keyframes roster-rise {
   from {
     opacity: 0;
-    filter: blur(10px);
     transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -891,8 +898,7 @@ a.profile-link:focus-visible {
   .lead__head,
   .lead__body,
   .lead .photo--portrait,
-  .roster__list > li,
-  .roster__group {
+  .roster__list > li {
     animation: none;
   }
 }
