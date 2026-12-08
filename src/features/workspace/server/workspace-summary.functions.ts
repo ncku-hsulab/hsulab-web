@@ -7,6 +7,7 @@ import { readTabBar } from "./tab-bar.server";
 import { websiteDb } from "@/server/db.server";
 import { eventOccurrences } from "@/features/booking/server/calendar-time.server";
 import { listAdminContent } from "@/features/content/server/content-admin.functions";
+import { ACTIVITY_PAGE, activityCursor, nameActivity, readActivity } from "./activity.server";
 
 export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(async () => {
   setResponseHeader("Cache-Control", "private, no-store");
@@ -62,55 +63,12 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
       take: 30,
     }),
     canManage ? db.member.count() : Promise.resolve(0),
-    canManage
-      ? db.contentAudit.findMany({
-          orderBy: { createdAt: "desc" },
-          take: 20,
-          select: {
-            id: true,
-            kind: true,
-            action: true,
-            createdAt: true,
-            actorMemberId: true,
-            contentId: true,
-          },
-        })
-      : Promise.resolve([]),
+    canManage ? readActivity(db, ACTIVITY_PAGE + 1) : Promise.resolve([]),
     // The phone tab bar, so it is right at first paint (never a default that then changes).
     readTabBar(memberId, level),
   ]);
-  // Name the actor and the item so the activity reads as "who did what to which".
-  const ids = (kinds: string[]) => [
-    ...new Set(history.filter((e) => kinds.includes(e.kind)).map((e) => e.contentId)),
-  ];
-  const [posts, pagesById, publications, people] = history.length
-    ? await Promise.all([
-        db.post.findMany({
-          where: { id: { in: ids(["blog", "news"]) } },
-          select: { id: true, title: true },
-        }),
-        db.customPage.findMany({
-          where: { id: { in: ids(["page"]) } },
-          select: { id: true, title: true },
-        }),
-        db.publication.findMany({
-          where: { id: { in: ids(["publication"]) } },
-          select: { id: true, title: true },
-        }),
-        db.member.findMany({
-          where: {
-            id: { in: [...new Set([...ids(["member"]), ...history.map((e) => e.actorMemberId)])] },
-          },
-          select: { id: true, displayName: true },
-        }),
-      ])
-    : [[], [], [], []];
-  const titles = new Map<string, string>([
-    ...posts.map((row) => [row.id, row.title] as const),
-    ...pagesById.map((row) => [row.id, row.title] as const),
-    ...publications.map((row) => [row.id, row.title] as const),
-  ]);
-  const names = new Map(people.map((row) => [row.id, row.displayName] as const));
+  const named = await nameActivity(db, history.slice(0, ACTIVITY_PAGE));
+  const lastEvent = named.at(-1);
   return {
     identity,
     configured,
@@ -123,12 +81,9 @@ export const getWorkspaceSummary = createServerFn({ method: "GET" }).handler(asy
       ...badges,
       members,
       events: events.map((e) => ({ ...e, startsAt: e.startsAt.toISOString() })),
-      history: history.map(({ contentId, actorMemberId, ...e }) => ({
-        ...e,
-        createdAt: e.createdAt.toISOString(),
-        target: (e.kind === "member" ? names.get(contentId) : titles.get(contentId)) ?? null,
-        actor: names.get(actorMemberId) ?? null,
-      })),
+      history: named,
+      // Where 操作紀錄 continues after this first page.
+      historyCursor: history.length > ACTIVITY_PAGE && lastEvent ? activityCursor(lastEvent) : null,
     },
   };
 });

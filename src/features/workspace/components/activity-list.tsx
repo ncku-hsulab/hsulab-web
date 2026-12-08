@@ -33,34 +33,36 @@ function iconFor(action: string): LucideIcon {
   return FilePen;
 }
 
-/**
- * Who did what to which item, newest first: rows for a `Section` (icon · action and kind ·
- * the item and who · the time).
- */
-export function ActivityList({ events, limit }: { events: ActivityEvent[]; limit?: number }) {
-  const shown = limit ? events.slice(0, limit) : events;
+/** One change: icon · action and kind · the item and who · the time. */
+export function ActivityRow({
+  event,
+  as,
+  appear,
+  index,
+}: {
+  event: ActivityEvent;
+  as?: "li" | "div";
+  appear?: boolean;
+  index?: number;
+}) {
   return (
-    <>
-      {shown.map((event, index) => (
-        <Row
-          key={event.id}
-          appear
-          index={index}
-          icon={iconFor(event.action)}
-          label={`${actionLabels[event.action] ?? event.action} · ${kindLabels[event.kind] ?? event.kind}`}
-          detail={
-            <>
-              {event.target ?? "已刪除的項目"}
-              {event.actor && event.actor !== event.target && ` · ${event.actor}`}
-            </>
-          }
-          value={
-            <time dateTime={event.createdAt} className="tabular-nums">
-              {formatTaipei(event.createdAt, "short")}
-            </time>
-          }
-        />
-      ))}
-    </>
+    <Row
+      as={as ?? "div"}
+      appear={appear}
+      index={index}
+      icon={iconFor(event.action)}
+      label={`${actionLabels[event.action] ?? event.action} · ${kindLabels[event.kind] ?? event.kind}`}
+      detail={
+        <>
+          {event.target ?? "已刪除的項目"}
+          {event.actor && event.actor !== event.target && ` · ${event.actor}`}
+        </>
+      }
+      value={
+        <time dateTime={event.createdAt} className="tabular-nums">
+          {formatTaipei(event.createdAt, "short")}
+        </time>
+      }
+    />
   );
 }

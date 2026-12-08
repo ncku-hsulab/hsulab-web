@@ -1,7 +1,9 @@
 import { websiteDb } from "@/server/db.server";
 
-/** Notifications and audit history are kept 30 days; content itself is never pruned here. */
+/** Notifications are kept 30 days; content itself is never pruned here. */
 export const HISTORY_RETENTION_DAYS = 30;
+/** The activity log (操作紀錄) is kept 60 days. */
+export const AUDIT_RETENTION_DAYS = 60;
 /** Realtime events only serve the 10-minute resume window (docs/realtime.md). */
 export const REALTIME_EVENT_MS = 15 * 60 * 1000;
 
@@ -60,8 +62,9 @@ export async function pruneHistory(now = new Date()) {
     where: { OR: [{ usedAt: { lt: before } }, { expiresAt: { lt: now } }] },
   });
   const realtimeEvents = await pruneRealtimeEvents(now);
+  const auditBefore = new Date(now.getTime() - AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000);
   const audits = await db.contentAudit.deleteMany({
-    where: { createdAt: { lt: before }, action: { notIn: ACCOUNT_ORIGIN_ACTIONS } },
+    where: { createdAt: { lt: auditBefore }, action: { notIn: ACCOUNT_ORIGIN_ACTIONS } },
   });
   return { notifications: notifications.count, audits: audits.count, realtimeEvents };
 }
