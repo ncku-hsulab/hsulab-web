@@ -121,23 +121,27 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
       className="-mt-5 flex min-h-full flex-col lg:-mt-9"
     >
       {/* Top bar: back, where and the state, then the page's actions. */}
-      <div className="sticky top-0 isolate z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0">
+      {/* Three slots: back and actions share the leftover width equally, so the title is centred
+          whenever it fits. When space runs out the back label and the title truncate; they never overlap. */}
+      <div className="sticky top-0 isolate z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0">
         <Bleed className="border-b border-border" />
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void actions.backToList()}
-          aria-label="返回研究與成果"
-          className="-ml-2 flex h-11 shrink-0 items-center rounded-full pr-2 pl-1 text-[17px] text-(--link) transition-opacity active:opacity-60 disabled:opacity-40"
-        >
-          <ChevronLeft className="size-6" aria-hidden />
-          <span className="max-sm:sr-only">研究與成果</span>
-        </button>
-        <div className="min-w-0 flex-1 px-1 text-center sm:text-left">
+        <div className="@container flex min-w-11 flex-1 basis-0 justify-start">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void actions.backToList()}
+            aria-label="返回研究與成果"
+            className="-ml-2 flex h-11 min-w-0 max-w-full shrink items-center rounded-full pr-2 pl-1 text-[17px] text-(--link) transition-opacity active:opacity-60 disabled:opacity-40"
+          >
+            <ChevronLeft className="size-6" aria-hidden />
+            <span className="min-w-0 truncate max-sm:sr-only @max-[8rem]:hidden">研究與成果</span>
+          </button>
+        </div>
+        <div className="min-w-0 shrink px-1 text-center">
           <p className="truncate text-[15px] font-semibold">
             {item ? fields.title || "未命名" : `新增${typeLabels[fields.type]}`}
           </p>
-          <output aria-live="polite" className="flex min-h-4 justify-center sm:justify-start">
+          <output aria-live="polite" className="flex min-h-4 justify-center">
             {dirty ? (
               <StatusText label="未儲存" tone="quiet" className="text-[12px] font-normal" />
             ) : published ? (
@@ -150,128 +154,130 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
             ) : null}
           </output>
         </div>
-        <NavIconButton
-          type="button"
-          icon={Eye}
-          label="預覽"
-          className="max-sm:hidden"
-          disabled={blocked}
-          onClick={() => void actions.preview()}
-        />
-        <NavIconButton
-          type="button"
-          icon={
-            panelOpen && desktop ? PanelRightClose : desktop ? PanelRightOpen : SlidersHorizontal
-          }
-          label={desktop ? (panelOpen ? "收合設定" : "展開設定") : "設定"}
-          aria-expanded={desktop ? panelOpen : sheetOpen}
-          aria-controls={desktop ? "publication-settings-panel" : undefined}
-          onClick={() => {
-            if (desktop) setPanelOpen((open) => !open);
-            else {
-              settings.reset([]);
-              setSheetOpen(true);
+        <div className="flex min-w-max flex-1 basis-0 items-center justify-end gap-1">
+          <NavIconButton
+            type="button"
+            icon={Eye}
+            label="預覽"
+            className="max-sm:hidden"
+            disabled={blocked}
+            onClick={() => void actions.preview()}
+          />
+          <NavIconButton
+            type="button"
+            icon={
+              panelOpen && desktop ? PanelRightClose : desktop ? PanelRightOpen : SlidersHorizontal
             }
-          }}
-        />
-        {item ? (
-          <NavMoreMenu label="成果的選項">
-            <DropdownMenuItem
-              className="min-h-11 sm:hidden"
-              disabled={blocked}
-              onSelect={() => void actions.preview()}
-            >
-              <Eye aria-hidden />
-              預覽
-            </DropdownMenuItem>
-            {published && (
-              <>
-                <DropdownMenuItem className="min-h-11" asChild>
-                  <a
-                    href={`/zh${outputPagePath(item.slug)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <ArrowUpRight aria-hidden />
-                    查看公開頁
-                  </a>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  className="min-h-11"
-                  disabled={busy}
-                  onSelect={() => void actions.changeStatus("unpublish")}
-                >
-                  <Undo2 aria-hidden />
-                  下架
-                </DropdownMenuItem>
-              </>
-            )}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem
-              variant="destructive"
-              className="min-h-11"
-              onSelect={() => deleteTrigger.current?.click()}
-            >
-              <Trash2 aria-hidden />
-              刪除…
-            </DropdownMenuItem>
-          </NavMoreMenu>
-        ) : (
-          <span className="sm:hidden">
-            <NavMoreMenu label="草稿的選項">
+            label={desktop ? (panelOpen ? "收合設定" : "展開設定") : "設定"}
+            aria-expanded={desktop ? panelOpen : sheetOpen}
+            aria-controls={desktop ? "publication-settings-panel" : undefined}
+            onClick={() => {
+              if (desktop) setPanelOpen((open) => !open);
+              else {
+                settings.reset([]);
+                setSheetOpen(true);
+              }
+            }}
+          />
+          {item ? (
+            <NavMoreMenu label="成果的選項">
               <DropdownMenuItem
-                className="min-h-11"
+                className="min-h-11 sm:hidden"
                 disabled={blocked}
                 onSelect={() => void actions.preview()}
               >
                 <Eye aria-hidden />
                 預覽
               </DropdownMenuItem>
+              {published && (
+                <>
+                  <DropdownMenuItem className="min-h-11" asChild>
+                    <a
+                      href={`/zh${outputPagePath(item.slug)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ArrowUpRight aria-hidden />
+                      查看公開頁
+                    </a>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="min-h-11"
+                    disabled={busy}
+                    onSelect={() => void actions.changeStatus("unpublish")}
+                  >
+                    <Undo2 aria-hidden />
+                    下架
+                  </DropdownMenuItem>
+                </>
+              )}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                className="min-h-11"
+                onSelect={() => deleteTrigger.current?.click()}
+              >
+                <Trash2 aria-hidden />
+                刪除…
+              </DropdownMenuItem>
             </NavMoreMenu>
-          </span>
-        )}
-        {item?.status === "DRAFT" && dirty && (
-          <Button
-            type="submit"
-            size="sm"
-            variant="ghost"
-            className="rounded-full max-sm:hidden"
-            disabled={fields.sourceOpen}
-          >
-            儲存
-          </Button>
-        )}
-        {!item && (
-          <Button
-            type="submit"
-            size="sm"
-            data-tour="publication-create"
-            className="ml-1 rounded-full"
-            disabled={fields.sourceOpen}
-            pending={busy}
-          >
-            建立草稿
-          </Button>
-        )}
-        {item?.status === "DRAFT" && (
-          <Button
-            type="button"
-            size="sm"
-            data-tour="publication-publish"
-            className="ml-1 rounded-full"
-            disabled={fields.sourceOpen}
-            pending={busy}
-            onClick={(event) => {
-              // Saving first needs the same fields a save does; the form checks the rest.
-              const missing = dirty ? missingSetting() : null;
-              if (missing) return openSettings(missing);
-              if (dirty && !event.currentTarget.form?.reportValidity()) return;
-              void actions.changeStatus("publish");
-            }}
-          >
-            {dirty ? "儲存並發布" : "發布"}
-          </Button>
-        )}
+          ) : (
+            <span className="sm:hidden">
+              <NavMoreMenu label="草稿的選項">
+                <DropdownMenuItem
+                  className="min-h-11"
+                  disabled={blocked}
+                  onSelect={() => void actions.preview()}
+                >
+                  <Eye aria-hidden />
+                  預覽
+                </DropdownMenuItem>
+              </NavMoreMenu>
+            </span>
+          )}
+          {item?.status === "DRAFT" && dirty && (
+            <Button
+              type="submit"
+              size="sm"
+              variant="ghost"
+              className="rounded-full max-sm:hidden"
+              disabled={fields.sourceOpen}
+            >
+              儲存
+            </Button>
+          )}
+          {!item && (
+            <Button
+              type="submit"
+              size="sm"
+              data-tour="publication-create"
+              className="ml-1 rounded-full"
+              disabled={fields.sourceOpen}
+              pending={busy}
+            >
+              建立草稿
+            </Button>
+          )}
+          {item?.status === "DRAFT" && (
+            <Button
+              type="button"
+              size="sm"
+              data-tour="publication-publish"
+              className="ml-1 rounded-full"
+              disabled={fields.sourceOpen}
+              pending={busy}
+              onClick={(event) => {
+                // Saving first needs the same fields a save does; the form checks the rest.
+                const missing = dirty ? missingSetting() : null;
+                if (missing) return openSettings(missing);
+                if (dirty && !event.currentTarget.form?.reportValidity()) return;
+                void actions.changeStatus("publish");
+              }}
+            >
+              {dirty ? "儲存並發布" : "發布"}
+            </Button>
+          )}
+        </div>
       </div>
       {item && (
         <PublicationDeletion

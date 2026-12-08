@@ -141,44 +141,52 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       className="-mt-5 flex min-h-full flex-col lg:-mt-9"
     >
       {/* Top bar: back, where and the save state, then the page's actions. */}
-      <div className="sticky top-0 z-30 isolate flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-1 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0">
+      {/* Three slots: back and actions share the leftover width equally, so the title is centred
+          whenever it fits. When space runs out the back label and the title truncate; they never overlap. */}
+      <div className="sticky top-0 z-30 isolate flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0">
         <Bleed className="border-b border-border" />
-        <button
-          type="button"
-          disabled={status.busy || status.autoSaving}
-          onClick={actions.backToList}
-          aria-label={`返回${kindNames[kind]}`}
-          className="-ml-2 flex h-11 shrink-0 items-center rounded-full pr-2 pl-1 text-[17px] text-(--link) transition-opacity active:opacity-60 disabled:opacity-40"
-        >
-          <ChevronLeft className="size-6" aria-hidden />
-          <span className="max-sm:sr-only">{kindNames[kind]}</span>
-        </button>
-        <div className="min-w-0 flex-1 px-1 text-center sm:text-left">
+        <div className="@container flex min-w-11 flex-1 basis-0 justify-start">
+          <button
+            type="button"
+            disabled={status.busy || status.autoSaving}
+            onClick={actions.backToList}
+            aria-label={`返回${kindNames[kind]}`}
+            className="-ml-2 flex h-11 min-w-0 max-w-full shrink items-center rounded-full pr-2 pl-1 text-[17px] text-(--link) transition-opacity active:opacity-60 disabled:opacity-40"
+          >
+            <ChevronLeft className="size-6" aria-hidden />
+            <span className="min-w-0 truncate max-sm:sr-only @max-[8rem]:hidden">
+              {kindNames[kind]}
+            </span>
+          </button>
+        </div>
+        <div className="min-w-0 shrink px-1 text-center">
           <p className="truncate text-[15px] font-semibold">
             {item ? fields.title || "未命名" : `新增${kindNames[kind]}`}
           </p>
           <SaveIndicator state={status.saveState} />
         </div>
-        <NavIconButton
-          type="button"
-          icon={Eye}
-          label="預覽"
-          className="max-sm:hidden"
-          disabled={blocked}
-          onClick={() => void actions.preview()}
-        />
-        <NavIconButton
-          type="button"
-          icon={
-            panelOpen && desktop ? PanelRightClose : desktop ? PanelRightOpen : SlidersHorizontal
-          }
-          label={desktop ? (panelOpen ? "收合設定" : "展開設定") : "設定"}
-          aria-expanded={desktop ? panelOpen : sheetOpen}
-          aria-controls={desktop ? "content-settings-panel" : undefined}
-          onClick={desktop ? togglePanel : () => openSettings()}
-        />
-        <MoreActions studio={studio} onPreview={() => void actions.preview()} />
-        <PrimaryAction studio={studio} />
+        <div className="flex min-w-max flex-1 basis-0 items-center justify-end gap-1">
+          <NavIconButton
+            type="button"
+            icon={Eye}
+            label="預覽"
+            className="max-sm:hidden"
+            disabled={blocked}
+            onClick={() => void actions.preview()}
+          />
+          <NavIconButton
+            type="button"
+            icon={
+              panelOpen && desktop ? PanelRightClose : desktop ? PanelRightOpen : SlidersHorizontal
+            }
+            label={desktop ? (panelOpen ? "收合設定" : "展開設定") : "設定"}
+            aria-expanded={desktop ? panelOpen : sheetOpen}
+            aria-controls={desktop ? "content-settings-panel" : undefined}
+            onClick={desktop ? togglePanel : () => openSettings()}
+          />
+          <MoreActions studio={studio} onPreview={() => void actions.preview()} />
+          <PrimaryAction studio={studio} />
+        </div>
       </div>
 
       <div
@@ -546,7 +554,7 @@ function SaveIndicator({ state }: { state: SaveState }) {
   const slowSave = useDelayedPending(state === "saving");
   const copy = state === "saving" && !slowSave ? null : saveCopy[state];
   return (
-    <output aria-live="polite" className="flex justify-center sm:justify-start">
+    <output aria-live="polite" className="flex justify-center">
       {copy &&
         (copy.tone === "pending" ? (
           <span className="flex items-center gap-1 text-[12px] text-muted-foreground">
