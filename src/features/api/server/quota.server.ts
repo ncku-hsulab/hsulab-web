@@ -31,9 +31,9 @@ export class FixedWindow {
 
 export const apiQuotas = {
   /** State-changing and rendering calls, per subject. */
-  write: new FixedWindow(60, 60_000),
+  write: new FixedWindow(300, 60_000),
   /** Crossref lookups and DOI confirmation, per subject. */
-  doi: new FixedWindow(10, 60_000),
+  doi: new FixedWindow(30, 60_000),
   /** Portal introspection of tokens not in the cache, per client address. */
   introspectClient: new FixedWindow(60, 60_000),
   /** Portal introspection overall. */

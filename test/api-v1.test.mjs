@@ -355,7 +355,7 @@ test("routing, methods, bodies and query strings are validated before any work",
 test("writes are limited per account and unknown tokens per client", async () => {
   const bearer = token();
   const preview = { method: "POST", bearer, body: { body: "x", bodyFormat: "PLAIN" } };
-  for (let i = 0; i < 60; i++) assert.equal((await call("/content/preview", preview)).status, 200);
+  for (let i = 0; i < 300; i++) assert.equal((await call("/content/preview", preview)).status, 200);
   const limited = await call("/content/preview", preview);
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get("retry-after")) > 0);
