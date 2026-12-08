@@ -74,6 +74,11 @@ test("sign-out returns inside the workspace scope, with a signed-out search", ()
     returnTo: "/workspace/calendar",
     signedOut: true,
   });
+  // The URL the router writes back (signedOut=true) still reads as signed out.
+  assert.deepEqual(parseSignInSearch({ signedOut: "true" }), {
+    returnTo: "/workspace",
+    signedOut: true,
+  });
   assert.deepEqual(parseSignInSearch({ state: "something-else" }), { returnTo: "/workspace" });
   assert.deepEqual(parseSignInSearch({ returnTo: "//evil.example", done: nonce }), {
     returnTo: "/workspace",

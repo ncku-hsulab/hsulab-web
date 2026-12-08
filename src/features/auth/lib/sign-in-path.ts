@@ -31,8 +31,13 @@ export type SignInSearch = { returnTo: string; signedOut?: true; done?: string }
  * the older home-page return (`signedOut=1`); both show 已登出 and never continue on their own.
  */
 export function parseSignInSearch(search: Record<string, unknown>): SignInSearch {
+  // The router writes the parsed value back into the URL, so `true` must read back too.
   const signedOut =
-    search.signedOut === 1 || search.signedOut === "1" || search.state === SIGNED_OUT_STATE;
+    search.signedOut === 1 ||
+    search.signedOut === "1" ||
+    search.signedOut === true ||
+    search.signedOut === "true" ||
+    search.state === SIGNED_OUT_STATE;
   return {
     returnTo: safeReturnPath(search.returnTo),
     ...(signedOut ? { signedOut: true as const } : {}),
