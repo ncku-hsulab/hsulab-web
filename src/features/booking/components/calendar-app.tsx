@@ -26,7 +26,7 @@ import { useMediaQuery } from "@ncku-hsulab/ui/hooks/use-media-query";
 import { PANES_QUERY } from "@ncku-hsulab/ui/navigation/breakpoints";
 import { useNavigate } from "@ncku-hsulab/ui/navigation/link";
 import { useNavStack } from "@ncku-hsulab/ui/navigation/nav-stack";
-import { NavIconButton } from "@ncku-hsulab/ui/nav-actions";
+import { NavIconButton, NavMoreMenu } from "@ncku-hsulab/ui/nav-actions";
 import { LoadError, PageState } from "@ncku-hsulab/ui/loading";
 import { NavButton, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented } from "@ncku-hsulab/ui/segmented";
@@ -610,19 +610,18 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
             </NavButton>
           ) : (
             <>
-              {/* The view's own tools stay in sight (not under ⋯), then one ＋ for adding. */}
+              {/* Search stays in sight; the rarer tools sit in ⋯; one ＋ adds. */}
               <NavIconButton icon={Search} label="搜尋行程" onClick={() => open("search")} />
-              <NavIconButton
-                icon={UsersRound}
-                label="成員行事曆"
-                onClick={() => navigate("/workspace/calendar/members")}
-              />
-              <NavIconButton
-                icon={Settings}
-                label="同步與通知"
-                tour="calendar-sync"
-                onClick={openSettings}
-              />
+              <NavMoreMenu label="行事曆的選項">
+                <DropdownMenuItem onSelect={() => navigate("/workspace/calendar/members")}>
+                  <UsersRound />
+                  成員行事曆
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={openSettings}>
+                  <Settings />
+                  同步與通知
+                </DropdownMenuItem>
+              </NavMoreMenu>
               {/* One ＋ for both ways to add; non-modal so a tour can point into it. */}
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
@@ -704,7 +703,7 @@ export function CalendarApp({ preloaded }: { preloaded: CalendarPreload | null }
             </div>
           )}
           {(mode === "calendar" || arranging) && (
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex w-full items-center justify-between gap-2 sm:ml-auto sm:w-auto sm:justify-start">
               <div className="flex items-center">
                 <Button
                   variant="ghost"
