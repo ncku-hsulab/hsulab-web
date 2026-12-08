@@ -148,7 +148,7 @@ export function AccountMenu({ user, compact }: { user: AccountUser; compact?: bo
         aria-label={`帳號選單：${name}`}
         className={cn(
           "flex items-center gap-2.5 rounded-xl text-left transition-colors hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent",
-          compact ? "size-10 justify-center rounded-full" : "w-full p-2",
+          compact ? "size-11 justify-center rounded-full" : "w-full p-2",
         )}
       >
         <InitialAvatar name={name} className={compact ? "size-8 text-xs" : "size-9"} />

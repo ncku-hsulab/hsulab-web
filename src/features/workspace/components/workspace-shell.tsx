@@ -218,8 +218,9 @@ export function WorkspaceShell({
                           <BrandLockup compact />
                         </Link>
                       }
-                      trailing={null}
-                      account={<AccountMenu user={account} compact />}
+                      // The account menu is always here (the shared bar would show it only from
+                      // tablets up). Its menu holds the secondary links, so no separate ⋯ is needed.
+                      trailing={<AccountMenu user={account} compact />}
                     />
                   )
                 }
