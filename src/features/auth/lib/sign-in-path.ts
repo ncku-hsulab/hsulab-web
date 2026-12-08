@@ -14,8 +14,31 @@ export function workspaceSignInPath(returnTo: string): string {
 /** After signing out (and when Portal's sign-out cannot be reached). */
 export const signedOutPath = `${signInRoute}?returnTo=%2Fworkspace&signedOut=1`;
 
-/** Portal echoes this `state` to the home page after its sign-out (RP-initiated logout). */
+/** Portal echoes this `state` to the registered post-logout address after its sign-out. */
 export const SIGNED_OUT_STATE = "workspace-signed-out";
+
+/**
+ * The post-logout address sent to Portal. It lives inside the installed workspace's scope
+ * (`/workspace`), so an installed app keeps the return inside its own window instead of
+ * opening the public site in the browser. Portal accepts only an exactly registered address.
+ */
+export const signOutReturnUri = (origin: string): string => new URL(signInRoute, origin).href;
+
+export type SignInSearch = { returnTo: string; signedOut?: true; done?: string };
+
+/**
+ * Reads /workspace/sign-in's search. `signedOut` comes from the sign-out return (`state`), from
+ * the older home-page return (`signedOut=1`); both show 已登出 and never continue on their own.
+ */
+export function parseSignInSearch(search: Record<string, unknown>): SignInSearch {
+  const signedOut =
+    search.signedOut === 1 || search.signedOut === "1" || search.state === SIGNED_OUT_STATE;
+  return {
+    returnTo: safeReturnPath(search.returnTo),
+    ...(signedOut ? { signedOut: true as const } : {}),
+    ...(isPopupNonce(search.done) ? { done: search.done } : {}),
+  };
+}
 
 /** A popup attempt's nonce (see auth-popup.ts); also bounds what the URL may carry. */
 export const isPopupNonce = (value: unknown): value is string =>

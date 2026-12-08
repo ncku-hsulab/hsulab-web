@@ -25,6 +25,7 @@ import {
   popupLandingPath,
   SIGNED_OUT_STATE,
   signedOutPath,
+  signOutReturnUri,
 } from "@/features/auth/lib/sign-in-path";
 
 type LoginTransaction = {
@@ -591,12 +592,12 @@ export async function endSession(pushEndpoint: string | null = null): Promise<st
       await oidc
         .tokenRevocation(client, refreshToken, { token_type_hint: "refresh_token" })
         .catch(() => undefined);
-    // The registered return address is the home page; `state` (echoed back by Portal) sends
-    // the browser on to the workspace's own sign-in page, so an installed workspace ends on a
-    // page of its own instead of the public site.
+    // The registered return address is the workspace's sign-in page (inside the installed app's
+    // scope). Portal echoes `state`, which the page reads as 已登出. Portal accepts only the
+    // address registered for this client: the operator must register `signOutReturnUri`.
     return oidc.buildEndSessionUrl(client, {
       client_id: config.clientId,
-      post_logout_redirect_uri: `${config.origin.origin}/`,
+      post_logout_redirect_uri: signOutReturnUri(config.origin.origin),
       state: SIGNED_OUT_STATE,
     }).href;
   } catch {

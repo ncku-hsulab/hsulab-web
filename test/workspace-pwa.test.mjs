@@ -10,8 +10,10 @@ import {
 } from "../src/features/auth/lib/auth-popup.ts";
 import {
   isPopupNonce,
+  parseSignInSearch,
   popupLandingPath,
   signedOutPath,
+  signOutReturnUri,
   workspaceSignInPath,
 } from "../src/features/auth/lib/sign-in-path.ts";
 import { releaseEntry, workspaceMessageUrl } from "../src/features/workspace/lib/app-update.ts";
@@ -55,6 +57,29 @@ test("sign-in paths stay inside the workspace and carry only a safe return path"
   assert.ok(isPopupNonce(nonce));
   assert.ok(!isPopupNonce("short"));
   assert.ok(!isPopupNonce(`${nonce}<script>`));
+});
+
+test("sign-out returns inside the workspace scope, with a signed-out search", () => {
+  // Portal must register exactly this address for the website's client.
+  assert.equal(signOutReturnUri("https://hsulab.net"), "https://hsulab.net/workspace/sign-in");
+  assert.equal(signOutReturnUri("https://hsulab.net/"), "https://hsulab.net/workspace/sign-in");
+  assert.ok(signOutReturnUri("https://hsulab.net").startsWith("https://hsulab.net/workspace/"));
+  // Portal's redirect: the state marks the page as signed out, with no return path given.
+  assert.deepEqual(parseSignInSearch({ state: "workspace-signed-out" }), {
+    returnTo: "/workspace",
+    signedOut: true,
+  });
+  // The older home-page return keeps working.
+  assert.deepEqual(parseSignInSearch({ returnTo: "/workspace/calendar", signedOut: "1" }), {
+    returnTo: "/workspace/calendar",
+    signedOut: true,
+  });
+  assert.deepEqual(parseSignInSearch({ state: "something-else" }), { returnTo: "/workspace" });
+  assert.deepEqual(parseSignInSearch({ returnTo: "//evil.example", done: nonce }), {
+    returnTo: "/workspace",
+    done: nonce,
+  });
+  assert.deepEqual(parseSignInSearch({ done: "short" }), { returnTo: "/workspace" });
 });
 
 test("a popup result counts only with this attempt's nonce, type and origin", () => {

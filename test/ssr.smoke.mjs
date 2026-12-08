@@ -63,7 +63,7 @@ async function assertLogoutEndsInWorkspace(origin) {
     if (!page) {
       console.warn("Portal is not running; the logout check stops at Portal's sign-out page.");
       assert.equal(next.searchParams.get("state"), "workspace-signed-out");
-      next = new URL("/?state=workspace-signed-out", origin);
+      next = new URL("/workspace/sign-in?state=workspace-signed-out", origin);
     } else {
       const html = await page.text();
       const cookie = (page.headers.getSetCookie?.() ?? []).map((value) => value.split(";")[0]);
@@ -83,7 +83,7 @@ async function assertLogoutEndsInWorkspace(origin) {
       });
       assert.equal(confirm.status, 303);
       next = new URL(confirm.headers.get("location"));
-      // Portal returns to this site's registered address (configured origin) with the state.
+      // Portal returns to this site's registered post-logout address (inside /workspace).
       next = new URL(next.pathname + next.search, origin);
     }
   }
@@ -92,8 +92,18 @@ async function assertLogoutEndsInWorkspace(origin) {
     assert.ok([302, 303, 307].includes(response.status), `${next.href}: redirects on`);
     next = new URL(response.headers.get("location"), origin);
   }
-  assert.equal(next.pathname + next.search, "/workspace/sign-in?returnTo=%2Fworkspace&signedOut=1");
+  assert.equal(next.pathname + next.search, "/workspace/sign-in?state=workspace-signed-out");
   await assertWorkspacePage(next, "已登出");
+  // Older sign-outs (registered home address) still arrive on the signed-out page.
+  const legacy = await fetch(origin + "/?state=workspace-signed-out", { redirect: "manual" });
+  assert.equal(legacy.status, 303);
+  assert.equal(
+    legacy.headers.get("location"),
+    "/workspace/sign-in?returnTo=%2Fworkspace&signedOut=1",
+  );
+  // GET never signs out: only the POST handler ends the session.
+  const get = await fetch(origin + "/auth/logout", { redirect: "manual" });
+  assert.notEqual(get.status, 303, "GET /auth/logout must not sign out");
 }
 
 const { server, origin } = await startPreview();

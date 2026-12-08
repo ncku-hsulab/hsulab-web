@@ -4,8 +4,8 @@ import { negotiatedRedirectHeaders } from "@/lib/i18n/seo";
 import { SIGNED_OUT_STATE, signedOutPath } from "@/features/auth/lib/sign-in-path";
 
 // `/` has no content of its own; it sends each visitor to their language (also x-default).
-// Portal's sign-out returns here (the registered address) with the workspace's `state`: that
-// visitor goes on to the workspace sign-in page, which says 已登出.
+// Sign-outs that began before the workspace's post-logout address moved to /workspace/sign-in
+// still come back here with the workspace's `state`: those go on to the sign-in page (已登出).
 export const Route = createFileRoute("/")({
   validateSearch: (search: Record<string, unknown>): { state?: string } =>
     search.state === SIGNED_OUT_STATE ? { state: SIGNED_OUT_STATE } : {},
