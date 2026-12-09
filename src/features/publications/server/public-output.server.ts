@@ -40,6 +40,7 @@ export const publicOutputSelect = {
   authors: {
     orderBy: { position: "asc" as const },
     select: {
+      position: true,
       externalName: true,
       member: {
         select: { id: true, slug: true, displayName: true, displayNameEn: true, isListed: true },
@@ -57,6 +58,8 @@ type Row = Prisma.PublicationGetPayload<{ select: typeof publicOutputSelect }>;
 /** Author in the page language; lab members are marked, listed ones link to their page. */
 function publicAuthor(locale: Locale, author: Row["authors"][number]) {
   return {
+    // The entry's place in the byline; a signed-in member's claim names it.
+    position: author.position,
     name: author.member
       ? pick(locale, author.member.displayName, author.member.displayNameEn)
       : (author.externalName ?? ""),

@@ -16,6 +16,7 @@ import { outputAnchorPath, outputPagePath } from "@/features/publications/lib/ou
 import { ReadDepth } from "@/features/analytics/components/read-depth";
 import { memberPagePath } from "@/features/members/lib/member-links";
 import { EditPencil } from "@/features/site/components/edit-pencil";
+import { useAuthorClaims } from "@/features/publications/hooks/use-author-claims";
 
 /** Only journal and conference papers get a citation; projects are not cited. */
 export function citable(output: PublicOutput): CitablePaper | null {
@@ -69,26 +70,69 @@ export function OutputLinks({ output }: { output: PublicOutput }) {
 }
 
 /** Every author in order; lab members emphasised, listed members linked. */
-function FullAuthors({ authors }: { authors: PublicOutput["authors"] }) {
+function FullAuthors({ id, authors }: { id: string; authors: PublicOutput["authors"] }) {
   const { t, path } = useI18n();
+  // Only a signed-in member asks about entries that name no lab member.
+  const claims = useAuthorClaims(
+    id,
+    authors.some((author) => !author.labMember),
+  );
   if (!authors.length) return null;
+  const ready = claims.options?.state === "ready" ? claims.options : null;
   return (
-    <p className="output-authors">
-      <span className="sr-only">{t.publications.authorsLabel}: </span>
-      {authors.map((author, index) => {
-        const name = author.memberSlug ? (
-          <a href={path(memberPagePath(author.memberSlug))}>{author.name}</a>
-        ) : (
-          author.name
-        );
-        return (
-          <span key={`${author.name}-${index}`}>
-            {index > 0 && ", "}
-            {author.labMember ? <strong title={t.publications.lab}>{name}</strong> : name}
-          </span>
-        );
-      })}
-    </p>
+    <>
+      <p className="output-authors">
+        <span className="sr-only">{t.publications.authorsLabel}: </span>
+        {authors.map((author, index) => {
+          const name = author.memberSlug ? (
+            <a href={path(memberPagePath(author.memberSlug))}>{author.name}</a>
+          ) : (
+            author.name
+          );
+          return (
+            <span key={`${author.name}-${index}`}>
+              {index > 0 && ", "}
+              {author.labMember ? <strong title={t.publications.lab}>{name}</strong> : name}
+              {ready?.claimable.includes(author.position) && (
+                <button
+                  type="button"
+                  className="output-claim"
+                  disabled={claims.pending}
+                  onClick={() =>
+                    void claims.act({
+                      action: "request",
+                      position: author.position,
+                      version: ready.version,
+                    })
+                  }
+                >
+                  {t.publications.claimThis}
+                </button>
+              )}
+              {ready?.requested.includes(author.position) && (
+                <>
+                  {" "}
+                  <span className="output-claim__status">{t.publications.claimPending}</span>
+                  <button
+                    type="button"
+                    className="output-claim"
+                    disabled={claims.pending}
+                    onClick={() => void claims.act({ action: "cancel", position: author.position })}
+                  >
+                    {t.publications.claimCancel}
+                  </button>
+                </>
+              )}
+            </span>
+          );
+        })}
+      </p>
+      {claims.failed && (
+        <p role="alert" className="output-claim__status">
+          {t.publications.claimFailed}
+        </p>
+      )}
+    </>
   );
 }
 
@@ -134,7 +178,7 @@ export function OutputDetail({
         {editInline && <OutputEdit id={output.id} className="output-detail__edit" />}
       </p>
       {title(output.title)}
-      <FullAuthors authors={output.authors} />
+      <FullAuthors id={output.id} authors={output.authors} />
       {(source || output.progress) && (
         <dl className="output-detail__facts">
           {source && (

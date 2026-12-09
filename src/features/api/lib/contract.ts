@@ -7,6 +7,7 @@ import {
 } from "@/features/content/lib/content-admin-schema";
 import { taxonomyChangeSchema } from "@/features/content/lib/post-taxonomy-schema";
 import {
+  authorClaimSchema,
   authorLinkSchema,
   publicationBodySchema,
   publicationChangeSchema,
@@ -768,6 +769,25 @@ export const operations = {
     response: versioned,
     responseName: "PublicationChange",
     bodyName: "PublicationAuthorLink",
+    errors: ["conflict", "not_found"],
+  },
+  changePublicationAuthorClaim: {
+    method: "post",
+    path: "/publications/{id}/author-claims",
+    summary:
+      "Claim a byline entry as yourself (request), withdraw your claim (cancel), or, as an editor or a linked author, approve or decline someone's claim. Approving links the entry; nothing is linked by a request.",
+    auth: true,
+    quota: "write",
+    params: publicationParams,
+    body: z.discriminatedUnion("action", [
+      body(authorClaimSchema, "request", ["id"]).extend({ action: z.literal("request") }),
+      body(authorClaimSchema, "cancel", ["id"]).extend({ action: z.literal("cancel") }),
+      body(authorClaimSchema, "approve", ["id"]).extend({ action: z.literal("approve") }),
+      body(authorClaimSchema, "decline", ["id"]).extend({ action: z.literal("decline") }),
+    ]),
+    response: versioned,
+    responseName: "PublicationChange",
+    bodyName: "PublicationAuthorClaim",
     errors: ["conflict", "not_found"],
   },
   confirmPublicationDoi: {

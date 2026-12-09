@@ -544,3 +544,77 @@ test("API uploads images, and bodies may only use them with alt text to publish"
 });
 
 const responseJson = (response) => response.json();
+
+test("API author claims: request, cancel, decline and approve follow the workspace rules", async () => {
+  const path = (id) => `/publications/${id}`;
+  const made = await call(people.editor, "POST", "/publications", {
+    title: `API claim output ${run}`,
+    venue: "",
+    year: 2026,
+    type: "RESEARCH",
+    doi: null,
+    authors: [
+      { memberId: people.editor.id, externalName: null },
+      { memberId: null, externalName: `Outside claimant ${run}` },
+    ],
+    body: "<p>Summary of the claim.</p>",
+  });
+  assert.equal(made.status, 201);
+  const id = made.body.id;
+  created.publications.push(id);
+  const published = await call(people.editor, "POST", `${path(id)}/publish`, {
+    version: made.body.version,
+  });
+  let version = published.body.version;
+
+  const endpoint = `${path(id)}/author-claims`;
+  // A stale version is refused with the same answer as any other unusable claim (no probing).
+  const stale = await call(people.member, "POST", endpoint, {
+    action: "request",
+    version: 1,
+    position: 2,
+  });
+  assert.equal(stale.status, 400);
+  assert.equal(stale.body.error, "invalid_request");
+  const requested = await call(people.member, "POST", endpoint, {
+    action: "request",
+    version,
+    position: 2,
+  });
+  assert.deepEqual(requested.body, { id, version });
+  const cancelled = await call(people.member, "POST", endpoint, { action: "cancel", position: 2 });
+  assert.deepEqual(cancelled.body, { id, version });
+  await call(people.member, "POST", endpoint, { action: "request", version, position: 2 });
+  // An editor declines it: no link and no version change.
+  const declined = await call(people.editor, "POST", endpoint, {
+    action: "decline",
+    position: 2,
+    memberId: people.member.id,
+  });
+  assert.deepEqual(declined.body, { id, version });
+  // A decline is not an approval: the member cannot approve their own claim.
+  const selfApprove = await call(people.member, "POST", endpoint, {
+    action: "approve",
+    version,
+    position: 2,
+    memberId: people.member.id,
+  });
+  assert.notEqual(selfApprove.status, 200);
+  // An editor approves a fresh request: the entry links and the output moves on a version.
+  await call(people.member, "POST", endpoint, { action: "request", version, position: 2 });
+  const approved = await call(people.editor, "POST", endpoint, {
+    action: "approve",
+    version,
+    position: 2,
+    memberId: people.member.id,
+  });
+  assert.deepEqual(approved.body, { id, version: version + 1 });
+  version += 1;
+  // Once linked, the claim is gone: asking again is refused.
+  const again = await call(people.member, "POST", endpoint, {
+    action: "request",
+    version,
+    position: 2,
+  });
+  assert.notEqual(again.status, 200);
+});

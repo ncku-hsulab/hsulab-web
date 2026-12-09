@@ -30,8 +30,12 @@ import {
   searchPublicationDoi,
   verifyPublicationDoi,
 } from "@/features/publications/server/publication-admin.functions";
-import { linkPublicationAuthor } from "@/features/publications/server/publication-author-link.functions";
 import {
+  changeAuthorClaim,
+  linkPublicationAuthor,
+} from "@/features/publications/server/publication-author-link.functions";
+import {
+  authorClaimSchema,
   authorLinkSchema,
   doiSchema,
   paperSearchSchema,
@@ -322,6 +326,10 @@ export const handlers: Handlers = {
     run(publicationFailure, () => readPublicationDeletion(identity, params)),
   deletePublication: ({ identity, params, body }) =>
     changePublication(identity, withUrl(body, { action: "delete", ...params })),
+  async changePublicationAuthorClaim({ identity, params, body }) {
+    const change = parsed(authorClaimSchema, withUrl(body, params));
+    return run(publicationFailure, () => changeAuthorClaim(identity, change));
+  },
   async linkPublicationAuthor({ identity, params, body }) {
     const change = parsed(authorLinkSchema, withUrl(body, params));
     return run(publicationFailure, () => linkPublicationAuthor(identity, change));

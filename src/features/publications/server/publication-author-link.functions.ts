@@ -1,5 +1,7 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
+import { z } from "zod";
+import { ContentStatus } from "@/generated/prisma/enums.js";
 import {
   authorClaimSchema,
   authorLinkSchema,
@@ -370,5 +372,58 @@ export const changePublicationAuthorClaim = createServerFn({ method: "POST" })
       if (error instanceof PublicationError) return { ok: false as const, error: error.code };
       console.error("Website publication author claim failed");
       return { ok: false as const, error: "UNAVAILABLE" as const };
+    }
+  });
+
+/**
+ * The claim choices one signed-in member has on one published output: the unlinked byline
+ * entries they may claim, and the ones they already asked about. Nothing is listed for
+ * anonymous visitors, non-members, or someone already on the byline.
+ */
+export const authorClaimOptions = createServerOnlyFn(async (identity: Identity, id: string) => {
+  const viewer = identity?.state === "authenticated" && identity.member ? identity.member.id : null;
+  if (!viewer) return { state: "signed-out" as const };
+  const row = await websiteDb().publication.findFirst({
+    where: { id, status: ContentStatus.PUBLISHED },
+    select: {
+      version: true,
+      authors: {
+        orderBy: { position: "asc" },
+        select: { position: true, memberId: true, externalName: true },
+      },
+      authorClaims: { where: { memberId: viewer }, select: { position: true } },
+    },
+  });
+  if (!row) return { state: "not-found" as const };
+  const requested = row.authorClaims.map((claim) => claim.position);
+  const onByline = row.authors.some((author) => author.memberId === viewer);
+  const claimable = onByline
+    ? []
+    : row.authors
+        .filter(
+          (author) =>
+            !author.memberId && author.externalName && !requested.includes(author.position),
+        )
+        .map((author) => author.position);
+  return { state: "ready" as const, version: row.version, claimable, requested };
+});
+
+export const getAuthorClaimOptions = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      id: z
+        .string()
+        .min(1)
+        .max(128)
+        .regex(/^[A-Za-z0-9_-]+$/),
+    }),
+  )
+  .handler(async ({ data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    try {
+      return await authorClaimOptions(await currentIdentity(), data.id);
+    } catch {
+      console.error("Website author claim options failed");
+      return { state: "unavailable" as const };
     }
   });

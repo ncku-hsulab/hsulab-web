@@ -6,6 +6,7 @@ import {
   readAdminPublication,
 } from "../src/features/publications/server/publication-admin.functions.ts";
 import {
+  authorClaimOptions,
   changeAuthorClaim,
   linkPublicationAuthor,
 } from "../src/features/publications/server/publication-author-link.functions.ts";
@@ -354,4 +355,37 @@ test("a published byline accepts author links from editors; members claim and ap
     `unlink-author@4:${editorId}`,
   ].sort();
   assert.deepEqual(actual, expected);
+});
+
+test("claim options list only unlinked entries a signed-in non-author has not asked about", async () => {
+  const outsider = identity(thirdId, ["member"]);
+  const options = await authorClaimOptions(outsider, publicationId);
+  assert.equal(options.state, "ready");
+  assert.equal(options.version, 4);
+  // Position 2 is the linked member's own entry; only unlinked entries are claimable.
+  assert.ok(!options.claimable.includes(2));
+  assert.ok(options.claimable.every((position) => [1, 3].includes(position)));
+  // Once the outsider has asked, that entry moves from claimable to requested.
+  const asked = options.claimable.find((position) => position === 3);
+  if (asked !== undefined) {
+    await changeAuthorClaim(outsider, {
+      action: "request",
+      id: publicationId,
+      version: 4,
+      position: 3,
+    });
+    const after = await authorClaimOptions(outsider, publicationId);
+    assert.ok(!after.claimable.includes(3));
+    assert.ok(after.requested.includes(3));
+    await changeAuthorClaim(outsider, { action: "cancel", id: publicationId, position: 3 });
+  }
+  // Someone on the byline sees no claims; anonymous visitors see nothing either.
+  assert.deepEqual(
+    (await authorClaimOptions(identity(selfId, ["member"]), publicationId)).claimable,
+    [],
+  );
+  assert.deepEqual(await authorClaimOptions(null, publicationId), { state: "signed-out" });
+  assert.deepEqual(await authorClaimOptions(outsider, `${publicationId}-missing`), {
+    state: "not-found",
+  });
 });

@@ -193,6 +193,26 @@
   font-size: 15px;
   line-height: 1.7;
 }
+.output-claim {
+  margin-left: 0.4em;
+  padding: 0 0.45em;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+.output-claim:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.output-claim:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 .output-authors strong {
   color: #171915;
   font-weight: 650;
