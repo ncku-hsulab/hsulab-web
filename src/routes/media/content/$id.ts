@@ -30,7 +30,8 @@ export const Route = createFileRoute("/media/content/$id")({
         }
         const etag = `"${params.id}"`;
         const cacheControl = access.public
-          ? "public, max-age=300, stale-while-revalidate=60"
+          ? // Short: an unpublished post must drop out of shared caches within a minute.
+            "public, max-age=60, stale-while-revalidate=60"
           : "private, no-cache";
         if (request.headers.get("if-none-match") === etag)
           return new Response(null, {
