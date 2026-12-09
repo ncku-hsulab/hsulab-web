@@ -1,5 +1,6 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
 import { refreshAfterWrite } from "@/app/router-refresh";
+import { stableFunctionErrors } from "@/server/function-errors";
 
 /**
  * Every write (POST server function not marked with readOnlyRequest) refreshes the router's loader data before the caller
@@ -20,5 +21,6 @@ const csrfMiddleware = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType =
 
 export const startInstance = createStart(() => ({
   requestMiddleware: [csrfMiddleware],
-  functionMiddleware: [refreshLoadersAfterWrite],
+  // Outermost first: every server function failure is made stable (see function-errors.ts).
+  functionMiddleware: [stableFunctionErrors, refreshLoadersAfterWrite],
 }));
