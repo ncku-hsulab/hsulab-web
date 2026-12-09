@@ -1,7 +1,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
-import { HOME_INTRO_END, HOME_INTRO_SCRIPT } from "../src/features/home/lib/intro-lifecycle.ts";
+import {
+  HOME_INTRO_END,
+  HOME_INTRO_SCRIPT_PATH,
+} from "../src/features/home/lib/intro-lifecycle.ts";
+
+// The served file, exactly as the page loads it (the CSP forbids inline scripts).
+const HOME_INTRO_SCRIPT = readFileSync(new URL("../public/home-intro.js", import.meta.url), "utf8");
+
+test("the intro script is a served static file, and names match the TypeScript constants", () => {
+  assert.equal(HOME_INTRO_SCRIPT_PATH, "/home-intro.js");
+  assert.ok(HOME_INTRO_SCRIPT.includes(`"${HOME_INTRO_END}"`));
+  assert.ok(HOME_INTRO_SCRIPT.includes('"hsulab:intro-seen"'));
+});
 
 function loadHead(path = "/zh", reducedMotion = false) {
   const dom = new JSDOM("<!doctype html><html></html>", {

@@ -23,7 +23,7 @@ import { LinkTracking } from "@/features/analytics/components/link-tracking";
 import { isUntrackedPath, trackerScript } from "@/features/analytics/lib/tracker";
 import { SiteNavigation } from "@/app/components/site-navigation";
 import { markDataUri } from "@/features/brand/lib/mark";
-import { HOME_INTRO_SCRIPT } from "@/features/home/lib/intro-lifecycle";
+import { HOME_INTRO_SCRIPT_PATH } from "@/features/home/lib/intro-lifecycle";
 import { useState } from "react";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 
@@ -135,8 +135,8 @@ function Root() {
     // The head script adds classes to <html> before hydration.
     <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"} suppressHydrationWarning>
       <head>
-        {/* oxlint-disable-next-line react/no-danger -- a constant, no user input */}
-        <script dangerouslySetInnerHTML={{ __html: HOME_INTRO_SCRIPT }} />
+        {/* Synchronous on purpose: it sets <html> classes before first paint. */}
+        <script src={HOME_INTRO_SCRIPT_PATH} />
         <HeadContent />
         {/* Rendered by React rather than head(), whose client-side script injection could start
             a second tracker. A document opened on a private path never loads it, and
