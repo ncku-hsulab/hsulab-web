@@ -439,7 +439,8 @@ test("custom pages: visibility changes wait for 發布更新; unpublish keeps th
   assert.equal(draft.visibility, "INTERNAL");
   assert.equal(draft.slug, `${slug}-internal`);
   assert.equal(await db.contentRevision.count({ where: { pageId: page.id } }), 0);
-  assert.equal((await readPublishedPage(slug, null)).state, "not-found");
+  // Anonymous: a missing page answers like an internal one, so it reads as a sign-in prompt.
+  assert.equal((await readPublishedPage(slug, null)).state, "login");
   // The published address is remembered for the page; republished, it redirects.
   assert.equal(await db.pageSlugHistory.count({ where: { slug, pageId: page.id } }), 1);
 

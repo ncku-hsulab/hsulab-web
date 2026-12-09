@@ -8,6 +8,7 @@ import { ContentStatus } from "@/generated/prisma/enums.js";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
 import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
 import { cacheControl } from "@/lib/cache-control";
+import { pageReadState, type PageAccess } from "@/features/content/lib/page-read-state";
 
 const detailInput = z.object({
   kind: z.literal("page"),
@@ -43,16 +44,16 @@ export const readPublishedPage = createServerOnlyFn(
         where: { status: "PUBLISHED", visibility: "PUBLIC", slugHistory: { some: { slug } } },
         select,
       }));
-    if (!item) return { state: "not-found" as const };
-    if (item.visibility === "INTERNAL") {
-      if (!identity) return { state: "login" as const };
-      if (identity.state === "unavailable") return { state: "unavailable" as const };
-      // Any signed-in website role (member, editor or administrator) reads internal pages.
-      if (!identityLevel(identity)) return { state: "not-found" as const };
-    }
-    return { state: "ready" as const, item };
+    return pageReadState(item, pageAccess(identity));
   },
 );
+
+/** The visitor's access level, from an identity that the server has looked up. */
+function pageAccess(identity: Awaited<ReturnType<typeof currentIdentity>>): PageAccess {
+  if (!identity) return "anonymous";
+  if (identity.state === "unavailable") return "unavailable";
+  return identityLevel(identity) ? "signed-in" : "no-role";
+}
 
 export const getPublicDetail = createServerFn({ method: "GET" })
   .validator(detailInput)
@@ -72,7 +73,9 @@ export const getPublicDetail = createServerFn({ method: "GET" })
         data.kind === "page"
           ? await readPublishedPage(
               data.slug,
-              pageVisibility?.visibility === "INTERNAL" ? await currentIdentity() : null,
+              // Only a known public page skips the identity lookup; a missing or internal slug
+              // needs it, so a signed-in visitor still gets an accurate answer.
+              pageVisibility?.visibility === "PUBLIC" ? null : await currentIdentity(),
             )
           : null;
       if (page && page.state !== "ready") return page;

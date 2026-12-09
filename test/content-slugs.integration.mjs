@@ -199,7 +199,7 @@ test("published slug history preserves translations and privacy through rename, 
     );
     await http(`/en/pages/${prefix}-page-old`, 301, `/en/pages/${prefix}-page-new`);
     await change("page", page, "unpublish");
-    assert.equal((await readPublishedPage(`${prefix}-page-old`, null)).state, "not-found");
+    assert.equal((await readPublishedPage(`${prefix}-page-old`, null)).state, "login");
 
     // A failing audit must roll back the source, sibling, and remembered address together.
     await change("blog", sibling.id, "publish");

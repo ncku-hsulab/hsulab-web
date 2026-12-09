@@ -105,7 +105,9 @@ test("bound members, editors and administrators may read published internal page
 test("drafts and missing pages reveal no content even to bound administrators", async () => {
   for (const slug of [...pages.slice(2).map((page) => page.slug), `${prefix}-missing`]) {
     for (const identity of [null, guest, member, actor, unavailable]) {
-      assert.deepEqual(await readPublishedPage(slug, identity), { state: "not-found" });
+      // Anonymous visitors cannot tell a draft from a missing page or an internal one.
+      const expected = identity === null ? "login" : "not-found";
+      assert.deepEqual(await readPublishedPage(slug, identity), { state: expected });
     }
   }
 });
