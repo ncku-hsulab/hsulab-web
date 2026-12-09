@@ -12,7 +12,10 @@ import {
   getPublicationMembers,
   previewPublicationBody,
 } from "@/features/publications/server/publication-admin.functions";
-import { changePublicationAuthorLink } from "@/features/publications/server/publication-author-link.functions";
+import {
+  changePublicationAuthorClaim,
+  changePublicationAuthorLink,
+} from "@/features/publications/server/publication-author-link.functions";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { useSignInAgain } from "@/features/auth/hooks/use-sign-in-again";
 import { useNextPage } from "@/hooks/use-next-page";
@@ -56,6 +59,13 @@ export const messages: Record<string, string> = {
   UNSUPPORTED: "來源資料不完整或不屬於目前支援的期刊／會議論文，請手動輸入。",
   UNAVAILABLE: "目前無法完成操作，請稍後再試。",
 };
+
+/** Claim refusals name the one thing that can have changed; other codes use the shared messages. */
+const claimMessages: Record<string, string> = {
+  INVALID: "這筆認領已無法處理（可能已被處理，或作者資料已變更）；請重新開啟後再試。",
+};
+
+type AuthorClaimInput = Parameters<typeof changePublicationAuthorClaim>[0]["data"];
 
 /** Author-link refusals say what to do next; other codes use the shared messages. */
 const linkMessages: Record<string, string> = {
@@ -681,6 +691,30 @@ export function usePublicationAdmin(
   }
 
   /**
+   * A member asks to be linked to an entry, cancels that request, or an approver accepts or
+   * declines it. Nothing else about the output changes; an accepted claim links the entry.
+   */
+  async function decideClaim(input: AuthorClaimInput, done: string) {
+    if (!item) return;
+    const retry = () => void latest.current.decideClaim(input, done);
+    setBusy(true);
+    setNotice(null);
+    try {
+      const result = await changePublicationAuthorClaim({ data: input });
+      if (!result.ok) {
+        if (sessionEnded(result.error, retry)) return;
+        return fail(claimMessages[result.error] ?? messages[result.error]);
+      }
+      await refresh();
+      if (await select(item.id)) succeed(done);
+    } catch {
+      fail("無法確認結果；請先重新整理再重試。");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
    * Links one byline entry to a member, or unlinks it, without touching anything else; the
    * one change a published output accepts. `position` is the entry's 1-based place.
    */
@@ -800,6 +834,7 @@ export function usePublicationAdmin(
     changeStatus,
     changeShowcase,
     linkAuthor,
+    decideClaim,
     preview,
     lookupDoi,
     verifyDoi,
@@ -810,6 +845,7 @@ export function usePublicationAdmin(
       changeStatus,
       changeShowcase,
       linkAuthor,
+      decideClaim,
       preview,
       lookupDoi,
       verifyDoi,
@@ -900,6 +936,7 @@ export function usePublicationAdmin(
       changeStatus,
       changeShowcase,
       linkAuthor,
+      decideClaim,
       preview,
       lookupDoi,
       verifyDoi,

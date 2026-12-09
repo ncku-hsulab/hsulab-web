@@ -1,5 +1,8 @@
 import { bookingTopics, reminderTopic } from "@/features/booking/server/booking-topics";
-import { collaborationTopics } from "@/features/content/server/collaboration-topics";
+import {
+  authorClaimTopic,
+  collaborationTopics,
+} from "@/features/content/server/collaboration-topics";
 import { memberBoundTopic } from "@/features/members/server/membership-topics";
 import type {
   Locale,
@@ -47,6 +50,7 @@ for (const topic of [
   ...Object.values(bookingTopics).map((topic) => register(topic)),
   register(reminderTopic),
   ...Object.values(collaborationTopics).map((topic) => register(topic)),
+  register(authorClaimTopic),
   register(memberBoundTopic),
   register(deliveryFailingTopic),
 ]) {

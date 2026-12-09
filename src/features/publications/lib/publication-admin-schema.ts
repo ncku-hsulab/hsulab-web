@@ -161,3 +161,26 @@ export const authorLinkSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("link"), ...linkTarget, memberId: publicationIdSchema }),
   z.strictObject({ action: z.literal("unlink"), ...linkTarget }),
 ]);
+/**
+ * Author claims (see publication-author-link.functions): `request` and `cancel` are the
+ * claimant's; `approve` and `decline` are an approver's, about one claimant's request.
+ */
+export const authorClaimSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("request"), ...linkTarget }),
+  z.strictObject({
+    action: z.literal("cancel"),
+    id: publicationIdSchema,
+    position: linkTarget.position,
+  }),
+  z.strictObject({
+    action: z.literal("approve"),
+    ...linkTarget,
+    memberId: publicationIdSchema,
+  }),
+  z.strictObject({
+    action: z.literal("decline"),
+    id: publicationIdSchema,
+    position: linkTarget.position,
+    memberId: publicationIdSchema,
+  }),
+]);

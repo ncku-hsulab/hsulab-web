@@ -47,6 +47,10 @@ export const historyNames: Record<string, string> = {
   unshowcase: "取消收錄",
   "link-author": "關聯作者",
   "unlink-author": "取消作者關聯",
+  "claim-author": "申請認領作者",
+  "cancel-claim": "取消認領申請",
+  "approve-claim": "核准認領",
+  "decline-claim": "婉拒認領",
 };
 
 /**

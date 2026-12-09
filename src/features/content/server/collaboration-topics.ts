@@ -77,5 +77,25 @@ export const collaborationTopics = {
   ),
 };
 
+const authorClaimData = z.object({
+  title: z.string().max(300),
+  /** The byline name the claimant asks to be linked to. */
+  authorName: z.string().max(200),
+});
+export type AuthorClaimNotificationData = z.infer<typeof authorClaimData>;
+
+/** Approvers hear that someone asked to be linked to an unlinked byline entry. */
+export const authorClaimTopic = defineTopic<AuthorClaimNotificationData>({
+  key: "collaboration.author_claim",
+  category: "collaboration",
+  data: authorClaimData,
+  url: () => "/workspace/publications",
+  tag: (subject) => `${subject.type}:${subject.id}`,
+  render: (_locale, data, context) => ({
+    title: `${context.actorName ?? "有人"}認領「${clean(data.title)}」的作者「${clean(data.authorName)}」`,
+    body: "請到成果頁確認是否為本人。",
+  }),
+});
+
 /** Edits within the same hour notify once per editor and author. */
 export const editWindow = (now = new Date()) => Math.floor(now.getTime() / 3_600_000);

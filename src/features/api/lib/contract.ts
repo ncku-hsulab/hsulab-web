@@ -756,7 +756,8 @@ export const operations = {
   linkPublicationAuthor: {
     method: "post",
     path: "/publications/{id}/author-links",
-    summary: "Link one byline entry to a member, or unlink it; allowed while published.",
+    summary:
+      "Link one byline entry to a member, or unlink it; allowed while published. A member's own link request is a pending claim for an editor or linked author to approve; it links nothing yet.",
     auth: true,
     quota: "write",
     params: publicationParams,

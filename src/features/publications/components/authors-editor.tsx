@@ -1,5 +1,5 @@
 import { Link2 } from "lucide-react";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Button } from "@ncku-hsulab/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@ncku-hsulab/ui/popover";
 import {
@@ -52,17 +52,22 @@ export function Authors({ admin }: { admin: PublicationAdmin }) {
 /**
  * A published byline is fixed: names and order need the output taken down first. Linking an
  * entry to a member (or undoing a link) is the one change allowed, one entry at a time.
- * Editors link anyone and unlink; a member can only say "this one is me".
+ * Editors link anyone and undo links. A member says "this one is me", which asks for approval
+ * (pending until an editor or a linked author accepts it); nothing is linked by that alone.
  */
 function PublishedAuthors({ admin, noun }: { admin: PublicationAdmin; noun: string }) {
   const { item, busy, members, people, viewer, actions } = admin;
   const editor = hasLevel(viewer?.level, "editor");
   const authors = item?.authors ?? [];
+  const claims = item?.claims ?? [];
   const linkedIds = new Set(
     authors.flatMap((author) => (author.memberId ? [author.memberId] : [])),
   );
   const selfId = viewer?.memberId ?? null;
-  const canClaim = Boolean(selfId) && !linkedIds.has(selfId ?? "");
+  const ownClaimed = claims.some((claim) => claim.memberId === selfId);
+  const canClaim = Boolean(selfId) && !linkedIds.has(selfId ?? "") && !ownClaimed;
+  const outputId = item?.id ?? "";
+  const version = item?.version ?? 0;
   return (
     <>
       {people.state !== "ready" && editor && (
@@ -73,59 +78,147 @@ function PublishedAuthors({ admin, noun }: { admin: PublicationAdmin; noun: stri
       <Section label={noun} footer={`已發布：${noun}名稱與順序固定，只能關聯或取消關聯成員。`}>
         {authors.map((author, index) => {
           const position = index + 1;
+          const pending = claims.filter((claim) => claim.position === position);
           return (
-            <ValueRow
-              key={`${author.memberId ?? author.displayName}-${position}`}
-              leading={
-                <span
-                  aria-hidden
-                  className={
-                    author.memberId
-                      ? "grid size-8 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground"
-                      : "grid size-8 place-items-center rounded-full bg-muted text-[11px] text-muted-foreground"
-                  }
-                >
-                  {initials(author.displayName)}
-                </span>
-              }
-              label={author.displayName}
-              detail={`第 ${position} 位 · ${author.memberId ? "實驗室成員" : "未關聯"}`}
-              trailing={
-                author.memberId ? (
-                  editor && (
-                    <RowButton
-                      label={`取消關聯：${author.displayName}`}
-                      disabled={busy}
-                      onClick={() => void actions.linkAuthor(position, null)}
-                    >
-                      取消關聯
-                    </RowButton>
+            <Fragment key={`${author.memberId ?? author.displayName}-${position}`}>
+              <ValueRow
+                leading={
+                  <span
+                    aria-hidden
+                    className={
+                      author.memberId
+                        ? "grid size-8 place-items-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground"
+                        : "grid size-8 place-items-center rounded-full bg-muted text-[11px] text-muted-foreground"
+                    }
+                  >
+                    {initials(author.displayName)}
+                  </span>
+                }
+                label={author.displayName}
+                detail={`第 ${position} 位 · ${author.memberId ? "實驗室成員" : "未關聯"}`}
+                trailing={
+                  author.memberId ? (
+                    editor && (
+                      <RowButton
+                        label={`取消關聯：${author.displayName}`}
+                        disabled={busy}
+                        onClick={() => void actions.linkAuthor(position, null)}
+                      >
+                        取消關聯
+                      </RowButton>
+                    )
+                  ) : editor ? (
+                    <MemberPicker
+                      members={members.filter((member) => !linkedIds.has(member.id))}
+                      disabled={busy || people.state !== "ready"}
+                      name={author.displayName}
+                      onPick={(memberId) => void actions.linkAuthor(position, memberId)}
+                    />
+                  ) : (
+                    canClaim &&
+                    selfId && (
+                      <RowButton
+                        label={`這是我：${author.displayName}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void actions.decideClaim(
+                            { action: "request", id: outputId, version, position },
+                            "已送出認領申請，等待確認。",
+                          )
+                        }
+                      >
+                        這是我
+                      </RowButton>
+                    )
                   )
-                ) : editor ? (
-                  <MemberPicker
-                    members={members.filter((member) => !linkedIds.has(member.id))}
-                    disabled={busy || people.state !== "ready"}
-                    name={author.displayName}
-                    onPick={(memberId) => void actions.linkAuthor(position, memberId)}
+                }
+              />
+              {pending.map((claim) =>
+                claim.memberId === selfId ? (
+                  <ValueRow
+                    key={`claim-${claim.memberId}`}
+                    leading={<ClaimMark name={claim.displayName} />}
+                    label={claim.displayName}
+                    detail={`申請認領第 ${position} 位 · 等待確認`}
+                    trailing={
+                      <RowButton
+                        label={`取消申請：${author.displayName}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void actions.decideClaim(
+                            { action: "cancel", id: outputId, position },
+                            "已取消認領申請。",
+                          )
+                        }
+                      >
+                        取消申請
+                      </RowButton>
+                    }
                   />
                 ) : (
-                  canClaim &&
-                  selfId && (
-                    <RowButton
-                      label={`這是我：${author.displayName}`}
-                      disabled={busy}
-                      onClick={() => void actions.linkAuthor(position, selfId)}
-                    >
-                      這是我
-                    </RowButton>
-                  )
-                )
-              }
-            />
+                  <ValueRow
+                    key={`claim-${claim.memberId}`}
+                    leading={<ClaimMark name={claim.displayName} />}
+                    label={claim.displayName}
+                    detail={`申請認領第 ${position} 位 · 等待確認`}
+                    trailing={
+                      <span className="flex shrink-0 items-center gap-1">
+                        <RowButton
+                          label={`核准認領：${claim.displayName}`}
+                          disabled={busy}
+                          onClick={() =>
+                            void actions.decideClaim(
+                              {
+                                action: "approve",
+                                id: outputId,
+                                version,
+                                position,
+                                memberId: claim.memberId,
+                              },
+                              "已核准認領。",
+                            )
+                          }
+                        >
+                          核准
+                        </RowButton>
+                        <RowButton
+                          label={`婉拒認領：${claim.displayName}`}
+                          disabled={busy}
+                          onClick={() =>
+                            void actions.decideClaim(
+                              {
+                                action: "decline",
+                                id: outputId,
+                                position,
+                                memberId: claim.memberId,
+                              },
+                              "已婉拒認領。",
+                            )
+                          }
+                        >
+                          婉拒
+                        </RowButton>
+                      </span>
+                    }
+                  />
+                ),
+              )}
+            </Fragment>
           );
         })}
       </Section>
     </>
+  );
+}
+
+function ClaimMark({ name }: { name: string }) {
+  return (
+    <span
+      aria-hidden
+      className="grid size-8 place-items-center rounded-full bg-accent text-[11px] font-semibold text-accent-foreground"
+    >
+      {initials(name)}
+    </span>
   );
 }
 

@@ -395,13 +395,24 @@ test("API publication writes follow the workspace's rules", async () => {
     position: 1,
   });
   assert.deepEqual(unlinked.body, { id: made.body.id, version: 4 });
-  const relinked = await call(people.member, "POST", `${path}/author-links`, {
+  // A member's own link request is a pending claim: it links nothing and grants no rights.
+  const claimed = await call(people.member, "POST", `${path}/author-links`, {
     action: "link",
     version: 4,
     position: 1,
     memberId: people.member.id,
   });
-  assert.equal(relinked.status, 200);
+  assert.deepEqual(claimed.body, { id: made.body.id, version: 4 });
+  const beforeAccepted = await call(people.member, "GET", `${path}/deletion`);
+  assert.notEqual(beforeAccepted.status, 200, "a claim gives no edit access to the output");
+  // An editor accepts the link directly.
+  const relinked = await call(people.editor, "POST", `${path}/author-links`, {
+    action: "link",
+    version: 4,
+    position: 1,
+    memberId: people.member.id,
+  });
+  assert.deepEqual(relinked.body, { id: made.body.id, version: 5 });
   const members = await call(people.member, "GET", "/publications/members");
   assert.ok(members.body.members.some((entry) => entry.id === people.member.id));
   const impact = await call(people.member, "GET", `${path}/deletion`);

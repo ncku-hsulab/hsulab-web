@@ -228,6 +228,16 @@ export const readAdminPublication = createServerOnlyFn(
       take: 20,
       select: { action: true, version: true, actorMemberId: true, createdAt: true },
     });
+    // Pending author claims: visible to whoever may edit this output (editors and its authors).
+    const claims = await db.publicationAuthorClaim.findMany({
+      where: { publicationId: id },
+      orderBy: { createdAt: "asc" },
+      select: {
+        position: true,
+        memberId: true,
+        member: { select: { displayName: true } },
+      },
+    });
     const authors = item.authors.map((author) => ({
       memberId: author.memberId,
       externalName: author.externalName,
@@ -259,6 +269,11 @@ export const readAdminPublication = createServerOnlyFn(
       status: item.status,
       version: item.version,
       authors,
+      claims: claims.map((claim) => ({
+        position: claim.position,
+        memberId: claim.memberId,
+        displayName: claim.member.displayName,
+      })),
       history: history.map((entry) => ({
         ...entry,
         createdAt: entry.createdAt.toISOString(),

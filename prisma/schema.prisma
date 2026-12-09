@@ -91,6 +91,7 @@ enum DeliveryChannel {
 
 model Member {
   id                          String                   @id @default(cuid())
+  publicationAuthorClaims PublicationAuthorClaim[]
   /// Public address (/members/<slug>), from the English name; renames keep MemberSlugHistory.
   slug                        String                   @unique @default(cuid())
   displayName                 String
@@ -222,6 +223,7 @@ model Publication {
   version       Int                      @default(1)
   publishedAt   DateTime?
   authors       PublicationAuthor[]
+  authorClaims  PublicationAuthorClaim[]
   posts         PostPublication[]
   slugHistory   PublicationSlugHistory[]
   createdAt     DateTime                 @default(now())
@@ -250,6 +252,25 @@ model PublicationAuthor {
   externalName  String?
 
   @@unique([publicationId, position])
+}
+
+
+/// A member asks to be linked to an unlinked byline entry of a published output. Nothing is
+/// linked, and no edit right is granted, until an approver accepts it (see
+/// publication-author-link.functions.ts). `externalName` is the entry's name when claimed,
+/// so an approval that finds the entry changed is refused.
+model PublicationAuthorClaim {
+  id            String      @id @default(cuid())
+  publicationId String
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  position      Int
+  externalName  String
+  memberId      String
+  member        Member      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([publicationId, position, memberId])
+  @@index([memberId])
 }
 
 // Blog posts and news share one table. Translations share a slug and differ by locale.
