@@ -1,10 +1,49 @@
 # HsuLab website
 
-A bilingual, server-rendered laboratory website with a protected publishing workspace at `/workspace`. Portal supplies identities through OIDC; this repository owns member profiles, publications, content and appointments.
+The laboratory's public website and its publishing workspace. Visitors read about the lab's research, members,
+publications, news and blog in Chinese or English; members edit their own pages, publish content, keep a calendar
+and take appointments in the workspace at `/workspace`. Portal supplies identities through OIDC; this repository
+owns member profiles, publications, content and appointments.
 
 Production: [hsulab.net](https://hsulab.net). Repository: `ncku-hsulab/hsulab-web`.
 
-The stack is TanStack Start, React, TypeScript, PostgreSQL 17, Prisma 7 and Tiptap. Public pages use scoped CSS, GSAP/Three.js for the home experience and Motion for component transitions. The publishing workspace uses Tailwind CSS and shadcn/Radix components.
+The stack is TanStack Start, React, TypeScript, PostgreSQL 17, Prisma 7 and Tiptap, served by a Bun SSR server.
+Public pages use scoped CSS, GSAP and Three.js for the home experience and Motion for component transitions. The
+workspace uses Tailwind CSS and the shared [`@ncku-hsulab/ui`](https://github.com/ncku-hsulab/hsulab-ui) components.
+
+## Features
+
+### Public site
+
+- Bilingual pages under `/zh` and `/en` with the full HTML, titles, canonical URLs and share metadata in the first
+  server response; motion is progressive enhancement and respects reduced motion.
+- Research, members, publications (with APA and BibTeX), news, blog posts, custom pages and search.
+- Brand page with downloadable artwork and entrance videos ([Brand downloads](#brand-downloads)).
+- Privacy-friendly analytics with self-hosted Umami: no cookie unless the visitor agrees, no search terms sent
+  ([docs/ANALYTICS.md](docs/ANALYTICS.md)).
+
+### Publishing workspace
+
+- Members edit their public profile, photos and publications; editors publish news, posts and custom pages.
+- Content is a structured Tiptap document rendered on the server. Published items are edited as draft revisions and
+  go live with 發布更新; slug changes keep redirects.
+- Images are uploaded only, need alt text to publish, and follow the visibility of the item that uses them.
+- Deletion is never blocked; it shows what goes with it and asks for more care when more is affected
+  ([Confirmations and deletion](#confirmations-and-deletion)).
+- Site analytics for members, from Umami and Google Search Console.
+
+### Calendar, bookings and notifications
+
+- An Apple Calendar-style calendar, weekly availability, group bookings, ICS downloads and a private subscription
+  feed. Email and Web Push notifications follow each member's preferences
+  ([details](#calendar-bookings-and-notifications)).
+- The workspace installs as a PWA.
+
+### API and CLI
+
+Every member-facing workspace action is a `/api/v1` operation (`features/api/lib/contract.ts`, OpenAPI in
+`openapi/website-api.json`), backed by the same server-side service as the web page. The
+[`hsulab` CLI](https://github.com/ncku-hsulab/hsulab-cli) uses it to write content and profiles from Markdown.
 
 ## Development
 
@@ -152,6 +191,22 @@ mise exec -- bun run brand:export
 
 The exporter uses the shared mark geometry, palette and GSAP entrance timeline, plus the existing Sharp dependency. FFmpeg is needed only by maintainers regenerating the assets; normal development, CI builds and production serve the committed exports directly. Small-icon previews are capped at 64 px; their download labels give the actual file dimensions.
 
+## Security
+
+- Only explicit `website:*` roles from Portal authorize the workspace; members are linked by verified OIDC
+  `(issuer, subject)`, never by email. Browser-callable `*.functions.ts` handlers validate input and permissions on
+  the server; hidden buttons are not authorization.
+- Rich text and imported HTML are sanitized on the server against an allowlist: no scripts, event attributes or
+  unsafe URLs, whoever the author is.
+- Drafts, internal pages, private media, previews, search and caches follow the same permissions as published
+  content.
+- HTML pages carry a nonce-based Content-Security-Policy (`src/server/content-security-policy.server.ts`).
+- Email links only open a confirmation page; a GET never accepts or cancels an appointment.
+- Release images are signed with Sigstore and verified in the cluster before deployment.
+- The [HsuLab security whitepaper](https://github.com/ncku-hsulab/hsulab-connect/blob/main/docs/SECURITY-WHITEPAPER.en.md)
+  ([繁體中文](https://github.com/ncku-hsulab/hsulab-connect/blob/main/docs/SECURITY-WHITEPAPER.md)) describes the whole
+  system. Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
+
 ## Release and operations
 
 Follow the shared [CI/CD guide](https://github.com/ncku-hsulab/hsulab-portal/blob/main/docs/CI-CD.md) and [Kubernetes runbook](https://github.com/ncku-hsulab/hsulab-portal/blob/main/deploy/k8s/README.md).
@@ -162,7 +217,7 @@ Follow the shared [CI/CD guide](https://github.com/ncku-hsulab/hsulab-portal/blo
 ./release.sh vMAJOR.MINOR.PATCH
 ```
 
-GitHub hosted Actions builds cached immutable GHCR images. Flux pulls published release metadata; Kubernetes backup Jobs and the local receiver gate migration and deployment. Actions has no NAS or cluster SSH credentials. PostgreSQL and private S3 run on PVE; NAS stores encrypted recovery copies.
+GitHub hosted Actions builds cached immutable GHCR images and signs them and the release metadata with Sigstore keyless signing. Flux pulls published release metadata; the local receiver verifies the signatures, and Kubernetes backup Jobs gate migration and deployment. Actions has no NAS or cluster SSH credentials. PostgreSQL and private S3 run on PVE; NAS stores encrypted recovery copies.
 
 Full scope remains in [REQUIREMENTS.md](REQUIREMENTS.md), design conventions in [design.md](design.md), and outstanding work in the shared [TODO](https://github.com/ncku-hsulab/hsulab-portal/blob/main/TODO.md).
 
