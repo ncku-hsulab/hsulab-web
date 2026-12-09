@@ -3,6 +3,7 @@ import { INTENT_HOVER_MS, LOADING_DELAY_MS, LOADING_MIN_MS } from "@ncku-hsulab/
 import { routeTree } from "./routeTree.gen";
 import { trackRouter } from "@/app/router-refresh";
 import { ErrorScreen, NotFoundScreen } from "@/app/pages/error-pages";
+import { currentCspNonce } from "@/app/csp-nonce";
 
 const inWorkspace = (path: string) => path === "/workspace" || path.startsWith("/workspace/");
 
@@ -29,6 +30,8 @@ export function getRouter() {
     defaultPendingMinMs: LOADING_MIN_MS,
     defaultNotFoundComponent: NotFoundScreen,
     defaultErrorComponent: ErrorScreen,
+    // Inline scripts written while rendering this request carry its CSP nonce (none in the browser).
+    ssr: { nonce: currentCspNonce() },
   });
   trackRouter(router);
   return router;
