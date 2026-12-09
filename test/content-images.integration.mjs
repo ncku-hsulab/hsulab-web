@@ -241,6 +241,45 @@ test("images follow their post: private draft, alt checked on publish, public, t
   assert.equal(await readObject(orphaned.storageKey), null);
 });
 
+test("text and links that name an upload never make it used or public (audit PoC)", async () => {
+  // A private upload of another member, whose id the attacker learned somewhere.
+  const victim = await upload(people.other, "#884422");
+  const body = `<p>see ${victim.url}</p><p><a href="${victim.url}">x</a></p>`;
+  const attacker = await applyContentChange(identity(people.author), {
+    action: "create",
+    kind: "blog",
+    slug: `image-poc-${run}`,
+    title: "Mention only",
+    body,
+    bodyFormat: "RICH_HTML",
+  });
+  created.posts.push(attacker.id);
+  const row = await db.post.findUniqueOrThrow({ where: { id: attacker.id } });
+  assert.match(row.body, new RegExp(victim.url), "the text and link survive sanitising");
+  assert.deepEqual(await uses(attacker.id), [], "but they create no image use");
+  assert.equal(await contentImageAccess(victim.id, null), null);
+  assert.equal(await contentImageAccess(victim.id, viewer(people.author)), null);
+  // Publishing the attacker's post does not expose the victim's image either.
+  const saved = await applyContentChange(identity(people.author), {
+    action: "update",
+    kind: "blog",
+    id: attacker.id,
+    version: attacker.version,
+    slug: `image-poc-${run}`,
+    title: "Mention only",
+    body,
+    bodyFormat: "RICH_HTML",
+  });
+  await applyContentChange(identity(people.author), {
+    action: "publish",
+    kind: "blog",
+    id: attacker.id,
+    version: saved.version,
+  });
+  assert.deepEqual(await uses(attacker.id), []);
+  assert.equal(await contentImageAccess(victim.id, null), null);
+});
+
 test("research outputs check both bodies; uploads are limited per member", async () => {
   const image = await upload(people.author);
   const draft = await applyPublicationChange(identity(people.author), {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import sharp from "sharp";
 import {
+  contentImageIdsInStoredHtml,
   imagesMissingAlt,
   inspectRichHtml,
   sanitizeRichHtml,
@@ -81,6 +82,26 @@ test("alt text is checked on publish only; the message names the images", () => 
     "還有 1 張圖片沒有替代文字（英文內容第 2 張）。請在圖片下方填寫後再發布。",
   );
   assert.deepEqual(contentImageIdsIn(draft, `<a href="/media/content/${other}">`), [id, other]);
+});
+
+test("only an <img> that survives sanitising makes an image used (PoC: text and links do not)", () => {
+  // Reproduces the audit's exploit: a victim's upload id written as text and as a link.
+  const body = `<p>see /media/content/${id}</p><p><a href="/media/content/${id}">x</a></p>`;
+  const stored = sanitizeRichHtml(body, { images: { known: new Map() } }).html;
+  assert.match(stored, new RegExp(`/media/content/${id}`), "the sanitiser keeps the text and link");
+  assert.doesNotMatch(stored, /<img/);
+  assert.deepEqual(contentImageIdsInStoredHtml(stored), []);
+  assert.deepEqual(contentImageIdsInStoredHtml(`<p>${src}</p>`, null, undefined), []);
+  // A real placement, kept by the sanitiser, is a use; a mention beside it does not add one.
+  const kept = sanitizeRichHtml(`<p>${other}</p><img src="${src}" alt="Bench">`, {
+    images: known,
+  }).html;
+  assert.deepEqual(contentImageIdsInStoredHtml(kept), [id]);
+  // An image the sanitiser removed (not placeable by the actor) leaves no trace to count.
+  const refused = sanitizeRichHtml(`<p>x</p><img src="/media/content/${other}" alt="x">`, {
+    images: known,
+  }).html;
+  assert.deepEqual(contentImageIdsInStoredHtml(refused), []);
 });
 
 test("uploads are re-encoded as WebP inside 2400 px without metadata; other files are refused", async () => {

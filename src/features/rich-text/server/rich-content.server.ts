@@ -276,3 +276,22 @@ export function anchorHeadings(html: string): { html: string; outline: OutlineEn
   }
   return { html: container.innerHTML, outline };
 }
+
+/**
+ * Image ids this stored (already sanitised) HTML displays. Only `<img>` elements count: text
+ * and links that merely contain `/media/content/<id>` never make an image used, so nobody can
+ * gain access to an upload by mentioning its address.
+ */
+export function contentImageIdsInStoredHtml(...bodies: (string | null | undefined)[]): string[] {
+  const ids = new Set<string>();
+  for (const body of bodies) {
+    if (!body) continue;
+    const container = document.createElement("div");
+    container.innerHTML = body;
+    for (const image of container.querySelectorAll("img")) {
+      const id = contentImageId(image.getAttribute("src"));
+      if (id) ids.add(id);
+    }
+  }
+  return [...ids];
+}

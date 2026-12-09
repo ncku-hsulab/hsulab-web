@@ -18,7 +18,7 @@ import {
   contentImageLimits,
   contentImagePath,
 } from "@/features/rich-text/lib/content-images";
-import type { KnownImage } from "./rich-content.server";
+import { contentImageIdsInStoredHtml, type KnownImage } from "./rich-content.server";
 
 /**
  * Images uploaded for rich-text bodies. An upload belongs to nobody but its uploader until a
@@ -284,6 +284,8 @@ export async function placeableImages(
   subject: ImageSubject | null,
   bodies: (string | null | undefined)[],
 ): Promise<Map<string, KnownImage>> {
+  // Candidates only (text mentions included): the sanitiser keeps an image only if it is an
+  // <img> in the body, so a superset here grants nothing. Uses come from stored HTML.
   const ids = contentImageIdsIn(...bodies);
   const known = new Map<string, KnownImage>();
   if (!ids.length) return known;
@@ -323,13 +325,17 @@ async function markOrphans(db: Db, ids: string[]) {
   });
 }
 
-/** Makes `subject`'s uses exactly the images its stored bodies reference. */
+/**
+ * Makes `subject`'s uses exactly the images its stored bodies display. `storedBodies` must be
+ * sanitised HTML as saved (the `<img>` elements it keeps are what counts, see
+ * `contentImageIdsInStoredHtml`); never pass raw input here.
+ */
 export async function syncImageUses(
   db: Db,
   subject: ImageSubject,
-  bodies: (string | null | undefined)[],
+  storedBodies: (string | null | undefined)[],
 ) {
-  const wanted = new Set(contentImageIdsIn(...bodies));
+  const wanted = new Set(contentImageIdsInStoredHtml(...storedBodies));
   const where = { subjectKind: subject.kind, subjectId: subject.id };
   const existing = new Set(
     (await db.contentImageUse.findMany({ where, select: { imageId: true } })).map(
