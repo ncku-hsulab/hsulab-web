@@ -273,6 +273,9 @@ const zh = {
     errorTitle: "頁面暫時無法顯示",
     home: "返回首頁",
     fallbackTitle: "公開頁面",
+    notFoundTitle: "找不到這個頁面",
+    signInDescription: "這個頁面需要登入後才能查看，或已經不存在。",
+    signIn: "登入",
   },
   search: {
     meta: "公開內容 / SEARCH",
@@ -584,6 +587,9 @@ const en: Widen<Messages> = {
     errorTitle: "This page can't be shown right now",
     home: "Back to home",
     fallbackTitle: "Page",
+    notFoundTitle: "This page can't be found",
+    signInDescription: "This page needs you to sign in, or it no longer exists.",
+    signIn: "Sign in",
   },
   search: {
     meta: "PUBLIC CONTENT / SEARCH",

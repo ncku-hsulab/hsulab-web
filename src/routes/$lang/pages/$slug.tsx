@@ -4,17 +4,19 @@ import { PublicContentError } from "@/features/content/components/public-content
 import { messages } from "@/lib/i18n/messages";
 import { langOf } from "@/features/content/lib/post-route";
 import { CustomPage } from "@/features/content/pages/custom-page";
+import { PublicPageNotFound } from "@/features/content/components/public-page-not-found";
 import { shareMeta } from "@/features/site/lib/share-meta";
 import { cacheControl } from "@/lib/cache-control";
 
 /** A published page, or the redirect to sign in (members-only) or to its current slug. */
 async function loadPage(params: { lang: string; slug: string }) {
   const result = await getPublicDetail({ data: { kind: "page", slug: params.slug } });
+  // An anonymous visitor gets the same 404 whether the page is missing or internal.
   if (result.state === "login")
-    throw redirect({
-      href: `/auth/login?returnTo=${encodeURIComponent(`/${params.lang}/pages/${params.slug}`)}`,
-      reloadDocument: true,
-      headers: { "Cache-Control": cacheControl.privatePage },
+    throw notFound({
+      data: {
+        signInHref: `/auth/login?returnTo=${encodeURIComponent(`/${params.lang}/pages/${params.slug}`)}`,
+      },
     });
   if (result.state === "not-found") throw notFound();
   if (result.state === "unavailable") throw new Error("Public detail unavailable");
@@ -55,6 +57,9 @@ export const Route = createFileRoute("/$lang/pages/$slug")({
       links: item?.canonicalUrl ? [{ rel: "canonical", href: item.canonicalUrl }] : [],
     };
   },
+  notFoundComponent: ({ data }) => (
+    <PublicPageNotFound signInHref={(data as { signInHref?: string } | undefined)?.signInHref} />
+  ),
   errorComponent: ({ reset }) => <PublicContentError reset={reset} kind="page" />,
   component: PageDetail,
 });
