@@ -47,7 +47,12 @@ const stubs = {
 };
 const hooks = registerHooks({
   resolve(specifier, context, next) {
-    if (context.parentURL?.endsWith("/auth/server/identity.server.ts") && specifier in stubs)
+    // No module here reaches a real database: the stub answers any importer, so the result
+    // never depends on DATABASE_URL being set (fresh clone, pre-push hook, CI).
+    if (
+      specifier === "@/server/db.server" ||
+      (context.parentURL?.endsWith("/auth/server/identity.server.ts") && specifier in stubs)
+    )
       return { url: `api-v1-test:${specifier}`, shortCircuit: true };
     return next(specifier, context);
   },

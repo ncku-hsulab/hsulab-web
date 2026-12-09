@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { registerHooks } from "node:module";
@@ -9,7 +10,7 @@ import { readAdminMember } from "../src/features/members/server/member-admin.fun
 
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, "55433");
+assert.equal(dbUrl.port, testDbPort);
 const db = websiteDb();
 const id = randomUUID();
 const subject = randomUUID();

@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { registerHooks } from "node:module";
@@ -8,7 +9,7 @@ import { after, before, test } from "node:test";
 // functions. Outside channels are replaced by recording adapters; nothing leaves the host.
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, "55433");
+assert.equal(dbUrl.port, testDbPort);
 const state = { identity: null, headers: {} };
 globalThis[Symbol.for("notifications-test")] = state;
 const source = 'const state = globalThis[Symbol.for("notifications-test")];';

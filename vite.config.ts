@@ -30,6 +30,8 @@ const localhostOnly: Plugin = {
 export default defineConfig({
   plugins: [localhostOnly, docsCheck(), tanstackStart(), react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  // `mise run ci` sets WEBSITE_ENV_FILE so a developer's .env.local cannot change the CI build.
+  envDir: process.env.WEBSITE_ENV_FILE ? false : undefined,
   server: { host: "127.0.0.1" },
   preview: { host: "127.0.0.1" },
 });

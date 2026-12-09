@@ -14,7 +14,7 @@
 - 找東西：頁面在 `pages/`（一頁一檔），伺服器函式在 `server/`，狀態與資料流程 hooks 在 `hooks/`，純邏輯與型別在 `lib/`，CSS 在 `styles/`。
 - 同資料夾用 `./x`，其他用 `@/…`，不用 `../`。`*.functions.ts` 可被瀏覽器直接呼叫，必須在伺服器驗證輸入與權限；`*.server.ts` 只在伺服器執行。
 - 測試用 `node:module` hooks 以 import 路徑替換模組；搬移檔案時要同步更新 `test/` 中對應的路徑與 stub key。
-- 使用 Bun 1.4.4 與 `bun.lock`。提交前跑 `bun run check`；動到資料存取或公開輸出再跑 `bun run test:integration` 與 `bun run build && bun run test:ssr`。正式服務用 Bun；依賴 `node:module.registerHooks` 的現有測試仍由 Node 24 執行。
+- 使用 Bun 1.4.4 與 `bun.lock`。推送前必須在本機跑完 `mise run ci`（內容即 CI 全部步驟，自行啟動拋棄式 PostgreSQL／S3 容器，忽略 `.env.local`）且全綠；新增檢查加進 `scripts/ci.sh`，不寫進 workflow。可選的 pre-push hook：`git config core.hooksPath .githooks`。正式服務用 Bun；依賴 `node:module.registerHooks` 的現有測試仍由 Node 24 執行。
 
 ## 與 CLI 同步
 

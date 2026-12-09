@@ -38,15 +38,28 @@ The shared [local development guide](https://github.com/ncku-hsulab/hsulab-porta
 | -------------------------------------------- | -------------------------------------------------------------------- |
 | `bun run dev`                                | Development server                                                   |
 | `bun run build` / `bun run start`            | Production bundle and Bun SSR server                                 |
+| `mise run ci`                                | Everything CI runs, with throwaway PostgreSQL and S3 containers      |
 | `bun run check`                              | Dependency audit, formatting, lint, types and unit tests             |
 | `bun run test:integration`                   | Isolated integration checks requiring a local database               |
+| `bun run test:security`                      | Cross-account Push subscription ownership against the local database |
 | `bun run test:ssr`                           | SSR checks after a production build                                  |
+| `bun run test:server`                        | Bun production server: health, path boundary, body limit and SSR     |
 | `bun run db:migrate` / `bun run db:generate` | Apply migrations and generate the client                             |
 | `bun run db:seed`                            | Add the verified publication seed; does not create member identities |
 | `bun run booking:expire`                     | One booking-worker pass: expire invitations, deliver notifications   |
 | `bun run brand:app-icons`                    | Regenerate the workspace PWA icons in `public/app/`                  |
 
 Run checks appropriate to the change; installation, migrations and the full suite are not required on every startup.
+
+### Before pushing
+
+`mise run ci` is the whole CI run: the GitHub workflow only installs mise and calls it, so a green local run means a green CI run. It needs Docker, starts PostgreSQL and RustFS on free loopback ports (`CI_PG_PORT` / `CI_S3_PORT` pin them), ignores `.env.local`, and removes the containers when it ends. Run it before every push; add new checks to `scripts/ci.sh`, not to the workflow.
+
+An opt-in pre-push hook runs the fast part (format, lint, types, unit tests). Enable it for this clone only:
+
+```sh
+git config core.hooksPath .githooks
+```
 
 `bun audit` runs without ignores; the picomatch advisory GHSA-fc5q-39xc-vjpf it used to skip was withdrawn.
 

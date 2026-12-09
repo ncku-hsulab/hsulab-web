@@ -5,7 +5,7 @@ import { stripVTControlCharacters } from "node:util";
 import { config } from "dotenv";
 import pg from "pg";
 
-config({ path: ".env.local" });
+config({ path: process.env.WEBSITE_ENV_FILE || ".env.local", quiet: true });
 
 const publicPageCache = "public, max-age=60, stale-while-revalidate=300";
 

@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,7 +10,7 @@ import pg from "pg";
 // It runs on a fresh database built from the migrations before it, never the dev database.
 const originalUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(originalUrl.hostname));
-assert.equal(originalUrl.port, "55433");
+assert.equal(originalUrl.port, testDbPort);
 const name = `notify_migration_${randomUUID().replaceAll("-", "")}`;
 const admin = new pg.Client({ connectionString: originalUrl.href });
 await admin.connect();

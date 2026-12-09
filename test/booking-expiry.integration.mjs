@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, utimesSync } from "node:fs";
@@ -12,7 +13,7 @@ import pg from "pg";
 // Every global expiry scan uses a fresh database, never the development database.
 const originalUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(originalUrl.hostname));
-assert.equal(originalUrl.port, "55433");
+assert.equal(originalUrl.port, testDbPort);
 const name = `expiry_${randomUUID().replaceAll("-", "")}`;
 const admin = new pg.Client({ connectionString: originalUrl.href });
 await admin.connect();

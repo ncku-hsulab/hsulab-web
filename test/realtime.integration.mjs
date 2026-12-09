@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 // The realtime channel across two website replicas sharing one database (docs/realtime.md):
 // a booking change committed through one replica reaches both members' streams on the other,
 // filtered per member, with heartbeats, resume after Last-Event-ID, a cap and planned renewal.
@@ -15,7 +16,7 @@ import { eventStreamResponse } from "../src/server/realtime/stream.server.ts";
 
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, "55433", "fixture writes are restricted to the local/CI website DB");
+assert.equal(dbUrl.port, testDbPort, "fixture writes are restricted to the local/CI website DB");
 const db = websiteDb();
 const members = Array.from({ length: 3 }, () => randomUUID());
 const [organizer, invitee, stranger] = members;

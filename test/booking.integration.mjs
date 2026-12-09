@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
@@ -23,7 +24,7 @@ import { websiteDb } from "../src/server/db.server.ts";
 // This test uses the website's local database and removes only its own fixture rows.
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.equal(dbUrl.hostname, "127.0.0.1");
-assert.equal(dbUrl.port, "55433");
+assert.equal(dbUrl.port, testDbPort);
 const db = websiteDb();
 const members = Array.from({ length: 11 }, () => randomUUID());
 const [

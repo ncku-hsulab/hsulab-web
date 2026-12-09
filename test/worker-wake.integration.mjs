@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 // The background worker's database side: NOTIFY wakes per job, job leases between two workers,
 // the next-due reads, and the tables that skip the WAL.
 import assert from "node:assert/strict";
@@ -15,7 +16,7 @@ import {
 
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, "55433", "fixture writes are restricted to the local/CI website DB");
+assert.equal(dbUrl.port, testDbPort, "fixture writes are restricted to the local/CI website DB");
 const db = websiteDb();
 const memberId = randomUUID();
 const bus = new PgBus(dbUrl.href, [WORKER_CHANNEL], { log: () => undefined });

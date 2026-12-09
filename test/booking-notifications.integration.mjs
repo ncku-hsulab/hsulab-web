@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { registerHooks } from "node:module";
@@ -9,7 +10,7 @@ import { requestBooking } from "../src/features/booking/server/booking.server.ts
 // builder are supplied by this test. HTTP CSRF rejection stays in ssr.smoke.mjs.
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, "55433", "fixture writes are restricted to the local/CI website DB");
+assert.equal(dbUrl.port, testDbPort, "fixture writes are restricted to the local/CI website DB");
 const state = { identity: null, headers: {}, methods: [] };
 globalThis[Symbol.for("booking-notifications-test")] = state;
 const source = 'const state = globalThis[Symbol.for("booking-notifications-test")];';

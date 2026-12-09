@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { websiteDb } from "../src/server/db.server.ts";
@@ -7,10 +8,10 @@ import {
 } from "../src/features/notifications/server/preferences.server.ts";
 
 // Manual security regression; never sends a push notification.
-// node --env-file=.env.local --import tsx test/push-ownership.security.mjs
+// bun run test:security (part of `mise run ci`)
 // Foreign writes are rejected unless the browser's keys match; the owner can still update.
 const url = new URL(process.env.DATABASE_URL ?? "");
-assert.equal(url.host, "127.0.0.1:55433", "Use only the local website database");
+assert.equal(url.host, `127.0.0.1:${testDbPort}`, "Use only the local website database");
 const db = websiteDb();
 const ids = [randomUUID(), randomUUID()];
 const endpoint = `https://fcm.googleapis.com/security-audit-${randomUUID()}`;

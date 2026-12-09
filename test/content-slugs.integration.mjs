@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
@@ -13,7 +14,7 @@ import { websiteDb } from "../src/server/db.server.ts";
 // One real DB check. Optional HTTP proof uses only the already-running local dev server.
 test("published slug history preserves translations and privacy through rename, republish and rollback", async () => {
   const url = new URL(process.env.DATABASE_URL);
-  assert.equal(url.host, "127.0.0.1:55433", "Use local/CI container PostgreSQL");
+  assert.equal(url.host, `127.0.0.1:${testDbPort}`, "Use local/CI container PostgreSQL");
   const db = websiteDb();
   const prefix = `slug-${randomUUID().slice(0, 8)}`;
   const memberId = randomUUID();

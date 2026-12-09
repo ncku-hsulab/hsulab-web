@@ -2,7 +2,7 @@ import { config } from "dotenv";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@/generated/prisma/client.js";
 
-config({ path: ".env.local" });
+config({ path: process.env.WEBSITE_ENV_FILE || ".env.local", quiet: true });
 
 let client: PrismaClient | undefined;
 

@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, test } from "node:test";
@@ -6,7 +7,7 @@ import { after, test } from "node:test";
 // local website database. Fixtures use their own members and are removed afterwards.
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, "55433");
+assert.equal(dbUrl.port, testDbPort);
 delete process.env.MAIL_WORKER_URL;
 delete process.env.WEB_PUSH_PRIVATE_KEY;
 

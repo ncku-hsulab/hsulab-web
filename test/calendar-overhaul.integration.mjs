@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -7,7 +8,7 @@ import { after, before, test } from "node:test";
 // website database. Email goes to a fake Mailpit on a random port; nothing leaves the host.
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.equal(dbUrl.hostname, "127.0.0.1");
-assert.equal(dbUrl.port, "55433");
+assert.equal(dbUrl.port, testDbPort);
 const sent = [];
 const mailpit = createServer((request, response) => {
   let body = "";

@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
@@ -12,7 +13,7 @@ import { applyTaxonomyChange } from "../src/features/content/server/post-taxonom
 
 const url = new URL(process.env.DATABASE_URL);
 assert.equal(url.hostname, "127.0.0.1");
-assert.equal(url.port, "55433");
+assert.equal(url.port, testDbPort);
 const db = websiteDb();
 const ids = { members: [], publications: [], posts: [], pages: [], categories: [], series: [] };
 const actor = {

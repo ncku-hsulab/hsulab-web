@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { registerHooks } from "node:module";
@@ -7,7 +8,7 @@ import { after, before, test } from "node:test";
 // PostgreSQL; only the request identity, response headers and Start's builder are stubbed.
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, "55433", "fixture writes are restricted to the local/CI website DB");
+assert.equal(dbUrl.port, testDbPort, "fixture writes are restricted to the local/CI website DB");
 const key = Symbol.for("member-calendar-test");
 const state = { identity: null, headers: {} };
 globalThis[key] = state;

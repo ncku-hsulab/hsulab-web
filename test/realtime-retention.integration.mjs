@@ -1,3 +1,4 @@
+import { testDbPort } from "./local-db.mjs";
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { websiteDb } from "../src/server/db.server.ts";
@@ -5,7 +6,7 @@ import { pruneRealtimeEvents } from "../src/server/retention.server.ts";
 
 const dbUrl = new URL(process.env.DATABASE_URL);
 assert.ok(["127.0.0.1", "localhost"].includes(dbUrl.hostname));
-assert.equal(dbUrl.port, "55433", "fixture writes are restricted to the local/CI website DB");
+assert.equal(dbUrl.port, testDbPort, "fixture writes are restricted to the local/CI website DB");
 const db = websiteDb();
 const kind = `retention-${Date.now()}`;
 

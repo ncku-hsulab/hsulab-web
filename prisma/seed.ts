@@ -3,7 +3,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { ContentStatus, PrismaClient, PublicationType } from "../src/generated/prisma/client.js";
 import { publicationSlugBase } from "../src/lib/public-slug";
 
-config({ path: ".env.local" });
+config({ path: process.env.WEBSITE_ENV_FILE || ".env.local", quiet: true });
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) throw new Error("DATABASE_URL is required to seed the website database");

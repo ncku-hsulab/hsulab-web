@@ -2,3 +2,11 @@
 node = "24.20.0"
 bun = "1.4.4"
 flux2 = "2.9.6"
+
+[tasks.ci]
+description = "Everything CI runs, with throwaway PostgreSQL and S3 (scripts/ci.sh)"
+run = "bash scripts/ci.sh"
+
+[tasks.pre-push]
+description = "Fast guard for .githooks/pre-push: format, lint, types, unit tests"
+run = "bun run format:check && bun run lint && bun run typecheck && bun run test"
