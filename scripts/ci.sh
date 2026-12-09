@@ -112,7 +112,9 @@ wait_for_services() {
     console.log(`Private bucket ${Bucket} ready`);'
 }
 
-step "Install dependencies" bun install --frozen-lockfile
+# No dependency's install script runs (same as the Dockerfile); the one we need is Prisma's client.
+step "Install dependencies" bun install --frozen-lockfile --ignore-scripts
+step "Generate the Prisma client" bun run db:generate
 step "Start PostgreSQL and S3" start_services
 # Unit tests get no database or S3: one that reaches a real service fails here, not by luck.
 step "Check: audit, format, lint, types, OpenAPI, unit tests" \
