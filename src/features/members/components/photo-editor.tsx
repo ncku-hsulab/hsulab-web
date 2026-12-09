@@ -33,6 +33,7 @@ const errors: Record<string, string> = {
   TOO_LARGE: "檔案超過 8 MB，請先縮小再上傳。",
   UNSUPPORTED: "不支援這種格式，請使用 JPEG、PNG、WebP 或 GIF。",
   NOT_FOUND: "找不到這位成員。",
+  RATE_LIMIT: "照片上傳太頻繁，請稍等一分鐘再試。",
   UNAVAILABLE: "照片儲存暫時無法使用，請稍後再試。",
 };
 const maxBytes = 8 * 1024 * 1024;

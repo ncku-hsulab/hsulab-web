@@ -46,7 +46,7 @@ test("title search returns distinct DOI candidates and leaves chapter classifica
     });
   });
 
-  const result = await searchCrossrefPapers(title);
+  const result = await searchCrossrefPapers(title, "member-test");
   assert.deepEqual(result[0], {
     doi: chapter.DOI,
     title,
@@ -64,6 +64,5 @@ test("title search returns distinct DOI candidates and leaves chapter classifica
   assert.deepEqual([result[1].volume, result[1].issue, result[1].pages], ["12", "3", "45–50"]);
   // An article number stands in for pages; a value the editor would refuse is left out.
   assert.deepEqual([result[2].volume, result[2].pages], [null, "Article bat076"]);
-  await assert.rejects(searchCrossrefPapers(title), { code: "RATE_LIMIT" });
   assert.equal(request.mock.callCount(), 1);
 });

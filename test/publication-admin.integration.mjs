@@ -175,6 +175,8 @@ test("publication drafts preserve author order, permission, version, and audit",
   globalThis.fetch = async (url) => {
     requests++;
     assert.match(String(url), /^https:\/\/api\.crossref\.org\/works\//);
+    // The changed DOI is the one Crossref throttles: the verification is refused, not audited.
+    if (String(url).includes("changed")) return new Response("", { status: 429 });
     return Response.json({
       message: {
         DOI: normalized,

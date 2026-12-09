@@ -50,6 +50,7 @@ import {
   publicationListSchema as listSchema,
   publicationTarget as target,
 } from "@/features/publications/lib/publication-admin-schema";
+import { FixedWindowLimiter } from "@/server/rate-limit.server";
 
 function cleanBody(body: string | null, images: ImagePolicy = "stored"): string | null {
   if (!body || body === "<p></p>") return null;
@@ -292,17 +293,17 @@ export const listPublicationMembers = createServerOnlyFn(async (identity: Identi
 
 export const lookupPublicationDoi = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    member(identity);
+    const actor = member(identity);
     const { doi } = validated(z.strictObject({ doi: doiSchema }), input);
-    return crossrefPaper(doi);
+    return crossrefPaper(doi, actor.actorMemberId);
   },
 );
 
 export const searchPublicationDoi = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
-    member(identity);
+    const actor = member(identity);
     const { title } = validated(paperSearchSchema, input);
-    return searchCrossrefPapers(title);
+    return searchCrossrefPapers(title, actor.actorMemberId);
   },
 );
 
@@ -319,7 +320,7 @@ export const verifyPublicationDoi = createServerOnlyFn(
     });
     if (!item || item.version !== version || !item.doi) throw new PublicationError("CONFLICT");
     if (item.doiVerifiedAt) return { id, version };
-    await crossrefPaper(item.doi);
+    await crossrefPaper(item.doi, actor.actorMemberId);
     return db.$transaction(async (tx) => {
       const changed = await tx.publication.updateMany({
         where: { id, version, doi: item.doi, doiVerifiedAt: null },
@@ -765,9 +766,13 @@ export const changePublication = createServerFn({ method: "POST" })
     }
   });
 
+/** Body previews run the sanitiser, so each member gets a steady, small number of them. */
+const publicationPreviews = new FixedWindowLimiter(300, 60_000);
+
 export const renderPublicationPreview = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
     const actor = member(identity);
+    if (publicationPreviews.take(actor.actorMemberId)) throw new PublicationError("RATE_LIMIT");
     const { body } = validated(z.strictObject({ body: bodySchema }), input);
     const known = await placeableImages(websiteDb(), actor, null, [body]);
     return cleanBody(body, { known }) ?? "";

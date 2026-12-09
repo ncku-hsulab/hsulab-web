@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FixedWindowLimiter } from "@/server/rate-limit.server";
 
 const workSchema = z.object({
   DOI: z.string(),
@@ -55,14 +56,20 @@ export class CrossrefError extends Error {
 }
 
 const cache = new Map<string, { until: number; paper: CrossrefPaper }>();
-let activeLookup = false;
-let nextLookupAt = 0;
 
-async function requestWorks(url: URL): Promise<unknown> {
-  if (activeLookup || Date.now() < nextLookupAt) throw new CrossrefError("RATE_LIMIT");
-  activeLookup = true;
-  // ponytail: per-process cap; use a shared limiter before running multiple website instances.
-  nextLookupAt = Date.now() + 2_000;
+// Lookups per member (a member with a lookup in flight waits for it), and a small pool for all
+// members together. One member's lookups never make another member's fail for a whole gap.
+const lookupsPerMember = new FixedWindowLimiter(20, 60_000);
+const maxLookupsInFlight = 4;
+const busyMembers = new Set<string>();
+let lookupsInFlight = 0;
+
+async function requestWorks(url: URL, member: string): Promise<unknown> {
+  if (busyMembers.has(member) || lookupsInFlight >= maxLookupsInFlight)
+    throw new CrossrefError("RATE_LIMIT");
+  if (lookupsPerMember.take(member)) throw new CrossrefError("RATE_LIMIT");
+  busyMembers.add(member);
+  lookupsInFlight++;
   try {
     const contact = process.env.CROSSREF_CONTACT_EMAIL;
     if (contact) url.searchParams.set("mailto", contact);
@@ -95,7 +102,8 @@ async function requestWorks(url: URL): Promise<unknown> {
     if (error instanceof CrossrefError) throw error;
     throw new CrossrefError("UNAVAILABLE");
   } finally {
-    activeLookup = false;
+    busyMembers.delete(member);
+    lookupsInFlight--;
   }
 }
 
@@ -149,19 +157,25 @@ function publicationFromWork(work: z.infer<typeof workSchema>): CrossrefPaper | 
   };
 }
 
-export async function crossrefPaper(doi: string): Promise<CrossrefPaper> {
+/** `member` is who asks; lookups are limited per member (see requestWorks). */
+export async function crossrefPaper(doi: string, member: string): Promise<CrossrefPaper> {
   const cached = cache.get(doi);
   if (cached && cached.until > Date.now()) return cached.paper;
   const url = new URL(`https://api.crossref.org/works/${encodeURIComponent(doi)}`);
-  const parsed = z.object({ message: workSchema }).safeParse(await requestWorks(url));
+  const parsed = z.object({ message: workSchema }).safeParse(await requestWorks(url, member));
   const paper = parsed.success ? publicationFromWork(parsed.data.message) : null;
   if (paper?.doi !== doi) throw new CrossrefError("UNSUPPORTED");
+  // Bounded: the oldest lookup is forgotten first.
+  if (cache.size >= 2_000) cache.delete(cache.keys().next().value ?? "");
   cache.set(doi, { until: Date.now() + 15 * 60_000, paper });
   if (cache.size > 100) cache.delete(cache.keys().next().value!);
   return paper;
 }
 
-export async function searchCrossrefPapers(title: string): Promise<CrossrefPaper[]> {
+export async function searchCrossrefPapers(
+  title: string,
+  member: string,
+): Promise<CrossrefPaper[]> {
   const url = new URL("https://api.crossref.org/works");
   url.searchParams.set("query.bibliographic", title);
   url.searchParams.set("rows", "8");
@@ -172,7 +186,7 @@ export async function searchCrossrefPapers(title: string): Promise<CrossrefPaper
 
   const parsed = z
     .object({ message: z.object({ items: z.array(z.unknown()).max(8) }) })
-    .safeParse(await requestWorks(url));
+    .safeParse(await requestWorks(url, member));
   if (!parsed.success) throw new CrossrefError("UNSUPPORTED");
 
   const papers = new Map<string, CrossrefPaper>();

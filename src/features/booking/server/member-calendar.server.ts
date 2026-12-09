@@ -11,6 +11,7 @@ import { websiteDb } from "@/server/db.server";
 import { assertMemberId, bookableMemberWhere, BookingError } from "./booking.server";
 import { calendarPreferences } from "./availability-settings.server";
 import { inWindowWhere } from "./calendar-time.server";
+import { FixedWindowLimiter } from "@/server/rate-limit.server";
 
 // 成員行事曆 (approved 2026-11-28). Trusted server callers authenticate the viewer; this
 // module re-checks that the viewer and the viewed member are live lab members, honours the
@@ -22,20 +23,11 @@ export const viewableMemberWhere = {
 } satisfies Prisma.MemberWhereInput;
 
 // Per viewer, a small fixed window: paging through weeks is a few calls a minute, so this
-// only stops scripted sweeps of everyone's calendar. Per process, like the other limits.
-const limitWindow = 10 * 60_000;
-const perWindow = 240;
-const hits = new Map<string, { until: number; count: number }>();
+// only stops scripted sweeps of everyone's calendar.
+const calendarLookups = new FixedWindowLimiter(240, 10 * 60_000);
 
 export function calendarRateLimited(viewerId: string, now = Date.now()) {
-  const entry = hits.get(viewerId);
-  if (!entry || entry.until <= now) {
-    if (hits.size > 10_000) hits.clear();
-    hits.set(viewerId, { until: now + limitWindow, count: 1 });
-    return false;
-  }
-  entry.count++;
-  return entry.count > perWindow;
+  return calendarLookups.take(viewerId, now) > 0;
 }
 
 async function assertViewer(viewerId: string) {

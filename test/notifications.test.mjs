@@ -12,7 +12,7 @@ import {
   channelEnabled,
   defineTopic,
 } from "../src/features/notifications/lib/topic.ts";
-import { rateLimited } from "../src/features/notifications/server/act.server.ts";
+import { FixedWindowLimiter } from "../src/server/rate-limit.server.ts";
 import { renderStored, topicKeys } from "../src/features/notifications/server/catalog.server.ts";
 
 const minute = 60_000;
@@ -114,7 +114,8 @@ test("every registered topic renders its stored facts and refuses rows that do n
 test("the action endpoint's limiter bounds each client per window", () => {
   const key = `test:${Math.random()}`;
   const now = 1_000_000;
-  for (let i = 0; i < 30; i++) assert.equal(rateLimited(key, 30, now), false);
-  assert.equal(rateLimited(key, 30, now), true);
-  assert.equal(rateLimited(key, 30, now + 10 * minute), false, "a new window starts over");
+  const limiter = new FixedWindowLimiter(30, 10 * minute);
+  for (let i = 0; i < 30; i++) assert.equal(limiter.take(key, now), 0);
+  assert.ok(limiter.take(key, now) > 0);
+  assert.equal(limiter.take(key, now + 10 * minute), 0, "a new window starts over");
 });

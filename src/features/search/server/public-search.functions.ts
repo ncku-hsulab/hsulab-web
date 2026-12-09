@@ -1,11 +1,19 @@
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
+import { getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { ContentStatus } from "@/generated/prisma/enums.js";
 import { websiteDb } from "@/server/db.server";
 import { outputHref } from "@/features/publications/lib/output-links";
+import { FixedWindowLimiter } from "@/server/rate-limit.server";
+
+/** Longest query accepted. Wildcard characters are literal (see literalQuery), so length is the cost. */
+export const maxSearchChars = 80;
+
+/** Searches per client address: typing is debounced, so campus networks share one address, so the limit is generous. */
+const searchesPerClient = new FixedWindowLimiter(300, 60_000);
 
 export const publicSearchSchema = z.object({
-  q: z.string().trim().max(80).catch(""),
+  q: z.string().trim().max(maxSearchChars).catch(""),
   type: z.enum(["all", "news", "blog", "publication", "page"]).catch("all"),
   page: z.coerce.number().int().min(1).max(100).catch(1),
 });
@@ -152,4 +160,9 @@ export const searchPublicContent = createServerOnlyFn(async (input: unknown) => 
 
 export const getPublicSearch = createServerFn({ method: "GET" })
   .validator(publicSearchSchema)
-  .handler(({ data }) => searchPublicContent(data));
+  .handler(async ({ data }) => {
+    // Refused like a database outage: the page says search is unavailable for a while.
+    if (searchesPerClient.take(getRequestIP() ?? "unknown"))
+      return { state: "unavailable" as const, items: [], hasMore: false, moreKinds: [] };
+    return searchPublicContent(data);
+  });

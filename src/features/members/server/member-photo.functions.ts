@@ -13,10 +13,21 @@ import {
   type Crop,
   type PhotoKind,
 } from "./media.server";
+import { FixedWindowLimiter } from "@/server/rate-limit.server";
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
 export type MemberPhotoCode = Code;
-type Code = "FORBIDDEN" | "INVALID" | "TOO_LARGE" | "UNSUPPORTED" | "NOT_FOUND" | "UNAVAILABLE";
+type Code =
+  | "FORBIDDEN"
+  | "INVALID"
+  | "TOO_LARGE"
+  | "UNSUPPORTED"
+  | "NOT_FOUND"
+  | "RATE_LIMIT"
+  | "UNAVAILABLE";
+
+/** Photo uploads per member: a few a minute is ample for a profile. */
+const photoUploads = new FixedWindowLimiter(20, 60_000);
 
 const idSchema = z
   .string()
@@ -67,6 +78,7 @@ export const storeMemberPhoto = createServerOnlyFn(
     input: { memberId: string; kind: PhotoKind; crop: Crop | null; bytes: Buffer },
   ) => {
     const actor = authorize(identity, input.memberId);
+    if (photoUploads.take(actor.actorMemberId)) throw new MemberPhotoError("RATE_LIMIT");
     const db = websiteDb();
     const member = await db.member.findUnique({
       where: { id: input.memberId },

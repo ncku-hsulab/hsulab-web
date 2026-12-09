@@ -88,6 +88,7 @@ export const contentErrors: Record<string, string> = {
   AUTHOR_REQUIRED: "作者名單需要保留你自己，否則儲存後就無法再編輯。",
   ALT_REQUIRED: missingAltMessage(undefined),
   TRANSLATION_EXISTS: "另一種語言的版本已經存在，請從語言欄開啟。",
+  RATE_LIMIT: "操作太頻繁，請稍等一分鐘再試。",
   UNAVAILABLE: "暫時無法完成操作，請稍後再試。",
 };
 

@@ -55,7 +55,7 @@ export const messages: Record<string, string> = {
   AUTHOR_REQUIRED: "名單需要保留你自己，否則儲存後就無法再編輯這筆成果。",
   ALT_REQUIRED: missingAltMessage(undefined),
   NOT_FOUND: "Crossref 查不到這個 DOI；請檢查字串，或保留手動輸入。",
-  RATE_LIMIT: "DOI 查詢太頻繁或來源暫時限流，請稍後再試。",
+  RATE_LIMIT: "查詢或預覽太頻繁，請稍後再試。",
   UNSUPPORTED: "來源資料不完整或不屬於目前支援的期刊／會議論文，請手動輸入。",
   UNAVAILABLE: "目前無法完成操作，請稍後再試。",
 };

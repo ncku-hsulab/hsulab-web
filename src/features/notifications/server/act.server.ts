@@ -2,6 +2,7 @@ import { z } from "zod";
 import { spendActionToken } from "./action-tokens.server";
 import { topicOf } from "./catalog.server";
 import { readLimitedText } from "@/server/request-body.server";
+import { FixedWindowLimiter } from "@/server/rate-limit.server";
 
 export { readLimitedText };
 
@@ -22,25 +23,12 @@ export type ActResult =
   | { ok: true; title: string; url: string }
   | { ok: false; error: "INVALID" | "RATE_LIMIT" | "GONE" | "FORBIDDEN" | "FAILED"; url?: string };
 
-// Per client address, a small fixed window: tokens are unguessable, this only bounds
-// load from guessing and from a misbehaving client.
-const window = 10 * 60_000;
-const perWindow = 30;
-const hits = new Map<string, { until: number; count: number }>();
-
-export function rateLimited(key: string, limit = perWindow, now = Date.now()) {
-  const entry = hits.get(key);
-  if (!entry || entry.until <= now) {
-    if (hits.size > 10_000) hits.clear();
-    hits.set(key, { until: now + window, count: 1 });
-    return false;
-  }
-  entry.count++;
-  return entry.count > limit;
-}
+// Per client address: tokens are unguessable, this only bounds guessing and misbehaving
+// clients. Each address has its own window, so no client can use up another's.
+const pushActionLimit = new FixedWindowLimiter(30, 10 * 60_000);
 
 export async function performAction(input: unknown, client: string): Promise<ActResult> {
-  if (rateLimited(client)) return { ok: false, error: "RATE_LIMIT" };
+  if (pushActionLimit.take(client)) return { ok: false, error: "RATE_LIMIT" };
   const parsed = actRequest.safeParse(input);
   if (!parsed.success) return { ok: false, error: "INVALID" };
   const { token, action } = parsed.data;
@@ -84,7 +72,6 @@ export const maxActBodyBytes = 1000;
  * proxy's report), never a header the client chose.
  */
 export async function actResponse(request: Request, clientAddress: string | undefined) {
-  if (rateLimited("all", 600)) return reply({ ok: false, error: "RATE_LIMIT" }, 429);
   if (!request.headers.get("content-type")?.startsWith("application/json"))
     return reply({ ok: false, error: "INVALID" }, 415);
   const text = await readLimitedText(request, maxActBodyBytes).catch(() => "");
@@ -96,7 +83,7 @@ export async function actResponse(request: Request, clientAddress: string | unde
     return reply({ ok: false, error: "INVALID" }, 400);
   }
   try {
-    const result = await performAction(input, `client:${clientAddress || "direct"}`);
+    const result = await performAction(input, `client:${clientAddress ?? "unknown"}`);
     return reply(result, result.ok ? 200 : statusOf[result.error]);
   } catch {
     return reply({ ok: false, error: "FAILED" }, 503);

@@ -67,7 +67,8 @@ async function authenticate(request: Request, client: string): Promise<Identity>
   if (token === "malformed") throw new ApiError("invalid_token");
   const result = await bearerIdentity(
     token,
-    () => !apiQuotas.introspectAll.take("all") && !apiQuotas.introspectClient.take(client),
+    // The client’s own window first, so a client over its limit does not use up the shared one.
+    () => !apiQuotas.introspectClient.take(client) && !apiQuotas.introspectAll.take("all"),
   );
   if (result.state === "invalid") throw new ApiError("invalid_token");
   if (result.state === "rate_limited") throw new ApiError("rate_limited", { retryAfter: 60 });

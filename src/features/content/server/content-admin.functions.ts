@@ -57,6 +57,7 @@ import {
   uniqueTags,
   type EditFields,
 } from "./content-revisions.server";
+import { FixedWindowLimiter } from "@/server/rate-limit.server";
 
 const changeSchema = contentChangeSchema;
 const readSchema = contentReadSchema;
@@ -76,7 +77,11 @@ type Code =
   | "TRANSLATION_EXISTS"
   | "AUTHOR_REQUIRED"
   | "ALT_REQUIRED"
+  | "RATE_LIMIT"
   | "UNAVAILABLE";
+
+/** Body previews run the sanitiser, so each member gets a steady, small number of them. */
+const previewsPerMember = new FixedWindowLimiter(300, 60_000);
 type PostKindName = Exclude<Kind, "page">;
 const postKinds = { blog: PostKind.BLOG, news: PostKind.NEWS } as const;
 const locales = { zh: Locale.ZH, en: Locale.EN } as const;
@@ -1233,6 +1238,7 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
 export const renderContentPreview = createServerOnlyFn(
   async (identity: Identity, input: unknown) => {
     const actor = contentActor(identity);
+    if (previewsPerMember.take(actor.actorMemberId)) throw new ContentError("RATE_LIMIT");
     const data = validated(contentPreviewSchema, input);
     const body = await bodyForSave(websiteDb(), actor, null, data.bodyFormat, data.body);
     return {
