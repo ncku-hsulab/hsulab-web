@@ -80,10 +80,12 @@ export S3_SECRET_ACCESS_KEY=website-ci-secret-key-at-least-32-characters
 export S3_FORCE_PATH_STYLE=true
 
 start_services() {
-  docker run -d --rm --name "$pg_container" -p "127.0.0.1:$pg_port:5432" \
+  # Throwaway services: data in memory and nothing flushed, so a local run never writes the SSD.
+  # RustFS runs as its own user, so its in-memory volume must be writable by it.
+  docker run -d --rm --name "$pg_container" -p "127.0.0.1:$pg_port:5432" --tmpfs /var/lib/postgresql/data \
     -e POSTGRES_USER=website -e POSTGRES_PASSWORD=ci-only-password -e POSTGRES_DB=website_ci \
-    postgres:17 >/dev/null
-  docker run -d --rm --name "$s3_container" -p "127.0.0.1:$s3_port:9000" \
+    postgres:17 -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/dev/null
+  docker run -d --rm --name "$s3_container" -p "127.0.0.1:$s3_port:9000" --tmpfs /data:mode=1777 \
     -e RUSTFS_ACCESS_KEY="$S3_ACCESS_KEY_ID" -e RUSTFS_SECRET_KEY="$S3_SECRET_ACCESS_KEY" \
     -e RUSTFS_VOLUMES=/data -e RUSTFS_CONSOLE_ENABLE=false \
     rustfs/rustfs:1.0.0 >/dev/null
