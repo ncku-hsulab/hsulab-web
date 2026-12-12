@@ -134,6 +134,77 @@ a {
   --logo-lit: #4f6b3c;
   --logo-accent: #171915;
 }
+/* During the intro the loader's logo flies to this spot; the header's own appears only as
+   the loader goes, so there are never two. */
+.loading .site-header .brand {
+  visibility: hidden;
+}
+.loader {
+  display: none;
+}
+/* The intro: the mark is built in 3D, lands flat, the wordmark follows and the pair settles
+   into the header logo. Only on a full load of the homepage (the head script adds .intro),
+   never on in-site navigation. --m is the mark's size; the Logo keeps the header's
+   proportions, so the landing is one uniform scale. */
+.intro .loader {
+  /* The whole lockup is about 5.6 marks wide: it fits a phone with a margin either side. */
+  --m: min(15vw, 112px);
+  --logo-size: var(--m);
+  position: fixed;
+  z-index: 150;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #0b0d0b;
+  color: #f4f5ec;
+}
+.loader__lockup {
+  position: relative;
+  display: flex;
+  transform-origin: 0 0;
+}
+/* Keep the final lockup measurable but invisible until the intro reaches it. */
+.loader .logo__mark,
+.loader__canvas {
+  opacity: 0;
+}
+/* The letters rise into view from below their own baseline. */
+.loader .logo__word {
+  overflow: hidden;
+}
+.loader .logo__word span {
+  visibility: hidden;
+}
+/* The canvas is square and centred on the mark: --canvas is its side and --aspect the
+   mark's width, both in mark heights (set on the lockup from mark-intro.ts). */
+.loader__canvas {
+  position: absolute;
+  left: calc(var(--m) * (var(--aspect) - var(--canvas)) / 2);
+  top: 50%;
+  width: calc(var(--m) * var(--canvas));
+  height: calc(var(--m) * var(--canvas));
+  transform: translateY(-50%);
+}
+.loader__skip {
+  position: absolute;
+  right: 4.2vw;
+  bottom: 28px;
+  padding: 8px 14px;
+  border: 1px solid rgb(244 245 236 / 0.25);
+  border-radius: 999px;
+  background: transparent;
+  color: rgb(244 245 236 / 0.7);
+  font:
+    500 13px/1 "DM Sans",
+    sans-serif;
+  cursor: pointer;
+}
+.loader__skip:hover,
+.loader__skip:focus-visible {
+  color: #f4f5ec;
+  border-color: rgb(244 245 236 / 0.6);
+}
+
 .hero-stage {
   position: relative;
   height: 170svh;
@@ -191,11 +262,34 @@ a {
   letter-spacing: -0.028em;
   white-space: nowrap;
 }
+.hero-title__word {
+  display: inline-block;
+  transform-origin: 0 100%;
+}
+.hero-fold .hero-title__word {
+  visibility: hidden;
+}
 .hero-title__lab {
   color: #d1fa55;
 }
+/* The rest of each word, only while the title motion plays (hero-title.ts). */
+.hero-title__tail {
+  display: inline-block;
+  margin-right: 0.14em;
+  /* The tight line height leaves the descenders of p outside the box, where any clipping
+     would cut them as the width animates. Padding grows the clip area above and below and
+     the equal negative margins keep the line exactly where it was. */
+  padding-block: 0.4em;
+  margin-block: -0.4em;
+  overflow: hidden;
+  vertical-align: bottom;
+}
 .hero-panel__name {
   margin: 26px 0 0;
+}
+.hero-panel h1 b {
+  font-weight: 800;
+  color: #d1fa55;
 }
 .hero-panel__lede {
   margin: 28px 0 25px;
@@ -848,6 +942,9 @@ a {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .intro .loader {
+    display: none;
   }
   #hero-canvas {
     display: none;

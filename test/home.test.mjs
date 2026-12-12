@@ -26,7 +26,9 @@ for (const locale of ["zh", "en"]) {
     const html = renderToStaticMarkup(createElement(HomeContent, { data: empty, locale }));
     const doc = JSDOM.fragment(html);
     assert.equal(doc.querySelector("#hero-title").textContent, "HSULAB.");
-    assert.equal(doc.querySelector("#loader"), null);
+    assert.ok(doc.querySelector("#loader .loader__skip"));
+    assert.equal(doc.querySelectorAll(".hero-title__initial").length, 3);
+    assert.ok(doc.querySelector(".loader__lockup[aria-hidden=true] canvas.loader__canvas"));
     const fields = doc.querySelectorAll("#research-accordion details");
     assert.equal(fields.length, 3);
     for (const [index, field] of fields.entries()) {
