@@ -128,11 +128,46 @@ export function publicOutput(locale: Locale, row: Row) {
 
 export type PublicOutput = ReturnType<typeof publicOutput>;
 
+const showcaseOrder = [
+  { year: "desc" },
+  { title: "asc" },
+  { id: "asc" },
+] satisfies Prisma.PublicationOrderByWithRelationInput[];
+
+/** The homepage links to the archive. It never renders full text or related stories. */
+export async function listHomeOutputs(locale: Locale) {
+  const rows = await websiteDb().publication.findMany({
+    where: { status: ContentStatus.PUBLISHED, showcased: true },
+    orderBy: showcaseOrder,
+    take: 3,
+    select: {
+      id: true,
+      title: true,
+      titleEn: true,
+      type: true,
+      year: true,
+      venue: true,
+      doi: true,
+      doiVerifiedAt: true,
+      authors: publicOutputSelect.authors,
+    },
+  });
+  return rows.map(({ title, titleEn, doiVerifiedAt, authors, ...item }) => ({
+    ...item,
+    title: pick(locale, title, titleEn),
+    doiVerified: doiVerifiedAt !== null,
+    authors: authors.map((author) => {
+      const { name, labMember } = publicAuthor(locale, author);
+      return { name, labMember };
+    }),
+  }));
+}
+
 /** The lab's selection: published outputs an administrator chose to showcase. */
 export async function listShowcasedOutputs(locale: Locale) {
   const rows = await websiteDb().publication.findMany({
     where: { status: ContentStatus.PUBLISHED, showcased: true },
-    orderBy: [{ year: "desc" }, { title: "asc" }],
+    orderBy: showcaseOrder,
     select: publicOutputSelect,
   });
   return rows.map((row) => publicOutput(locale, row));

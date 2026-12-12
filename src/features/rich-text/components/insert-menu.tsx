@@ -70,9 +70,13 @@ export function InsertMenu({
 }) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    list.current
-      ?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`)
-      ?.scrollIntoView?.({ block: "nearest" });
+    const container = list.current;
+    const row = container?.querySelector<HTMLElement>(`[data-index="${activeIndex}"]`);
+    if (!container || !row) return;
+    const box = container.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    if (item.top < box.top) container.scrollTop += item.top - box.top;
+    else if (item.bottom > box.bottom) container.scrollTop += item.bottom - box.bottom;
   }, [activeIndex]);
   return (
     <m.div
@@ -86,9 +90,9 @@ export function InsertMenu({
       transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
       style={style}
       className={cn(
-        "overflow-y-auto p-1.5 text-popover-foreground",
+        "overflow-y-auto overscroll-contain p-1.5 text-popover-foreground",
         embedded
-          ? "max-h-[min(20rem,50dvh)] w-full bg-transparent"
+          ? "max-h-[min(20rem,50dvh,var(--radix-popover-content-available-height))] w-full bg-transparent"
           : "z-50 max-h-80 w-72 rounded-xl border border-border bg-popover shadow-float",
         className,
       )}

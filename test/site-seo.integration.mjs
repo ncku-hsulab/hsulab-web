@@ -7,8 +7,13 @@ import {
   saveSiteSeoGroup,
   storeShareImage,
 } from "../src/features/site/server/site-seo.functions.ts";
-import { readSiteSeo, SHARE_IMAGE_KEY } from "../src/features/site/server/site-seo.server.ts";
-import { readObject } from "../src/server/object-storage.server.ts";
+import {
+  readSiteSeo,
+  readShareImage,
+  legacyShareImageKey,
+  shareImageKey,
+} from "../src/features/site/server/site-seo.server.ts";
+import { readObject, putObject } from "../src/server/object-storage.server.ts";
 import { websiteDb } from "../src/server/db.server.ts";
 
 // Needs the database and the S3_* settings (RustFS locally). The settings row present before
@@ -109,12 +114,65 @@ test("the share image is re-encoded to a 1200×630 JPEG without metadata and can
   const seo = await readSiteSeo();
   assert.equal(seo.shareImage.custom, true);
   assert.match(seo.shareImage.path, /^\/media\/site\/share-image\?v=\d+$/);
-  const meta = await sharp(Buffer.from(await readObject(SHARE_IMAGE_KEY))).metadata();
+  const version = Number(
+    new URL(seo.shareImage.path, "https://test.invalid").searchParams.get("v"),
+  );
+  const key = shareImageKey(version);
+  const meta = await sharp(Buffer.from(await readObject(key))).metadata();
   assert.equal(meta.format, "jpeg");
   assert.deepEqual([meta.width, meta.height], [1200, 630]);
   assert.equal(meta.exif, undefined);
 
   await resetSiteSeoGroup(actor(adminId, ["admin"]), "image");
   assert.equal((await readSiteSeo()).shareImage.path, "/og/default.png");
-  assert.equal(await readObject(SHARE_IMAGE_KEY), null);
+  assert.equal(await readObject(key), null);
+});
+
+test("a failed replacement preserves the old object; reset racing an upload never deletes the winner", async () => {
+  const admin = actor(adminId, ["admin"]);
+  const image = await sharp({
+    create: { width: 30, height: 30, channels: 3, background: "#124235" },
+  })
+    .png()
+    .toBuffer();
+  const replacement = await sharp({
+    create: { width: 30, height: 30, channels: 3, background: "#ef3256" },
+  })
+    .png()
+    .toBuffer();
+  const legacy = new Date(Date.now() - 2000);
+  await putObject(legacyShareImageKey, image, "image/png");
+  await db.siteSeoSettings.update({ where: { id: 1 }, data: { shareImageUpdatedAt: legacy } });
+  assert.deepEqual(Buffer.from(await readShareImage(legacy.getTime())), image);
+  await storeShareImage(admin, image);
+  assert.equal(await readObject(legacyShareImageKey), null);
+  const current = async () =>
+    (
+      await db.siteSeoSettings.findUniqueOrThrow({ where: { id: 1 } })
+    ).shareImageUpdatedAt?.getTime();
+  const first = await current();
+  const bytes = await readObject(shareImageKey(first));
+  const trigger = "seo_rollback_" + adminId.replaceAll("-", "");
+  await db.$executeRawUnsafe(
+    `CREATE FUNCTION "${trigger}"() RETURNS trigger AS $$ BEGIN IF NEW."actorMemberId" = '${adminId}' AND NEW."action" = 'share-image-set' THEN RAISE EXCEPTION 'test rollback'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql`,
+  );
+  await db.$executeRawUnsafe(
+    `CREATE TRIGGER "${trigger}" BEFORE INSERT ON "ContentAudit" FOR EACH ROW EXECUTE FUNCTION "${trigger}"()`,
+  );
+  try {
+    await assert.rejects(storeShareImage(admin, replacement));
+    assert.equal(await current(), first);
+    assert.deepEqual(await readShareImage(first), bytes);
+  } finally {
+    await db.$executeRawUnsafe(`DROP TRIGGER "${trigger}" ON "ContentAudit"`);
+    await db.$executeRawUnsafe(`DROP FUNCTION "${trigger}"()`);
+  }
+  await Promise.all([resetSiteSeoGroup(admin, "image"), storeShareImage(admin, replacement)]);
+  assert.equal(await readObject(shareImageKey(first)), null);
+  const winner = await current();
+  if (winner) {
+    const stored = await readObject(shareImageKey(winner));
+    assert.ok(stored);
+    assert.notDeepEqual(stored, bytes);
+  } else assert.equal((await readSiteSeo()).shareImage.custom, false);
 });

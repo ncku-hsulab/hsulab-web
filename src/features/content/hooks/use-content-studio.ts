@@ -699,9 +699,12 @@ export function useContentStudio(
                 "publish-update": moved
                   ? "公開頁會換成這個版本，舊網址會轉到新網址。"
                   : "公開頁會換成這個版本。",
-                unpublish: pending
-                  ? "公開網址會暫時讀不到；未發布的變更會留在草稿裡。"
-                  : "公開網址會暫時讀不到，之後可以再發布。",
+                unpublish:
+                  moved && item.translations.some((entry) => entry.status === "PUBLISHED")
+                    ? "下架後保留草稿內容，網址沿用已發布譯本的代稱。"
+                    : pending
+                      ? "公開網址會暫時讀不到；未發布的變更會留在草稿裡。"
+                      : "公開網址會暫時讀不到，之後可以再發布。",
               }[action],
               {
                 publish: { title: "發布這篇內容？", confirmLabel: "發布" },

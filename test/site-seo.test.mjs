@@ -4,12 +4,14 @@ import {
   defaultAffiliation,
   defaultKeywords,
   groupColumns,
+  keywordChanges,
   overridesFor,
   resolveSiteSeo,
   seoGroupInput,
 } from "../src/features/site/lib/site-seo.ts";
 import { labStructuredData } from "../src/features/site/lib/lab-identity.ts";
 import { jsonLd } from "../src/features/site/lib/structured-data.ts";
+import { remainingSeoEdits } from "../src/features/site/lib/seo-draft.ts";
 import { messages } from "../src/lib/i18n/messages.ts";
 
 const origin = "https://hsulab.test";
@@ -186,4 +188,23 @@ test("the built-in descriptions fit the recommended lengths", () => {
   assert.ok(Array.from(seo.home.en.description).length <= 160);
   assert.ok(seo.home.zh.description.includes("國立成功大學（NCKU）敏求智慧運算學院"));
   assert.ok(seo.home.zh.description.includes("Health, Sports, and Uplift Lab"));
+});
+
+test("saving Chinese keywords leaves inherited long English names untouched", () => {
+  for (const length of [41, 80]) {
+    const seo = resolveSiteSeo({ universityNameEn: "x".repeat(length) });
+    const saved = { zh: seo.home.zh.keywords, en: seo.home.en.keywords };
+    const input = keywordChanges(saved, { ...saved, zh: ["新"] });
+    assert.deepEqual(overridesFor(seoGroupInput.parse(input), seo), { keywordsZh: ["新"] });
+    const cleared = keywordChanges(saved, { ...saved, en: [] });
+    assert.deepEqual(overridesFor(seoGroupInput.parse(cleared), seo), { keywordsEn: [] });
+  }
+});
+
+test("SEO reload acknowledges only submitted edits and keeps typing during a save", () => {
+  const submitted = { zh: { title: "標題" }, en: { title: "Title" } };
+  const newer = { ...submitted, zh: { title: "下個標題" } };
+  assert.deepEqual(remainingSeoEdits(submitted, submitted), {});
+  assert.deepEqual(remainingSeoEdits(newer, submitted), { zh: newer.zh });
+  assert.deepEqual(remainingSeoEdits(submitted, { zh: ["關鍵字"] }), submitted);
 });

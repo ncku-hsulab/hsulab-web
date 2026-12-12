@@ -1,17 +1,10 @@
 import gsap from "gsap";
-import { ScrollToPlugin } from "gsap/ScrollToPlugin";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 import "@/features/home/styles/home.css";
 import { createResearchScene } from "./hero-scene";
-import { createMarkIntro } from "@/features/brand/lib/mark-intro";
-import { addMarkIntroMotion } from "@/features/brand/lib/intro-timeline";
-import { HOME_INTRO_END, holdHeroTitle } from "./intro-lifecycle";
-import { prepareHeroTitle } from "./hero-title";
 
-gsap.registerPlugin(ScrollToPlugin, ScrollTrigger, SplitText);
-
-let introPlayedInDocument = false;
+gsap.registerPlugin(ScrollTrigger, SplitText);
 
 // Each SPA visit owns its listeners, timelines, observers and WebGL resources.
 export function mountHomeExperience(root: HTMLElement): () => void {
@@ -25,11 +18,15 @@ export function mountHomeExperience(root: HTMLElement): () => void {
     for (const cleanup of cleanups) cleanup();
     context.revert();
     gsap.killTweensOf(root.querySelectorAll("*"));
-    document.documentElement.classList.remove("loading", "intro");
-    const overlay = root.querySelector<HTMLElement>("#loader");
-    if (overlay) overlay.hidden = true;
   };
-  window.addEventListener("pagehide", dispose, { once: true, signal });
+  // A persisted page keeps its React tree and listeners. The browser suspends it until pageshow.
+  window.addEventListener(
+    "pagehide",
+    (event) => {
+      if (!event.persisted) dispose();
+    },
+    { signal },
+  );
   try {
     context.add(() => {
       function must<T extends Element>(selector: string): T {
@@ -40,300 +37,15 @@ export function mountHomeExperience(root: HTMLElement): () => void {
 
       const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-      // In-page links (EXPLORE RESEARCH, the logo, 回到頁首) glide instead of jumping; the
-      // browser's own smooth scroll is too quick to follow. Scrolling by hand cancels it,
-      // and with reduced motion the jump stays instant.
-      root.addEventListener(
-        "click",
-        (event) => {
-          const link = (event.target as Element | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
-          const target = link && document.getElementById(link.hash.slice(1));
-          if (!link || !target || event.defaultPrevented || event.button !== 0) return;
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          const land = () => {
-            target.focus({ preventScroll: true });
-            // Keep a shareable address (#about, #research…); the hero needs none. The router's
-            // state object is kept, so its own navigation is unaffected.
-            const hash = target.id === "top" ? "" : `#${target.id}`;
-            history.replaceState(
-              history.state,
-              "",
-              `${location.pathname}${location.search}${hash}`,
-            );
-          };
-          if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
-          if (reduceMotion.matches) {
-            target.scrollIntoView();
-            land();
-            return;
-          }
-          const distance = Math.abs(target.getBoundingClientRect().top);
-          gsap.to(window, {
-            duration: gsap.utils.clamp(0.8, 1.6, 0.6 + distance / 2400),
-            ease: "power3.inOut",
-            scrollTo: { y: target, autoKill: true },
-            overwrite: true,
-            onComplete: land,
-          });
-        },
-        { signal },
-      );
-      const loader = must<HTMLElement>("#loader");
       const siteHeader = must<HTMLElement>("#site-header");
-      // The head script marks a full load of the homepage (.intro); in-site navigation to the
-      // homepage never shows the overlay, so it cannot flash.
-      const playIntro =
-        document.documentElement.classList.contains("intro") &&
-        !reduceMotion.matches &&
-        !introPlayedInDocument;
-      const heroCopy = [...root.querySelectorAll<HTMLElement>(".hero-panel__copy > *")];
       const shapeButtons = [...root.querySelectorAll<HTMLButtonElement>("[data-shape]")];
       const shapeLabels = shapeButtons.map((button) => button.dataset.label ?? "");
-      if (playIntro) gsap.set(heroCopy, { y: 22, opacity: 0 });
-      // Every visit: the title is spelled out while hidden, so it appears as the three words
-      // and folds into HSULAB. (after the intro, on the first load of the day).
-      const heroTitle = reduceMotion.matches
-        ? undefined
-        : prepareHeroTitle(must<HTMLElement>("#hero-title"));
-      holdHeroTitle(false);
-      let loaderTimeline: gsap.core.Timeline | undefined;
-      let stopMarkIntro: (() => void) | undefined;
-      let startHero: (() => void) | undefined;
       let selectShape: (index: number) => void = () => {};
-      let loaderFinished = false;
-      cleanups.push(() => {
-        loaderTimeline?.kill();
-        stopMarkIntro?.();
-        heroTitle?.revert();
-      });
-      document.addEventListener(HOME_INTRO_END, finishLoader, { signal });
-
-      function finishLoader() {
-        if (loaderFinished || signal.aborted) return;
-        loaderFinished = true;
-        loaderTimeline?.kill();
-        document.documentElement.classList.remove("loading", "intro");
-        loader.hidden = true;
-        stopMarkIntro?.();
-        stopMarkIntro = undefined;
-        gsap.set(heroCopy, { clearProps: "transform,opacity,visibility" });
-        // Without the intro the words hold for a moment; skipped, they fold at once.
-        heroTitle?.play(playIntro ? 0.15 : 0.6);
-        startHero?.();
-      }
-
-      if (!playIntro) {
-        finishLoader();
-      } else {
-        introPlayedInDocument = true;
-        document.documentElement.classList.add("loading");
-        void playLogoIntro().catch(finishLoader);
-      }
-
-      /**
-       * The columns of the mark rise in 3D, a stair; the camera turns to straight above, where
-       * the tops lighten into a capital H; then it turns back to the logo's angle as the tops
-       * darken again, and the solid lands as the SVG logo. The wordmark follows letter by
-       * letter and the pair settles into the header logo. Without WebGL, or if three.js is
-       * slow to arrive, the SVG mark stands in for the 3D part.
-       */
-      async function playLogoIntro() {
-        const lockup = must<HTMLElement>(".loader__lockup");
-        const mark = must<SVGSVGElement>(".loader .logo__mark");
-        const canvas = must<HTMLCanvasElement>(".loader__canvas");
-        const word = must<HTMLElement>(".loader .logo__word");
-        const letters = [...word.querySelectorAll<HTMLElement>("span")];
-        const headerMark = siteHeader.querySelector<SVGSVGElement>(".logo__mark");
-        // The mark starts alone and large in the middle of the screen (the lockup scales about
-        // its top-left corner, where the mark is); it settles to its own size as the camera
-        // turns back to the logo's angle, then the wordmark's room opens as its letters rise.
-        const base = lockup.getBoundingClientRect();
-        const { width: markWidth, height: markHeight } = mark.getBoundingClientRect();
-        const centred = (scale: number) => ({
-          x: window.innerWidth / 2 - base.left - (scale * markWidth) / 2,
-          y: window.innerHeight / 2 - base.top - (scale * markHeight) / 2,
-          scale,
-        });
-        const large = Math.max(
-          1,
-          (Math.min(window.innerWidth, window.innerHeight) * 0.34) /
-            Math.max(markWidth, markHeight),
-        );
-        // Before the renderer is created, so the canvas is sized (and sharp) at the large scale.
-        gsap.set(lockup, centred(large));
-        gsap.set(letters, { yPercent: 110, visibility: "visible" });
-        // The inline SVG is already painted while the optional WebGL code downloads.
-        gsap.set(mark, { opacity: 1 });
-        gsap.set(canvas, { opacity: 0 });
-
-        let intro: ReturnType<typeof createMarkIntro> | undefined;
-        let threeDeadline = 0;
-        try {
-          const THREE = await Promise.race([
-            import("three"),
-            new Promise<never>((_, reject) => {
-              threeDeadline = window.setTimeout(reject, 600);
-            }),
-          ]);
-          if (loaderFinished) return;
-          intro = createMarkIntro(THREE, canvas, "dark");
-        } catch {
-          intro = undefined;
-        } finally {
-          clearTimeout(threeDeadline);
-        }
-        if (loaderFinished || signal.aborted) {
-          intro?.dispose();
-          return;
-        }
-        if (intro) {
-          const scene = intro;
-          const tick = () => scene.render();
-          gsap.ticker.add(tick);
-          window.addEventListener("resize", scene.resize, { signal });
-          stopMarkIntro = () => {
-            gsap.ticker.remove(tick);
-            scene.dispose();
-          };
-        }
-
-        // Where the pair lands: the mark exactly over the header's mark (the wordmark keeps the
-        // header's proportions, so one uniform scale lines up both).
-        const landing = () => {
-          const from = mark.getBoundingClientRect();
-          const origin = lockup.getBoundingClientRect();
-          const to = headerMark?.getBoundingClientRect();
-          if (!to?.width) return { x: 0, y: -24, scale: 0.6 };
-          const scale = to.width / from.width;
-          return {
-            x: to.left - origin.left - scale * (from.left - origin.left),
-            y: to.top - origin.top - scale * (from.top - origin.top),
-            scale,
-          };
-        };
-
-        const timeline = gsap.timeline({ onComplete: finishLoader });
-        timeline.timeScale(1.25);
-        loaderTimeline = timeline;
-        let settled = 0.5;
-        if (intro) {
-          const { state, columns } = intro;
-          addMarkIntroMotion(timeline, state, columns);
-          timeline
-            .set(canvas, { opacity: 1 }, 0)
-            .to(mark, { opacity: 0, duration: 0.12 }, 0)
-            .to(lockup, { ...centred(1), duration: 0.85, ease: "power3.inOut" }, 2.25)
-            // Identical frames: the switch to the vector mark is invisible.
-            .set(mark, { opacity: 1 }, 3.12)
-            .to(canvas, { opacity: 0, duration: 0.15 }, 3.12);
-          settled = 3.16;
-        } else {
-          gsap.set(lockup, centred(1));
-          timeline.fromTo(
-            mark,
-            { opacity: 1, scale: 0.92 },
-            { opacity: 1, scale: 1, duration: 0.45, ease: "power3.out" },
-            0,
-          );
-        }
-        timeline
-          .to(lockup, { x: 0, y: 0, duration: 0.6, ease: "power3.inOut" }, settled)
-          .to(
-            letters,
-            { yPercent: 0, duration: 0.55, stagger: 0.045, ease: "power3.out" },
-            settled + 0.12,
-          )
-          // Measured when this step starts, after the lockup has slid into place.
-          .to(
-            lockup,
-            {
-              x: () => landing().x,
-              y: () => landing().y,
-              scale: () => landing().scale,
-              duration: 0.7,
-              ease: "power3.inOut",
-            },
-            "+=0.2",
-          )
-          .to(
-            loader,
-            { backgroundColor: "rgba(11, 13, 11, 0)", duration: 0.5, ease: "power2.out" },
-            "<0.15",
-          )
-          .to(".loader__skip", { autoAlpha: 0, duration: 0.2 }, "<")
-          .fromTo(
-            heroCopy,
-            { y: 22, opacity: 0 },
-            {
-              y: 0,
-              opacity: 1,
-              duration: 0.7,
-              stagger: 0.08,
-              ease: "power3.out",
-              clearProps: "transform,opacity,visibility",
-            },
-            "<",
-          )
-          .add(() => heroTitle?.play(0.55), "<")
-          // Paint the header SVG underneath before removing the last overlay frame.
-          .to(loader, {
-            opacity: 0,
-            duration: 0.15,
-            onStart: () => document.documentElement.classList.remove("loading"),
-          });
-      }
-      reduceMotion.addEventListener(
-        "change",
-        () => {
-          if (reduceMotion.matches) finishLoader();
-        },
-        { signal },
-      );
-
-      // Great UI Accordion interaction, with semantic buttons and one open panel.
       const accordion = must<HTMLElement>("#research-accordion");
-      accordion.addEventListener(
-        "click",
-        (event) => {
-          const button =
-            event.target instanceof Element
-              ? event.target.closest<HTMLButtonElement>("button[aria-controls]")
-              : null;
-          if (!button) return;
-          const active = accordion.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');
-          const nextBody = must<HTMLElement>(`#${button.getAttribute("aria-controls")}`);
-          const nextOpen = active !== button;
-          if (active) {
-            const oldBody = must<HTMLElement>(`#${active.getAttribute("aria-controls")}`);
-            active.setAttribute("aria-expanded", "false");
-            active.querySelector("i")!.textContent = "+";
-            active.closest(".accordion__item")!.classList.remove("is-open");
-            oldBody.setAttribute("aria-hidden", "true");
-            oldBody.inert = true;
-          }
-          if (nextOpen) {
-            button.setAttribute("aria-expanded", "true");
-            button.querySelector("i")!.textContent = "−";
-            button.closest(".accordion__item")!.classList.add("is-open");
-            nextBody.setAttribute("aria-hidden", "false");
-            nextBody.inert = false;
-          }
-          if (reduceMotion.matches) ScrollTrigger.refresh();
-        },
-        { signal },
-      );
-      accordion.addEventListener(
-        "transitionend",
-        (event) => {
-          if (
-            event.target instanceof HTMLElement &&
-            event.target.classList.contains("accordion__body")
-          )
-            ScrollTrigger.refresh();
-        },
-        { signal },
-      );
+      accordion.addEventListener("toggle", () => ScrollTrigger.refresh(), {
+        capture: true,
+        signal,
+      });
 
       function setShape(index: number) {
         shapeButtons.forEach((button, i) => {
@@ -519,13 +231,24 @@ export function mountHomeExperience(root: HTMLElement): () => void {
       window.addEventListener("scroll", queueHeaderTheme, { passive: true, signal });
       window.addEventListener("resize", queueHeaderTheme, { signal });
       queueHeaderTheme();
+      window.addEventListener(
+        "pageshow",
+        (event) => {
+          if (event.persisted) {
+            ScrollTrigger.refresh();
+            queueHeaderTheme();
+          }
+        },
+        { signal },
+      );
+      // Leave normal hashes and restored positions to the browser and the router.
+      if (location.hash === "#manifesto" || location.hash === "#explore") {
+        must<HTMLElement>(location.hash === "#manifesto" ? "#about" : "#research").scrollIntoView({
+          behavior: "instant",
+        });
+      }
       document.fonts.ready.then(() => {
         if (signal.aborted) return;
-        // Older links used #manifesto and #explore for these sections.
-        const renamed: Record<string, string> = { manifesto: "about", explore: "research" };
-        const hash = location.hash.slice(1);
-        const deepLink = document.getElementById(renamed[hash] ?? hash);
-        deepLink?.scrollIntoView({ behavior: "instant" });
         ScrollTrigger.refresh();
         queueHeaderTheme();
       });
@@ -535,18 +258,14 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         const canvas = must<HTMLCanvasElement>("#hero-canvas");
         const THREE = await import("three");
         if (signal.aborted || reduceMotion.matches) return;
-        let renderer: InstanceType<typeof THREE.WebGLRenderer>;
-        try {
-          renderer = new THREE.WebGLRenderer({
-            canvas,
-            alpha: true,
-            antialias: true,
-            powerPreference: "low-power",
-          });
-        } catch {
-          canvas.closest(".hero-panel__visual")?.classList.add("no-webgl");
-          return;
-        }
+        const renderer = new THREE.WebGLRenderer({
+          canvas,
+          alpha: true,
+          antialias: true,
+          powerPreference: "low-power",
+        });
+        const visual = must<HTMLElement>(".hero-panel__visual");
+        visual.classList.add("has-webgl");
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         renderer.autoClear = false;
         const backgroundScene = new THREE.Scene();
@@ -623,14 +342,16 @@ export function mountHomeExperience(root: HTMLElement): () => void {
             ease: to ? "power2.inOut" : "power2.in",
           });
         };
+        const nextShape = () => {
+          if (visible && !document.hidden && !reduceMotion.matches)
+            setShape((activeShape + 1) % research.themeCount);
+        };
         selectShape = (index) => {
           if (index === activeShape) return;
           research.setTheme(index, drawTo);
           activeShape = index;
           clearInterval(timer);
-          timer = window.setInterval(() => {
-            if (visible && !document.hidden) setShape((activeShape + 1) % research.themeCount);
-          }, 6800);
+          timer = window.setInterval(nextShape, 6800);
         };
         const resize = () => {
           const { width, height } = canvas.getBoundingClientRect();
@@ -668,10 +389,9 @@ export function mountHomeExperience(root: HTMLElement): () => void {
           renderer.render(scene, camera);
         };
         render();
-        timer = window.setInterval(() => {
-          if (visible && !document.hidden) setShape((activeShape + 1) % research.themeCount);
-        }, 6800);
+        timer = window.setInterval(nextShape, 6800);
         const disposeParticles = () => {
+          visual.classList.remove("has-webgl");
           cancelAnimationFrame(frame);
           clearInterval(timer);
           resizeObserver.disconnect();
@@ -685,14 +405,9 @@ export function mountHomeExperience(root: HTMLElement): () => void {
         signal.addEventListener("abort", disposeParticles, { once: true });
       }
 
-      // A phone should not compile and draw two WebGL scenes during the logo intro.
-      startHero = () => {
-        startParticles().catch(() => {
-          if (signal.aborted) return;
-          must<HTMLElement>(".hero-panel__visual").classList.add("no-webgl");
-        });
-      };
-      if (loaderFinished) startHero();
+      void startParticles().catch(() => {
+        if (!signal.aborted) must<HTMLElement>(".hero-panel__visual").classList.remove("has-webgl");
+      });
     });
   } catch (error) {
     dispose();

@@ -92,7 +92,8 @@ export function BlockGrip({
       <PopoverContent
         side={touch ? "bottom" : "left"}
         align="start"
-        className="w-56 p-1.5"
+        collisionPadding={{ top: 76, bottom: 12, left: 12, right: 12 }}
+        className="max-h-(--radix-popover-content-available-height) w-56 overflow-y-auto overscroll-contain p-1.5"
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium text-muted-foreground">轉換為</p>

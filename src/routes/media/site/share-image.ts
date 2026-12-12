@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { readObject } from "@/server/object-storage.server";
-import { readSiteSeo, SHARE_IMAGE_KEY } from "@/features/site/server/site-seo.server";
+import { websiteDb } from "@/server/db.server";
+import { readShareImage } from "@/features/site/server/site-seo.server";
 
 const notFound = () =>
   new Response("Not found", { status: 404, headers: { "cache-control": "no-store" } });
@@ -14,9 +14,13 @@ export const Route = createFileRoute("/media/site/share-image")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { shareImage } = await readSiteSeo();
-        if (!shareImage.custom) return notFound();
-        const version = new URL(shareImage.path, "https://site.invalid").searchParams.get("v");
+        // An image URL can be requested on another replica before its head cache expires.
+        const row = await websiteDb().siteSeoSettings.findUnique({
+          where: { id: 1 },
+          select: { shareImageUpdatedAt: true },
+        });
+        if (!row?.shareImageUpdatedAt) return notFound();
+        const version = row.shareImageUpdatedAt.getTime();
         const etag = `"share-${version}"`;
         const cacheControl = "public, max-age=300";
         if (request.headers.get("if-none-match") === etag)
@@ -24,7 +28,7 @@ export const Route = createFileRoute("/media/site/share-image")({
             status: 304,
             headers: { etag, "cache-control": cacheControl },
           });
-        const bytes = await readObject(SHARE_IMAGE_KEY).catch(() => null);
+        const bytes = await readShareImage(version).catch(() => null);
         if (!bytes) return notFound();
         return new Response(Buffer.from(bytes), {
           status: 200,

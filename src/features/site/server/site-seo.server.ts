@@ -1,10 +1,17 @@
+import { readObject } from "@/server/object-storage.server";
 import { websiteDb } from "@/server/db.server";
 import { resolveSiteSeo, SHARE_IMAGE_SIZE, type SiteSeo } from "@/features/site/lib/site-seo";
 import { maxPhotoBytes, PhotoError, withPhotoSlot } from "@/features/members/server/media.server";
 import { sniffImageFormat, untrustedImage, type ImageFormat } from "@/server/image-decoding.server";
 
 /** Where the uploaded share image lives in the private bucket (served by /media/site/...). */
-export const SHARE_IMAGE_KEY = "site/share-image.jpg";
+export const legacyShareImageKey = "site/share-image.jpg";
+export const shareImageKey = (version: number) => `site/share-image/${version}.jpg`;
+
+/** Older uploads used one fixed key. Only a committed upload may select an object. */
+export async function readShareImage(version: number) {
+  return (await readObject(shareImageKey(version))) ?? readObject(legacyShareImageKey);
+}
 
 /*
  * Every public page reads these settings for its head, so they are cached in process for a

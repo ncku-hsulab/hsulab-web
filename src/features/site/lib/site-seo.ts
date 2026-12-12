@@ -201,8 +201,8 @@ export const seoGroupInput = z.discriminatedUnion("group", [
   }),
   z.strictObject({
     group: z.literal("keywords"),
-    keywordsZh: list(seoLimits.keywords, seoLimits.keyword),
-    keywordsEn: list(seoLimits.keywords, seoLimits.keyword),
+    keywordsZh: list(seoLimits.keywords, seoLimits.keyword).optional(),
+    keywordsEn: list(seoLimits.keywords, seoLimits.keyword).optional(),
   }),
   z.strictObject({
     group: z.literal("affiliation"),
@@ -214,6 +214,18 @@ export type SeoGroupInput = z.input<typeof seoGroupInput>;
 export type SeoGroup = SeoGroupInput["group"] | "image";
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Leave untouched languages alone, including inherited names longer than the keyword limit. */
+export function keywordChanges(
+  saved: Record<SiteLocale, string[]>,
+  draft: Record<SiteLocale, string[]>,
+): SeoGroupInput {
+  return {
+    group: "keywords",
+    ...(!same(saved.zh, draft.zh) && { keywordsZh: draft.zh }),
+    ...(!same(saved.en, draft.en) && { keywordsEn: draft.en }),
+  };
+}
+
 /** Null when the value equals the default, so later changes to the defaults still apply. */
 const unlessDefault = <T>(value: T, fallback: T): T | null =>
   same(value, fallback) ? null : value;
@@ -236,8 +248,12 @@ export function overridesFor(
       };
     case "keywords":
       return {
-        keywordsZh: unlessDefault(input.keywordsZh, defaultKeywords("zh", current.affiliation)),
-        keywordsEn: unlessDefault(input.keywordsEn, defaultKeywords("en", current.affiliation)),
+        ...(input.keywordsZh && {
+          keywordsZh: unlessDefault(input.keywordsZh, defaultKeywords("zh", current.affiliation)),
+        }),
+        ...(input.keywordsEn && {
+          keywordsEn: unlessDefault(input.keywordsEn, defaultKeywords("en", current.affiliation)),
+        }),
       };
     case "affiliation": {
       const columns = (

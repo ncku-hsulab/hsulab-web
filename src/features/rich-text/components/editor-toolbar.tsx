@@ -54,6 +54,8 @@ export function EditorToolbar({
           <button
             type="button"
             title={item.label}
+            aria-expanded={item.menu ? open : undefined}
+            aria-haspopup={item.menu ? "dialog" : undefined}
             disabled={item.disabled}
             aria-pressed={item.menu ? undefined : item.active}
             onMouseDown={keepFocus}
@@ -108,7 +110,7 @@ export function EditorToolbar({
                     side="top"
                     align="start"
                     sideOffset={10}
-                    collisionPadding={12}
+                    collisionPadding={{ top: 76, bottom: 12, left: 12, right: 12 }}
                     onOpenAutoFocus={(event) => event.preventDefault()}
                     onCloseAutoFocus={(event) => event.preventDefault()}
                     onInteractOutside={(event) => {

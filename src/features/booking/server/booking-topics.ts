@@ -1,3 +1,4 @@
+import { canAnswerInvitation } from "./invitation.server";
 import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import {
@@ -77,14 +78,7 @@ async function canAnswer({
       booking: { select: { status: true, startsAt: true } },
     },
   });
-  const now = new Date();
-  return Boolean(
-    me &&
-    me.response === "PENDING" &&
-    me.expiresAt > now &&
-    me.booking.startsAt > now &&
-    (me.booking.status === "PENDING" || me.booking.status === "CONFIRMED"),
-  );
+  return !!me && canAnswerInvitation(me.booking, me, new Date());
 }
 
 const answerActions: Record<"accept" | "decline", TopicAction> = {

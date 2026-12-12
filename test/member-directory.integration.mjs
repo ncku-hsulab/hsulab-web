@@ -132,3 +132,34 @@ test("admins arrange featured people and ordered groups; the public page follows
   assert.equal(await db.memberGroup.count({ where: { id: created } }), 0);
   assert.equal((await db.member.findUniqueOrThrow({ where: { id: ids[1] } })).groupId, null);
 });
+
+test("roster counts only published works and picks one latest localized title per member", async () => {
+  const member = await db.member.create({
+    data: { displayName: "Credit fixture", isListed: true },
+  });
+  const paperIds = [randomUUID(), randomUUID(), randomUUID()];
+  try {
+    for (const [index, id] of paperIds.entries()) {
+      await db.publication.create({
+        data: {
+          id,
+          title: "成果 " + index,
+          titleEn: "Work " + index,
+          year: 2024 + index,
+          venue: "Fixture",
+          type: "PROJECT",
+          status: index === 2 ? "DRAFT" : "PUBLISHED",
+          publishedAt: index === 2 ? null : new Date(),
+          authors: { create: { memberId: member.id, position: 1 } },
+        },
+      });
+    }
+    const page = await readMemberDirectoryPage("en");
+    const card = page.groups.flatMap((group) => group.items).find((item) => item.id === member.id);
+    assert.equal(card.outputCount, 2);
+    assert.deepEqual(card.latestOutput, { title: "Work 1", year: 2025 });
+  } finally {
+    await db.publication.deleteMany({ where: { id: { in: paperIds } } });
+    await db.member.delete({ where: { id: member.id } });
+  }
+});

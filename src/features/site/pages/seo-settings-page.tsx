@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { getRouteApi } from "@tanstack/react-router";
 import { EmptyState, PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
@@ -9,7 +9,6 @@ import { SeoKeywordsSection } from "@/features/site/components/seo-keywords-sect
 import { SeoAffiliationSection } from "@/features/site/components/seo-affiliation-section";
 import { SeoImageSection } from "@/features/site/components/seo-image-section";
 import { displayHost } from "@/features/site/components/seo-previews";
-import { SeoEditingContext } from "@/features/site/hooks/use-seo-section";
 import { useLoaderSeed } from "@/hooks/use-loader-seed";
 
 type Settings = Awaited<ReturnType<typeof getSiteSeoSettingsFn>>;
@@ -32,25 +31,16 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
   const origin = root.useLoaderData()?.origin ?? null;
   const [settings, setSettings] = useState(initial);
   const [tab, setTab] = useState<Tab>("home");
-  // Sections with unsaved or saving changes; a newer read waits until there are none.
-  const [editing, setEditing] = useState<readonly string[]>([]);
-  const reportEditing = useCallback(
-    (section: string, on: boolean) =>
-      setEditing((current) =>
-        on === current.includes(section)
-          ? current
-          : on
-            ? [...current, section]
-            : current.filter((name) => name !== section),
-      ),
-    [],
-  );
-  // A newer read (a revisit's background reload, a refresh after a write) replaces the shown
-  // settings while no section is being edited or saved.
-  useLoaderSeed(initial, editing.length === 0, setSettings);
+  // A slower read must not undo a newer save in a different tab.
+  const apply = (next: Settings) =>
+    setSettings((previous) =>
+      previous.ok && next.ok && previous.version > next.version ? previous : next,
+    );
+  useLoaderSeed(initial, true, apply);
   const reload = async () => {
-    const next = await getSiteSeoSettingsFn().catch(() => null);
-    if (next) setSettings(next);
+    const next = await getSiteSeoSettingsFn();
+    if (!next.ok && next.error !== "FORBIDDEN") throw new Error("Settings unavailable");
+    apply(next);
   };
 
   if (!settings.ok)
@@ -72,7 +62,7 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
   const host = displayHost(origin);
   const imageUrl = ready.seo.shareImage.path;
   return (
-    <SeoEditingContext.Provider value={reportEditing}>
+    <>
       <PageHeader
         title="搜尋與分享"
         info="首頁在搜尋結果與分享連結中的樣子：標題與描述、分享圖片、關鍵字與所屬單位。儲存後公開網站約一分鐘內更新。"
@@ -88,11 +78,9 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
         onChange={setTab}
         className="mb-6"
       />
-      {/* Every part stays mounted so switching keeps unsaved edits; each restarts (its key)
-          only when what is saved for it changes. */}
+      {/* Keep each draft mounted across tab switches and settings refreshes. */}
       <div role="tabpanel" id={segmentedPanelId("seo", "home")} hidden={tab !== "home"}>
         <SeoHomeSection
-          key={JSON.stringify([ready.seo.home, ready.overridden.home])}
           seo={ready.seo}
           overridden={ready.overridden.home}
           host={host}
@@ -110,7 +98,6 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
       </div>
       <div role="tabpanel" id={segmentedPanelId("seo", "keywords")} hidden={tab !== "keywords"}>
         <SeoKeywordsSection
-          key={JSON.stringify([ready.seo.home.zh.keywords, ready.seo.home.en.keywords])}
           seo={ready.seo}
           overridden={ready.overridden.keywords}
           reload={reload}
@@ -122,12 +109,11 @@ export function SeoSettingsPage({ initial }: { initial: Settings }) {
         hidden={tab !== "affiliation"}
       >
         <SeoAffiliationSection
-          key={JSON.stringify([ready.seo.affiliation, ready.overridden.affiliation])}
           seo={ready.seo}
           overridden={ready.overridden.affiliation}
           reload={reload}
         />
       </div>
-    </SeoEditingContext.Provider>
+    </>
   );
 }

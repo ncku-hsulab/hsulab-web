@@ -39,15 +39,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useReducedMotion } from "motion/react";
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type CSSProperties,
-} from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import type { ContentEditorProps } from "./content-editor";
@@ -89,6 +81,8 @@ import {
 } from "@ncku-hsulab/ui/dialog";
 import { LinkEditor, LinkDraft, normalizeHref } from "./link-editor";
 import { LinkCard } from "./link-card";
+import { CaretMenu } from "./caret-menu";
+import { editorScrollRoot, editingArea } from "@/features/rich-text/lib/editor-viewport";
 import { InsertMenu, BlockAction } from "./insert-menu";
 import { BlockGrip } from "./block-grip";
 import { ToolButton, EditorSkeleton, removedMarkup } from "./editor-parts";
@@ -197,6 +191,7 @@ export default function BlockEditor({
     top: number;
     left: number;
   } | null>(null);
+  const dock = useRef<HTMLDivElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const [sourcePane, setSourcePane] = useState<"code" | "preview">("code");
   const linkInput = useRef<HTMLInputElement>(null);
@@ -233,6 +228,8 @@ export default function BlockEditor({
     editable: !disabled && !initial.error,
     editorProps: {
       attributes: { "aria-labelledby": labelledBy, class: "rich-text" },
+      scrollThreshold: { top: 72, bottom: 84, left: 0, right: 0 },
+      scrollMargin: { top: 88, bottom: 100, left: 0, right: 0 },
       transformPastedHTML: prepareEditorHtml,
       handlePaste: (_view, event) => {
         const files = [...(event.clipboardData?.files ?? [])].filter(isImageFile);
@@ -249,9 +246,10 @@ export default function BlockEditor({
       // While the slash menu is open, the caret stays in the editor (Notion-style):
       // arrows move the highlight, Enter inserts, Escape dismisses.
       handleKeyDown: (_view, event) => {
+        if (event.isComposing || _view.composing || event.keyCode === 229) return false;
         // The handler is created once, so it reads the rendered menu instead of React state.
         const menu = document.querySelector<HTMLElement>(`[data-insert-menu="${menuId}"]`);
-        if (!menu) return false;
+        if (!menu || menu.closest('[data-state="closed"]')) return false;
         const count = menu.querySelectorAll("[data-index]").length;
         if ((event.key === "ArrowDown" || event.key === "ArrowUp") && count) {
           const step = event.key === "ArrowDown" ? 1 : -1;
@@ -436,6 +434,31 @@ export default function BlockEditor({
       visual.removeEventListener("scroll", sync);
     };
   }, [coarse]);
+  // A visual viewport resize does not trigger ProseMirror's own scroll-into-view.
+  // Move the writing pane only on input or keyboard changes, never on manual scrolling.
+  useLayoutEffect(() => {
+    const root = editorScrollRoot();
+    if (!root || !editor || !state?.focused || disabled || source || link) return;
+    let frame = 0;
+    const reveal = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        if (editor.isDestroyed || !editor.isFocused || !editor.state.selection.empty) return;
+        const caret = editor.view.coordsAtPos(editor.state.selection.head);
+        const area = editingArea(dock.current);
+        if (area.bottom - area.top < caret.bottom - caret.top + 24) return;
+        if (caret.bottom > area.bottom - 12) root.scrollTop += caret.bottom - area.bottom + 12;
+        else if (caret.top < area.top + 12) root.scrollTop += caret.top - area.top - 12;
+      });
+    };
+    reveal();
+    editor.on("selectionUpdate", reveal);
+    return () => {
+      editor.off("selectionUpdate", reveal);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [editor, disabled, source, link, state?.focused, state?.table, keyboardInset]);
   // Touch has no hover: the handle follows the block holding the caret, in the left gutter.
   const caretBlock = useEditorState({
     editor,
@@ -839,21 +862,21 @@ export default function BlockEditor({
     />
   );
 
-  // Slash menus float at the caret (flipping above it near the viewport bottom);
-  // the dock's "插入" opens the same menu above the bottom toolbar.
-  let menuStyle: CSSProperties | null = null;
-  if (showInsert && state.slash) {
-    try {
-      const caret = editor.view.coordsAtPos(state.slash.to);
-      const below = window.innerHeight - caret.bottom > 340;
-      menuStyle = {
-        left: Math.max(8, Math.min(caret.left, window.innerWidth - 296)),
-        ...(below ? { top: caret.bottom + 8 } : { bottom: window.innerHeight - caret.top + 8 }),
-      };
-    } catch {
-      menuStyle = null;
-    }
-  }
+  // Flip inside the writing area, leaving both the pinned header and the dock clear.
+  const bubbleBounds = () => {
+    const { top, bottom, left, right } = editingArea(dock.current);
+    return {
+      rootBoundary: { x: left, y: top, width: right - left, height: Math.max(0, bottom - top) },
+      padding: 16,
+    };
+  };
+  const hideBubble = Boolean(dockTab || dragging || source || link || disabled);
+  const bubbleOptions = {
+    scrollTarget: editorScrollRoot() ?? window,
+    flip: bubbleBounds,
+    shift: bubbleBounds,
+    hide: bubbleBounds,
+  };
 
   let safePreview = "";
   let removedParts: string[] = [];
@@ -869,25 +892,27 @@ export default function BlockEditor({
     event.preventDefault();
     editor.view.dom.focus();
   };
-  const menu = showInsert ? (
-    <InsertMenu
-      menuId={menuId}
-      ariaLabel="插入區塊"
-      title="插入區塊 · ↑↓ 選擇，Enter 確認"
-      actions={visibleActions}
-      activeIndex={activeIndex}
-      onHover={setActiveIndex}
-      reduced={Boolean(reducedMotion)}
-      onRun={runAction}
-      onCancel={() => {
-        finishInsert();
-        editor.commands.focus();
-      }}
-      empty={visibleActions.length === 0}
-      style={menuStyle ?? { left: 8, bottom: 96 }}
-      className="fixed"
-    />
-  ) : null;
+  const menu =
+    showInsert && state.slash ? (
+      <CaretMenu
+        editor={editor}
+        position={state.slash.to}
+        dock={dock}
+        menuId={menuId}
+        ariaLabel="插入區塊"
+        title="插入區塊 · ↑↓ 選擇，Enter 確認"
+        actions={visibleActions}
+        activeIndex={activeIndex}
+        onHover={setActiveIndex}
+        reduced={Boolean(reducedMotion)}
+        onRun={runAction}
+        onCancel={() => {
+          finishInsert();
+          editor.commands.focus();
+        }}
+        empty={visibleActions.length === 0}
+      />
+    ) : null;
 
   return (
     <div
@@ -938,12 +963,21 @@ export default function BlockEditor({
         />
       )}
       {/* Phones leave room under the text for the floating toolbar. */}
-      <EditorContent editor={editor} className="min-w-0 pb-4 max-lg:pb-24" />
+      <EditorContent
+        editor={editor}
+        style={
+          keyboardInset && state.focused
+            ? { paddingBottom: keyboardInset + (state.table ? 144 : 96) }
+            : undefined
+        }
+        className={cn("min-w-0 pb-4", state.table ? "max-lg:pb-36" : "max-lg:pb-24")}
+      />
       <BubbleMenu
         editor={editor}
         pluginKey="linkBubble"
-        className="z-30"
-        options={{ placement: "bottom-start", offset: 8, flip: true, shift: { padding: 8 } }}
+        className={hideBubble ? "hidden" : "z-20"}
+        resizeDelay={16}
+        options={{ ...bubbleOptions, placement: "bottom-start", offset: 8 }}
         shouldShow={({ editor }) =>
           !disabled &&
           !source &&
@@ -964,13 +998,23 @@ export default function BlockEditor({
       </BubbleMenu>
       <BubbleMenu
         editor={editor}
-        className="flex items-center gap-0.5 rounded-xl bg-popover p-1 shadow-float"
+        className={
+          hideBubble
+            ? "hidden"
+            : "z-20 flex max-w-[calc(100vw-1rem)] items-center gap-0.5 overflow-x-auto overflow-y-hidden overscroll-x-contain rounded-xl bg-popover p-1 shadow-float no-scrollbar"
+        }
         // Phones show their own copy/paste callout above a selection; stay below it.
-        options={{ placement: coarse ? "bottom" : "top", offset: coarse ? 14 : 8, flip: true }}
+        resizeDelay={16}
+        options={{
+          ...bubbleOptions,
+          placement: coarse ? "bottom" : "top",
+          offset: coarse ? 14 : 8,
+        }}
         shouldShow={({ editor, from, to }) =>
           !disabled &&
           !source &&
           !link &&
+          !dockTab &&
           editor.isEditable &&
           editor.isFocused &&
           !dragging &&
@@ -987,8 +1031,9 @@ export default function BlockEditor({
 
       {!disabled && (
         <div
+          ref={dock}
           // Phones: pinned to the screen so it floats in one place; wide screens: sticky in the column.
-          className="pointer-events-none z-20 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-(--editor-dock-offset,1rem) max-lg:px-3 lg:sticky lg:bottom-(--editor-dock-offset,1rem) lg:mt-auto lg:pt-6"
+          className="pointer-events-none z-20 grid grid-cols-[minmax(0,1fr)] justify-items-center gap-2 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-[max(var(--editor-dock-offset,1rem),env(safe-area-inset-bottom))] max-lg:px-3 lg:sticky lg:bottom-(--editor-dock-offset,1rem) lg:mt-auto lg:pt-6"
           style={keyboardInset && state.focused ? { bottom: keyboardInset + 8 } : undefined}
         >
           {state.table && (
@@ -1094,7 +1139,7 @@ export default function BlockEditor({
                 icon: ListTree,
                 disabled: outline.length === 0,
                 menu: (
-                  <div className="grid max-h-[min(60vh,420px)] gap-0.5 overflow-y-auto p-1.5">
+                  <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] max-h-[min(60dvh,420px,var(--radix-popover-content-available-height))] overscroll-contain gap-0.5 overflow-y-auto p-1.5">
                     <p className="px-2.5 pt-1.5 pb-1 text-xs font-medium text-muted-foreground">
                       大綱 · {outline.length} 個標題
                     </p>

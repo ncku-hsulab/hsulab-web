@@ -6,6 +6,7 @@ import {
   PanelRightClose,
   PanelRightOpen,
   SlidersHorizontal,
+  Save,
   Trash2,
   Undo2,
 } from "lucide-react";
@@ -102,12 +103,32 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
         ? "source"
         : null;
 
+  const form = useRef<HTMLFormElement>(null);
+  const title = useRef<HTMLTextAreaElement>(null);
+  const focusTitle = useRef(false);
+  function showMissingTitle(input: HTMLTextAreaElement) {
+    input.setCustomValidity("請填寫中文頁面的成果標題。");
+    input.focus();
+    input.reportValidity();
+  }
+  function checkTitle() {
+    if (fields.title.trim()) return true;
+    if (english) {
+      // The Chinese pane mounts after the other pane has finished its exit.
+      focusTitle.current = true;
+      setLanguage("zh");
+    } else if (title.current) showMissingTitle(title.current);
+    return false;
+  }
+
   const published = item?.status === "PUBLISHED";
   const panelShown = desktop && panelOpen;
 
   return (
     <form
+      ref={form}
       onSubmit={(event) => {
+        if (!checkTitle()) return event.preventDefault();
         const missing = missingSetting();
         if (missing) {
           event.preventDefault();
@@ -123,7 +144,10 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
       {/* Top bar: back, where and the state, then the page's actions. */}
       {/* Three slots: back and actions share the leftover width equally, so the title is centred
           whenever it fits. When space runs out the back label and the title truncate; they never overlap. */}
-      <div className="sticky top-0 isolate z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0">
+      <div
+        data-editor-header=""
+        className="sticky top-0 isolate z-30 flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0"
+      >
         <Bleed className="border-b border-border" />
         <div className="@container flex min-w-11 flex-1 basis-0 justify-start">
           <button
@@ -161,7 +185,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
             label="預覽"
             className="max-sm:hidden"
             disabled={blocked}
-            onClick={() => void actions.preview()}
+            onClick={() => void actions.preview(language)}
           />
           <NavIconButton
             type="button"
@@ -181,10 +205,20 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
           />
           {item ? (
             <NavMoreMenu label="成果的選項">
+              {item.status === "DRAFT" && dirty && (
+                <DropdownMenuItem
+                  className="min-h-11 sm:hidden"
+                  disabled={blocked}
+                  onSelect={() => form.current?.requestSubmit()}
+                >
+                  <Save aria-hidden />
+                  儲存草稿
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 className="min-h-11 sm:hidden"
                 disabled={blocked}
-                onSelect={() => void actions.preview()}
+                onSelect={() => void actions.preview(language)}
               >
                 <Eye aria-hidden />
                 預覽
@@ -227,7 +261,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                 <DropdownMenuItem
                   className="min-h-11"
                   disabled={blocked}
-                  onSelect={() => void actions.preview()}
+                  onSelect={() => void actions.preview(language)}
                 >
                   <Eye aria-hidden />
                   預覽
@@ -268,6 +302,7 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
               pending={busy}
               onClick={(event) => {
                 // Saving first needs the same fields a save does; the form checks the rest.
+                if (dirty && !checkTitle()) return;
                 const missing = dirty ? missingSetting() : null;
                 if (missing) return openSettings(missing);
                 if (dirty && !event.currentTarget.form?.reportValidity()) return;
@@ -353,13 +388,28 @@ export function PublicationEditor({ admin }: { admin: PublicationAdmin }) {
                   <span className="sr-only">{english ? "English title" : "標題"}</span>
                   <textarea
                     rows={1}
+                    ref={(input) => {
+                      title.current = input;
+                      if (input && !english && focusTitle.current) {
+                        focusTitle.current = false;
+                        showMissingTitle(input);
+                      }
+                    }}
                     value={english ? fields.english.titleEn : fields.title}
                     onChange={(event) => {
+                      event.currentTarget.setCustomValidity("");
                       const value = event.target.value.replace(/\n/g, " ");
                       if (english) setEnglish("titleEn", value);
                       else fields.setTitle(value);
                     }}
-                    onKeyDown={(event) => event.key === "Enter" && event.preventDefault()}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.nativeEvent.isComposing &&
+                        event.nativeEvent.keyCode !== 229
+                      )
+                        event.preventDefault();
+                    }}
                     placeholder={english ? fields.title || "English title" : "成果標題"}
                     required={!english}
                     maxLength={300}

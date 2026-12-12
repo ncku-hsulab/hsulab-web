@@ -23,7 +23,6 @@ import { LinkTracking } from "@/features/analytics/components/link-tracking";
 import { isUntrackedPath, trackerScript } from "@/features/analytics/lib/tracker";
 import { SiteNavigation } from "@/app/components/site-navigation";
 import { markDataUri } from "@/features/brand/lib/mark";
-import { HOME_INTRO_SCRIPT_PATH } from "@/features/home/lib/intro-lifecycle";
 import { useState } from "react";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
 
@@ -132,11 +131,8 @@ function Root() {
   // workspace's shell keeps the shared package's own copy on instead.
   useKeyboardViewport(!/^\/workspace(?:\/|$)/.test(pathname));
   return (
-    // The head script adds classes to <html> before hydration.
-    <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"} suppressHydrationWarning>
+    <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"}>
       <head>
-        {/* Synchronous on purpose: it sets <html> classes before first paint. */}
-        <script src={HOME_INTRO_SCRIPT_PATH} />
         <HeadContent />
         {/* Rendered by React rather than head(), whose client-side script injection could start
             a second tracker. A document opened on a private path never loads it, and

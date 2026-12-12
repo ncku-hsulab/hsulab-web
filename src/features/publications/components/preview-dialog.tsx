@@ -28,13 +28,16 @@ export function PreviewDialog({ admin, open }: { admin: PublicationAdmin; open: 
             以公開頁面的排版檢視目前的成果內容。
           </DialogDescription>
         </DialogHeader>
-        <article className="overflow-y-auto px-6 pb-8 sm:px-12">
+        <article
+          lang={preview.language === "en" ? "en" : "zh-Hant"}
+          className="overflow-y-auto px-6 pb-8 sm:px-12"
+        >
           <p className="text-xs text-muted-foreground">
             {typeLabels[fields.type]} · {fields.year}
             {fields.venue ? ` · ${fields.venue}` : ""}
           </p>
           <h2 className="mt-2 text-2xl leading-snug font-semibold tracking-tight text-pretty">
-            {fields.title || "未命名發表物"}
+            {preview.title || "未命名發表物"}
           </h2>
           <p className="mt-2 text-sm">
             {fields.authors
@@ -47,10 +50,10 @@ export function PreviewDialog({ admin, open }: { admin: PublicationAdmin; open: 
           </p>
           <div className="mt-4 grid gap-1 text-sm text-muted-foreground">
             {fields.doi && <div>DOI：{fields.doi}</div>}
-            {fields.progress && <div>進度：{fields.progress}</div>}
+            {preview.progress && <div>進度：{preview.progress}</div>}
             {fields.projectUrl && <div>網址：{fields.projectUrl}</div>}
           </div>
-          {fields.summary && <p className="mt-4 text-pretty">{fields.summary}</p>}
+          {preview.summary && <p className="mt-4 text-pretty">{preview.summary}</p>}
           <div className="rich-text mt-6" dangerouslySetInnerHTML={{ __html: preview.html }} />
         </article>
       </DialogContent>

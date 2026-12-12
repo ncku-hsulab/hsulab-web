@@ -1,3 +1,4 @@
+import { settleBooking } from "@/features/booking/server/booking.server";
 import type { Prisma } from "@/generated/prisma/client.js";
 import { releaseImageUses } from "@/features/rich-text/server/content-images.server";
 import { deletePhoto, type PhotoKind } from "./media.server";
@@ -83,6 +84,16 @@ export async function purgeMember(
   const owned = (
     await tx.booking.findMany({ where: { requesterId: id }, select: { id: true } })
   ).map((booking) => booking.id);
+  // Recompute active meetings after removing this invitee. Keep past meetings as history.
+  const now = new Date();
+  const affected = await tx.booking.findMany({
+    where: {
+      requesterId: { not: id },
+      status: { in: ["PENDING", "CONFIRMED"] },
+      endsAt: { gt: now },
+      participants: { some: { memberId: id, response: { in: ["PENDING", "ACCEPTED"] } } },
+    },
+  });
   const bookingEvents = { OR: [{ memberId: id }, { bookingId: { in: owned } }] };
   const eventIds = (
     await tx.memberEvent.findMany({ where: bookingEvents, select: { id: true } })
@@ -103,6 +114,8 @@ export async function purgeMember(
   await tx.bookingParticipant.deleteMany({
     where: { OR: [{ memberId: id }, { bookingId: { in: owned } }] },
   });
+  // The member is going away. A cancellation comes from the meeting, with no actor FK.
+  for (const booking of affected) await settleBooking(tx, booking, now, "");
   // Invitations they sent into someone else's booking now come from that booking's organizer.
   await tx.$executeRaw`
     UPDATE "BookingParticipant" p SET "invitedById" = b."requesterId"

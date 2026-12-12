@@ -509,7 +509,7 @@ test("research and projects validate rich content, URLs, filters, and publicatio
 });
 
 test("showcase is per output: the selection hides it, every author page keeps it", async () => {
-  const { listShowcasedOutputs, findPublicOutput } =
+  const { listShowcasedOutputs, listHomeOutputs, findPublicOutput } =
     await import("../src/features/publications/server/public-output.server.ts");
   const { readPublicMember } =
     await import("../src/features/members/server/public-members.functions.ts");
@@ -559,6 +559,21 @@ test("showcase is per output: the selection hides it, every author page keeps it
     version = (await applyPublicationChange(actor, { action: "publish", id: created.id, version }))
       .version;
     const shown = (await listShowcasedOutputs("en")).find((item) => item.id === created.id);
+    const home = await listHomeOutputs("en");
+    const archive = await listShowcasedOutputs("en");
+    assert.deepEqual(
+      home,
+      archive.slice(0, 3).map(({ id, title, type, year, venue, doi, doiVerified, authors }) => ({
+        id,
+        title,
+        type,
+        year,
+        venue,
+        doi,
+        doiVerified,
+        authors: authors.map(({ name, labMember }) => ({ name, labMember })),
+      })),
+    );
     assert.ok(shown, "published and showcased: on the outputs page");
     assert.equal(shown.fullTextUrl, "https://ceur-ws.org/Vol-4283/paper326.pdf");
     assert.deepEqual([shown.volume, shown.issue], ["4283", "2"]);

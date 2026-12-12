@@ -2,6 +2,7 @@ import { useBlocker, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { appBack, previousIs } from "@ncku-hsulab/ui/navigation/history";
+import { publicationPreview, savedTarget } from "@/features/publications/lib/publication-draft";
 import { missingAltMessage } from "@/features/rich-text/lib/content-images";
 import {
   changePublication,
@@ -198,6 +199,7 @@ export function usePublicationAdmin(
   const [switching, setSwitching] = useState<ReadonlySet<string>>(new Set());
   const [sourceOpen, setSourceOpen] = useState(false);
   const [previewHtml, setPreviewHtml] = useState("");
+  const [previewLanguage, setPreviewLanguage] = useState<"zh" | "en">("zh");
   const [doi, setDoi] = useState("");
   const [doiPaper, setDoiPaper] = useState<DoiPaper | null>(null);
   const [authors, setAuthors] = useState<Author[]>([{ memberId: null, externalName: "" }]);
@@ -507,10 +509,10 @@ export function usePublicationAdmin(
   }
 
   /**
-   * Saves the open draft (or creates it) and reopens it; the saved item, or null after a
+   * Saves the open draft (or creates it) and reopens it; the write receipt, or null after a
    * refusal, which is shown. `retry` runs when the save waits for signing in again.
    */
-  async function saveDraft(retry: () => void): Promise<Item | null> {
+  async function saveDraft(retry: () => void): Promise<Pick<Item, "id" | "version"> | null> {
     // One write at a time: a second press while one runs does nothing.
     if (busy) return null;
     if (sourceOpen) {
@@ -562,7 +564,10 @@ export function usePublicationAdmin(
       const saved = await select(result.item.id);
       // A new output now has its own address.
       if (saved && address.edit !== saved.id) moveTo({ edit: saved.id });
-      return saved;
+      if (!saved) return null;
+      const target = savedTarget(result.item, saved);
+      if (!target) fail(messages.CONFLICT);
+      return target;
     } catch {
       fail(
         committed ? "已儲存，但清單更新失敗；請重新整理。" : "無法確認儲存結果；請重新整理後再試。",
@@ -753,14 +758,17 @@ export function usePublicationAdmin(
     }
   }
 
-  async function preview() {
+  async function preview(language: "zh" | "en") {
     if (previewVisible) return setShowPreview(false);
     setBusy(true);
     setNotice(null);
     try {
-      const result = await previewPublicationBody({ data: { body: body || null } });
-      if (!result.ok && sessionEnded(result.error, () => void latest.current.preview())) return;
+      const content = publicationPreview(language, current);
+      const result = await previewPublicationBody({ data: { body: content.body || null } });
+      if (!result.ok && sessionEnded(result.error, () => void latest.current.preview(language)))
+        return;
       if (!result.ok) return fail(messages[result.error]);
+      setPreviewLanguage(language);
       setPreviewHtml(result.html);
       setPreviewDraft(JSON.stringify(current));
       setShowPreview(true);
@@ -925,7 +933,13 @@ export function usePublicationAdmin(
       authors,
       setAuthors,
     },
-    preview: { visible: previewVisible, html: previewHtml, close: () => setShowPreview(false) },
+    preview: {
+      ...publicationPreview(previewLanguage, current),
+      language: previewLanguage,
+      visible: previewVisible,
+      html: previewHtml,
+      close: () => setShowPreview(false),
+    },
     actions: {
       loadFirst,
       loadMore,

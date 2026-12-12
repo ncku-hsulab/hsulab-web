@@ -7,7 +7,6 @@ import {
   storedConsent,
   type ConsentChoice,
 } from "@/features/analytics/lib/consent";
-import { HOME_INTRO_END } from "@/features/home/lib/intro-lifecycle";
 import "@/features/analytics/styles/cookie-notice.css";
 
 /**
@@ -25,14 +24,6 @@ function subscribe(onChange: () => void) {
   };
 }
 
-// The homepage's first-load intro covers the screen; the notice waits until it ends.
-const introEvent = HOME_INTRO_END;
-function subscribeIntro(onChange: () => void) {
-  document.addEventListener(introEvent, onChange);
-  return () => document.removeEventListener(introEvent, onChange);
-}
-const introOver = () => !document.documentElement.classList.contains("intro");
-
 export function CookieNotice() {
   const { t, format } = useI18n();
   // "pending" on the server and during hydration: the notice renders only in the browser.
@@ -41,14 +32,13 @@ export function CookieNotice() {
     storedConsent,
     () => "pending",
   );
-  const ready = useSyncExternalStore(subscribeIntro, introOver, () => false);
   const [requested, setRequested] = useState(false);
   // Closes after an answer even where storage is blocked and the choice cannot be kept.
   const [answered, setAnswered] = useState(false);
   const region = useRef<HTMLElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   const textId = useId();
-  const open = requested || (choice === null && !answered && ready);
+  const open = requested || (choice === null && !answered);
 
   useEffect(() => {
     const reopen = () => {

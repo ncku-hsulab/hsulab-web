@@ -1,25 +1,33 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { useConfirm } from "@/features/workspace/components/confirm";
 import { resetSiteSeoFn, saveSiteSeoFn } from "@/features/site/server/site-seo.functions";
 import { seoGroupInput, type SeoGroup, type SeoGroupInput } from "@/features/site/lib/site-seo";
 import { errorMessages } from "@/features/site/components/seo-form-parts";
 
-/**
- * Told which sections hold unsaved or saving changes, so the page takes a newer read of the
- * settings only when no draft would be lost (a section restarts when its saved values change).
- */
-export const SeoEditingContext = createContext<
-  ((section: string, editing: boolean) => void) | null
->(null);
+import { remainingSeoEdits } from "@/features/site/lib/seo-draft";
 
-/** Reports whether `section` has something unsaved or saving. */
-export function useReportSeoEditing(section: string, editing: boolean) {
-  const report = useContext(SeoEditingContext);
-  useEffect(() => {
-    report?.(section, editing);
-    return () => report?.(section, false);
-  }, [report, section, editing]);
+/** Track edits separately from the server snapshot, so other tabs may refresh independently. */
+export function useSeoDraft<T extends object>(saved: T, reload: () => Promise<void>) {
+  const [edits, setEdits] = useState<Partial<T>>({});
+  const section = useSeoSection(async () => {
+    await reload();
+    setEdits((now) => remainingSeoEdits(now, edits));
+  });
+  const draft = { ...saved, ...edits };
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
+  function update<K extends keyof T>(key: K, value: T[K]) {
+    setEdits((previous) => {
+      const next = { ...previous, [key]: value };
+      if (!section.busy && JSON.stringify(value) === JSON.stringify(saved[key])) delete next[key];
+      return next;
+    });
+  }
+  function revert() {
+    setEdits({});
+    section.setError(null);
+  }
+  return { section, draft, dirty, update, revert };
 }
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -43,8 +51,12 @@ export function useSeoSection(reload: () => Promise<void>) {
     try {
       const result = await action().catch((): Result => ({ ok: false, error: "UNAVAILABLE" }));
       if (result.ok) {
-        toast.success(success);
-        await reload();
+        try {
+          await reload();
+          toast.success(success);
+        } catch {
+          setError("已儲存，但無法更新畫面。請稍後重新整理。");
+        }
       } else setError(errorMessages[result.error] ?? errorMessages.UNAVAILABLE!);
     } finally {
       running.current = false;

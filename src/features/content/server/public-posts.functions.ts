@@ -1,3 +1,6 @@
+import { preferLocale } from "@/features/content/lib/post-locale";
+import { pageSize, postPageNumber } from "@/features/content/lib/post-pagination";
+import { postPage } from "./post-selection.server";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -24,23 +27,11 @@ export const postListSchema = z.object({
   category: slugFilter,
   series: slugFilter,
   tag: z.string().trim().max(40).catch(""),
-  page: z.coerce.number().int().min(1).max(100).catch(1),
+  page: postPageNumber.catch(1),
 });
 
 const kinds = { blog: PostKind.BLOG, news: PostKind.NEWS } as const;
 const toLocale = (value: Locale): SiteLocale => (value === Locale.EN ? "en" : "zh");
-const pageSize = 12;
-
-/** Picks one row per slug: the requested language when it exists, otherwise the original. */
-function preferLocale<T extends { slug: string; locale: Locale }>(rows: T[], locale: SiteLocale) {
-  const wanted = locale === "en" ? Locale.EN : Locale.ZH;
-  const bySlug = new Map<string, T>();
-  for (const row of rows) {
-    const current = bySlug.get(row.slug);
-    if (!current || (current.locale !== wanted && row.locale === wanted)) bySlug.set(row.slug, row);
-  }
-  return [...bySlug.values()];
-}
 
 export function localized(locale: SiteLocale, zh: string, en: string | null | undefined) {
   return locale === "en" && en ? en : zh;
@@ -79,53 +70,52 @@ function authorList(
   }));
 }
 
-function literal(value: string) {
-  return value.replace(/[\\%_]/g, "\\$&");
-}
-
 export const listPublicPosts = createServerOnlyFn(async (input: unknown) => {
   const { kind, locale, q, category, series, tag, page } = postListSchema.parse(input);
   const db = websiteDb();
-  const needle = literal(q);
-  const rows = await db.post.findMany({
-    where: {
-      kind: kinds[kind],
-      status: ContentStatus.PUBLISHED,
-      ...(category ? { category: { slug: category } } : {}),
-      ...(series ? { series: { slug: series } } : {}),
-      ...(tag ? { tags: { some: { tag: { equals: tag, mode: "insensitive" } } } } : {}),
-      ...(q
-        ? {
-            OR: [
-              { title: { contains: needle, mode: "insensitive" } },
-              { summary: { contains: needle, mode: "insensitive" } },
-              { body: { contains: needle, mode: "insensitive" } },
-            ],
-          }
-        : {}),
+  const { posts, total } = await db.$transaction(
+    async (tx) => {
+      const { ids, total } = await postPage(
+        tx,
+        { kind: kinds[kind], locale, q, category, series, tag },
+        (page - 1) * pageSize,
+        pageSize,
+      );
+      const rows = await tx.post.findMany({
+        where: { id: { in: ids }, status: ContentStatus.PUBLISHED, kind: kinds[kind] },
+        select: {
+          id: true,
+          slug: true,
+          locale: true,
+          title: true,
+          summary: true,
+
+          publishedAt: true,
+          category: { select: { slug: true, nameZh: true, nameEn: true } },
+          series: { select: { slug: true, titleZh: true, titleEn: true } },
+          seriesPosition: true,
+          tags: { select: { tag: true }, orderBy: { tag: "asc" } },
+          authors: authorSelect,
+        },
+      });
+      const missing = rows.filter((row) => !row.summary).map((row) => row.id);
+      const bodies = missing.length
+        ? await tx.post.findMany({
+            where: { id: { in: missing }, status: ContentStatus.PUBLISHED },
+            select: { id: true, body: true, bodyFormat: true },
+          })
+        : [];
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const posts = ids.map((id) => {
+        const row = byId.get(id)!;
+        if (row.summary) return { ...row, summary: row.summary };
+        const body = bodies.find((post) => post.id === id)!;
+        return { ...row, ...body };
+      });
+      return { posts, total };
     },
-    // A series reads in its own order; everything else newest first.
-    orderBy: series
-      ? [{ seriesPosition: { sort: "asc", nulls: "last" } }, { publishedAt: "asc" }, { id: "asc" }]
-      : [{ publishedAt: "desc" }, { id: "desc" }],
-    take: 2000,
-    select: {
-      id: true,
-      slug: true,
-      locale: true,
-      title: true,
-      summary: true,
-      body: true,
-      bodyFormat: true,
-      publishedAt: true,
-      category: { select: { slug: true, nameZh: true, nameEn: true } },
-      series: { select: { slug: true, titleZh: true, titleEn: true } },
-      seriesPosition: true,
-      tags: { select: { tag: true }, orderBy: { tag: "asc" } },
-      authors: authorSelect,
-    },
-  });
-  const posts = preferLocale(rows, locale);
+    { isolationLevel: "RepeatableRead" },
+  );
   const [categories, seriesList] = await Promise.all([
     db.postCategory.findMany({
       where: { posts: { some: { kind: kinds[kind], status: ContentStatus.PUBLISHED } } },
@@ -146,17 +136,22 @@ export const listPublicPosts = createServerOnlyFn(async (input: unknown) => {
   ]);
   const activeSeries = seriesList.find((entry) => entry.slug === series);
   return {
-    items: posts.slice((page - 1) * pageSize, page * pageSize).map((post) => {
-      const text =
-        post.bodyFormat === "RICH_HTML"
-          ? sanitizeRichHtml(post.body, { images: "published" }).text
-          : bodyParagraphs(post.body).join(" ");
+    items: posts.map((post) => {
+      const summary =
+        "body" in post
+          ? detailDescription(
+              post.title,
+              post.bodyFormat === "RICH_HTML"
+                ? sanitizeRichHtml(post.body, { images: "published" }).text
+                : bodyParagraphs(post.body).join(" "),
+            )
+          : post.summary;
       return {
         id: post.id,
         slug: post.slug,
         locale: toLocale(post.locale),
         title: post.title,
-        summary: post.summary || detailDescription(post.title, text),
+        summary,
         publishedAt: post.publishedAt?.toISOString() ?? null,
         category: post.category
           ? {
@@ -175,8 +170,8 @@ export const listPublicPosts = createServerOnlyFn(async (input: unknown) => {
         authors: authorList(post.authors),
       };
     }),
-    total: posts.length,
-    hasMore: posts.length > page * pageSize,
+    total,
+    hasMore: total > page * pageSize,
     categories: categories.map((entry) => ({
       slug: entry.slug,
       name: localized(locale, entry.nameZh, entry.nameEn),

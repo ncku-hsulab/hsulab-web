@@ -2,7 +2,7 @@ import { useRouterState } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { useRememberedCount } from "@ncku-hsulab/ui/loading";
 import { PageHeader } from "@ncku-hsulab/ui/page-header";
-import { ListSkeleton, Skeleton, StatSkeleton } from "@ncku-hsulab/ui/skeleton";
+import { ListSkeleton, Skeleton } from "@ncku-hsulab/ui/skeleton";
 import { activeNavKey, crumbsFor, navItem } from "@/features/workspace/lib/nav";
 
 /**
@@ -64,15 +64,6 @@ export const dashboardPending = pending(
   "large",
 );
 export const activityPending = pending(() => <ListSkeleton variant="two-line" rows={8} />);
-export const analyticsPending = pending(
-  () => (
-    <>
-      <StatSkeleton count={3} className="sm:grid-cols-3" />
-      <Skeleton className="mt-5 h-64 rounded-2xl" />
-    </>
-  ),
-  "large",
-);
 /** The week grid's frame as one block: the calendar fills it once its events arrive. */
 export const calendarPending = pending(() => <Skeleton className="h-[60vh] rounded-2xl" />);
 export const memberCalendarPending = pending(() => (
