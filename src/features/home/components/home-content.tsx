@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, type CSSProperties } from "react";
 import { ArrowDown, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { localePath, type SiteLocale } from "@/lib/i18n/locales";
 import { format, messages, type Messages } from "@/lib/i18n/messages";
@@ -7,7 +7,9 @@ import type { getHomePublications } from "@/features/publications/server/public-
 import { FooterBar } from "@/features/site/components/footer-bar";
 import { BrandLink } from "@/features/brand/components/brand-link";
 import { Logo } from "@/features/brand/components/logo";
-import { LabName } from "@/features/brand/components/lab-name";
+import { MARK_ASPECT } from "@/features/brand/lib/mark";
+import { CANVAS_SPAN } from "@/features/brand/lib/mark-intro";
+import { LAB_INITIALS, LabName } from "@/features/brand/components/lab-name";
 import { HomeNews } from "./home-news";
 
 export type HomeData = {
@@ -56,6 +58,24 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
         {t.site.skip}
       </a>
 
+      {/* A full-screen overlay, styled as a grid; <output> would change its display. */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
+      <div className="loader" id="loader" role="status" aria-label={t.home.loading}>
+        {/* The mark is built in 3D on the canvas and lands as the SVG on top of it; the
+            wordmark follows, then the pair settles into the header logo. */}
+        <span
+          className="loader__lockup"
+          aria-hidden="true"
+          style={{ "--aspect": MARK_ASPECT, "--canvas": CANVAS_SPAN } as CSSProperties}
+        >
+          <Logo tone="dark" wordmark />
+          <canvas className="loader__canvas" />
+        </span>
+        <button className="loader__skip" type="button">
+          {t.home.skipIntro}
+        </button>
+      </div>
+
       <header className="site-header" id="site-header" data-public-menu-ready="true">
         <BrandLink
           className="brand"
@@ -80,7 +100,15 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
                 <a href={t.home.collegeHref}>{t.home.college}</a>
               </p>
               <h1 id="hero-title">
-                HSU<span className="hero-title__lab">LAB.</span>
+                <span className="hero-title__word">
+                  {LAB_INITIALS.map((letter) => (
+                    <span key={letter} className="hero-title__initial">
+                      {letter}
+                    </span>
+                  ))}
+                  <span className="hero-title__lab">LAB</span>
+                  <b>.</b>
+                </span>
               </h1>
               <LabName className="hero-panel__name" local={t.home.fullNameLocal} />
               <p className="hero-panel__lede">{t.home.lede}</p>

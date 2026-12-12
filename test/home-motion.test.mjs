@@ -15,7 +15,7 @@ const hooks = registerHooks({
         export const ScrollTrigger = { refresh() {} };
         export const SplitText = {};
         export default {
-          registerPlugin() {}, killTweensOf() {},
+          timeline: () => ({to(){return this},fromTo(){return this}}), set() {}, registerPlugin() {}, killTweensOf() {},
           context: () => ({ add: (setup) => setup(), revert() {} }),
           matchMedia: () => ({ add() {}, revert() {} }),
         };
@@ -31,7 +31,7 @@ hooks.deregister();
 test("a cached homepage retains its controls until the document is discarded", (t) => {
   const { window } = new JSDOM(
     `
-    <header id="site-header"></header>
+    <div id="loader"></div><header id="site-header"></header>
     <button data-shape="0" data-label="Vision"></button>
     <button data-shape="1" data-label="Language"></button>
     <span id="visual-caption-label"></span><span id="visual-caption-index"></span>
@@ -41,7 +41,7 @@ test("a cached homepage retains its controls until the document is discarded", (
     { pretendToBeVisual: true },
   );
   t.after(() => window.close());
-  window.matchMedia = () => ({ matches: true });
+  window.matchMedia = () => ({ matches: true, addEventListener() {} });
   window.document.fonts = { ready: Promise.resolve() };
   for (const name of [
     "window",

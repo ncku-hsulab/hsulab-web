@@ -22,6 +22,7 @@ import { CookieNotice } from "@/features/analytics/components/cookie-notice";
 import { LinkTracking } from "@/features/analytics/components/link-tracking";
 import { isUntrackedPath, trackerScript } from "@/features/analytics/lib/tracker";
 import { SiteNavigation } from "@/app/components/site-navigation";
+import { HOME_INTRO_SCRIPT_PATH } from "@/features/home/lib/intro-lifecycle";
 import { markDataUri } from "@/features/brand/lib/mark";
 import { useState } from "react";
 import { useKeyboardViewport } from "@/hooks/use-keyboard-viewport";
@@ -126,13 +127,15 @@ function Root() {
   const { tracker } = Route.useLoaderData() ?? {};
   const pathname = useLocation({ select: (location) => location.pathname });
   // Decided once per document, so client navigation never adds or removes the tag.
+  const [homeDocument] = useState(() => /^\/(zh|en)\/?$/.test(pathname));
   const [trackDocument] = useState(() => !isUntrackedPath(pathname));
   // Every sheet and dialog rides on the software keyboard (lib/keyboard-viewport). The
   // workspace's shell keeps the shared package's own copy on instead.
   useKeyboardViewport(!/^\/workspace(?:\/|$)/.test(pathname));
   return (
-    <html lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"}>
+    <html suppressHydrationWarning lang={isLocale(lang) ? htmlLang[lang] : "zh-Hant"}>
       <head>
+        {homeDocument && <script src={HOME_INTRO_SCRIPT_PATH} />}
         <HeadContent />
         {/* Rendered by React rather than head(), whose client-side script injection could start
             a second tracker. A document opened on a private path never loads it, and
