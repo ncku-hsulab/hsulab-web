@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto";
-
 /**
  * The per-request CSP nonce. The request middleware (src/start.ts) runs each page request in
  * its store; the router reads it while it is created for that request. The store comes from
@@ -30,5 +28,5 @@ export function currentCspNonce(): string | undefined {
 
 /** A fresh nonce: 128 random bits, base64. */
 export function newCspNonce(): string {
-  return randomBytes(16).toString("base64");
+  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
 }

@@ -10,7 +10,6 @@ import {
 import { AnalyticsPage } from "@/features/analytics/pages/analytics-page";
 import { analyticsTabs, type AnalyticsTab } from "@/features/analytics/lib/report";
 import { trafficViews, type TrafficView } from "@/features/analytics/lib/insights";
-import { analyticsPending } from "@/features/workspace/components/route-pending";
 
 const search = z.object({
   days: z
@@ -70,7 +69,7 @@ export const Route = createFileRoute("/workspace/analytics")({
     ]);
     return { days, traffic, search: searchResult, detail };
   },
-  pendingComponent: analyticsPending,
+  // No route placeholder: slow range and view changes keep the current report mounted.
   component: Analytics,
 });
 

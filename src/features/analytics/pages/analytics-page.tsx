@@ -1,5 +1,6 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useNavigate as useAppNavigate } from "@ncku-hsulab/ui/navigation/link";
+import { useDelayedPending } from "@ncku-hsulab/ui/loading";
 import { PageHeader } from "@ncku-hsulab/ui/page-layout";
 import { Segmented, segmentedPanelId } from "@ncku-hsulab/ui/segmented";
 import { ViewTransition } from "@ncku-hsulab/ui/view-transition";
@@ -48,6 +49,17 @@ export function AnalyticsPage({
   const router = useRouter();
   const navigate = useNavigate({ from: "/workspace/analytics" });
   const appNavigate = useAppNavigate();
+  // Reflect the latest intent in the controls immediately. The chart, labels and
+  // transition key always describe the last complete response until navigation commits.
+  const next = useRouterState({
+    select: (state) =>
+      state.isLoading && state.location.pathname === "/workspace/analytics"
+        ? state.location.search
+        : undefined,
+  });
+  const range = next?.days ?? days;
+  const requestedView = next ? (next.view ?? "pages") : view;
+  const updatingRange = useDelayedPending(range !== days, { minimum: 0 });
   const go = (next: {
     days?: RangeDays;
     tab?: AnalyticsTab;
@@ -82,13 +94,19 @@ export function AnalyticsPage({
         info="公開網站的瀏覽與 Google 搜尋表現；工作區與登入頁不列入統計。期間同時套用到流量與搜尋。"
       />
       {/* The range applies to everything below, so it leads the page (one row, never sideways). */}
-      <Segmented
-        label="期間"
-        className="mb-5"
-        value={String(days)}
-        options={ranges}
-        onChange={(value) => go({ days: Number(value) as RangeDays })}
-      />
+      <div className="relative mb-5">
+        <Segmented
+          label="期間"
+          value={String(range)}
+          options={ranges}
+          onChange={(value) => go({ days: Number(value) as RangeDays })}
+        />
+        {updatingRange && (
+          <output className="absolute left-0 top-full text-xs text-muted-foreground">
+            正在更新，仍顯示近 {days} 天資料
+          </output>
+        )}
+      </div>
       <KeyNumbers days={days} traffic={traffic} search={search} />
       <Segmented
         label="資料來源"
@@ -107,6 +125,7 @@ export function AnalyticsPage({
               result={traffic}
               detail={detail}
               view={view}
+              requestedView={requestedView}
               onView={(next) => go({ view: next, page: undefined })}
               onPage={openPage}
             />

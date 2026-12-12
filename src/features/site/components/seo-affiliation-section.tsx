@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { seoLimits, type Organization, type SiteSeo } from "@/features/site/lib/site-seo";
-import { useReportSeoEditing, useSeoSection } from "@/features/site/hooks/use-seo-section";
+import { useSeoDraft } from "@/features/site/hooks/use-seo-section";
 import { FieldSet, SectionActions, TermsField, TextField } from "./seo-form-parts";
 
 type OrganizationDraft = { nameZh: string; nameEn: string; alternates: string[]; url: string };
@@ -73,10 +72,7 @@ export function SeoAffiliationSection({
     university: draftOf(seo.affiliation.university),
     college: draftOf(seo.affiliation.college),
   };
-  const [draft, setDraft] = useState(saved);
-  const section = useSeoSection(reload);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  useReportSeoEditing("affiliation", dirty || section.busy);
+  const { section, draft, dirty, update, revert } = useSeoDraft(saved, reload);
 
   return (
     <div className="grid gap-8">
@@ -90,13 +86,13 @@ export function SeoAffiliationSection({
       >
         <OrganizationFields
           value={draft.college}
-          onChange={(college) => setDraft((previous) => ({ ...previous, college }))}
+          onChange={(college) => update("college", college)}
         />
       </FieldSet>
       <FieldSet title="大學" info={<p>學院所屬的大學。其他名稱放常用縮寫，例如 NCKU。</p>}>
         <OrganizationFields
           value={draft.university}
-          onChange={(university) => setDraft((previous) => ({ ...previous, university }))}
+          onChange={(university) => update("university", university)}
         />
       </FieldSet>
       <SectionActions
@@ -104,10 +100,7 @@ export function SeoAffiliationSection({
         busy={section.busy}
         error={section.error}
         canReset={overridden}
-        onRevert={() => {
-          setDraft(saved);
-          section.setError(null);
-        }}
+        onRevert={revert}
         onReset={() => void section.reset("affiliation", "所屬單位")}
         onSave={() => section.save({ group: "affiliation", ...draft })}
       />

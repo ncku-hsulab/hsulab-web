@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SiteLocale } from "@/lib/i18n/locales";
-import { seoLimits, type SiteSeo } from "@/features/site/lib/site-seo";
-import { useReportSeoEditing, useSeoSection } from "@/features/site/hooks/use-seo-section";
+import { keywordChanges, seoLimits, type SiteSeo } from "@/features/site/lib/site-seo";
+import { useSeoDraft } from "@/features/site/hooks/use-seo-section";
 import { LocaleTabs, SectionActions, TermsField } from "./seo-form-parts";
 
 /** The homepage keywords tag, one list per language. */
@@ -16,10 +16,7 @@ export function SeoKeywordsSection({
 }) {
   const [locale, setLocale] = useState<SiteLocale>("zh");
   const saved = { zh: seo.home.zh.keywords, en: seo.home.en.keywords };
-  const [draft, setDraft] = useState(saved);
-  const section = useSeoSection(reload);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  useReportSeoEditing("keywords", dirty || section.busy);
+  const { section, draft, dirty, update, revert } = useSeoDraft(saved, reload);
 
   return (
     <div className="grid gap-6">
@@ -28,7 +25,7 @@ export function SeoKeywordsSection({
         key={locale}
         label={locale === "zh" ? "中文頁關鍵字" : "English keywords"}
         values={draft[locale]}
-        onChange={(values) => setDraft((previous) => ({ ...previous, [locale]: values }))}
+        onChange={(values) => update(locale, values)}
         max={seoLimits.keywords}
         limit={seoLimits.keyword}
         info={
@@ -46,14 +43,9 @@ export function SeoKeywordsSection({
         busy={section.busy}
         error={section.error}
         canReset={overridden}
-        onRevert={() => {
-          setDraft(saved);
-          section.setError(null);
-        }}
+        onRevert={revert}
         onReset={() => void section.reset("keywords", "關鍵字")}
-        onSave={() =>
-          section.save({ group: "keywords", keywordsZh: draft.zh, keywordsEn: draft.en })
-        }
+        onSave={() => section.save(keywordChanges(saved, draft))}
       />
     </div>
   );

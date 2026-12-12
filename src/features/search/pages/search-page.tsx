@@ -153,7 +153,7 @@ export function SearchPage({
                 <ul>
                   {items.map((item) => (
                     <li key={item.id}>
-                      <a className="search-result" href={path(item.href)}>
+                      <a className="search-result" href={item.href}>
                         <span className={`search-result__kind search-result__kind--${kind}`}>
                           {t.search.types[kind]}
                         </span>

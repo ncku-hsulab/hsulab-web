@@ -1,7 +1,8 @@
+import { lastInvitationDeadline, pendingInvitation } from "./invitation.server";
 import { createServerFn } from "@tanstack/react-start";
 import { readOnlyRequest } from "@/app/read-only-request";
 import { z } from "zod";
-import { BookingStatus, ParticipantResponse } from "@/generated/prisma/client.js";
+import { BookingStatus, type ParticipantResponse } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import {
   listBookableRecipients,
@@ -35,6 +36,7 @@ const participantView = {
   select: {
     memberId: true,
     response: true,
+    expiresAt: true,
     member: { select: { displayName: true, avatarUpdatedAt: true } },
   },
   orderBy: { invitedAt: "asc" as const },
@@ -69,8 +71,7 @@ export const getCalendar = createServerFn({ method: "GET" })
         db.bookingParticipant.findMany({
           where: {
             memberId,
-            response: ParticipantResponse.PENDING,
-            expiresAt: { gt: now },
+            ...pendingInvitation(now),
             booking: { status: { in: [BookingStatus.PENDING, BookingStatus.CONFIRMED] } },
           },
           orderBy: { expiresAt: "asc" },
@@ -89,7 +90,7 @@ export const getCalendar = createServerFn({ method: "GET" })
             requesterId: memberId,
             endsAt: { gt: now },
             OR: [
-              { status: BookingStatus.PENDING, expiresAt: { gt: now } },
+              { status: BookingStatus.PENDING, participants: { some: pendingInvitation(now) } },
               { status: BookingStatus.CONFIRMED },
             ],
           },
@@ -172,7 +173,7 @@ export const getCalendar = createServerFn({ method: "GET" })
         status: booking.status,
         startsAt: booking.startsAt.toISOString(),
         endsAt: booking.endsAt.toISOString(),
-        expiresAt: booking.expiresAt.toISOString(),
+        expiresAt: lastInvitationDeadline(booking, now).toISOString(),
         participants: participants(booking.participants),
       })),
     };

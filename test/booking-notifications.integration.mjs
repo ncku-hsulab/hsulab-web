@@ -15,7 +15,7 @@ const state = { identity: null, headers: {}, methods: [] };
 globalThis[Symbol.for("booking-notifications-test")] = state;
 const source = 'const state = globalThis[Symbol.for("booking-notifications-test")];';
 const stubs = {
-  "@tanstack/react-start": `${source} export function createServerFn({method}) { let schema; return { validator(value) { schema=value; return this; }, handler(fn) { const call = args => fn({data:schema ? schema.parse(args?.data) : undefined}); call.method = method; return call; } }; }`,
+  "@tanstack/react-start": `${source} export function createServerFn({method}) { let schema; return { middleware(){return this;}, validator(value) { schema=value; return this; }, handler(fn) { const call = args => fn({data:schema ? schema.parse(args?.data) : undefined}); call.method = method; return call; } }; }`,
   "@tanstack/react-start/server": `${source} export function setResponseHeader(name,value) { state.headers[name]=value; }`,
   "@/features/auth/server/identity.server": `${source} export async function currentIdentity() { return state.identity; }`,
 };
@@ -23,9 +23,12 @@ const hooks = registerHooks({
   resolve(specifier, context, next) {
     const parent = context.parentURL ?? "";
     if (
-      ["/booking.functions.ts", "/notification.functions.ts", "/member-guard.server.ts"].some(
-        (file) => parent.endsWith(file),
-      ) &&
+      [
+        "/calendar.functions.ts",
+        "/booking.functions.ts",
+        "/notification.functions.ts",
+        "/member-guard.server.ts",
+      ].some((file) => parent.endsWith(file)) &&
       specifier in stubs
     )
       return { url: `booking-notifications-test:${specifier}`, shortCircuit: true };
@@ -205,6 +208,13 @@ test("recipient inbox pagination, atomic reads, live booking actions and authent
   login(requester);
   assert.deepEqual(await withdrawBookingFn({ data: { bookingId: withdrawn.id } }), { ok: true });
   login(recipient);
+  const withdrawnItems = (await getBookingNotificationsFn()).notifications.filter(
+    (item) => item.booking?.id === withdrawn.id,
+  );
+  assert.ok(withdrawnItems.length > 0);
+  assert.ok(
+    withdrawnItems.every((item) => item.booking.status === "WITHDRAWN" && !item.booking.awaitingMe),
+  );
   await db.notificationDelivery.updateMany({
     where: { notificationId: original.id, channel: "EMAIL" },
     data: { state: "SENT", sentAt: new Date() },
@@ -260,4 +270,63 @@ test("action diagnostics identify the failing stage without logging secrets or q
   } finally {
     console.error = original;
   }
+});
+
+test("a later invitation keeps the organizer's meeting open after the first deadline", async () => {
+  const { getCalendar, getBookingHistory } =
+    await import("../src/features/booking/server/calendar.functions.ts");
+  const { inviteToBooking } = await import("../src/features/booking/server/booking.server.ts");
+  const ids = [randomUUID(), randomUUID(), randomUUID()];
+  members.push(...ids);
+  await db.member.createMany({
+    data: ids.map((id) => ({ id, displayName: "Deadline fixture", isListed: true })),
+  });
+  const [owner, first, later] = ids;
+  const hour = 3600000;
+  const startsAt = new Date(Date.now() + 47 * hour);
+  const endsAt = new Date(startsAt.getTime() + hour);
+  const { id: bookingId } = await requestBooking({
+    requesterId: owner,
+    participantIds: [first],
+    startsAt,
+    endsAt,
+    timeZone: "Asia/Taipei",
+    expiresAt: new Date(Date.now() + 24 * hour),
+    purpose: "Staggered invitations",
+    requestKey: randomUUID(),
+  });
+  await inviteToBooking({ bookingId, memberId: owner, participantIds: [later] });
+  const expired = new Date(Date.now() - hour);
+  const deadline = new Date(Date.now() + 11 * hour);
+  await db.booking.update({ where: { id: bookingId }, data: { expiresAt: expired } });
+  for (const [memberId, expiresAt] of [
+    [first, expired],
+    [later, deadline],
+  ]) {
+    await db.bookingParticipant.update({
+      where: { bookingId_memberId: { bookingId, memberId } },
+      data: { expiresAt },
+    });
+  }
+  login(owner);
+  const calendar = await getCalendar({
+    data: { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() },
+  });
+  assert.equal(
+    calendar.organizing.find((row) => row.bookingId === bookingId).expiresAt,
+    deadline.toISOString(),
+  );
+  assert.deepEqual(await getBookingHistory(), []);
+  login(later);
+  assert.equal((await getBookingNotificationsFn()).notifications[0].booking.awaitingMe, true);
+  login(owner);
+  assert.deepEqual(await withdrawBookingFn({ data: { bookingId } }), { ok: true });
+  login(later);
+  assert.deepEqual(await acceptBookingFn({ data: { bookingId } }), {
+    ok: false,
+    error: "CONFLICT",
+  });
+  assert.ok(
+    (await getBookingNotificationsFn()).notifications.every((row) => !row.booking.awaitingMe),
+  );
 });

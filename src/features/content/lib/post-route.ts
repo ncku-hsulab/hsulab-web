@@ -1,3 +1,4 @@
+import { postPageNumber } from "./post-pagination";
 import { notFound, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 import { isLocale, type SiteLocale } from "@/lib/i18n/locales";
@@ -15,7 +16,7 @@ export const postListSearch = z.object({
   category: z.string().max(80).optional().catch(undefined),
   series: z.string().max(80).optional().catch(undefined),
   tag: z.string().trim().max(40).optional().catch(undefined),
-  page: z.coerce.number().int().min(1).max(100).optional().catch(undefined),
+  page: postPageNumber.optional().catch(undefined),
 });
 type ListSearch = z.infer<typeof postListSearch>;
 

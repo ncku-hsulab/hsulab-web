@@ -1,3 +1,4 @@
+import { pendingInvitation } from "./invitation.server";
 import { BookingStatus, EventStatus, ParticipantResponse } from "@/generated/prisma/client.js";
 import { websiteDb } from "@/server/db.server";
 import { occurrences } from "@/features/booking/lib/recurrence";
@@ -42,12 +43,18 @@ export async function searchCalendar(memberId: string, rawQuery: string, now = n
         AND: [
           {
             OR: [
-              { requesterId: memberId },
+              {
+                requesterId: memberId,
+                OR: [
+                  { status: BookingStatus.CONFIRMED },
+                  { participants: { some: pendingInvitation(now) } },
+                ],
+              },
               {
                 participants: {
                   some: {
                     memberId,
-                    response: { in: [ParticipantResponse.ACCEPTED, ParticipantResponse.PENDING] },
+                    OR: [{ response: ParticipantResponse.ACCEPTED }, pendingInvitation(now)],
                   },
                 },
               },

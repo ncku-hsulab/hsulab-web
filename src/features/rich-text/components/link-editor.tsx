@@ -1,6 +1,7 @@
 import { type Editor } from "@tiptap/react";
 import { CornerDownLeft, Link2, Type } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { editingArea, trackEditorViewport } from "@/features/rich-text/lib/editor-viewport";
+import { useLayoutEffect, useEffect, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 
 export type LinkDraft = { href: string; text: string; from: number; to: number };
@@ -55,7 +56,7 @@ export function LinkEditor({
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [existing] = useState(() => Boolean(draft.href));
-  const [viewport, setViewport] = useState<{ top: number; width: number } | null>(null);
+  const [position, setPosition] = useState<CSSProperties>({ top: 12, left: 12 });
   useEffect(() => {
     inputRef.current?.focus();
     inputRef.current?.select();
@@ -67,35 +68,36 @@ export function LinkEditor({
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [onClose]);
-  // Track the visible area (shrinks when the phone keyboard opens).
-  useEffect(() => {
-    const visual = window.visualViewport;
-    const sync = () =>
-      setViewport({ top: visual?.offsetTop ?? 0, width: visual?.width ?? window.innerWidth });
-    sync();
-    visual?.addEventListener("resize", sync);
-    visual?.addEventListener("scroll", sync);
-    return () => {
-      visual?.removeEventListener("resize", sync);
-      visual?.removeEventListener("scroll", sync);
-    };
-  }, []);
-
-  const narrow = (viewport?.width ?? 1024) < 640;
-  let position: CSSProperties = { top: 120, left: 16 };
-  if (narrow) position = { top: (viewport?.top ?? 0) + 12, left: 12, right: 12 };
-  else
-    try {
-      const start = editor.view.coordsAtPos(draft.from);
-      const end = editor.view.coordsAtPos(draft.to);
-      const below = window.innerHeight - end.bottom > 260;
-      position = {
-        left: Math.max(12, Math.min(start.left, window.innerWidth - 372)),
-        ...(below ? { top: end.bottom + 8 } : { bottom: window.innerHeight - start.top + 8 }),
-      };
-    } catch {
-      /* Keep the fallback position. */
-    }
+  useLayoutEffect(
+    () =>
+      trackEditorViewport(editor.view.dom, () => {
+        if (editor.isDestroyed) return;
+        const area = editingArea(null);
+        const width = Math.min(352, area.right - area.left - 24);
+        const fallback = {
+          top: area.top + 12,
+          left: area.left + 12,
+          width,
+          maxHeight: Math.max(0, area.bottom - area.top - 24),
+        };
+        if (area.right - area.left < 640)
+          return setPosition({ ...fallback, width: area.right - area.left - 24 });
+        const start = editor.view.coordsAtPos(draft.from);
+        const end = editor.view.coordsAtPos(draft.to);
+        const above = start.top - area.top - 20;
+        const below = area.bottom - end.bottom - 20;
+        if (Math.max(above, below) < 160 || start.top > area.bottom || end.bottom < area.top)
+          return setPosition(fallback);
+        const down = below >= 260 || below >= above;
+        setPosition({
+          width,
+          maxHeight: down ? below : above,
+          left: Math.max(area.left + 12, Math.min(start.left, area.right - width - 12)),
+          ...(down ? { top: end.bottom + 8 } : { bottom: window.innerHeight - start.top + 8 }),
+        });
+      }),
+    [editor, draft.from, draft.to],
+  );
 
   const query = draft.href.trim();
   const pages =
@@ -103,6 +105,7 @@ export function LinkEditor({
       ? sitePages.filter((page) => page.href.startsWith(query || "/"))
       : [];
   const keys = (event: React.KeyboardEvent) => {
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (event.key === "Enter") {
       event.preventDefault();
       onApply();
@@ -123,7 +126,7 @@ export function LinkEditor({
       style={position}
       className={cn(
         "fixed z-50 rounded-2xl bg-popover p-2 shadow-float animate-in fade-in-0 zoom-in-95",
-        !narrow && "w-[22rem]",
+        "overflow-y-auto overscroll-contain motion-reduce:animate-none",
       )}
     >
       <div className="flex items-center gap-2 rounded-xl bg-muted/60 pr-1 pl-3 focus-within:bg-muted">
@@ -148,7 +151,7 @@ export function LinkEditor({
             if (normalized !== event.target.value) onChange({ href: normalized });
           }}
           onKeyDown={keys}
-          className="h-11 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-muted-foreground/70"
+          className="h-11 min-w-0 flex-1 bg-transparent text-base sm:text-[15px] outline-none placeholder:text-muted-foreground/70"
         />
         <button
           type="button"
@@ -198,7 +201,7 @@ export function LinkEditor({
           value={draft.text}
           onChange={(event) => onChange({ text: event.target.value })}
           onKeyDown={keys}
-          className="h-10 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
+          className="h-10 min-w-0 flex-1 bg-transparent text-base sm:text-sm outline-none placeholder:text-muted-foreground/70"
         />
       </div>
       <div className="mt-1 flex items-center justify-end gap-1 px-1 text-xs text-muted-foreground">

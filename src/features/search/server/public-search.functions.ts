@@ -1,3 +1,5 @@
+import { searchPosts } from "@/features/content/server/post-selection.server";
+import { localePath, siteLocales } from "@/lib/i18n/locales";
 import { createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { getRequestIP } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -13,6 +15,7 @@ export const maxSearchChars = 80;
 const searchesPerClient = new FixedWindowLimiter(300, 60_000);
 
 export const publicSearchSchema = z.object({
+  locale: z.enum(siteLocales).catch("zh"),
   q: z.string().trim().max(maxSearchChars).catch(""),
   type: z.enum(["all", "news", "blog", "publication", "page"]).catch("all"),
   page: z.coerce.number().int().min(1).max(100).catch(1),
@@ -27,7 +30,7 @@ function literalQuery(value: string): string {
 }
 
 export const searchPublicContent = createServerOnlyFn(async (input: unknown) => {
-  const { q, type, page } = publicSearchSchema.parse(input);
+  const { q, type, page, locale } = publicSearchSchema.parse(input);
   if (type === "all" && !q)
     return {
       state: "ready" as const,
@@ -52,22 +55,10 @@ export const searchPublicContent = createServerOnlyFn(async (input: unknown) => 
   try {
     const [news, blogs, publications, pages] = await Promise.all([
       type === "all" || type === "news"
-        ? db.post.findMany({
-            where: { kind: "NEWS", status: ContentStatus.PUBLISHED, ...whereText },
-            orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
-            take,
-            skip,
-            select: { id: true, slug: true, title: true, publishedAt: true },
-          })
+        ? searchPosts({ kind: "NEWS", locale, q }, skip, take)
         : Promise.resolve([]),
       type === "all" || type === "blog"
-        ? db.post.findMany({
-            where: { kind: "BLOG", status: ContentStatus.PUBLISHED, ...whereText },
-            orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
-            take,
-            skip,
-            select: { id: true, slug: true, title: true, publishedAt: true },
-          })
+        ? searchPosts({ kind: "BLOG", locale, q }, skip, take)
         : Promise.resolve([]),
       type === "all" || type === "publication"
         ? db.publication.findMany({
@@ -108,28 +99,34 @@ export const searchPublicContent = createServerOnlyFn(async (input: unknown) => 
           kind: "news" as const,
           id: item.id,
           title: item.title,
-          href: `/news/${encodeURIComponent(item.slug)}`,
+          href: localePath(
+            item.locale === "EN" ? "en" : "zh",
+            `/news/${encodeURIComponent(item.slug)}`,
+          ),
           detail: item.publishedAt?.toISOString().slice(0, 10) ?? "最新消息",
         })),
         ...blogs.slice(0, limit).map((item) => ({
           kind: "blog" as const,
           id: item.id,
           title: item.title,
-          href: `/blogs/${encodeURIComponent(item.slug)}`,
+          href: localePath(
+            item.locale === "EN" ? "en" : "zh",
+            `/blogs/${encodeURIComponent(item.slug)}`,
+          ),
           detail: item.publishedAt?.toISOString().slice(0, 10) ?? "部落格",
         })),
         ...publications.slice(0, limit).map((item) => ({
           kind: "publication" as const,
           id: item.id,
           title: item.title,
-          href: outputHref(item),
+          href: localePath(locale, outputHref(item)),
           detail: `${item.year} · ${item.venue}`,
         })),
         ...pages.slice(0, limit).map((item) => ({
           kind: "page" as const,
           id: item.id,
           title: item.title,
-          href: `/pages/${encodeURIComponent(item.slug)}`,
+          href: localePath(locale, `/pages/${encodeURIComponent(item.slug)}`),
           detail: item.publishedAt?.toISOString().slice(0, 10) ?? "公開頁面",
         })),
       ] satisfies Item[],

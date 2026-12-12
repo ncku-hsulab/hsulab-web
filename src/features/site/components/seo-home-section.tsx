@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { SiteLocale } from "@/lib/i18n/locales";
 import { recommendedLength, seoLimits, type SiteSeo } from "@/features/site/lib/site-seo";
-import { useReportSeoEditing, useSeoSection } from "@/features/site/hooks/use-seo-section";
+import { useSeoDraft } from "@/features/site/hooks/use-seo-section";
 import { CountedField, LocaleTabs, SectionActions } from "./seo-form-parts";
 import { SearchPreview, ShareCardPreview } from "./seo-previews";
 
@@ -26,14 +26,11 @@ export function SeoHomeSection({
   reload: () => Promise<void>;
 }) {
   const [locale, setLocale] = useState<SiteLocale>("zh");
-  const [draft, setDraft] = useState(() => draftOf(seo));
-  const section = useSeoSection(reload);
   const saved = draftOf(seo);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
-  useReportSeoEditing("home", dirty || section.busy);
+  const { section, draft, dirty, update, revert } = useSeoDraft(saved, reload);
   const current = draft[locale];
   const set = (field: "title" | "description", value: string) =>
-    setDraft((previous) => ({ ...previous, [locale]: { ...previous[locale], [field]: value } }));
+    update(locale, { ...current, [field]: value });
 
   return (
     <div className="grid gap-6">
@@ -92,10 +89,7 @@ export function SeoHomeSection({
         busy={section.busy}
         error={section.error}
         canReset={overridden}
-        onRevert={() => {
-          setDraft(saved);
-          section.setError(null);
-        }}
+        onRevert={revert}
         onReset={() => void section.reset("home", "首頁標題與描述")}
         onSave={() =>
           section.save({

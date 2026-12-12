@@ -1,3 +1,4 @@
+import { canAnswerInvitation, pendingInvitation, waiting } from "./invitation.server";
 import { randomUUID } from "node:crypto";
 import { newId } from "@/server/ids.server";
 import {
@@ -265,12 +266,10 @@ export async function requestBooking(input: RequestBookingInput): Promise<Bookin
  * accepted (the organizer then holds an event), otherwise declined, expired or — after
  * having been confirmed — canceled. Returns the new status.
  */
-async function settle(tx: Tx, booking: Booking, now: Date, actorId: string) {
+export async function settleBooking(tx: Tx, booking: Booking, now: Date, actorId: string) {
   const participants = await tx.bookingParticipant.findMany({ where: { bookingId: booking.id } });
   const accepted = participants.filter((row) => row.response === ParticipantResponse.ACCEPTED);
-  const pending = participants.filter(
-    (row) => row.response === ParticipantResponse.PENDING && row.expiresAt > now,
-  );
+  const pending = participants.filter((row) => waiting(row, now));
   let status: BookingStatus = booking.status;
   if (accepted.length) status = BookingStatus.CONFIRMED;
   else if (booking.status === BookingStatus.CONFIRMED) status = BookingStatus.CANCELED;
@@ -305,7 +304,13 @@ async function settle(tx: Tx, booking: Booking, now: Date, actorId: string) {
   }
   if (status === BookingStatus.CANCELED) {
     await cancelEvents(tx, { bookingId: booking.id });
-    await notifyBooking(tx, booking, [booking.requesterId], bookingTopics.canceled, actorId);
+    await notifyBooking(
+      tx,
+      booking,
+      [booking.requesterId, ...pending.map((row) => row.memberId)],
+      bookingTopics.canceled,
+      actorId,
+    );
   }
   return status;
 }
@@ -372,13 +377,7 @@ export async function acceptBooking(input: { bookingId: string; memberId: string
     if (!me) throw new BookingError("FORBIDDEN");
     if (me.response === ParticipantResponse.ACCEPTED) return booking;
     const now = new Date();
-    if (
-      me.response !== ParticipantResponse.PENDING ||
-      me.expiresAt <= now ||
-      booking.startsAt <= now ||
-      (booking.status !== BookingStatus.PENDING && booking.status !== BookingStatus.CONFIRMED)
-    )
-      throw new BookingError("CONFLICT");
+    if (!canAnswerInvitation(booking, me, now)) throw new BookingError("CONFLICT");
     const slot = { startsAt: booking.startsAt, endsAt: booking.endsAt };
     await assertFree(tx, [input.memberId], slot);
     // The first acceptance also puts the meeting in the organizer's calendar: they must
@@ -405,7 +404,7 @@ export async function acceptBooking(input: { bookingId: string; memberId: string
       },
     });
     const wasPending = booking.status === BookingStatus.PENDING;
-    await settle(tx, booking, now, input.memberId);
+    await settleBooking(tx, booking, now, input.memberId);
     if (wasPending) {
       // First acceptance: the meeting is on for the organizer and this invitee.
       await notifyBooking(tx, booking, [booking.requesterId], bookingTopics.confirmed, "");
@@ -439,17 +438,12 @@ export async function declineBooking(input: { bookingId: string; memberId: strin
     if (!me) throw new BookingError("FORBIDDEN");
     if (me.response === ParticipantResponse.DECLINED) return booking;
     const now = new Date();
-    if (
-      me.response !== ParticipantResponse.PENDING ||
-      me.expiresAt <= now ||
-      (booking.status !== BookingStatus.PENDING && booking.status !== BookingStatus.CONFIRMED)
-    )
-      throw new BookingError("CONFLICT");
+    if (!canAnswerInvitation(booking, me, now)) throw new BookingError("CONFLICT");
     await tx.bookingParticipant.update({
       where: { id: me.id },
       data: { response: ParticipantResponse.DECLINED, respondedAt: now },
     });
-    await settle(tx, booking, now, input.memberId);
+    await settleBooking(tx, booking, now, input.memberId);
     await notifyBooking(
       tx,
       booking,
@@ -471,15 +465,19 @@ export async function withdrawBooking(input: { bookingId: string; memberId: stri
     if (!booking) throw new BookingError("NOT_FOUND");
     if (booking.requesterId !== input.memberId) throw new BookingError("FORBIDDEN");
     if (booking.status === BookingStatus.WITHDRAWN) return booking;
-    if (booking.status !== BookingStatus.PENDING || booking.expiresAt <= new Date())
-      throw new BookingError("CONFLICT");
+    const now = new Date();
+    if (booking.status !== BookingStatus.PENDING) throw new BookingError("CONFLICT");
     const changed = await tx.booking.updateMany({
-      where: { id: booking.id, status: BookingStatus.PENDING },
+      where: {
+        id: booking.id,
+        status: BookingStatus.PENDING,
+        participants: { some: pendingInvitation(now) },
+      },
       data: { status: BookingStatus.WITHDRAWN, sequence: { increment: 1 } },
     });
-    if (changed.count !== 1) throw new BookingError("STALE");
+    if (changed.count !== 1) throw new BookingError("CONFLICT");
     const invited = await tx.bookingParticipant.findMany({
-      where: { bookingId: booking.id, response: ParticipantResponse.PENDING },
+      where: { bookingId: booking.id, ...pendingInvitation(now) },
       select: { memberId: true },
     });
     await notifyBooking(
@@ -542,7 +540,7 @@ export async function cancelBooking(input: { bookingId: string; memberId: string
       data: { response: ParticipantResponse.DECLINED, respondedAt: now },
     });
     await cancelEvents(tx, { bookingId: booking.id, memberId: input.memberId });
-    const status = await settle(tx, booking, now, input.memberId);
+    const status = await settleBooking(tx, booking, now, input.memberId);
     if (status !== BookingStatus.CANCELED)
       await notifyBooking(
         tx,
@@ -629,7 +627,7 @@ export async function listBookingHistory(memberId: string, now: Date) {
                 ],
               },
             },
-            { status: BookingStatus.PENDING, expiresAt: { lte: now } },
+            { status: BookingStatus.PENDING, participants: { none: pendingInvitation(now) } },
             { status: BookingStatus.CONFIRMED, endsAt: { lt: now } },
           ],
         },

@@ -1,9 +1,20 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
-import { findPublicOutput, listShowcasedOutputs } from "./public-output.server";
+import { findPublicOutput, listHomeOutputs, listShowcasedOutputs } from "./public-output.server";
 
 const localeSchema = z.enum(["zh", "en"]).catch("zh");
+
+export const getHomePublications = createServerFn({ method: "GET" })
+  .validator(z.object({ locale: localeSchema }).catch({ locale: "zh" as const }))
+  .handler(async ({ data: { locale } }) => {
+    try {
+      return { state: "ready" as const, items: await listHomeOutputs(locale) };
+    } catch {
+      console.error("Website homepage publications read failed");
+      return { state: "unavailable" as const, items: [] };
+    }
+  });
 
 /** The lab's selection: published outputs an administrator chose to showcase. */
 export const getPublications = createServerFn({ method: "GET" })

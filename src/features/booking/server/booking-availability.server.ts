@@ -1,3 +1,4 @@
+import { pendingInvitation, waiting } from "./invitation.server";
 import {
   defaultWorkingHours,
   mergeRanges,
@@ -150,7 +151,6 @@ const meetingView = {
   startsAt: true,
   endsAt: true,
   status: true,
-  expiresAt: true,
   requesterId: true,
   requester: { select: { displayName: true } },
   participants: {
@@ -164,9 +164,6 @@ const meetingView = {
   },
 } satisfies Prisma.BookingSelect;
 type Meeting = Prisma.BookingGetPayload<{ select: typeof meetingView }>;
-
-const waiting = (row: Meeting["participants"][number], now: Date) =>
-  row.response === "PENDING" && row.expiresAt > now;
 
 /** What every member may know of a progress report; null for any other category. */
 function publicMeeting(booking: Meeting | undefined, now: Date) {
@@ -228,11 +225,15 @@ export async function peopleCalendars(viewerId: string, memberIds: string[], win
         startsAt: { lt: window.endsAt },
         endsAt: { gt: window.startsAt },
         OR: [
-          { status: "PENDING", expiresAt: { gt: now }, requesterId: { in: listed } },
+          {
+            status: "PENDING",
+            participants: { some: pendingInvitation(now) },
+            requesterId: { in: listed },
+          },
           {
             status: { in: ["PENDING", "CONFIRMED"] },
             participants: {
-              some: { memberId: { in: listed }, response: "PENDING", expiresAt: { gt: now } },
+              some: { memberId: { in: listed }, ...pendingInvitation(now) },
             },
           },
         ],

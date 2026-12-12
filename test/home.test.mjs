@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { JSDOM } from "jsdom";
 import { registerHooks } from "node:module";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -21,6 +22,25 @@ const empty = {
 };
 
 for (const locale of ["zh", "en"]) {
+  test(`homepage serves the title and native research disclosures without motion (${locale})`, () => {
+    const html = renderToStaticMarkup(createElement(HomeContent, { data: empty, locale }));
+    const doc = JSDOM.fragment(html);
+    assert.equal(doc.querySelector("#hero-title").textContent, "HSULAB.");
+    assert.equal(doc.querySelector("#loader"), null);
+    const fields = doc.querySelectorAll("#research-accordion details");
+    assert.equal(fields.length, 3);
+    for (const [index, field] of fields.entries()) {
+      assert.equal(field.open, index === 0);
+      assert.equal(field.querySelector("[inert], [aria-hidden=true].accordion__body"), null);
+      const key = ["vision", "language", "cross"][index];
+      const summary = field.querySelector("p").textContent;
+      assert.equal(summary, messages[locale].home[key + "Summary"]);
+      assert.notEqual(summary, messages[locale].research[key + "Text"]);
+    }
+    fields[1].querySelector("summary").click();
+    assert.equal(fields[1].open, true);
+  });
+
   test(`homepage markup keeps the ids and targets the motion relies on (${locale})`, () => {
     const html = renderToStaticMarkup(createElement(HomeContent, { data: empty, locale }));
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);

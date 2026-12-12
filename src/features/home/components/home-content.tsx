@@ -1,26 +1,21 @@
-import { Fragment, type CSSProperties } from "react";
+import { Fragment } from "react";
 import { ArrowDown, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { localePath, type SiteLocale } from "@/lib/i18n/locales";
 import { format, messages, type Messages } from "@/lib/i18n/messages";
 import type { getNews } from "@/features/content/server/public-posts.functions";
-import type { getPublications } from "@/features/publications/server/public-publications.functions";
+import type { getHomePublications } from "@/features/publications/server/public-publications.functions";
 import { FooterBar } from "@/features/site/components/footer-bar";
 import { BrandLink } from "@/features/brand/components/brand-link";
 import { Logo } from "@/features/brand/components/logo";
-import { MARK_ASPECT } from "@/features/brand/lib/mark";
-import { CANVAS_SPAN } from "@/features/brand/lib/mark-intro";
-import { LAB_INITIALS, LabName } from "@/features/brand/components/lab-name";
+import { LabName } from "@/features/brand/components/lab-name";
 import { HomeNews } from "./home-news";
 
 export type HomeData = {
   news: Awaited<ReturnType<typeof getNews>>;
-  publications: Awaited<ReturnType<typeof getPublications>>;
+  publications: Awaited<ReturnType<typeof getHomePublications>>;
 };
 
-/**
- * Homepage markup. Motion, the 3D hero and the accordion are attached afterwards by
- * experience.ts, which finds its elements by these ids and classes, so keep them stable.
- */
+/** The server-rendered homepage also works without JavaScript. */
 export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLocale }) {
   const t = messages[locale];
   const path = (to: string) => localePath(locale, to);
@@ -37,20 +32,20 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
     {
       id: "field-vision",
       title: t.research.vision,
-      text: t.research.visionText,
-      tags: "COMPUTER VISION / DEEP LEARNING",
+      text: t.home.visionSummary,
+      tags: t.research.visionTags,
     },
     {
       id: "field-language",
       title: t.research.language,
-      text: t.research.languageText,
-      tags: "NLP / BIOMEDICAL TEXT MINING",
+      text: t.home.languageSummary,
+      tags: t.research.languageTags,
     },
     {
       id: "field-cross",
       title: t.research.cross,
-      text: t.research.crossText,
-      tags: "HEALTH / SPORTS / COLLABORATION",
+      text: t.home.crossSummary,
+      tags: t.research.crossTags,
     },
   ];
   const shapes = [t.home.shapeVision, t.home.shapeLanguage, t.home.shapeCross];
@@ -60,30 +55,6 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
       <a className="skip-link" href="#main-content">
         {t.site.skip}
       </a>
-
-      {/* A full-screen overlay, styled as a grid; <output> would change its display. */}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-      <div className="loader" id="loader" role="status" aria-label={t.home.loading}>
-        {/* The mark is built in 3D on the canvas and lands as the SVG on top of it; the
-            wordmark follows, then the pair settles into the header logo. */}
-        <span
-          className="loader__lockup"
-          aria-hidden="true"
-          style={{ "--aspect": MARK_ASPECT, "--canvas": CANVAS_SPAN } as CSSProperties}
-        >
-          <Logo tone="dark" wordmark />
-          <canvas className="loader__canvas" />
-        </span>
-        <button className="loader__skip" type="button">
-          {t.home.skipIntro}
-        </button>
-        <p className="loader__status">{t.home.loading}</p>
-        <a className="loader__retry" href={path("/")}>
-          {locale === "en"
-            ? "Taking longer than expected. Reload the page."
-            : "載入時間較長，點此重新載入。"}
-        </a>
-      </div>
 
       <header className="site-header" id="site-header" data-public-menu-ready="true">
         <BrandLink
@@ -108,18 +79,8 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
                 {t.home.affiliation} <span aria-hidden="true">/</span>{" "}
                 <a href={t.home.collegeHref}>{t.home.college}</a>
               </p>
-              {/* The text stays HSULAB.; on the first visit the motion spells the three words
-                  out from the initials and folds them back (see hero-title.ts). */}
               <h1 id="hero-title">
-                <span className="hero-title__word">
-                  {LAB_INITIALS.map((letter) => (
-                    <span key={letter} className="hero-title__initial">
-                      {letter}
-                    </span>
-                  ))}
-                  <span className="hero-title__lab">LAB</span>
-                  <b>.</b>
-                </span>
+                HSU<span className="hero-title__lab">LAB.</span>
               </h1>
               <LabName className="hero-panel__name" local={t.home.fullNameLocal} />
               <p className="hero-panel__lede">{t.home.lede}</p>
@@ -205,36 +166,25 @@ export function HomeContent({ data, locale }: { data: HomeData; locale: SiteLoca
               </h2>
             </div>
             <div className="accordion" id="research-accordion">
-              {fields.map((field, index) => {
-                const open = index === 0;
-                return (
-                  <div
-                    key={field.id}
-                    className={open ? "accordion__item is-open" : "accordion__item"}
-                  >
-                    <h3>
-                      <button type="button" aria-expanded={open} aria-controls={field.id}>
-                        <span className="accordion__num">{String(index + 1).padStart(2, "0")}</span>
-                        <span>{field.title}</span>
-                        <i aria-hidden="true">{open ? "−" : "+"}</i>
-                      </button>
-                    </h3>
-                    <div
-                      className="accordion__body"
-                      id={field.id}
-                      aria-hidden={!open}
-                      inert={!open}
-                    >
-                      <div className="accordion__inner">
-                        <div className="accordion__content">
-                          <p>{field.text}</p>
-                          <span>{field.tags}</span>
-                        </div>
-                      </div>
-                    </div>
+              {fields.map((field, index) => (
+                <details
+                  className="accordion__item"
+                  name="research"
+                  key={field.id}
+                  id={field.id}
+                  open={index === 0}
+                >
+                  <summary>
+                    <span className="accordion__num">{String(index + 1).padStart(2, "0")}</span>
+                    <span>{field.title}</span>
+                    <i aria-hidden="true" />
+                  </summary>
+                  <div className="accordion__body">
+                    <p>{field.text}</p>
+                    <span>{field.tags}</span>
                   </div>
-                );
-              })}
+                </details>
+              ))}
             </div>
           </div>
           <a className="section-next" href={path("/research")}>
@@ -290,7 +240,7 @@ function SelectedPublications({
     return <li className="publication-empty">{t.home.publicationsUnavailable}</li>;
   if (publications.items.length === 0)
     return <li className="publication-empty">{t.home.publicationsEmpty}</li>;
-  return publications.items.slice(0, 3).map((item) => {
+  return publications.items.map((item) => {
     const href =
       item.doiVerified && item.doi && /^10\.\d{4,9}\/\S+$/i.test(item.doi)
         ? `https://doi.org/${encodeURIComponent(item.doi)}`

@@ -141,39 +141,26 @@ function richBio<H extends string, T extends string>(
   }
 }
 
-export const memberWorks = createServerOnlyFn(async (memberId: string, locale?: "zh" | "en") => {
-  const db = websiteDb();
+export const memberPosts = createServerOnlyFn(async (memberId: string) =>
+  websiteDb().post.findMany({
+    where: { kind: "BLOG", status: "PUBLISHED", authors: { some: { memberId } } },
+    orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
+    take: 30,
+    select: { id: true, slug: true, title: true, locale: true, publishedAt: true },
+  }),
+);
+
+const memberWorks = createServerOnlyFn(async (memberId: string) => {
   const [publications, posts] = await Promise.all([
-    db.publication.findMany({
+    websiteDb().publication.findMany({
       where: { status: "PUBLISHED", authors: { some: { memberId } } },
       orderBy: [{ year: "desc" }, { id: "desc" }],
       take: 30,
-      select: { id: true, title: true, titleEn: true, year: true, venue: true },
+      select: { id: true, title: true, year: true, venue: true },
     }),
-    db.post.findMany({
-      where: { kind: "BLOG", status: "PUBLISHED", authors: { some: { memberId } } },
-      orderBy: [{ publishedAt: "desc" }, { id: "desc" }],
-      take: 30,
-      select: { id: true, slug: true, title: true, locale: true, publishedAt: true },
-    }),
+    memberPosts(memberId),
   ]);
-  const wanted = locale === "en" ? "EN" : "ZH";
-  return {
-    publications: publications.map(({ titleEn, ...publication }) => ({
-      ...publication,
-      title: locale === "en" && titleEn ? titleEn : publication.title,
-    })),
-    // One entry per story, in the requested language when that version exists.
-    posts: locale
-      ? [
-          ...new Map(
-            [...posts]
-              .sort((a, b) => Number(a.locale === wanted) - Number(b.locale === wanted))
-              .map((post) => [post.slug, post]),
-          ).values(),
-        ]
-      : posts,
-  };
+  return { publications, posts };
 });
 
 const changeSchema = z.discriminatedUnion("action", [

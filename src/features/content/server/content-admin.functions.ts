@@ -769,7 +769,7 @@ async function addressRules(
   }
   const group = await tx.post.findMany({
     where: { kind: postKinds[kind], slug: target?.slug ?? next.slug },
-    select: { id: true, version: true },
+    select: { id: true, version: true, status: true },
   });
   // Creating with a group's slug makes the post that group's translation.
   if (
@@ -804,6 +804,9 @@ async function addressRules(
       })
     )
       throw new ContentError("DUPLICATE_SLUG");
+    // A draft save must never move a published sibling, including through the API.
+    if (target.status === "DRAFT" && group.some((row) => row.status === "PUBLISHED"))
+      throw new ContentError("CONFLICT");
     renamed = group.filter((row) => row.id !== target.id);
     // Renaming moves every sibling's public address, so each must be the actor's to edit.
     if (
@@ -1197,6 +1200,20 @@ export const applyContentChange = createServerOnlyFn(async (identity: Identity, 
       if (pending) {
         if (pending.authors && !keepsSelfAsAuthor(member, pending.authors))
           throw new ContentError("AUTHOR_REQUIRED");
+        // Taking a translation down cannot publish its proposed rename on a live sibling.
+        if (
+          kind !== "page" &&
+          pending.slug !== target.slug &&
+          (await tx.post.count({
+            where: {
+              kind: postKinds[kind],
+              slug: target.slug,
+              id: { not: id },
+              status: "PUBLISHED",
+            },
+          }))
+        )
+          pending.slug = target.slug;
         const renamed = await addressRules(tx, member, kind, target, pending);
         historyIds.push(...renamed.map((row) => row.id));
         await rememberPublishedSlugs(tx, kind, historyIds);

@@ -18,7 +18,12 @@ import {
   seoGroupInput,
   type SeoGroup,
 } from "@/features/site/lib/site-seo";
-import { forgetSiteSeo, processShareImage, readSiteSeo, SHARE_IMAGE_KEY } from "./site-seo.server";
+import {
+  forgetSiteSeo,
+  processShareImage,
+  legacyShareImageKey,
+  shareImageKey,
+} from "./site-seo.server";
 
 type Identity = Awaited<ReturnType<typeof currentIdentity>>;
 type Code = "FORBIDDEN" | "INVALID" | "TOO_LARGE" | "UNSUPPORTED" | "UNAVAILABLE";
@@ -45,29 +50,29 @@ const columnsData = (columns: Record<string, unknown>) =>
     ]),
   );
 
-/** Writes the columns and an audit entry in one transaction, then drops the cached copy. */
-async function write(identity: Identity, columns: Record<string, unknown>, action: string) {
+async function write(
+  tx: Prisma.TransactionClient,
+  identity: Identity,
+  columns: Record<string, unknown>,
+  action: string,
+) {
   const actor = admin(identity);
-  const db = websiteDb();
   const data = columnsData(columns);
-  await db.$transaction(async (tx) => {
-    const row = await tx.siteSeoSettings.upsert({
-      where: { id: 1 },
-      create: { id: 1, ...data },
-      update: { ...data, version: { increment: 1 } },
-      select: { version: true },
-    });
-    await tx.contentAudit.create({
-      data: {
-        ...auditActor(actor),
-        kind: "site-seo",
-        contentId: "site",
-        action,
-        version: row.version,
-      },
-    });
+  const row = await tx.siteSeoSettings.upsert({
+    where: { id: 1 },
+    create: { id: 1, ...data },
+    update: { ...data, version: { increment: 1 } },
+    select: { version: true },
   });
-  forgetSiteSeo();
+  await tx.contentAudit.create({
+    data: {
+      ...auditActor(actor),
+      kind: "site-seo",
+      contentId: "site",
+      action,
+      version: row.version,
+    },
+  });
 }
 
 /** Saves one group (homepage text, keywords or affiliation); defaults are stored as null. */
@@ -75,29 +80,68 @@ export const saveSiteSeoGroup = createServerOnlyFn(async (identity: Identity, in
   admin(identity);
   const parsed = seoGroupInput.safeParse(input);
   if (!parsed.success) throw new SiteSeoError("INVALID");
-  const current = await readSiteSeo();
-  await write(identity, overridesFor(parsed.data, current), `seo-${parsed.data.group}`);
+  const group = parsed.data;
+  await websiteDb().$transaction(async (tx) => {
+    const current =
+      group.group === "keywords" ? await tx.siteSeoSettings.findUnique({ where: { id: 1 } }) : null;
+    await write(tx, identity, overridesFor(group, resolveSiteSeo(current)), `seo-${group.group}`);
+  });
+  forgetSiteSeo();
 });
 
 const groupSchema = z.enum(["home", "keywords", "affiliation", "image"]);
 
-/** Back to the built-in defaults for one group; the image group also deletes the upload. */
+async function removeImage(key: string) {
+  await deleteObject(key).catch(() => {
+    console.error("Website share image object could not be deleted");
+  });
+}
+
+/** Serialize replacements and resets across replicas, even before the singleton exists.
+ * The DB timestamp selects the object. Keep the old object until the pointer and audit commit.
+ */
+async function replaceImage(identity: Identity, jpeg: Buffer | null) {
+  const previous = await websiteDb().$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended('hsulab-site-share-image', 0))::text`;
+    const current = await tx.siteSeoSettings.findUnique({
+      where: { id: 1 },
+      select: { shareImageUpdatedAt: true, updatedAt: true },
+    });
+    const oldVersion = current?.shareImageUpdatedAt?.getTime() ?? null;
+    const version = Math.max(
+      Date.now(),
+      (oldVersion ?? 0) + 1,
+      (current?.updatedAt.getTime() ?? 0) + 1,
+    );
+    const next = jpeg ? new Date(version) : null;
+    await write(
+      tx,
+      identity,
+      { shareImageUpdatedAt: next },
+      jpeg ? "share-image-set" : "share-image-reset",
+    );
+    // Last fallible step before commit: failed uploads roll back the new pointer.
+    if (jpeg) await putObject(shareImageKey(version), jpeg, "image/jpeg");
+    return oldVersion;
+  });
+  forgetSiteSeo();
+  if (previous !== null) {
+    await removeImage(shareImageKey(previous));
+    await removeImage(legacyShareImageKey);
+  }
+}
+
 export const resetSiteSeoGroup = createServerOnlyFn(async (identity: Identity, group: SeoGroup) => {
   admin(identity);
+  if (group === "image") return replaceImage(identity, null);
   const columns = Object.fromEntries(groupColumns[group].map((column) => [column, null]));
-  await write(identity, columns, group === "image" ? "share-image-reset" : `reset-${group}`);
-  // The record goes first: a failed delete only leaves an unreachable object behind.
-  if (group === "image")
-    await deleteObject(SHARE_IMAGE_KEY).catch(() => {
-      console.error("Website share image object could not be deleted");
-    });
+  await websiteDb().$transaction((tx) => write(tx, identity, columns, `reset-${group}`));
+  forgetSiteSeo();
 });
 
 export const storeShareImage = createServerOnlyFn(async (identity: Identity, bytes: Buffer) => {
   admin(identity);
-  const jpeg = await processShareImage(bytes);
-  await putObject(SHARE_IMAGE_KEY, jpeg, "image/jpeg");
-  await write(identity, { shareImageUpdatedAt: new Date() }, "share-image-set");
+  await replaceImage(identity, await processShareImage(bytes));
 });
 
 function failure(error: unknown): Code {
@@ -125,6 +169,7 @@ export const getSiteSeoSettingsFn = createServerFn({ method: "GET" }).handler(as
     ) as Record<SeoGroup, boolean>;
     return {
       ok: true as const,
+      version: row?.version ?? 0,
       seo: resolveSiteSeo(row),
       defaults: resolveSiteSeo(null),
       overridden,

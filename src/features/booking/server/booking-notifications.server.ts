@@ -1,3 +1,4 @@
+import { canAnswerInvitation } from "./invitation.server";
 import { websiteDb } from "@/server/db.server";
 import {
   countUnread,
@@ -107,7 +108,7 @@ export async function listBookingNotifications(
             endsAt: booking.endsAt.toISOString(),
             status,
             // Waiting for my answer: show accept/decline in the list.
-            awaitingMe: mine?.response === "PENDING" && mine.expiresAt.getTime() > now,
+            awaitingMe: !!mine && canAnswerInvitation(booking, mine, at),
             incoming: booking.requesterId !== memberId,
           }
         : null,

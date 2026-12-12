@@ -15,8 +15,15 @@ const searchParams = z.object({
 export const Route = createFileRoute("/$lang/search")({
   validateSearch: searchParams,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) =>
-    getPublicSearch({ data: { q: deps.q ?? "", type: deps.type ?? "all", page: deps.page ?? 1 } }),
+  loader: ({ deps, params }) =>
+    getPublicSearch({
+      data: {
+        locale: langOf(params.lang),
+        q: deps.q ?? "",
+        type: deps.type ?? "all",
+        page: deps.page ?? 1,
+      },
+    }),
   head: ({ params }) => {
     const t = messages[langOf(params.lang)];
     return {

@@ -143,7 +143,10 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
       {/* Top bar: back, where and the save state, then the page's actions. */}
       {/* Three slots: back and actions share the leftover width equally, so the title is centred
           whenever it fits. When space runs out the back label and the title truncate; they never overlap. */}
-      <div className="sticky top-0 z-30 isolate flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0">
+      <div
+        data-editor-header=""
+        className="sticky top-0 z-30 isolate flex h-[calc(3.5rem+env(safe-area-inset-top))] items-center gap-2 pt-[env(safe-area-inset-top)] lg:h-16 lg:pt-0"
+      >
         <Bleed className="border-b border-border" />
         <div className="@container flex min-w-11 flex-1 basis-0 justify-start">
           <button
@@ -232,10 +235,17 @@ export function ContentEditorView({ studio }: { studio: ContentStudio }) {
                   studio.clearNotice();
                 }}
                 onKeyDown={(event) => {
-                  if (event.key !== "Enter") return;
+                  if (
+                    event.key !== "Enter" ||
+                    event.nativeEvent.isComposing ||
+                    event.nativeEvent.keyCode === 229
+                  )
+                    return;
                   event.preventDefault();
                   // Enter moves into the body, as in Notion.
-                  document.querySelector<HTMLElement>(".tiptap")?.focus();
+                  event.currentTarget.form
+                    ?.querySelector<HTMLElement>('.tiptap[contenteditable="true"]')
+                    ?.focus();
                 }}
                 placeholder={placeholder}
                 data-tour="post-title"

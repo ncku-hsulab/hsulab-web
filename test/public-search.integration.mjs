@@ -107,3 +107,72 @@ test("public search excludes drafts, pages safely, and treats wildcard character
     [],
   );
 });
+
+test("search paginates stories and opens the matching translation", async () => {
+  const q = randomUUID();
+  const fixtures = Array.from({ length: 21 }, (_, i) => ({
+    slug: "bilingual-" + q + "-" + i,
+    kind: "BLOG",
+    status: "PUBLISHED",
+    title: q + " " + i,
+    body: "shared",
+    publishedAt: new Date(2026, 0, i + 1),
+  }));
+  try {
+    await db.post.createMany({
+      data: fixtures.flatMap((post) => [
+        { ...post, locale: "ZH" },
+        { ...post, locale: "EN", title: "English " + post.title, body: "english-only-" + q },
+      ]),
+    });
+    const search = (locale, page = 1, query = q) =>
+      searchPublicContent({ locale, page, type: "blog", q: query });
+    const first = await search("en");
+    const second = await search("en", 2);
+    assert.equal(first.items.length, 20);
+    assert.equal(second.items.length, 1);
+    assert.equal(new Set([...first.items, ...second.items].map((item) => item.href)).size, 21);
+    assert.equal(first.items[0].href, "/en/blogs/" + fixtures[20].slug);
+    assert.equal((await search("zh")).items[0].href, "/zh/blogs/" + fixtures[20].slug);
+    assert.equal(
+      (await search("zh", 1, "english-only-" + q)).items[0].href,
+      "/en/blogs/" + fixtures[20].slug,
+    );
+  } finally {
+    await db.post.deleteMany({ where: { slug: { in: fixtures.map((row) => row.slug) } } });
+  }
+});
+
+test("post lists count all matching stories, page past 100 and only fall back for missing summaries", async () => {
+  const { listPublicPosts } =
+    await import("../src/features/content/server/public-posts.functions.ts");
+  const q = randomUUID();
+  const fixtures = Array.from({ length: 2001 }, (_, i) => ({
+    slug: "paged-" + q + "-" + i,
+    kind: "NEWS",
+    status: "PUBLISHED",
+    title: q + " " + i,
+    body: "body " + i,
+    publishedAt: new Date(Date.UTC(2026, 0, 1, 0, 0, i)),
+  }));
+  try {
+    await db.post.createMany({
+      data: [...fixtures, { ...fixtures[2000], locale: "EN", summary: "Preferred summary" }],
+    });
+    const list = (page) => listPublicPosts({ kind: "news", locale: "en", q, page });
+    const first = await list(1);
+    assert.equal(first.total, 2001);
+    assert.equal(first.items.length, 12);
+    assert.equal(first.items[0].summary, "Preferred summary");
+    assert.match(first.items[1].summary, /body 1999/);
+    assert.equal((await list(101)).items[0].slug, fixtures[800].slug);
+    const last = await list(167);
+    assert.equal(last.items.length, 9);
+    assert.equal(last.hasMore, false);
+    const empty = await list(168);
+    assert.equal(empty.items.length, 0);
+    assert.equal(empty.total, 2001);
+  } finally {
+    await db.post.deleteMany({ where: { kind: "NEWS", slug: { startsWith: "paged-" + q + "-" } } });
+  }
+});

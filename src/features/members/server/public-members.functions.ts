@@ -3,7 +3,8 @@ import { z } from "zod";
 import { websiteDb } from "@/server/db.server";
 import { publicSiteOrigin } from "@/features/site/server/sitemap.server";
 import { sanitizeRichHtml } from "@/features/rich-text/server/rich-content.server";
-import { memberWorks } from "./member-admin.functions";
+import { preferLocale } from "@/features/content/lib/post-locale";
+import { memberPosts } from "./member-admin.functions";
 import { resolvePublicSlug } from "@/server/public-slugs.server";
 import { photoKinds } from "./media.server";
 import { ContentStatus } from "@/generated/prisma/enums.js";
@@ -49,7 +50,7 @@ export function memberPhotoUrl(
  */
 export const readMemberDirectoryPage = createServerOnlyFn(async (locale: Locale) => {
   const db = websiteDb();
-  const [rows, groups] = await Promise.all([
+  const [rows, groups, credits] = await Promise.all([
     db.member.findMany({
       where: { isListed: true },
       orderBy: [{ groupPosition: "asc" }, { displayName: "asc" }],
@@ -76,32 +77,29 @@ export const readMemberDirectoryPage = createServerOnlyFn(async (locale: Locale)
       },
     }),
     db.memberGroup.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }] }),
+    // One record per listed member, irrespective of how many publications they have.
+    db.$queryRaw<
+      { memberId: string; count: number; title: string; titleEn: string | null; year: number }[]
+    >`
+      SELECT DISTINCT ON (a."memberId") a."memberId",
+        (COUNT(*) OVER (PARTITION BY a."memberId"))::int AS count,
+        p.title, p."titleEn", p.year
+      FROM "PublicationAuthor" a
+      JOIN "Publication" p ON p.id = a."publicationId"
+      JOIN "Member" m ON m.id = a."memberId"
+      WHERE m."isListed" AND p.status = 'PUBLISHED'
+      ORDER BY a."memberId", p.year DESC, p.title ASC, p.id ASC
+    `,
   ]);
-  const credits = await db.publicationAuthor.findMany({
-    where: {
-      memberId: { in: rows.map((row) => row.id) },
-      publication: { status: ContentStatus.PUBLISHED },
-    },
-    orderBy: [{ publication: { year: "desc" } }, { publication: { title: "asc" } }],
-    select: {
-      memberId: true,
-      publication: { select: { id: true, title: true, titleEn: true, year: true } },
-    },
-  });
-  const worksOf = new Map<string, { count: number; latest: { title: string; year: number } }>();
-  for (const { memberId, publication } of credits) {
-    if (!memberId) continue;
-    const seen = worksOf.get(memberId);
-    if (seen) seen.count += 1;
-    else
-      worksOf.set(memberId, {
-        count: 1,
-        latest: {
-          title: pick(locale, publication.title, publication.titleEn),
-          year: publication.year,
-        },
-      });
-  }
+  const worksOf = new Map(
+    credits.map((row) => [
+      row.memberId,
+      {
+        count: row.count,
+        latest: { title: pick(locale, row.title, row.titleEn), year: row.year },
+      },
+    ]),
+  );
   const interestsOf = (row: (typeof rows)[number]) =>
     pickOptional(locale, row.researchInterests, row.researchInterestsEn);
   // The directory shows a little about everyone; the profile page has the rest.
@@ -204,8 +202,8 @@ export const readPublicMember = createServerOnlyFn(
     if (!member) return null;
     // Every published output this member is credited on, showcased or not: the profile is
     // the complete record, the outputs page the lab's selection.
-    const [{ posts }, publications] = await Promise.all([
-      memberWorks(id, locale),
+    const [blogRows, publications] = await Promise.all([
+      memberPosts(id),
       websiteDb()
         .publication.findMany({
           where: { status: ContentStatus.PUBLISHED, authors: { some: { memberId: id } } },
@@ -258,7 +256,7 @@ export const readPublicMember = createServerOnlyFn(
       avatarUrl: memberPhotoUrl(member.id, "avatar", member.avatarUpdatedAt),
       portraitUrl: memberPhotoUrl(member.id, "portrait", member.portraitUpdatedAt),
       publications,
-      posts,
+      posts: preferLocale(blogRows, locale),
       canonicalUrl,
       shareImage:
         photo && photoPath && origin

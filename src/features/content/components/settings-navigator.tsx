@@ -113,6 +113,8 @@ export function SettingsNavigator({
   const open = stack.push;
   const locked = status.busy;
   const published = item?.published ?? null;
+  const sharedWithPublished =
+    item?.status === "DRAFT" && item.translations.some((entry) => entry.status === "PUBLISHED");
   const changes = item?.status === "PUBLISHED" && (item.revision !== null || status.dirty);
   const state = contentState(item?.status, changes);
   const isPost = kind !== "page";
@@ -250,9 +252,11 @@ export function SettingsNavigator({
             <Section
               label="網址代稱"
               footer={
-                slugValid
-                  ? "小寫英文、數字與連字號；翻譯版本共用同一個代稱。"
-                  : "格式不符：請用小寫英文、數字，以單一連字號分隔。"
+                sharedWithPublished
+                  ? "請從已發布的語言版本修改共用網址，再發布更新。"
+                  : slugValid
+                    ? "小寫英文、數字與連字號；翻譯版本共用同一個代稱。"
+                    : "格式不符：請用小寫英文、數字，以單一連字號分隔。"
               }
             >
               <FieldRow id="content-slug" label="代稱" stacked>
@@ -270,7 +274,7 @@ export function SettingsNavigator({
                   required
                   maxLength={80}
                   pattern="[a-z0-9]+(-[a-z0-9]+)*"
-                  disabled={locked}
+                  disabled={locked || sharedWithPublished}
                   aria-invalid={!slugValid}
                   className={cn(insetControl, "font-mono text-[14px]")}
                 />

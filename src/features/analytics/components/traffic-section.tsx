@@ -1,4 +1,3 @@
-import { useRouterState } from "@tanstack/react-router";
 import type { TrafficReport } from "@/features/analytics/lib/report";
 import type { PageDetailReport, TrafficView } from "@/features/analytics/lib/insights";
 import type { ReportResult, TrafficInsight } from "@/features/analytics/server/analytics.functions";
@@ -37,18 +36,20 @@ export function TrafficSection({
   result,
   detail,
   view,
+  requestedView,
   onView,
   onPage,
 }: {
   result: ReportResult<TrafficReport>;
   detail: TrafficDetail;
   view: TrafficView;
+  requestedView: TrafficView;
   onView: (view: TrafficView) => void;
   /** Opens one page's detail; null returns to the list. */
   onPage: (path: string | null) => void;
 }) {
   // While the next view loads, the current one stays put and, past 300 ms, quietly dims.
-  const loading = useDelayedPending(useRouterState({ select: (state) => state.isLoading }));
+  const loading = useDelayedPending(requestedView !== view, { minimum: 0 });
   if (result.state !== "ready")
     return (
       <section aria-label="流量">
@@ -69,13 +70,13 @@ export function TrafficSection({
             <Segmented
               label="流量明細"
               className="mt-12 mb-8"
-              value={view}
+              value={requestedView}
               options={viewOptions}
               onChange={onView}
             />
             <div
               className={cn("transition-opacity duration-200", loading && "opacity-60")}
-              aria-busy={loading}
+              aria-busy={requestedView !== view}
             >
               {/* Every view is a sibling: one rises in place of another. */}
               <ViewTransition viewKey={view} depth={0}>

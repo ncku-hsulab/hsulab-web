@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   applyContentChange,
   ContentError,
+  readDraftDeletion,
 } from "../src/features/content/server/content-admin.functions.ts";
 import { readPublicPost } from "../src/features/content/server/public-posts.functions.ts";
 import { readPublishedPage } from "../src/features/content/server/public-detail.functions.ts";
@@ -107,17 +108,41 @@ test("published slug history preserves translations and privacy through rename, 
     }
     const blog = await create("blog", "old");
     await change("blog", blog, "publish");
+    // Editing or deleting a translation draft cannot change the original's live address.
+    const draft = await change("blog", blog, "translate");
+    ids.push(draft.id);
+    await change("blog", draft.id, "update", { title: "New draft title" });
+    await assert.rejects(
+      change("blog", draft.id, "update", { slug: `${prefix}-draft` }),
+      (error) => error.code === "CONFLICT",
+    );
+    const impact = await readDraftDeletion(actor, { kind: "blog", id: draft.id });
+    await change("blog", draft.id, "delete", { impactKey: impact.impactKey });
+    assert.equal((await db.post.findUniqueOrThrow({ where: { id: blog } })).slug, `${prefix}-old`);
     const translated = await change("blog", blog, "translate");
     ids.push(translated.id);
     await change("blog", translated.id, "publish");
+    await change("blog", blog, "update", { slug: `${prefix}-pending`, title: "Kept in draft" });
     await change("blog", blog, "unpublish");
+    const folded = await db.post.findUniqueOrThrow({ where: { id: blog } });
+    assert.equal(folded.slug, `${prefix}-old`);
+    assert.equal(folded.title, "Kept in draft");
     const siblingVersion = (await db.post.findUniqueOrThrow({ where: { id: translated.id } }))
       .version;
-    await change("blog", blog, "update", { slug: `${prefix}-new` });
+    await assert.rejects(
+      change("blog", blog, "update", { slug: `${prefix}-new` }),
+      (error) => error.code === "CONFLICT",
+    );
+    assert.equal(
+      (await db.post.findUniqueOrThrow({ where: { id: translated.id } })).slug,
+      `${prefix}-old`,
+    );
+    await change("blog", translated.id, "update", { slug: `${prefix}-new` });
+    await change("blog", translated.id, "publish-update");
     const sibling = await db.post.findUniqueOrThrow({ where: { id: translated.id } });
     assert.equal(sibling.slug, `${prefix}-new`);
     assert.equal(sibling.status, "PUBLISHED");
-    assert.equal(sibling.version, siblingVersion + 1);
+    assert.equal(sibling.version, siblingVersion + 2);
     assert.ok(
       await db.contentAudit.findFirst({
         where: { contentId: sibling.id, version: sibling.version },
@@ -138,9 +163,8 @@ test("published slug history preserves translations and privacy through rename, 
       "A published sibling remains available while the original is draft",
     );
     await change("blog", blog, "publish");
-    await change("blog", blog, "unpublish");
     await change("blog", blog, "update", { slug: `${prefix}-latest` });
-    await change("blog", blog, "publish");
+    await change("blog", blog, "publish-update");
     for (const old of ["old", "new"]) {
       for (const locale of ["zh", "en"]) {
         const post = await readPublicPost({ kind: "blog", slug: `${prefix}-${old}`, locale });
@@ -203,7 +227,6 @@ test("published slug history preserves translations and privacy through rename, 
     assert.equal((await readPublishedPage(`${prefix}-page-old`, null)).state, "login");
 
     // A failing audit must roll back the source, sibling, and remembered address together.
-    await change("blog", sibling.id, "publish");
     const trigger = `slug_audit_${memberId.replaceAll("-", "")}`;
     await db.$executeRawUnsafe(
       `CREATE FUNCTION "${trigger}"() RETURNS trigger AS $$ BEGIN IF NEW."contentId" = '${blog}' AND NEW."action" = 'update' THEN RAISE EXCEPTION 'Synthetic audit failure'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql`,
