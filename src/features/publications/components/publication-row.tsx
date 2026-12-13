@@ -1,3 +1,4 @@
+import { matches, previewAuthors } from "../lib/list-layout";
 import type { ReactNode } from "react";
 import { NavigationRow } from "@ncku-hsulab/ui/list";
 import { Chip } from "@ncku-hsulab/ui/resource-list";
@@ -35,48 +36,65 @@ export function Highlight({ text, query }: { text: string; query: string }) {
   return <>{parts}</>;
 }
 
-const matches = (name: string, query: string) =>
-  Boolean(query.trim()) && name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());
-
-/**
- * The byline in order, as the public pages print it: lab members carry their avatar; external
- * names stay plain. One line cut at its end (DESIGN.md §4.8): a long author list never wraps.
- * The whole byline is the line's text (selecting or copying it gets every name) and its title
- * (hover); the editor lists every author.
- */
-function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string }) {
-  if (!authors.length) return <span className="block truncate">尚未加入作者</span>;
+function authorsBlock(authors: ListedAuthor[], query: string) {
+  if (!authors.length) return <span>尚未加入作者</span>;
   return (
-    <span className="block truncate" title={authors.map((author) => author.name).join(", ")}>
-      <span className="sr-only">作者：</span>
-      {authors.map((author, index) => {
-        // A real space after each comma, so a copied byline reads "A, B, C".
-        const comma = index < authors.length - 1 && (
-          <>
-            <span aria-hidden>,</span>{" "}
-          </>
-        );
-        return author.memberId ? (
-          <span key={`${author.memberId}-${index}`}>
+    <>
+      <AuthorLine
+        authors={authors}
+        query={query}
+        limit={2}
+        className="flex min-w-0 items-center gap-3 @md:hidden"
+      />
+      <AuthorLine
+        authors={authors}
+        query={query}
+        limit={4}
+        className="hidden min-w-0 items-center gap-4 @md:flex"
+      />
+    </>
+  );
+}
+
+function AuthorLine({
+  authors,
+  query,
+  limit,
+  className,
+}: {
+  authors: ListedAuthor[];
+  query: string;
+  limit: number;
+  className: string;
+}) {
+  const visible = previewAuthors(authors, query, limit);
+  const remaining = authors.length - visible.length;
+  return (
+    <span className={className} title={authors.map((a) => a.name).join(", ")}>
+      <span className="sr-only">作者：{authors.map((a) => a.name).join("、")}</span>
+      {visible.map((author, index) => (
+        <span key={index} aria-hidden className="inline-flex min-w-0 items-center gap-1.5">
+          {author.memberId && (
             <MemberAvatar
               memberId={author.memberId}
               name={author.name}
               hasPhoto={author.hasPhoto}
-              className="mr-1 inline-grid size-4 align-[-3px] text-[9px] leading-none"
+              className="size-5 text-[10px] leading-none"
             />
-            <span className="text-foreground">
-              <Highlight text={author.name} query={query} />
-            </span>
-            <span className="sr-only">（已關聯成員）</span>
-            {comma}
-          </span>
-        ) : (
-          <span key={`${author.name}-${index}`}>
+          )}
+          <span className="truncate">
             <Highlight text={author.name} query={query} />
-            {comma}
           </span>
-        );
-      })}
+        </span>
+      ))}
+      {remaining > 0 && (
+        <span
+          aria-hidden
+          className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground"
+        >
+          另 {remaining} 位
+        </span>
+      )}
     </span>
   );
 }
@@ -90,8 +108,10 @@ function AuthorLine({ authors, query }: { authors: ListedAuthor[]; query: string
 export function PublicationRow({
   entry,
   admin,
+  showYear = true,
 }: {
   entry: ListedPublication;
+  showYear?: boolean;
   admin: PublicationAdmin;
 }) {
   const { actions, busy, loading, switching, viewer, filters } = admin;
@@ -132,34 +152,45 @@ export function PublicationRow({
           onNavigate={() => void actions.openItem(entry.id, sought ? "authors" : null)}
           disabled={busy || loading}
           busy={switching.has(entry.id)}
-          title={<Highlight text={entry.title} query={query} />}
-          badges={
-            <>
-              {entry.status === "DRAFT" && <StatusBadge label="草稿" tone="neutral" />}
-              {entry.showcased && <Chip label="已收錄" tone="info" />}
-            </>
+          title={
+            <span title={entry.title} className="font-medium leading-snug">
+              <Highlight text={entry.title} query={query} />
+            </span>
           }
-          // Two lines, each one line cut at its end: year · type · venue, then the byline (or,
-          // when the search names an author not linked yet, that author).
-          subtitle={
-            <>
-              <span className="block truncate" title={meta}>
-                <span className="tabular-nums">{entry.year}</span> · {typeLabels[entry.type]}
+          badges={
+            <span className="@container grid min-w-0 basis-full gap-1.5 pb-1 text-[13px] font-normal leading-5 text-muted-foreground">
+              <span
+                className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 @md:flex-nowrap"
+                title={meta}
+              >
+                <span className="shrink-0 tabular-nums">
+                  {showYear && <>{entry.year} · </>}
+                  {typeLabels[entry.type]}
+                </span>
                 {entry.venue && (
-                  <>
-                    {" · "}
+                  <span className="order-last min-w-0 basis-full truncate @md:order-none @md:basis-auto @md:border-l @md:border-border @md:pl-2">
                     <Highlight text={entry.venue} query={query} />
-                  </>
+                  </span>
+                )}
+                {(entry.status === "DRAFT" || entry.showcased) && (
+                  <span className="ml-auto inline-flex shrink-0 items-center gap-1">
+                    {entry.status === "DRAFT" && <StatusBadge label="草稿" tone="neutral" />}
+                    {entry.showcased && <Chip label="已收錄" tone="info" />}
+                  </span>
                 )}
               </span>
               {sought ? (
-                <span className="block truncate text-(--link)">「{sought.name}」尚未關聯成員</span>
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate">
+                    <Highlight text={sought.name} query={query} />
+                  </span>
+                  <span className="shrink-0 text-link">尚未關聯成員</span>
+                </span>
               ) : (
-                <AuthorLine authors={entry.authors} query={query} />
+                authorsBlock(entry.authors, query)
               )}
-            </>
+            </span>
           }
-          detailLines={2}
         />
       </SwipeRow>
       {/* Outside the row: the review's taps must not reach the row's swipe handlers. */}

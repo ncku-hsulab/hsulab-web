@@ -1,3 +1,4 @@
+import { publicationGroups } from "../lib/list-layout";
 import { Compass, FlaskConical, Plus, Search } from "lucide-react";
 import { useEffect, useEffectEvent } from "react";
 import { AutoLoadRow } from "@ncku-hsulab/ui/auto-load-row";
@@ -127,6 +128,11 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
       />
       <ListToolbar
         tour="publications-filters"
+        className={
+          editor
+            ? "sm:grid-cols-[minmax(0,1fr)_13rem] sm:items-center sm:gap-x-3 sm:[&>ul]:col-span-full"
+            : undefined
+        }
         search={{
           value: filters.query,
           onChange: filters.setQuery,
@@ -239,11 +245,21 @@ export function PublicationList({ admin }: { admin: PublicationAdmin }) {
           />
         ) : (
           <div aria-busy={loading}>
-            <Section label="研究與成果">
-              {items.map((entry) => (
-                <PublicationRow key={entry.id} entry={entry} admin={admin} />
-              ))}
-            </Section>
+            {publicationGroups(items, applied.sort).map(([year, entries]) => (
+              <Section
+                key={year ?? "all"}
+                {...(year === null ? { label: "研究與成果" } : { caption: String(year) + " 年" })}
+              >
+                {entries.map((entry) => (
+                  <PublicationRow
+                    key={entry.id}
+                    entry={entry}
+                    admin={admin}
+                    showYear={year === null}
+                  />
+                ))}
+              </Section>
+            ))}
             <AutoLoadRow
               className="mt-3"
               hasMore={hasMore}
