@@ -1,3 +1,5 @@
+import { useDelayedPending } from "@ncku-hsulab/ui/loading";
+import { AnalyticsPending } from "./route-pending";
 import { Link, useLocation, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -128,6 +130,13 @@ export function WorkspaceShell({
   }, [router]);
   useEffect(() => watchForNewRelease(router), [router]);
 
+  const enteringAnalytics = useRouterState({
+    select: (state) =>
+      state.isLoading &&
+      state.location.pathname === "/workspace/analytics" &&
+      state.matches.at(-1)?.pathname !== "/workspace/analytics",
+  });
+  const showAnalyticsPending = useDelayedPending(enteringAnalytics, { minimum: 0 });
   const pageKey = useRouterState({ select: (state) => routeViewKey(state.matches.at(-1)) });
   const pagePath = useRouterState({
     select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
@@ -270,7 +279,7 @@ export function WorkspaceShell({
                   depth={pageDepth}
                   width={pageWidth === "narrow" ? "narrow" : undefined}
                 >
-                  {children}
+                  {enteringAnalytics && showAnalyticsPending ? <AnalyticsPending /> : children}
                 </ViewTransition>
               </AppShell>,
             )}

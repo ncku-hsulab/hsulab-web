@@ -58,7 +58,25 @@ const performanceStatsSchema = z.object({
   fcp: percentiles,
   ttfb: percentiles,
 });
-const performanceRowsSchema = z.array(percentiles.extend({ name: z.string().nullable(), count }));
+// Umami orders empty groups first. Validate nulls before numeric coercion can turn them into 0.
+const percentileValue = z.coerce.number().nonnegative().nullable();
+const performanceRowsSchema = z
+  .array(
+    z.object({
+      name: z.string().nullable(),
+      count,
+      p50: percentileValue,
+      p75: percentileValue,
+      p95: percentileValue,
+    }),
+  )
+  .transform((rows) =>
+    rows.flatMap(({ name, count, p50, p75, p95 }) =>
+      count > 0 && p50 !== null && p75 !== null && p95 !== null
+        ? [{ name, count, p50, p75, p95 }]
+        : [],
+    ),
+  );
 const activeSchema = z.object({ visitors: count });
 const eventSeriesSchema = z.array(z.object({ x: z.string(), t: z.string(), y: count }));
 const realtimeSchema = z.object({
@@ -332,7 +350,7 @@ export async function vitalsReport(
       ...range,
       type,
       metric: name,
-      limit: 10,
+      limit: 500,
       timezone,
     }).then((value) => performanceRowsSchema.parse(value));
   const [summary, lcp, inp, cls, devices] = await Promise.all([
@@ -342,18 +360,18 @@ export async function vitalsReport(
     rows("path", "cls"),
     rows("device", "lcp"),
   ]);
-  const labels = await label([...lcp, ...inp, ...cls].map((row) => pathOf(row.name)));
+  const slowest = (rows: typeof lcp) => rows.sort((a, b) => b.p75 - a.p75).slice(0, 10);
+  const selected = [slowest(lcp), slowest(inp), slowest(cls)] as const;
+  const labels = await label([...new Set(selected.flat().map((row) => pathOf(row.name)))]);
   const pages = (list: z.infer<typeof performanceRowsSchema>) =>
-    [...list]
-      .sort((a, b) => b.p75 - a.p75)
-      .map(({ name, ...rest }) => ({
-        ...rest,
-        page: labels.get(pathOf(name)) ?? staticRef(pathOf(name)),
-      }));
+    list.map(({ name, ...rest }) => ({
+      ...rest,
+      page: labels.get(pathOf(name)) ?? staticRef(pathOf(name)),
+    }));
   return {
     days,
     summary,
-    pages: { lcp: pages(lcp), inp: pages(inp), cls: pages(cls) },
+    pages: { lcp: pages(selected[0]), inp: pages(selected[1]), cls: pages(selected[2]) },
     devices: devices.map(({ name, ...rest }) => ({ ...rest, label: name ?? "" })),
   };
 }

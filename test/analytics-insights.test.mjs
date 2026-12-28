@@ -17,6 +17,7 @@ import {
 import { isReadablePath, pathTarget, staticRef } from "../src/features/analytics/lib/page-ref.ts";
 import { umamiSettings } from "../src/features/analytics/server/umami.server.ts";
 import {
+  vitalsReport,
   eventsReport,
   pageDetailReport,
   pagesReport,
@@ -409,4 +410,34 @@ test("events raised before the deferred tracker runs are sent once it arrives", 
     delete globalThis.window;
     delete globalThis.location;
   }
+});
+
+test("vitals rank measured paths after null groups and preserve a real zero CLS", async () => {
+  const p = { p50: 1, p75: 5752, p95: 8000 };
+  fakeUmami((path, q) => {
+    if (path === "/performance/stats")
+      return { count: 17, lcp: p, inp: p, cls: p, fcp: p, ttfb: p };
+    if (path === "/performance/metrics")
+      return [
+        ...Array.from({ length: 10 }, () => ({
+          name: "/empty",
+          count: 0,
+          p50: null,
+          p75: null,
+          p95: null,
+        })),
+        { name: "/zh", count: 3, ...(q.get("metric") === "cls" ? { p50: 0, p75: 0, p95: 0 } : p) },
+        { name: "/en", count: 1, p50: 1, p75: 10, p95: 20 },
+      ].slice(0, Number(q.get("limit")));
+  });
+  const report = await vitalsReport(settings, 7, labeler);
+  assert.deepEqual(
+    report.pages.lcp.map((x) => x.p75),
+    [5752, 10],
+  );
+  assert.deepEqual(
+    report.pages.cls.map((x) => x.p75),
+    [10, 0],
+  );
+  assert.equal(report.devices.length, 2);
 });

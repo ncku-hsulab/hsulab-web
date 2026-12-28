@@ -89,5 +89,15 @@ export const publishPending = pending(
   () => <ListSkeleton variant="navigation" caption groups={2} rows={2} />,
   "large",
 );
+export const AnalyticsPending = pending(
+  () => (
+    <>
+      <Skeleton className="mb-6 h-10 rounded-xl" />
+      <ListSkeleton variant="value" caption rows={4} />
+      <Skeleton className="mt-6 h-52 rounded-2xl" />
+    </>
+  ),
+  "large",
+);
 export const seoPending = pending(() => <ListSkeleton variant="value" caption rows={4} />);
 export const systemPending = pending(() => <ListSkeleton variant="navigation" rows={3} />, "large");
